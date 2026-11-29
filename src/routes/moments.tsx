@@ -17,9 +17,9 @@ import { errMsg, flagOf } from "@/lib/vox";
 export const Route = createFileRoute("/moments")({
   head: () => ({
     meta: [
-      { title: "اللحظات — VOX ROYALE" },
+      { title: "اللحظات — صدى شات" },
       { name: "description", content: "شارك لحظاتك وصورك وتفاعل مع منشورات أصدقائك." },
-      { property: "og:title", content: "اللحظات — VOX ROYALE" },
+      { property: "og:title", content: "اللحظات — صدى شات" },
       { property: "og:description", content: "شارك لحظاتك وتفاعل مع أصدقائك." },
     ],
   }),
@@ -53,7 +53,7 @@ function Moments() {
     const { data: f } = await supabase.from("follows").select("following_id").eq("follower_id", uid);
     const fset = new Set((f ?? []).map((x) => x.following_id));
     setFollowing(fset);
-    let q = supabase.from("posts").select("*, profiles(display_name,avatar_url,country,level,vip_level)").order("created_at", { ascending: false }).limit(50);
+    let q = supabase.from("posts").select("*, profiles!posts_user_id_fkey(display_name,avatar_url,country,level,vip_level)").order("created_at", { ascending: false }).limit(50);
     if (tab === "following") q = q.in("user_id", [...fset, uid]);
     const { data, error } = await q;
     if (error) { toast.error(error.message); return; }
@@ -119,9 +119,9 @@ function Moments() {
   }
 
   return (
-    <div>
+    <div className="social-list-reference moments-reference" dir="rtl">
       <PageHeader title="اللحظات" />
-      <div className="mb-3 flex gap-2 px-4">
+      <div className="moments-toolbar mb-3 flex gap-2 px-4">
         {(["all", "following"] as const).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`rounded-full px-4 py-1.5 text-sm font-bold ${tab === t ? "bg-gold" : "glass text-muted-foreground"}`}>
             {t === "all" ? "الحالة" : "أتابعهم"}
@@ -129,7 +129,7 @@ function Moments() {
         ))}
       </div>
 
-      <div className="glass mx-4 mb-4 space-y-2 rounded-3xl p-3">
+      <div className="glass moments-composer mx-4 mb-4 space-y-2 rounded-3xl p-3">
         <Textarea value={body} onChange={(e) => setBody(e.target.value)} maxLength={1000} placeholder="بماذا تفكر؟" className="min-h-16 border-0 bg-transparent" />
         {file && <div className="text-xs text-primary">📷 {file.name} <button onClick={() => setFile(null)} className="text-destructive">✕</button></div>}
         <div className="flex items-center justify-between">
@@ -139,10 +139,10 @@ function Moments() {
         </div>
       </div>
 
-      {posts.length === 0 && <div className="glass mx-4 rounded-3xl p-10 text-center text-muted-foreground">لا توجد منشورات بعد</div>}
+      {posts.length === 0 && <div className="glass moments-empty-state mx-4 rounded-3xl p-10 text-center text-muted-foreground">لا توجد منشورات بعد</div>}
       <div className="space-y-3 px-4">
         {posts.map((p) => (
-          <article key={p.id} className="glass rounded-3xl p-4">
+          <article key={p.id} className="glass moments-post-card rounded-3xl p-4">
             <div className="flex items-center gap-3">
               <Link to="/u/$id" params={{ id: p.user_id }}><UserAvatar src={p.profiles?.avatar_url} name={p.profiles?.display_name} size={52} vip={p.profiles?.vip_level} /></Link>
               <div className="min-w-0 flex-1">
