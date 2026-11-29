@@ -873,3 +873,39 @@ body {
   .social-list-toolbar { padding: .85rem; border-radius: 20px; }
   .social-family-row, .social-person-row { border-radius: 17px; }
 }
+
+
+/* Moments feed: use the same premium social-list shell while keeping the feed native and data-driven. */
+.moments-reference .moments-toolbar {
+  align-items: center;
+  padding-block: .2rem;
+}
+.moments-reference .moments-toolbar > button {
+  min-height: 38px;
+  border: 1px solid rgba(221, 184, 245, .16);
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.moments-reference .moments-toolbar > button:active { transform: scale(.97); }
+.moments-reference .moments-composer {
+  border: 1px solid rgba(237, 193, 119, .24);
+  background: linear-gradient(145deg, rgba(50, 38, 66, .94), rgba(25, 21, 38, .96));
+  box-shadow: 0 14px 34px rgba(0,0,0,.22), inset 0 1px rgba(255,255,255,.04);
+}
+.moments-reference .moments-composer textarea {
+  color: #fff;
+  border-radius: 16px;
+}
+.moments-reference .moments-composer textarea::placeholder { color: #b9abc8; }
+.moments-reference .moments-post-card {
+  border: 1px solid rgba(221, 184, 245, .16);
+  background: linear-gradient(150deg, rgba(47, 36, 63, .92), rgba(25, 21, 38, .96));
+  box-shadow: 0 12px 28px rgba(0,0,0,.2), inset 0 1px rgba(255,255,255,.035);
+}
+.moments-reference .moments-post-card > img,
+.moments-reference .moments-post-card img[class*="rounded"] {
+  border: 1px solid rgba(255,255,255,.1);
+}
+.moments-reference .moments-empty-state {
+  border: 1px dashed rgba(221, 184, 245, .24);
+  background: rgba(25, 20, 37, .65);
+}
