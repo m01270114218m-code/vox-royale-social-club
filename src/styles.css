@@ -599,19 +599,92 @@ body {
   backdrop-filter: blur(18px);
 }
 .room-reference > header button { color: #f8efff; }
-.room-reference > .grid {
-  position: relative;
-  margin: .25rem .8rem .8rem;
-  padding: 1.15rem .8rem;
-  border: 1px solid rgba(226,195,246,.12);
-  border-radius: 28px;
-  background: linear-gradient(145deg, rgba(21,17,40,.34), rgba(9,9,24,.22));
-  backdrop-filter: blur(8px);
+.room-mode-chip {
+  margin-inline-start: .2rem;
+  padding: .12rem .5rem;
+  border: 1px solid rgba(223, 190, 248, .2);
+  border-radius: 999px;
+  color: #e6c9ff;
+  background: rgba(142, 92, 185, .16);
 }
-.room-reference > .grid > button {
-  min-height: 106px;
+.room-reference .room-stage {
+  position: relative;
+  margin: .15rem .8rem .7rem;
+  padding: .8rem .75rem .55rem;
+  overflow: hidden;
+  border: 1px solid rgba(226,195,246,.16);
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(155,103,205,.2), transparent 58%),
+    linear-gradient(145deg, rgba(28,21,48,.78), rgba(11,10,26,.7));
+  box-shadow: inset 0 1px rgba(255,255,255,.05), 0 14px 32px rgba(0,0,0,.2);
+  backdrop-filter: blur(14px);
+}
+.room-stage-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding-inline: .35rem;
+}
+.room-stage-kicker {
+  display: block;
+  color: #c9a4ec;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .2em;
+}
+.room-stage-heading h2 {
+  margin-top: .12rem;
+  color: #fff5df;
+  font-size: .9rem;
+  font-weight: 900;
+}
+.room-stage-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: .35rem;
+  color: #c9bad7;
+  font-size: 9px;
+  font-weight: 800;
+}
+.room-stage-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  padding: .28rem .48rem;
+  border: 1px solid rgba(226,195,246,.13);
+  border-radius: 999px;
+  background: rgba(5,5,17,.32);
+  white-space: nowrap;
+}
+.room-stage-meta .room-live-pill {
+  color: #d8ffe9;
+  border-color: rgba(89,220,157,.25);
+  background: rgba(29,132,88,.16);
+}
+.room-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #56e59d;
+  box-shadow: 0 0 0 3px rgba(86,229,157,.12), 0 0 12px rgba(86,229,157,.7);
+}
+.room-reference .room-seat-grid {
+  position: relative;
+  margin: 0;
+  padding: .65rem .3rem .3rem;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  backdrop-filter: none;
+}
+.room-reference .room-seat-grid > button {
+  min-height: 104px;
   border-radius: 20px;
-  background: radial-gradient(circle at 50% 38%, rgba(171,116,222,.14), transparent 68%);
+  background: radial-gradient(circle at 50% 38%, rgba(171,116,222,.17), transparent 68%);
 }
 .room-reference .room-chat-composer {
   border: 1px solid rgba(222,189,245,.22);
@@ -634,7 +707,10 @@ body {
   .wallet-reference { padding-inline: .75rem; }
   .store-reference { padding-inline: .75rem; }
   .room-reference > header { margin: .55rem; padding: .6rem; gap: .45rem; }
-  .room-reference > .grid { margin-inline: .55rem; padding: .8rem .45rem; }
+  .room-reference .room-stage { margin-inline: .55rem; padding: .7rem .45rem .4rem; }
+  .room-stage-heading { align-items: flex-start; }
+  .room-stage-meta { gap: .25rem; font-size: 8px; }
+  .room-reference .room-seat-grid { padding-inline: .15rem; }
 }
 
 

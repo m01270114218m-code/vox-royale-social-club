@@ -1034,7 +1034,10 @@ function RoomPage() {
         <div className="min-w-0 flex-1 flex items-center gap-2">
           <AdminAssetMedia src={roomCoverUrl || roomBackground(room.category)} alt={`صورة ${room.name}`} className="h-11 w-11 shrink-0 rounded-xl object-cover ring-1 ring-primary/40" />
           <div className="min-w-0"><div className="truncate font-bold">{flagOf(room.country)} {room.name}</div>
-          <div className="text-xs text-muted-foreground">#{room.room_no} · {catName(room.category)}</div></div>
+          <div className="flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+            <span>#{room.room_no} · {catName(room.category)}</span>
+            <span className="room-mode-chip">{room.mic_mode === "direct" ? "ميك مباشر" : "بطلب موافقة"}</span>
+          </div></div>
         </div>
         <Button variant="secondary" size="sm" onClick={() => setShowMembers(true)} className="gap-1 rounded-full px-2"><img src={icons3d.friends} alt="" className="h-5 w-5 object-contain" />{members.length}</Button>
         <Button variant="ghost" size="icon" onClick={share} aria-label="مشاركة" title="مشاركة"><img src={icons3d.share} alt="" className="h-6 w-6 object-contain" /></Button>
@@ -1062,7 +1065,19 @@ function RoomPage() {
         </div>
       )}
 
-      <div className={`grid ${cols} px-4 py-4`} style={{ columnGap: `${Math.max(0, Math.min(80, Number(voiceControls.seat_gap_px ?? 20)))}px`, rowGap: `${Math.max(8, Math.min(80, Number(voiceControls.seat_gap_px ?? 20)))}px` }}>
+      <section className="room-stage" aria-label="مقاعد المتحدثين">
+        <div className="room-stage-heading">
+          <div>
+            <span className="room-stage-kicker">VOICE STAGE</span>
+            <h2>منصة المتحدثين</h2>
+          </div>
+          <div className="room-stage-meta" aria-live="polite">
+            <span className="room-live-pill"><span className="room-live-dot" /> مباشر</span>
+            <span>{seats.filter((seat) => !!seat.user_id).length}/{seats.length} مقعد</span>
+            <span>{speakingUsers.length} يتحدث الآن</span>
+          </div>
+        </div>
+        <div className={`grid ${cols} room-seat-grid px-4 py-4`} style={{ columnGap: `${Math.max(0, Math.min(80, Number(voiceControls.seat_gap_px ?? 20)))}px`, rowGap: `${Math.max(8, Math.min(80, Number(voiceControls.seat_gap_px ?? 20)))}px` }}>
         {seats.map((s) => {
           const p = s.user_id ? profiles[s.user_id] : null;
           const host = s.user_id === room.owner_id;
@@ -1079,7 +1094,8 @@ function RoomPage() {
             </Button>
           );
         })}
-      </div>
+        </div>
+      </section>
 
       <div className="flex-1 space-y-2 overflow-y-auto px-4">
         <div className="rounded-xl bg-secondary/60 p-2 text-xs text-primary">📢 مرحباً بك في {room.name}. {room.description}</div>
