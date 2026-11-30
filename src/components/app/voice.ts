@@ -176,6 +176,10 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
           }
         };
         window.addEventListener("sada-room-music-play", onRoomMusicPlay);
+        const alreadyPlayingMusic = document.querySelector<HTMLAudioElement>('audio[data-room-music="true"]');
+        if (alreadyPlayingMusic && !alreadyPlayingMusic.paused) {
+          void onRoomMusicPlay(new CustomEvent("sada-room-music-play", { detail: alreadyPlayingMusic }));
+        }
 
         // Reliable speaking detection for Android: sample the real Agora
         // audio tracks. This also fixes remote-speaker waves when
