@@ -11,9 +11,9 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
   const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
-  const settings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
-  const avatarScale = Math.max(.7, Math.min(1.5, Number(settings['user_avatar_scale'] ?? 1) || 1));
-  const frameScale = Math.max(.7, Math.min(1.6, Number(settings['user_frame_scale'] ?? 1) || 1));
+  const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
+  const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
+  const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
   const fs = Math.round(actualSize * 1.42 * frameScale);
   return (
