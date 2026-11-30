@@ -7,10 +7,10 @@ import { pushBack } from './back';
 
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
-  const { catalog } = useCloudState();
+  const { catalog, settings } = useCloudState();
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
   const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
-  const display = catalog.length ? (useCloudState().settings.find(s => s.key === 'gift_display')?.value ?? {}) : {};
+  const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const settings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(settings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(settings['user_frame_scale'] ?? 1) || 1));
