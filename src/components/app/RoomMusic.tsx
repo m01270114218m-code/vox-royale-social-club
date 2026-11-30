@@ -92,17 +92,14 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       syncingRemote.current = true;
       setCurrentId(p.id);
       if (typeof p.volume === 'number') setVolume(Math.max(0, Math.min(1, p.volume)));
-      wantPlay.current = p.playing === true;
+      // The sender's audio is delivered by Agora. Receivers update the
+      // shared track indicator only; they must not play a second local copy.
+      wantPlay.current = false;
       const el = audio.current;
       pendingTime.current = typeof p.time === 'number' ? Math.max(0, p.time) : null;
-      if (el && currentIdRef.current === p.id) {
-        if (pendingTime.current !== null && Math.abs(el.currentTime - pendingTime.current) > 1.25) {
-          try { el.currentTime = pendingTime.current; } catch { /* wait for metadata */ }
-        }
-        if (p.playing === true) void el.play().catch(() => { /* Android autoplay policy may require one room interaction. */ });
-        else if (p.playing === false) el.pause();
+      if (el && currentIdRef.current === p.id && pendingTime.current !== null) {
+        try { el.currentTime = pendingTime.current; } catch { /* wait for metadata */ }
       }
-      if (el && p.playing === false) el.pause();
       window.setTimeout(() => { syncingRemote.current = false; }, 180);
     });
     channel.on('broadcast', { event: 'music-track-added' }, ({ payload }) => {
