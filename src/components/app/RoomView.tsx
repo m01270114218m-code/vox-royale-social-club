@@ -1200,7 +1200,7 @@ function EntryShow({ u }: { u: User }) {
         className="absolute inset-0 mx-auto block h-full w-full"
         style={{ transform: `scale(${Math.max(0.5, Math.min(2.5, Number(presentation?.entry_size ?? 1)))})` }}
       >
-        <Media src={cloud.url} mime={cloud.mime} alt="" className="h-full w-full object-contain" />
+        <Media src={cloud.url} mime={cloud.mime} alt="" className="h-full w-full object-contain" playbackRate={Math.max(0.25, Math.min(3, Number(presentation?.animation_speed ?? 1)))} />
       </span>}
       <div className={`entry-strip relative z-10 h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : ""}`}>
         <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
