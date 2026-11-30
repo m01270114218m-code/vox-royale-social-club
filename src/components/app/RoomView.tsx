@@ -171,7 +171,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, 4500);
     }, 3000);
   };
-  const enqueueEntry = (uid: string) => { entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
+  const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
   // gift banner queue (luxury + lucky), shown one after another
   useEffect(() => {
@@ -266,7 +266,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
     let cancelled = false;
     const loadMembers = async () => {
-      const { data, error } = await (supabase as any).from("room_members").select("user_id, joined_at").eq("room_id", roomDbId).order("joined_at", { ascending: true });
+      const { data, error } = await (supabase as any).from("room_members").select("user_id, joined_at, last_seen_at").eq("room_id", roomDbId).gt("last_seen_at", new Date(Date.now() - 180000).toISOString()).order("joined_at", { ascending: true });
       if (cancelled) return;
       if (error) {
         console.warn("[room] member list unavailable:", error.message);
@@ -684,13 +684,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const mod = {
     mute: (uid: string) => { const i = seats.findIndex((s) => s.uid === uid); if (i < 0) return; const on = !seats[i]!.muted; setSeat(i, { muted: on }); sys(on ? `تم كتم مايك ${user(uid).name}` : `تم إلغاء كتم ${user(uid).name}`); },
     down: (uid: string) => { leaveMic(uid); sys(`تم إنزال ${user(uid).name} من المايك`); },
-    kick: (uid: string) => { leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} من الغرفة`); },
+    kick: (uid: string) => { if (!live || !roomDbId || !uid || uid === "me") return; void (supabase as any).rpc("moderate_room_ban", { p_room_id: roomDbId, p_user_id: uid, p_banned: true }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message || "تعذّر طرد المستخدم"); return; } leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); setRoomMemberIds((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} ومنعه من العودة حتى فك الطرد`); }); },
     admin: (uid: string) => { const on = roleOf(uid) !== "admin"; setRoles((r) => ({ ...r, [uid]: on ? "admin" : "member" })); sys(on ? `تم تعيين ${user(uid).name} مشرفاً` : `تمت إزالة ${user(uid).name} من الإشراف`); },
   };
 
   const shown = (tab === 0 ? msgs : msgs.filter((m) => m.kind === "chat")).filter((m) => m.kind !== "gift" && m.kind !== "lucky");
   const giftTargets = [...new Set([...(roomMemberIds ?? []), ...(cloud?.profile?.id ? [cloud.profile.id] : [])])];
-  const onlineCount = Math.max(room.online, present.length);
+  const onlineCount = present.length;
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
   const minimize = () => { setExitMenu(false); leave(); };
   const close = async () => {
