@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, CheckCircle2, XCircle, Loader2, type LucideIcon } from 'lucide-react';
+import { Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, type LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -20,7 +20,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }] },
-  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
+  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -71,6 +71,7 @@ export function ControlPanel() {
       {section === 'style' && <Style {...p} />}
       {section === 'agencies' && <Agencies {...p} />}
       {section === 'rooms' && <Rooms {...p} />}
+      {section === 'asset_display' && <AssetDisplay {...p} />}
       {section === 'updates' && <Updates {...p} />}
       {section === 'development' && <Development {...p} />}
       {section === 'notifications' && <Notify {...p} />}
@@ -447,6 +448,90 @@ function Agencies({ d, action, uid, setUid }: P) {
   const user = findProfile(d.profiles, uid);
   return <><Block title="فتح وكالة مضيفين بالـ ID"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} /><Field label="اسم الوكالة"><Input className={fieldClass} value={name} onChange={e => setName(e.target.value)} /></Field><Button className="w-full" disabled={!user} onClick={() => void action('create_agency', { uid, name })}>تفعيل الوكالة</Button></Block>
     <Block title="الوكالات والطلبات">{d.agencies.map(a => { const owner = d.profiles.find(x => x.id === a.owner_id); return <div key={a.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0"><div className="flex items-center justify-between"><div><p className="text-[13px] font-black text-navy">{a.name || owner?.name || 'طلب وكالة'}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {owner?.uid}</p></div><span className={`rounded-full px-2 text-[10.5px] font-bold ${a.status === 'approved' ? 'bg-primary/10 text-primary' : a.status === 'pending' ? 'bg-gold/25 text-navy' : 'bg-destructive/10 text-destructive'}`}>{a.status === 'pending' ? 'بانتظار القرار' : a.status === 'approved' ? 'مفعّلة' : 'مرفوضة'}</span></div><div className="grid grid-cols-2 gap-2"><Button size="sm" disabled={a.status === 'approved'} onClick={() => void action('agency_decide', { id: a.id, status: 'approved' })}>قبول</Button><Button variant="outline" size="sm" disabled={a.status === 'rejected'} onClick={() => void action('agency_decide', { id: a.id, status: 'rejected' })}>رفض / إيقاف</Button></div></div>; })}{!d.agencies.length && <Empty text="لا توجد وكالات" />}</Block></>;
+}
+
+function AssetDisplay({ d, save, refresh }: P) {
+  const { read, update } = useSetting({ d, save });
+  const [assetId, setAssetId] = useState('');
+  const [frameSize, setFrameSize] = useState('1');
+  const [entrySize, setEntrySize] = useState('1');
+  const [waveSize, setWaveSize] = useState('1');
+  const [speed, setSpeed] = useState('1');
+  const [color, setColor] = useState('#000000');
+  const [tolerance, setTolerance] = useState('18');
+  const [overlay, setOverlay] = useState('');
+  const [overlayX, setOverlayX] = useState('50');
+  const [overlayY, setOverlayY] = useState('50');
+  const [overlayScale, setOverlayScale] = useState('1');
+
+  const selected = d.assets.find(a => a.id === assetId);
+  const load = (id: string) => {
+    setAssetId(id);
+    const row = d.assetPresentation?.find((x: any) => x.asset_id === id) as any;
+    setFrameSize(String(row?.frame_size ?? 1));
+    setEntrySize(String(row?.entry_size ?? 1));
+    setWaveSize(String(row?.wave_size ?? 1));
+    setSpeed(String(row?.animation_speed ?? 1));
+    setColor(String(row?.transparent_color ?? '#000000'));
+    setTolerance(String(row?.color_tolerance ?? 18));
+    setOverlay(String(row?.overlay_text ?? ''));
+    setOverlayX(String(row?.overlay_x ?? 50));
+    setOverlayY(String(row?.overlay_y ?? 50));
+    setOverlayScale(String(row?.overlay_scale ?? 1));
+  };
+
+  const saveAsset = async () => {
+    if (!assetId) return;
+    await save(() => supabase.from('asset_presentation_controls').upsert({
+      asset_id: assetId,
+      display_scale: Number(frameSize) || 1,
+      animation_speed: Math.max(.25, Math.min(3, Number(speed) || 1)),
+      frame_size: Math.max(.5, Math.min(2.5, Number(frameSize) || 1)),
+      entry_size: Math.max(.5, Math.min(2.5, Number(entrySize) || 1)),
+      wave_size: Math.max(.5, Math.min(2.5, Number(waveSize) || 1)),
+      transparent_color: color || null,
+      color_tolerance: Math.max(0, Math.min(80, Number(tolerance) || 18)),
+      overlay_text: overlay || null,
+      overlay_x: Math.max(0, Math.min(100, Number(overlayX) || 50)),
+      overlay_y: Math.max(0, Math.min(100, Number(overlayY) || 50)),
+      overlay_scale: Math.max(.5, Math.min(3, Number(overlayScale) || 1)),
+      updated_by: d.profile?.id ?? null,
+    } as any), 'تم حفظ إعدادات الأصل');
+  };
+
+  const wave = read('voice_wave');
+  const waveAssetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
+  return <>
+    <Block title="موجات الصوت في الغرف">
+      <AssetPicker assets={d.assets} section="general" value={waveAssetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
+        <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
+      </div>
+    </Block>
+    <Block title="حجم وحركة الأصل + الاسم المزخرف">
+      <Field label="اختيار الأصل"><select className={fieldClass} value={assetId} onChange={e => load(e.target.value)}><option value="">اختر أصلاً</option>{d.assets.map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}</select></Field>
+      {selected && <div className="grid place-items-center rounded-xl bg-muted p-3"><Media src={selected.url} mime={selected.mime} className="max-h-32 w-full" /></div>}
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم الإطار"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={frameSize} onChange={e => setFrameSize(e.target.value)} /></Field>
+        <Field label="حجم الدخولية"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={entrySize} onChange={e => setEntrySize(e.target.value)} /></Field>
+        <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={waveSize} onChange={e => setWaveSize(e.target.value)} /></Field>
+        <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} value={speed} onChange={e => setSpeed(e.target.value)} /></Field>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="اللون الذي يُعامل كشفاف"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={color} onChange={e => setColor(e.target.value)} /></Field>
+        <Field label="درجة التسامح"><Input type="number" min="0" max="80" className={fieldClass} value={tolerance} onChange={e => setTolerance(e.target.value)} /></Field>
+      </div>
+      <Field label="اسم مزخرف/نص على الأصل"><Input className={fieldClass} value={overlay} onChange={e => setOverlay(e.target.value)} placeholder="مثال: VIP 10 · اسم الإطار" /></Field>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="X %"><Input type="number" min="0" max="100" className={fieldClass} value={overlayX} onChange={e => setOverlayX(e.target.value)} /></Field>
+        <Field label="Y %"><Input type="number" min="0" max="100" className={fieldClass} value={overlayY} onChange={e => setOverlayY(e.target.value)} /></Field>
+        <Field label="حجم النص"><Input type="number" min=".5" max="3" step=".1" className={fieldClass} value={overlayScale} onChange={e => setOverlayScale(e.target.value)} /></Field>
+      </div>
+      <Button className="h-11 w-full font-black" disabled={!assetId} onClick={() => void saveAsset()}>حفظ إعدادات الأصل</Button>
+      <p className="text-[10.5px] text-muted-foreground">إعدادات اللون والتسامح تُحفظ مع الأصل لاستخدامها عند معالجة نسخة شفافة منه؛ لا يتم تغيير التصميم الحالي أو استبدال الأصل الأصلي تلقائياً.</p>
+    </Block>
+  </>;
 }
 
 function Rooms({ d, busy, save }: P) {
