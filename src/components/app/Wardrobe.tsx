@@ -7,17 +7,17 @@ import { remainingLabel, stillValid } from './daily';
 const TABS = [
   { id: 'all', label: 'الكل' }, { id: 'frame', label: 'الإطارات' },
   { id: 'entry', label: 'الدخوليات' }, { id: 'bubble', label: 'الفقاعات' },
-  { id: 'seat', label: 'المقاعد' }, { id: 'badge', label: 'الشارات' },
-  { id: 'sid', label: 'الأرقام' }, { id: 'vip', label: 'VIP' },
+  { id: 'seat', label: 'المقاعد' }, { id: 'vip', label: 'VIP' },
 ] as const;
 const KIND_LABEL: Record<string, string> = {
   frame: 'إطار', entry: 'دخولية', bubble: 'فقاعة', seat: 'مقعد',
-  badge: 'شارة', sid: 'رقم مميز', vip: 'VIP',
+  vip: 'VIP',
 };
 
 export function Wardrobe() {
   const { data } = useCloud();
   const act = useCloudActions();
+  const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<string>('all');
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -27,7 +27,7 @@ export function Wardrobe() {
     .filter(item => item.user_id === me)
     .flatMap(item => {
       const catalog = data?.catalog.find(c => c.id === item.catalog_id);
-      return catalog && ['frame','entry','bubble','seat','badge','sid','vip'].includes(catalog.kind)
+      return catalog && ['frame','entry','bubble','seat','vip'].includes(catalog.kind)
         ? [{ item, catalog }] : [];
     })
     .sort((a, b) => Number(b.item.equipped) - Number(a.item.equipped)),
@@ -54,7 +54,7 @@ export function Wardrobe() {
     } finally { setBusy(null); }
   };
   return (
-    <section id="wardrobe" className="surface overflow-hidden">
+    <><button type="button" onClick={() => setOpen(true)} className="surface press flex w-full items-center justify-between px-3.5 py-3 text-right"><span><span className="block text-[15px] font-black text-navy">حقيبتي</span><span className="block text-[11px] text-muted-foreground">اضغط لعرض مقتنياتك وإدارة تفعيلها</span></span><span className="flex items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{inventory.length} عنصر</span><span className="text-muted-foreground">›</span></span></button><Sheet open={open} onClose={() => setOpen(false)} title="حقيبتي"><section className="surface overflow-hidden">
       <div className="flex items-center justify-between px-3.5 py-3">
         <div><h2 className="text-[15px] font-black text-navy">حقيبتي</h2><p className="text-[11px] text-muted-foreground">كل العناصر التي امتلكها وإدارة تفعيلها</p></div>
         <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{inventory.length} عنصر</span>
@@ -86,6 +86,7 @@ export function Wardrobe() {
           <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>{busy === chosen.item.id ? 'جارٍ الحذف…' : 'حذف من حقيبتي'}</Button>
         </div>}
       </Sheet>
-    </section>
+    </section></Sheet>
+    </>
   );
 }
