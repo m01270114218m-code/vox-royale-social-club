@@ -669,19 +669,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [baseGiftLists, giftBarConfig.mapping]);
   const list = giftLists[gTab] ?? [];
 
-  // The database event is the single source of truth for gift visuals. Every
-  // member in the room (sender, receiver and listeners) sees the same gift.
+  // Gift banners are global: a gift sent in any room is announced in every
+  // active room. Room-local chat, sound, seat effects and full-screen animation
+  // remain restricted to the room where the gift was actually sent.
   useEffect(() => {
     if (!live || !roomDbId || !membershipReady) return;
-    const channel = supabase.channel(`room-gifts:${roomDbId}`)
+    const channel = supabase.channel("global-room-gifts")
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
         table: "room_gift_events",
-        filter: `room_id=eq.${roomDbId}`,
       }, (payload) => {
         const event = payload.new as {
-          id: string; sender_id: string; receiver_id: string; catalog_id: string;
+          id: string; room_id: string; sender_id: string; receiver_id: string; catalog_id: string;
           gift_name: string; quantity: number; total_price: number;
           lucky_multiplier: number; lucky_win: number;
         };
@@ -695,38 +695,42 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const sender = user(senderId);
         const receiver = user(receiverId);
         const amount = Number(event.quantity) || 1;
-        const seatIndex = seats.findIndex((seat) => seat.uid === receiverId);
-        if (seatIndex >= 0) setHearts((values) => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
-        push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
-        if (gift.soundUrl) {
-          const audio = new Audio(gift.soundUrl);
-          audio.volume = 0.9;
-          void audio.play().catch(() => undefined);
+
+        if (String(event.room_id) === String(roomDbId)) {
+          const seatIndex = seats.findIndex((seat) => seat.uid === receiverId);
+          if (seatIndex >= 0) setHearts((values) => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
+          push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
+          if (gift.soundUrl) {
+            const audio = new Audio(gift.soundUrl);
+            audio.volume = 0.9;
+            void audio.play().catch(() => undefined);
+          }
+          const root = roomRef.current?.getBoundingClientRect();
+          const seatEl = roomRef.current?.querySelector<HTMLElement>(`[data-seat-uid="${receiverId}"]`)?.getBoundingClientRect();
+          const dx = root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0;
+          const dy = root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200;
+          setFly({ k: Date.now(), img: gift.img, dx, dy });
+          window.setTimeout(() => setFly(null), 2600);
+          if (gift.full || gift.mime?.startsWith("video")) {
+            setBigGift({ k: Date.now(), g: gift });
+            window.setTimeout(() => setBigGift(null), 4200);
+          }
         }
-        const root = roomRef.current?.getBoundingClientRect();
-        const seatEl = roomRef.current?.querySelector<HTMLElement>(`[data-seat-uid="${receiverId}"]`)?.getBoundingClientRect();
-        const dx = root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0;
-        const dy = root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200;
-        setFly({ k: Date.now(), img: gift.img, dx, dy });
-        window.setTimeout(() => setFly(null), 2600);
-        if (gift.full || gift.mime?.startsWith("video")) {
-          setBigGift({ k: Date.now(), g: gift });
-          window.setTimeout(() => setBigGift(null), 4200);
-        }
+
+        // Keep the existing banner eligibility, appearance and timed dismissal;
+        // only its audience changes from this room to every active room.
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
-          // Show the actual returned coins beside the gift and quantity; no separate result popup.
           enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
         } else if (gift.animated) {
-          // Fixed gifts have no banner. Luxury gifts use the existing lucky-bar artwork.
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount });
         }
         if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, seats]);
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
     if (giftSending) return;
