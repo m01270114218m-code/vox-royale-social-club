@@ -112,3 +112,22 @@ revoke all on function public.cleanup_stale_room_members(uuid) from public, anon
 grant execute on function public.moderate_room_ban(uuid,uuid,boolean) to authenticated;
 grant execute on function public.cleanup_stale_room_members(uuid) to authenticated;
 grant execute on function public.join_room(uuid) to authenticated;
+
+create or replace function public.list_room_bans(p_room_id uuid)
+returns table(user_id uuid, created_at timestamptz)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare actor uuid := auth.uid(); owner_id uuid;
+begin
+  select r.owner_id into owner_id from public.rooms r where r.id=p_room_id;
+  if actor is null or (actor <> owner_id and not public.has_role('admin')
+     and not exists(select 1 from public.room_members m where m.room_id=p_room_id and m.user_id=actor and m.role::text in ('admin','moderator','owner'))) then
+    raise exception 'ليس لديك صلاحية عرض قائمة المطرودين';
+  end if;
+  return query select b.user_id,b.created_at from public.room_bans b where b.room_id=p_room_id order by b.created_at desc;
+end;
+$$;
+revoke all on function public.list_room_bans(uuid) from public, anon;
+grant execute on function public.list_room_bans(uuid) to authenticated;
