@@ -633,7 +633,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
-          // Lucky results are shown only inside the lucky gift bar; never show a separate green return chip.
+          // Show the actual returned coins beside the gift and quantity; no separate result popup.
           enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
         } else if (gift.animated) {
           // Fixed gifts have no banner. Luxury gifts use the existing lucky-bar artwork.
@@ -1054,7 +1054,7 @@ function GiftBanner({ b }: { b: Banner }) {
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[84px] z-30 h-[120px]">
-      {big && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 14 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.22}s` }} />)}</div>}
+      {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
       <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-3 h-[64px] w-[344px]`} style={{ transform: `scale(${bannerScale})` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
@@ -1064,8 +1064,10 @@ function GiftBanner({ b }: { b: Banner }) {
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
                 <p className="truncate text-[10.5px]">
-                  <b>مردود {Math.max(0, Math.min(100, Number(b.returnPercent ?? 0)))}%</b>
-                  {x > 0 ? <> · ربح <b>×{x}</b>{(b.win ?? 0) > 0 ? <> · +{Number(b.win).toLocaleString("en")} عملة</> : null}</> : <> · لم يفز هذه المرة</>}
+                  <b>{b.gift.n} ×{b.qty}</b>
+                  {Number(b.win ?? 0) > 0
+                    ? <> · مردود <b>+{Number(b.win).toLocaleString("en")} عملة</b> · ربح ×{x}</>
+                    : <> · لم يتحقق مردود هذه المرة</>}
                 </p>
               ) : (
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
@@ -1191,7 +1193,7 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
   );
 }
 
-function EntryShow({ u }: { u: User }) {
+function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const {catalog, assets}=useCloudState();
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
@@ -1199,6 +1201,7 @@ function EntryShow({ u }: { u: User }) {
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=assets.find(a=>a.asset_key===audioKey)?.url;
+  const isVideo = /^video\//i.test(cloud?.mime ?? "");
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
@@ -1207,8 +1210,8 @@ function EntryShow({ u }: { u: User }) {
     return () => { audio.pause(); audio.currentTime = 0; };
   }, [sound]);
   return (
-    <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" role="status" aria-label="دخول الغرفة">
-      {cloud?.url && <span
+    <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-black" role="status" aria-label="دخول الغرفة">
+      {cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.5, Math.min(2.5, Number(presentation?.entry_size ?? 1)))})` }}
       >
@@ -1216,19 +1219,23 @@ function EntryShow({ u }: { u: User }) {
           src={cloud.url}
           mime={cloud.mime}
           alt=""
+          controls={isVideo}
+          loop={!isVideo}
+          onEnded={isVideo ? onSkip : undefined}
           className="h-full w-full object-contain"
           playbackRate={Math.max(0.25, Math.min(3, Number(presentation?.animation_speed ?? 1)))}
           transparentColor={presentation?.transparent_color ?? null}
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
         />
-      </span>}
-      <div className={`absolute inset-x-0 bottom-16 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
+      </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
+      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
         <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
           <VipChip vip={u.vip} />
         </div>
       </div>
+      <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>
     </div>
   );
 }
