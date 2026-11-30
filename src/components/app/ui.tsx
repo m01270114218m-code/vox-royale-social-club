@@ -120,12 +120,18 @@ export function UserName({uid,name,className=''}:{uid:string;name:string;classNa
 /** User ID; transparent glass chip tinted with the admin color, special IDs animated. */
 export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: string | null; className?: string }) {
   const colors=useUserColors(uid);
+  const { settings, assets } = useCloudState();
   const tone = sidTone(sid);
   const style=colors.id?{['--idc' as string]:colors.id}:undefined;
   const value = sid || uid;
+  const frameSetting = settings.find(s => s.key === 'special_id_frame')?.value;
+  const frameAssetId = frameSetting && typeof frameSetting === 'object' && !Array.isArray(frameSetting)
+    ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
+  const frameAsset = assets.find(a => a.asset_key === frameAssetId || (a as any).id === frameAssetId);
   return (
-    <span className={`id-glass inline-flex h-[20px] items-center gap-1 rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${tone || 'blue'}` : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
-      <span className="id-glass-tag">ID</span><span>{value}</span>
+    <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${tone || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
+      {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
+      <span className="id-glass-tag relative z-10">ID</span><span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
     </span>
   );
 }
