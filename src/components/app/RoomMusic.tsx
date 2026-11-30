@@ -3,12 +3,13 @@ import { Music2, Plus, Play, Pause, SkipBack, SkipForward, Trash2, Volume2, Repe
 import { Sheet } from './ui';
 import { toast } from './toast';
 import { useCloudState } from './cloud-state';
+import { supabase } from '@/integrations/supabase/client';
 
 type Track = { id: string; name: string; url: string; mine: boolean };
 const fmt = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 
 /** Room music player: songs published by the administration plus songs added from the device. */
-export function RoomMusic({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: () => void; roomId: string }) {
   const { catalog } = useCloudState();
   const [local, setLocal] = useState<Track[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -22,14 +23,37 @@ export function RoomMusic({ open, onClose }: { open: boolean; onClose: () => voi
   const input = useRef<HTMLInputElement | null>(null);
   const urls = useRef<string[]>([]);
   const wantPlay = useRef(false);
+  const syncingRemote = useRef(false);
+  const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const published: Track[] = catalog.filter(c => c.kind === 'music' && c.enabled && c.url).map(c => ({ id: c.id, name: c.name, url: c.url, mine: false }));
   const tracks = [...published, ...local];
   const index = Math.max(0, tracks.findIndex(t => t.id === currentId));
   const current = tracks.find(t => t.id === currentId) ?? null;
   useEffect(() => () => { urls.current.forEach(url => URL.revokeObjectURL(url)); }, []);
+  useEffect(() => {
+    if (!roomId) return;
+    const channel = supabase.channel(`room-music:${roomId}`);
+    channelRef.current = channel;
+    channel.on('broadcast', { event: 'music' }, ({ payload }) => {
+      const p = payload as { id?: string; playing?: boolean; time?: number; volume?: number };
+      if (!p.id || !tracks.some(t => t.id === p.id)) return;
+      syncingRemote.current = true;
+      setCurrentId(p.id);
+      if (typeof p.volume === 'number') setVolume(Math.max(0, Math.min(1, p.volume)));
+      wantPlay.current = p.playing === true;
+      if (typeof p.time === 'number' && audio.current) audio.current.currentTime = Math.max(0, p.time);
+      window.setTimeout(() => { syncingRemote.current = false; }, 120);
+    });
+    channel.subscribe();
+    return () => { channelRef.current = null; void supabase.removeChannel(channel); };
+  }, [roomId, tracks.map(t => t.id).join('|')]);
+  const broadcast = (payload: { id?: string; playing?: boolean; time?: number; volume?: number }) => {
+    if (!channelRef.current || syncingRemote.current) return;
+    void channelRef.current.send({ type: 'broadcast', event: 'music', payload });
+  };
   useEffect(() => { if (audio.current) audio.current.volume = volume; }, [volume]);
-  const play = async () => { const el = audio.current; if (!el) return; try { await el.play(); } catch { toast('تعذّر تشغيل الملف؛ جرّب MP3 أو M4A أو WAV'); setPlaying(false); } };
-  const select = (id: string) => { wantPlay.current = true; setTime(0); setDuration(0); if (id === currentId) void play(); else setCurrentId(id); };
+  const play = async () => { const el = audio.current; if (!el) return; try { await el.play(); broadcast({ id: currentId ?? undefined, playing: true, time: el.currentTime, volume }); } catch { toast('تعذّر تشغيل الملف؛ جرّب MP3 أو M4A أو WAV'); setPlaying(false); } };
+  const select = (id: string) => { wantPlay.current = true; setTime(0); setDuration(0); if (id === currentId) void play(); else { setCurrentId(id); broadcast({ id, playing: true, time: 0, volume }); } };
   const step = (delta: number) => { if (!tracks.length) return; const next = shuffle && tracks.length > 1 ? (index + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (index + delta + tracks.length) % tracks.length; select(tracks[next]!.id); };
   const add = (files: File[]) => {
     const added = files.filter(f => f.type.startsWith('audio') || /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(f.name)).map(file => { const url = URL.createObjectURL(file); urls.current.push(url); return { id: crypto.randomUUID(), name: file.name.replace(/\.[^.]+$/, ''), url, mine: true }; });
@@ -52,11 +76,11 @@ export function RoomMusic({ open, onClose }: { open: boolean; onClose: () => voi
       <div className="flex items-center justify-between px-2" dir="ltr">
         <button type="button" aria-label="تشغيل عشوائي" aria-pressed={shuffle} onClick={() => setShuffle(v => !v)} className={`press grid h-9 w-9 place-items-center rounded-full ${shuffle ? 'text-gold' : 'opacity-60'}`}><Shuffle className="h-4 w-4" /></button>
         <button type="button" aria-label="الأغنية السابقة" disabled={!tracks.length} onClick={() => step(-1)} className="press grid h-10 w-10 place-items-center rounded-full night-glass disabled:opacity-40"><SkipBack className="h-[18px] w-[18px]" /></button>
-        <button type="button" aria-label={playing ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!tracks.length} onClick={() => { if (playing) audio.current?.pause(); else if (current) void play(); else select(tracks[0]!.id); }} className="press grid h-14 w-14 place-items-center rounded-full gold-bg text-navy shadow-lg disabled:opacity-50">{playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 translate-x-0.5" />}</button>
+        <button type="button" aria-label={playing ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!tracks.length} onClick={() => { if (playing) { audio.current?.pause(); broadcast({ id: currentId ?? undefined, playing: false, time: audio.current?.currentTime ?? 0, volume }); } else if (current) void play(); else select(tracks[0]!.id); }} className="press grid h-14 w-14 place-items-center rounded-full gold-bg text-navy shadow-lg disabled:opacity-50">{playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 translate-x-0.5" />}</button>
         <button type="button" aria-label="الأغنية التالية" disabled={!tracks.length} onClick={() => step(1)} className="press grid h-10 w-10 place-items-center rounded-full night-glass disabled:opacity-40"><SkipForward className="h-[18px] w-[18px]" /></button>
         <button type="button" aria-label="تكرار الأغنية" aria-pressed={repeat} onClick={() => setRepeat(v => !v)} className={`press grid h-9 w-9 place-items-center rounded-full ${repeat ? 'text-gold' : 'opacity-60'}`}><Repeat className="h-4 w-4" /></button>
       </div>
-      <div className="flex items-center gap-3 rounded-full night-glass px-3 py-2"><Volume2 className="h-4 w-4 shrink-0 text-ice" /><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={volume} className="min-w-0 flex-1 accent-[var(--gold)]" onChange={e => setVolume(Number(e.target.value))} dir="ltr" /><span className="w-8 text-[10.5px] font-bold" dir="ltr">{Math.round(volume * 100)}%</span></div>
+      <div className="flex items-center gap-3 rounded-full night-glass px-3 py-2"><Volume2 className="h-4 w-4 shrink-0 text-ice" /><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={volume} className="min-w-0 flex-1 accent-[var(--gold)]" onChange={e => { const v = Number(e.target.value); setVolume(v); broadcast({ id: currentId ?? undefined, playing, time: audio.current?.currentTime ?? 0, volume: v }); }} dir="ltr" /><span className="w-8 text-[10.5px] font-bold" dir="ltr">{Math.round(volume * 100)}%</span></div>
       <div className="flex items-center justify-between"><p className="text-[13px] font-black">القائمة ({tracks.length})</p><button type="button" onClick={() => input.current?.click()} className="press flex h-8 items-center gap-1 rounded-full gold-bg px-3 text-[12px] font-black text-navy"><Plus className="h-3.5 w-3.5" strokeWidth={3} />إضافة من الجهاز</button></div>
       <input ref={input} aria-label="ملفات الأغاني" className="hidden" type="file" multiple accept="audio/*,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus" onChange={e => { add(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
       <div className="max-h-56 space-y-1.5 overflow-y-auto pb-1">
