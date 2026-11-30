@@ -24,6 +24,11 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
   const urls = useRef<string[]>([]);
   const wantPlay = useRef(false);
   const syncingRemote = useRef(false);
+  const playbackOwner = useRef(false);
+  const currentIdRef = useRef<string | null>(null);
+  const volumeRef = useRef(volume);
+  currentIdRef.current = currentId;
+  volumeRef.current = volume;
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const published: Track[] = catalog.filter(c => c.kind === 'music' && c.enabled && c.url).map(c => ({ id: c.id, name: c.name, url: c.url, mine: false }));
   const tracks = [...published, ...local];
@@ -37,12 +42,13 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     channel.on('broadcast', { event: 'music' }, ({ payload }) => {
       const p = payload as { id?: string; playing?: boolean; time?: number; volume?: number };
       if (!p.id || !tracks.some(t => t.id === p.id)) return;
+      playbackOwner.current = false;
       syncingRemote.current = true;
       setCurrentId(p.id);
       if (typeof p.volume === 'number') setVolume(Math.max(0, Math.min(1, p.volume)));
       wantPlay.current = p.playing === true;
       const el = audio.current;
-      if (el && typeof p.time === 'number') el.currentTime = Math.max(0, p.time);
+      if (el && typeof p.time === 'number' && Math.abs(el.currentTime - p.time) > 1.25) { try { el.currentTime = Math.max(0, p.time); } catch { /* wait for metadata */ } }
       if (el) {
         if (p.playing === true) {
           void el.play().catch(() => { /* Android autoplay policy may require one user tap in the room. */ });
@@ -52,7 +58,14 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       }
       window.setTimeout(() => { syncingRemote.current = false; }, 120);
     });
-    channel.subscribe();
+    channel.on('broadcast', { event: 'music-sync-request' }, () => {
+      if (!playbackOwner.current || !currentIdRef.current) return;
+      const el = audio.current;
+      void channel.send({ type: 'broadcast', event: 'music', payload: { id: currentIdRef.current, playing: !!el && !el.paused, time: el?.currentTime ?? 0, volume: volumeRef.current } });
+    });
+    channel.subscribe(async status => {
+      if (status === 'SUBSCRIBED') await channel.send({ type: 'broadcast', event: 'music-sync-request', payload: { at: Date.now() } });
+    });
     return () => { channelRef.current = null; void supabase.removeChannel(channel); };
   }, [roomId, tracks.map(t => t.id).join('|')]);
   const broadcast = (payload: { id?: string; playing?: boolean; time?: number; volume?: number }) => {
@@ -60,8 +73,8 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     void channelRef.current.send({ type: 'broadcast', event: 'music', payload });
   };
   useEffect(() => { if (audio.current) audio.current.volume = volume; }, [volume]);
-  const play = async () => { const el = audio.current; if (!el) return; try { await el.play(); broadcast({ ...(currentId ? { id: currentId } : {}), playing: true, time: el.currentTime, volume }); } catch { toast('تعذّر تشغيل الملف؛ جرّب MP3 أو M4A أو WAV'); setPlaying(false); } };
-  const select = (id: string) => { wantPlay.current = true; setTime(0); setDuration(0); if (id === currentId) void play(); else { setCurrentId(id); broadcast({ id, playing: true, time: 0, volume }); } };
+  const play = async () => { const el = audio.current; if (!el || !currentId) return; playbackOwner.current = true; wantPlay.current = true; try { await el.play(); broadcast({ id: currentId, playing: true, time: el.currentTime, volume }); } catch { toast('اضغط تشغيل مرة واحدة للسماح بسماع موسيقى الغرفة'); setPlaying(false); } };
+  const select = (id: string) => { playbackOwner.current = true; wantPlay.current = true; setTime(0); setDuration(0); if (id === currentId) void play(); else { setCurrentId(id); broadcast({ id, playing: true, time: 0, volume }); } };
   const step = (delta: number) => { if (!tracks.length) return; const next = shuffle && tracks.length > 1 ? (index + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (index + delta + tracks.length) % tracks.length; select(tracks[next]!.id); };
   const add = (files: File[]) => {
     const added = files.filter(f => f.type.startsWith('audio') || /\.(mp3|wav|ogg|m4a|aac|flac|opus)$/i.test(f.name)).map(file => { const url = URL.createObjectURL(file); urls.current.push(url); return { id: crypto.randomUUID(), name: file.name.replace(/\.[^.]+$/, ''), url, mine: true }; });
@@ -70,6 +83,11 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     if (!current) select(added[0]!.id);
   };
   const remove = (id: string) => { if (id === currentId) { audio.current?.pause(); setCurrentId(null); } setLocal(t => t.filter(x => x.id !== id)); };
+  useEffect(() => {
+    if (!playing || !playbackOwner.current || !currentId) return;
+    const timer = window.setInterval(() => { const el = audio.current; if (el && !el.paused) broadcast({ id: currentId, playing: true, time: el.currentTime, volume }); }, 2500);
+    return () => window.clearInterval(timer);
+  }, [playing, currentId, volume]);
   return <>
     <audio ref={audio} src={current?.url} loop={repeat} onCanPlay={() => { if (wantPlay.current) { wantPlay.current = false; void play(); } }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onEnded={() => step(1)} onError={() => { if (current) toast('تعذّر تشغيل الملف على هذا الجهاز'); }} />
     <Sheet open={open} onClose={onClose} dark title="موسيقى الغرفة"><div className="space-y-4 px-4 pt-1">
