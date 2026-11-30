@@ -36,8 +36,9 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
   const tracks: Track[] = [...catalog.filter(c => c.kind === 'music' && c.enabled && c.url).map(c => ({ id: c.id, name: c.name, url: c.url })), ...uploadedTracks.map(t => ({ id: t.id, name: t.name, url: t.url }))];
   const index = Math.max(0, tracks.findIndex(t => t.id === currentId));
   const current = tracks.find(t => t.id === currentId) ?? null;
-  const currentUploaded = uploadedTracks.find(t => t.id === currentId) ?? null;
-  const canControl = !currentUploaded || currentUploaded.uploader_id === myUserId;
+  // Music is shared room playback: any current room member may choose, play,
+  // pause, seek, or change a track uploaded by another member.
+  const canControl = true;
   useEffect(() => {
     if (!roomId) return;
     let alive = true;
@@ -152,7 +153,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       <input ref={fileInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" className="hidden" aria-label="اختيار أغنية من الجهاز" onChange={e => void uploadFromDevice(e.target.files?.[0])} />
       <div className="max-h-56 space-y-1.5 overflow-y-auto pb-1">
         {tracks.map((t, i) => { const on = t.id === currentId; return <div key={t.id} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${on ? 'bg-night-foreground/15 ring-1 ring-gold/60' : 'night-glass'}`}>
-          <button type="button" onClick={() => select(t.id)} disabled={!!uploadedTracks.find(u => u.id === t.id && u.uploader_id !== myUserId)} className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
+          <button type="button" onClick={() => select(t.id)}  className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
             <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-black ${on ? 'gold-bg text-navy' : 'bg-night-foreground/10'}`}>{on && playing ? <span className="eq"><i /><i /><i /></span> : i + 1}</span>
             <span className="min-w-0"><span className={`block truncate text-[12.5px] font-bold ${on ? 'text-gold' : ''}`}>{t.name}</span><span className="block text-[10px] opacity-60">موسيقى مشتركة بالغرفة</span></span>
           </button>
