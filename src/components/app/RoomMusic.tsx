@@ -45,14 +45,15 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       wantPlay.current = p.playing === true;
       const el = audio.current;
       pendingTime.current = typeof p.time === 'number' ? Math.max(0, p.time) : null;
-      if (el && current?.id === p.id) {
+      if (el && currentIdRef.current === p.id) {
         if (pendingTime.current !== null && Math.abs(el.currentTime - pendingTime.current) > 1.25) {
           try { el.currentTime = pendingTime.current; } catch { /* wait for metadata */ }
         }
         if (p.playing === true) void el.play().catch(() => { /* Android autoplay policy may require one room interaction. */ });
         else if (p.playing === false) el.pause();
       }
-      window.setTimeout(() => { syncingRemote.current = false; }, 120);
+      if (el && p.playing === false) el.pause();
+      window.setTimeout(() => { syncingRemote.current = false; }, 180);
     });
     channel.on('broadcast', { event: 'music-sync-request' }, () => {
       if (!playbackOwner.current || !currentIdRef.current) return;
