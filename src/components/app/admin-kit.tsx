@@ -140,18 +140,21 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
   const list = assets.filter(a => all || a.section === section || a.id === value);
-  const pick = async (file: File | undefined) => {
-    if (!file) return;
+  const pick = async (files: File[]) => {
+    if (!files.length) return;
     setBusy(true); setError('');
-    try { const id = await uploadAsset(file, section, userId); await onUploaded(); onChange(id); }
-    catch (e) { setError(e instanceof Error ? e.message : 'تعذّر الرفع'); }
+    try {
+      const ids = await Promise.all(files.map(file => uploadAsset(file, section, userId)));
+      await onUploaded();
+      onChange(ids[0] ?? null);
+    } catch (e) { setError(e instanceof Error ? e.message : 'تعذّر الرفع'); }
     finally { setBusy(false); }
   };
   return <div className="space-y-2">
     <div className="flex items-center justify-between gap-2"><span className="text-[11.5px] font-bold text-navy">الأصل · {sectionName(section)}</span><button type="button" className="text-[11px] font-bold text-primary" onClick={() => setAll(v => !v)}>{all ? 'هذا القسم فقط' : 'كل الأقسام'}</button></div>
-    <input ref={input} type="file" className="sr-only" aria-label="رفع ملف للقسم" accept={ACCEPT} onChange={e => { void pick(e.target.files?.[0]); e.target.value = ''; }} />
+    <input ref={input} type="file" className="sr-only" aria-label="رفع ملف للقسم" accept={ACCEPT} multiple onChange={e => { void pick(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
     <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto">
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="press flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-[10.5px] font-black text-primary"><Upload className="h-5 w-5" />{busy ? 'جارٍ الرفع' : 'رفع ملف'}</button>
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="press flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-[10.5px] font-black text-primary"><Upload className="h-5 w-5" />{busy ? 'جارٍ الرفع' : 'رفع ملفات'}</button>
       {list.map(a => <button type="button" key={a.id} title={a.name} onClick={() => onChange(a.id === value ? null : a.id)} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}><Media src={a.url} mime={a.mime} alt={a.name} className="h-full w-full" />{a.id === value && <span className="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}</button>)}
     </div>
     {error && <p className="text-[11px] font-bold text-destructive">{error}</p>}
