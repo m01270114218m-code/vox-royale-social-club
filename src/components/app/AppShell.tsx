@@ -187,8 +187,8 @@ export function PartyTabs({ active }: { active: "mine" | "party" | "events" }) {
 export function RoomCard({ r }: { r: Room }) {
   const profile = useProfile();
   const {data}=useCloud();
-  const control=data?.rooms.find(c=>c.room_id===r.dbId);
-  const frame=data?.catalog.find(c=>c.id===control?.frame_id&&c.enabled);
+  const control=data?.roomControls.find(c=>c.room_id===r.dbId);
+  const frame=control?.frame_id ? data?.assets.find(c=>c.id===control.frame_id&&c.is_active) : undefined;
   if(control?.banned)return null;
   const ov = profile.roomMedia[r.id];
   const cover = ov?.cover || r.img;
