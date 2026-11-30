@@ -38,12 +38,37 @@ npm install --no-audit --no-fund
 npx cap sync android
 cd "$MOBILE/android"
 chmod +x gradlew
-./gradlew --no-daemon assembleRelease
+
+# Maven Central can temporarily return HTTP 429 on GitHub-hosted runners.
+# Retry dependency resolution without changing the app or its dependencies.
+BUILD_OK=0
+for attempt in 1 2 3; do
+  if ./gradlew --no-daemon --refresh-dependencies assembleRelease; then
+    BUILD_OK=1
+    break
+  fi
+  if [ "$attempt" -lt 3 ]; then
+    sleep_seconds=$((attempt * 45))
+    echo "Gradle dependency resolution failed (attempt $attempt/3); retrying in ${sleep_seconds}s..."
+    sleep "$sleep_seconds"
+  fi
+done
+test "$BUILD_OK" -eq 1
 test -s "$APK"
 
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 APKSIGNER=$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)
+ZIPALIGN=$(find "$SDK_ROOT/build-tools" -type f -name zipalign 2>/dev/null | sort -V | tail -n 1)
 test -n "$APKSIGNER"
+test -n "$ZIPALIGN"
+
+# Release is assembled unsigned, then signed in CI with the prepared runner key.
+SIGNED_APK="${APK%.apk}-signed.apk"
+"$ZIPALIGN" -f -p 4 "$APK" "$SIGNED_APK"
+mv "$SIGNED_APK" "$APK"
+"$APKSIGNER" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --out "$APK.signed" "$APK"
+mv "$APK.signed" "$APK"
+
 "$APKSIGNER" verify --verbose "$APK"
 "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #|SHA-1|SHA-256"
 echo "APK successfully built and signed: $APK"
