@@ -34,7 +34,22 @@ function Home() {
     { k: "room" as const, l: "الغرفة", i: ui.room, gold: false, imgs: topRooms },
     { k: "charm" as const, l: "الكاريزما", i: ui.charm, gold: false, imgs: topCharm },
   ];
-  const list = c === "all" ? liveList.slice().sort((a, b) => b.online - a.online) : liveList.filter((r) => r.flag === c).sort((a, b) => b.online - a.online);
+  const roomDisplay = (() => {
+    const row = data?.settings?.find((x: { key?: string }) => x.key === 'room_display_order');
+    const value = row?.value && typeof row.value === 'object' && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    return {
+      pinned: Array.isArray(value['pinned']) ? value['pinned'].filter((x): x is string => typeof x === 'string') : [],
+      order: Array.isArray(value['order']) ? value['order'].filter((x): x is string => typeof x === 'string') : [],
+    };
+  })();
+  const rank = (id: string) => { const i = roomDisplay.order.indexOf(id); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
+  const list = liveList.filter((r) => c === "all" || r.flag === c).slice().sort((a, b) => {
+    const ap = roomDisplay.pinned.includes(a.id), bp = roomDisplay.pinned.includes(b.id);
+    if (ap !== bp) return ap ? -1 : 1;
+    const ar = rank(a.id), br = rank(b.id);
+    if (ar !== br) return ar - br;
+    return b.online - a.online;
+  });
   return (
     <div>
       <IceHeader><PartyTabs active="party" /></IceHeader>
