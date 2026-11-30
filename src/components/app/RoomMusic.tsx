@@ -15,6 +15,8 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [uploadedTracks, setUploadedTracks] = useState<UploadedTrack[]>([]);
   const [localTracks, setLocalTracks] = useState<Track[]>([]);
+  const localTracksRef = useRef<Track[]>([]);
+  localTracksRef.current = localTracks;
   const [uploading, setUploading] = useState(false);
   const [myUserId, setMyUserId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -77,8 +79,8 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     }
   };
   useEffect(() => () => {
-    localTracks.forEach(track => URL.revokeObjectURL(track.url));
-  }, [localTracks]);
+    localTracksRef.current.forEach(track => URL.revokeObjectURL(track.url));
+  }, []);
   useEffect(() => {
     if (!roomId) return;
     const channel = supabase.channel(`room-music:${roomId}`);
@@ -131,7 +133,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     return () => window.clearInterval(timer);
   }, [playing, currentId, volume]);
   return <>
-    <audio ref={audio} src={current?.url} loop={repeat} onCanPlay={() => { const el = audio.current; if (pendingTime.current !== null && el) { try { el.currentTime = pendingTime.current; } catch { /* metadata may not be ready */ } pendingTime.current = null; } if (wantPlay.current) { wantPlay.current = false; void el?.play().catch(() => toast('اضغط تشغيل للسماح بسماع موسيقى الغرفة')); } }} onPlay={() => { setPlaying(true); if (audio.current) window.dispatchEvent(new CustomEvent("sada-room-music-play", { detail: audio.current })); }} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onEnded={() => step(1)} onError={() => { if (current) toast('تعذّر تشغيل الملف على هذا الجهاز'); }} />
+    <audio data-room-music="true" ref={audio} src={current?.url} loop={repeat} onCanPlay={() => { const el = audio.current; if (pendingTime.current !== null && el) { try { el.currentTime = pendingTime.current; } catch { /* metadata may not be ready */ } pendingTime.current = null; } if (wantPlay.current) { wantPlay.current = false; void el?.play().catch(() => toast('اضغط تشغيل للسماح بسماع موسيقى الغرفة')); } }} onPlay={() => { setPlaying(true); if (audio.current) window.dispatchEvent(new CustomEvent("sada-room-music-play", { detail: audio.current })); }} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onEnded={() => step(1)} onError={() => { if (current) toast('تعذّر تشغيل الملف على هذا الجهاز'); }} />
     <Sheet open={open} onClose={onClose} dark title="موسيقى الغرفة"><div className="space-y-4 px-4 pt-1">
       <div className="flex items-center gap-3.5">
         <span className={`music-disc relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full ${playing ? 'music-disc-on' : ''}`}><Music2 className="h-5 w-5 text-gold" /></span>
