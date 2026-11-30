@@ -166,6 +166,65 @@ export type Database = {
         }
         Relationships: []
       }
+      asset_presentation_controls: {
+        Row: {
+          asset_id: string
+          display_scale: number
+          animation_speed: number
+          frame_size: number
+          entry_size: number
+          wave_size: number
+          transparent_color: string | null
+          color_tolerance: number
+          overlay_text: string | null
+          overlay_x: number
+          overlay_y: number
+          overlay_scale: number
+          updated_by: string | null
+          updated_at: string
+        }
+        Insert: {
+          asset_id: string
+          display_scale?: number
+          animation_speed?: number
+          frame_size?: number
+          entry_size?: number
+          wave_size?: number
+          transparent_color?: string | null
+          color_tolerance?: number
+          overlay_text?: string | null
+          overlay_x?: number
+          overlay_y?: number
+          overlay_scale?: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Update: {
+          asset_id?: string
+          display_scale?: number
+          animation_speed?: number
+          frame_size?: number
+          entry_size?: number
+          wave_size?: number
+          transparent_color?: string | null
+          color_tolerance?: number
+          overlay_text?: string | null
+          overlay_x?: number
+          overlay_y?: number
+          overlay_scale?: number
+          updated_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asset_presentation_controls_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: true
+            referencedRelation: "app_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_catalog: {
         Row: {
           asset_id: string | null
@@ -462,16 +521,25 @@ export type Database = {
           banned: boolean
           frame_id: string | null
           room_id: string
+          mic_count: number
+          gift_bar_position: string
+          gift_bar_config: Json
         }
         Insert: {
           banned?: boolean
           frame_id?: string | null
           room_id: string
+          mic_count?: number
+          gift_bar_position?: string
+          gift_bar_config?: Json
         }
         Update: {
           banned?: boolean
           frame_id?: string | null
           room_id?: string
+          mic_count?: number
+          gift_bar_position?: string
+          gift_bar_config?: Json
         }
         Relationships: [
           {
@@ -587,6 +655,10 @@ export type Database = {
       app_action_internal: {
         Args: { action: string; payload: Json }
         Returns: Json
+      }
+      exchange_diamonds_to_coins: {
+        Args: { p_diamonds: number }
+        Returns: number
       }
       agency_leaderboard: {
         Args: Record<PropertyKey, never>
