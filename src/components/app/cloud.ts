@@ -61,13 +61,14 @@ export async function fetchCloud() {
     id ? supabase.from('agency_hosts').select('*') : none,
     id ? supabase.rpc('agency_leaderboard') : none,
   ]);
-  const [items, equippedItems, follows, notifications, ledger, roomControlsResult, audit, userRooms] = await Promise.all([
+  const [items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, audit, userRooms] = await Promise.all([
     id ? supabase.from('user_items').select('*') : none,
     id ? (supabase as any).from('public_equipped_items').select('*') : none,
     id ? (supabase as any).from('follows').select('*') : none,
     id ? supabase.from('app_notifications').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(50) : none,
     supabase.from('room_controls').select('*'),
+    supabase.from('asset_presentation_controls').select('*'),
     id ? supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50) : none,
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
   ]);
@@ -76,7 +77,7 @@ export async function fetchCloud() {
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
   ]);  // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
-  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, audit, userRooms, recharges, roomMembers })) {
+  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, audit, userRooms, recharges, roomMembers })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
   }
   const now = Date.now();
@@ -107,7 +108,7 @@ export async function fetchCloud() {
   const myRoom = roomList.find(r => r.ownerId === id) ?? null;
   // install before returning so the first render with this data already resolves rooms and art
   installCatalog(list); installRooms(roomList);
-  return { profile, roles: ownRoles, catalog: list, assets: art, profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: (items.data ?? []).filter(i => stillValid(i.expires_at, now)), equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
+  return { profile, roles: ownRoles, catalog: list, assets: art, profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: (items.data ?? []).filter(i => stillValid(i.expires_at, now)), equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
@@ -116,7 +117,7 @@ export function useCloud() {
 }
 const LIVE_APP_TABLES = [
   "profiles", "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "follows",
-  "rooms", "room_controls", "agencies", "agency_hosts", "agency_members",
+  "rooms", "room_controls", "asset_presentation_controls", "agencies", "agency_hosts", "agency_members",
   "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
   "gift_transactions", "room_members", "room_seats",
 ] as const;
