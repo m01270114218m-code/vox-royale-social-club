@@ -46,6 +46,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomControl = live ? (cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) as { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string; } | undefined) : undefined;
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
   const roomFrameUrl = roomControl?.frame_id ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === roomControl.frame_id)?.url || "" : "";
+  const roomFramePresentation = roomControl?.frame_id ? cloud?.assetPresentation?.find((a: { asset_id: string }) => a.asset_id === roomControl.frame_id) : undefined;
+  const entryPresentation = cloud?.assetPresentation?.find((a: { asset_id: string }) => a.asset_id === (room.hostId === "me" ? room.hostId : "")); // kept optional; per-entry controls are applied below by asset id
+  const voiceWaveConfig = useMemo(() => {
+    const row = cloud?.settings?.find((x: { key?: string }) => x.key === "voice_wave");
+    const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    const assetId = typeof v["asset_id"] === "string" ? v["asset_id"] : "";
+    const asset = assetId ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === assetId) : undefined;
+    return {
+      url: asset?.url || "",
+      mime: asset?.mime || "",
+      size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
+      speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
+    };
+  }, [cloud?.settings, cloud?.assets]);
   const meU: User = findUser("me", profile) ?? {
     id: "", uid: "", name: "", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
@@ -709,6 +723,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           src={roomFrameUrl}
           alt=""
           aria-hidden="true"
+          style={{ transform: `scale(${Math.max(0.5, Math.min(2, Number(roomFramePresentation?.frame_size ?? 1)))})` }}
           className="pointer-events-none absolute inset-0 z-[35] h-full w-full object-contain"
         />
       )}
@@ -773,13 +788,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
                 <span className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
-                  {speaking && (
+                  {speaking && (voiceWaveConfig.url ? (
+                    <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
+                      <Media
+                        src={voiceWaveConfig.url}
+                        mime={voiceWaveConfig.mime}
+                        className="object-contain"
+                        style={{ width: `${48 * voiceWaveConfig.size}px`, height: `${48 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }}
+                      />
+                    </span>
+                  ) : (
                     <>
                       <span className="voice-wave" style={{ "--voice-level": Math.max(0.55, speakingLevel / 70) } as CSSProperties} />
                       <span className="voice-wave voice-wave-2" style={{ "--voice-level": Math.max(0.65, speakingLevel / 60) } as CSSProperties} />
                       <span className="voice-wave voice-wave-3" style={{ "--voice-level": Math.max(0.75, speakingLevel / 50) } as CSSProperties} />
                     </>
-                  )}
+                  ))}
                   {u ? (
                     <Avatar img={u.avatar} frame={u.frame} size={avatarSize} ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
                   ) : s.locked ? (
@@ -1162,7 +1186,11 @@ function EntryShow({ u }: { u: User }) {
   }, [sound]);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex h-[72px] items-end justify-center overflow-visible" role="status" aria-label="دخول الغرفة">
-      {cloud?.url && <Media src={cloud.url} mime={cloud.mime} alt="" className="absolute inset-x-0 bottom-0 mx-auto h-[120px] w-full object-contain" />}
+      {cloud?.url && (() => {
+        const p = assets.find(a => a.id === cloud.id)?.id;
+        const pc = p ? undefined : undefined;
+        return <Media src={cloud.url} mime={cloud.mime} alt="" className="absolute inset-x-0 bottom-0 mx-auto h-[120px] w-full object-contain" />;
+      })()}
       <div className={`entry-strip relative z-10 h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : ""}`}>
         <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
