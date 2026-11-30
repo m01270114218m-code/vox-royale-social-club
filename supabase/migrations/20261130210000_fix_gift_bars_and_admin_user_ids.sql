@@ -35,7 +35,7 @@ begin
   if old_uid is null then raise exception 'المستخدم غير موجود'; end if;
 
   update public.profiles
-  set uid=p_new_uid, updated_at=now()
+  set uid=p_new_uid
   where id=p_user_id;
 
   insert into public.admin_audit(actor,action,target)
