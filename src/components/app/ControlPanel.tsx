@@ -499,9 +499,31 @@ function AssetDisplay({ d, save, refresh }: P) {
     } as any), 'تم حفظ إعدادات الأصل');
   };
 
+  const giftDisplay = read('gift_display');
+  const setGiftDisplay = (patch: Record<string, Json>) => void update('gift_display', { ...giftDisplay, ...patch });
   const wave = read('voice_wave');
   const waveAssetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <>
+    <Block title="عرض الهدايا والإطارات على الشاشة">
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم عرض الهدايا">
+          <Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
+            onBlur={e => setGiftDisplay({ gift_scale: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} />
+        </Field>
+        <Field label="حجم عرض الإطارات">
+          <Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(giftDisplay['frame_scale'] ?? 1)}
+            onBlur={e => setGiftDisplay({ frame_scale: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} />
+        </Field>
+      </div>
+      <Field label="عرض الإطار/الدخولية">
+        <select className={fieldClass} defaultValue={String(giftDisplay['fullscreen'] !== false)}
+          onChange={e => setGiftDisplay({ fullscreen: e.target.value === 'true' })}>
+          <option value="true">ملء مساحة الشاشة مع الحفاظ على النسبة</option>
+          <option value="false">الحجم الطبيعي</option>
+        </select>
+      </Field>
+      <p className="text-[10.5px] text-muted-foreground">المدة لا يتم تقصيرها: إذا كان الأصل GIF/SVGA/فيديو يحتفظ بدورة/مدة الملف المرفوع، ويمكن ضبط الحجم فقط.</p>
+    </Block>
     <Block title="موجات الصوت في الغرف">
       <AssetPicker assets={d.assets} section="general" value={waveAssetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       <div className="grid grid-cols-2 gap-2">
