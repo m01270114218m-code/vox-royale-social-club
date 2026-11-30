@@ -21,7 +21,7 @@ import { useAgoraRoom } from './voice';
 
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
-type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "members" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
+type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number };
 
 const QTYS = [1, 10, 66, 99, 520];
@@ -94,7 +94,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [roomMicCount, hostHere, room.hostId]);
   const [micOn, setMicOn] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
-  const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);
+  const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);\n  const [bannedMembers, setBannedMembers] = useState<{ user_id: string; created_at: string }[]>([]);
   const [roomSeatsLoaded, setRoomSeatsLoaded] = useState(false);
   const seenChatIds = useRef<Set<string>>(new Set());
   const previousRoomMembers = useRef<Set<string>>(new Set());
@@ -710,7 +710,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   const tools = [
     {n:'الأغاني',i:Music2,ok:true,f:()=>setSheet({kind:'music'})},
-    { n: "المتواجدون", i: Users, ok: true, f: () => setSheet({ kind: "members" }) },
+    { n: "المتواجدون", i: Users, ok: true, f: () => setSheet({ kind: "members" }) },\n    { n: "المطرودون", i: Users, ok: can(myRole, "kickFromRoom"), f: () => { void (supabase as any).rpc("list_room_bans", { p_room_id: roomDbId }).then(({ data, error }: { data: { user_id: string; created_at: string }[] | null; error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(data ?? []); setSheet({ kind: "bans" }); }); } },
     { n: "الرسائل", i: Mail, ok: true, f: () => { setSheet(null); setExitMenu(false); void nav({ to: "/messages", replace: true }); } },
     { n: "مشاركة", i: Share2, ok: true, f: () => { setSheet(null); toast("تم نسخ رابط الغرفة"); } },
     { n: "تعديل الغرفة", i: Pencil, ok: can(myRole, "editRoom"), f: () => setSheet({ kind: "edit" }) },
@@ -953,6 +953,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </Sheet>
 
+      <Sheet open={sheet?.kind === "bans"} onClose={() => setSheet(null)} title="إدارة المطرودين">
+        <div className="space-y-2 px-3 pb-3">
+          {bannedMembers.map(item => <div key={item.user_id} className="flex items-center gap-2 rounded-xl bg-secondary p-2">
+            <span className="min-w-0 flex-1 truncate text-[12px] font-bold text-navy" dir="ltr">{item.user_id}</span>
+            <button className="rounded-full gold-bg px-3 py-1.5 text-[11px] font-black text-navy" onClick={() => { void (supabase as any).rpc("moderate_room_ban", { p_room_id: roomDbId, p_user_id: item.user_id, p_banned: false }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(rows => rows.filter(x => x.user_id !== item.user_id)); toast("تم فك الطرد ويمكنه دخول الغرفة الآن"); }); }}>فك الطرد</button>
+          </div>)}
+          {!bannedMembers.length && <p className="py-6 text-center text-[12px] text-muted-foreground">لا يوجد مستخدمون مطرودون</p>}
+        </div>
+      </Sheet>
       <Sheet open={sheet?.kind === "members"} onClose={() => setSheet(null)} title={`المتواجدون (${present.length})`}>
         <div className="divide-y divide-border/60 px-3">
           {[...present].sort((a, b) => ["owner", "admin", "member"].indexOf(roleOf(a)) - ["owner", "admin", "member"].indexOf(roleOf(b))).map((uid) => { const u = user(uid); return (
