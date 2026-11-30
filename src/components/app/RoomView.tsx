@@ -56,7 +56,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return {
       url: asset?.url || "",
       mime: asset?.mime || "",
-      size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
+      size: Math.max(0.35, Math.min(0.75, Number(v["size"] ?? 0.55))),
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -560,7 +560,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
     const v = (row?.value && typeof row.value === "object" && !Array.isArray(row.value)) ? row.value as Record<string, unknown> : {};
-    const source = (value: unknown): GiftTab | null => value === "static" || value === "animated" || value === "lucky" ? value : null;
+    const source = (value: unknown): GiftTab | null => value === "static" ? "static" : value === "animated" || value === "luxury" ? "animated" : value === "lucky" ? "lucky" : null;
     return {
       enabled: v["lucky_enabled"] !== false,
       rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
@@ -801,7 +801,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   <span className="seat-shadow" />
                   {speaking && (voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
-                      <span style={{ width: `${48 * voiceWaveConfig.size}px`, height: `${48 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
+                      <span style={{ width: `${32 * voiceWaveConfig.size}px`, height: `${32 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
                         <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-contain" />
                       </span>
                     </span>
@@ -1012,7 +1012,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="gift-tabs my-1.5 flex gap-1 rounded-full p-1">
             {giftTabs.map((t) => (
               <button key={t.k} onClick={() => { setGTab(t.k); setGSel(0); }} className={`flex h-7 items-center gap-1 rounded-full px-3 text-[12.5px] transition ${gTab === t.k ? "gold-bg font-black text-navy shadow-md" : "opacity-70"}`}>
-                {t.n}{t.k === "lucky" && giftBarConfig.enabled && <span className="rounded-full bg-navy/10 px-1.5 text-[9.5px] font-black">{giftBarConfig.rtp}%</span>}
+                {t.n}
               </button>
             ))}
           </div>
