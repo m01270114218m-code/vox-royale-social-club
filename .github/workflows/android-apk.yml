@@ -55,6 +55,25 @@ jobs:
           "$JDK_HOME/bin/javac" -version
           test -n "${ANDROID_HOME:-}" || test -n "${ANDROID_SDK_ROOT:-}"
 
+      - name: Prepare CI Android signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v \\
+              -keystore "$HOME/.android/debug.keystore" \\
+              -storepass android \\
+              -alias androiddebugkey \\
+              -keypass android \\
+              -keyalg RSA \\
+              -keysize 2048 \\
+              -validity 10000 \\
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+          test -s "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+
       - name: Build Android APK
         shell: bash
         working-directory: source
@@ -82,7 +101,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          APK="mobile/android/app/build/outputs/apk/debug/app-debug.apk"
+          APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           ls -lh "$APK"
           echo "=== Android APK signing certificate (register this SHA-1 in Google Cloud Android OAuth client) ==="
@@ -94,4 +113,4 @@ jobs:
             echo "::warning::apksigner was not found; could not print the APK SHA-1."
           fi
           TAG="sada-chat-apk-${GITHUB_SHA::7}"
-          gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --title "Sada Chat APK ${GITHUB_SHA::7}" --notes "Capacitor Android wrapper built from branch $GITHUB_REF_NAME at commit $GITHUB_SHA."
+          gh release create "$TAG" "$APK" --repo "$GITHUB_REPOSITORY" --title "Sada Chat APK ${GITHUB_SHA::7}" --notes "Signed release APK built from branch $GITHUB_REF_NAME at commit $GITHUB_SHA."
