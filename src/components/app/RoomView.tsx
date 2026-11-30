@@ -110,6 +110,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
+  const [giftQuick, setGiftQuick] = useState(false);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift } | null>(null);
   const cloudState = useCloudState();
@@ -192,7 +193,39 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setBanner(next);
     setTimeout(playBanner, Math.max(500, Number((next.gift as any).duration_ms ?? 0) || (next.kind === "lucky" ? ((next.x ?? 0) >= 200 ? 5600 : 4600) : next.gift.p * next.qty >= 100000 ? 5600 : 4600)));
   };
-  const enqueueBanner = (b: Omit<Banner, "k">) => { bannerQ.current.push({ ...b, k: Date.now() + Math.random() }); if (!bannerBusy.current) playBanner(); };
+  const enqueueBanner = (b: Omit<Banner, "k">) => {
+    const sameLucky = (a: Banner, z: Omit<Banner, "k">) =>
+      a.kind === "lucky" && z.kind === "lucky" &&
+      a.from.id === z.from.id && a.to.id === z.to.id && a.gift.id === z.gift.id;
+
+    // Lucky gifts share one live bar per sender/receiver/gift. Rapid sends are
+    // merged into the same bar instead of producing one bar per database event.
+    if (b.kind === "lucky") {
+      let mergedIntoCurrent = false;
+      setBanner((current) => {
+        if (!current || !sameLucky(current, b)) return current;
+        mergedIntoCurrent = true;
+        return {
+          ...current,
+          qty: current.qty + b.qty,
+          win: Number(current.win ?? 0) + Number(b.win ?? 0),
+          x: Math.max(Number(current.x ?? 0), Number(b.x ?? 0)),
+        };
+      });
+      if (mergedIntoCurrent) return;
+
+      const queued = bannerQ.current.find((item) => sameLucky(item, b));
+      if (queued) {
+        queued.qty += b.qty;
+        queued.win = Number(queued.win ?? 0) + Number(b.win ?? 0);
+        queued.x = Math.max(Number(queued.x ?? 0), Number(b.x ?? 0));
+        return;
+      }
+    }
+
+    bannerQ.current.push({ ...b, k: Date.now() + Math.random() });
+    if (!bannerBusy.current) playBanner();
+  };
 
   useEffect(() => {
     const t0 = setTimeout(() => { sys("دخل الغرفة", "me"); enqueueEntry("me"); }, 500);
@@ -711,6 +744,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       });
       if (error) throw new Error(error.message);
       setSheet(null);
+      setGiftQuick(true);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
@@ -934,12 +968,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
-          <button onClick={() => { setGiftTo(giftTargets[0] ?? room.hostId); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
+          <button onClick={() => { setGiftQuick(false); setGiftTo(giftTargets[0] ?? room.hostId); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
           </button>
         </div>
       </div>
 
+      {giftQuick && !sheet && (
+        <button
+          onClick={() => { setGiftQuick(false); setSheet({ kind: "gift" }); }}
+          aria-label="إرسال هدايا مجددًا"
+          className="absolute bottom-[76px] right-3 z-30 grid h-11 w-11 place-items-center rounded-full gold-bg text-navy shadow-xl ring-2 ring-white/20"
+        >
+          <GiftIcon className="h-5 w-5" strokeWidth={2.5} />
+        </button>
+      )}
       {banner && <GiftBanner key={banner.k} b={banner} />}
       {bigGift && <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center"><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-[70%] w-full" loop={false}/><p className="big-gift-name absolute bottom-[18%] rounded-full px-4 py-1 text-[13px] font-black">{meU.name} أرسل {bigGift.g.n} ×{qty}</p></div>}
 
@@ -961,6 +1004,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 ? user(sheet.uid).id
                 : roomMemberIds.find((uid) => uid !== cloud?.profile?.id);
               if (!targetId) { toast("لا يوجد مستخدم حاليًا داخل الغرفة لإرسال الهدية"); return; }
+              setGiftQuick(false);
               setGiftTo(targetId);
               setSheet({ kind: "gift" });
             }}
