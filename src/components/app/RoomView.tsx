@@ -297,7 +297,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             previousRoomMembers.current = new Set(nextIds);
             previousMembersRoomId.current = roomDbId;
             hasLoadedRoomMembers.current = true;
-            setPresent(nextIds.map(uid => uid === cloud?.profile?.id ? "me" : uid));
+            setPresent(nextIds.map((uid: string) => uid === cloud?.profile?.id ? "me" : uid));
             setRoomMemberIds(nextIds);
           } else {
             setRoomMemberIds(previous => {
