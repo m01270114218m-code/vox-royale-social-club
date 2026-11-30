@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { Database } from '@/integrations/supabase/types';
 export type CloudProfile = Database['public']['Tables']['profiles']['Row'];
 export type CatalogItem = Database['public']['Tables']['app_catalog']['Row'] & { url: string; mime?: string };
-export type CloudAsset = { asset_key: string; url: string; mime?: string | null };
+export type CloudAsset = { id: string; asset_key: string; url: string; mime?: string | null };
 export type CloudState = { settings: Array<{ key: string; value: Database['public']['Tables']['app_settings']['Row']['value'] }>; profile: CloudProfile | null; roles: string[]; catalog: CatalogItem[]; assets: CloudAsset[]; profiles: CloudProfile[]; items: Database['public']['Tables']['user_items']['Row'][]; equippedItems: Array<{ id: string; user_id: string; catalog_id: string; equipped: boolean; expires_at: string | null }>; follows: Array<{ follower_id: string; following_id: string; created_at: string }> };
 const empty: CloudState = { settings: [], profile: null, roles: [], catalog: [], assets: [], profiles: [], items: [], equippedItems: [], follows: [] };
 let state = empty;
