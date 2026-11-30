@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, type LucideIcon } from 'lucide-react';
+import { Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, type LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -19,7 +19,7 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -60,6 +60,7 @@ export function ControlPanel() {
     <div className="space-y-3 px-3.5">
       {section === 'overview' && <Overview {...p} />}
       {section === 'assets' && <Assets {...p} />}
+      {section === 'asset_sounds' && <AssetSounds {...p} />}
       {catalogKinds.includes(section) && <Catalog key={section} kind={section} {...p} />}
       {section === 'users' && <UsersList {...p} />}
       {section === 'account_requests' && <AccountRequests />}
@@ -214,7 +215,7 @@ function LuckySettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_gift_bars');
   const enabled = cfg['lucky_enabled'] !== false;
-  const chance = Math.max(0, Math.min(100, Number(cfg['lucky_chance_percent'] ?? 30)));
+  const chance = Math.max(0, Math.min(100, Number(cfg['lucky_chance_percent'] ?? 70)));
   const rtp = Math.max(0, Math.min(100, Number(cfg['lucky_return_percent'] ?? cfg['lucky_rtp'] ?? 30)));
   const multipliers = Array.isArray(cfg['lucky_multipliers']) ? cfg['lucky_multipliers'].map(Number).filter(n => Number.isFinite(n) && n >= 1 && n <= 500).map(n => Math.floor(n)) : [1, 2, 5, 10, 50, 500];
   const [chanceText, setChanceText] = useState(String(chance));
@@ -472,6 +473,54 @@ function Agencies({ d, action, uid, setUid }: P) {
   const user = findProfile(d.profiles, uid);
   return <><Block title="فتح وكالة مضيفين بالـ ID"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} /><Field label="اسم الوكالة"><Input className={fieldClass} value={name} onChange={e => setName(e.target.value)} /></Field><Button className="w-full" disabled={!user} onClick={() => void action('create_agency', { uid, name })}>تفعيل الوكالة</Button></Block>
     <Block title="الوكالات والطلبات">{d.agencies.map(a => { const owner = d.profiles.find(x => x.id === a.owner_id); return <div key={a.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0"><div className="flex items-center justify-between"><div><p className="text-[13px] font-black text-navy">{a.name || owner?.name || 'طلب وكالة'}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {owner?.uid}</p></div><span className={`rounded-full px-2 text-[10.5px] font-bold ${a.status === 'approved' ? 'bg-primary/10 text-primary' : a.status === 'pending' ? 'bg-gold/25 text-navy' : 'bg-destructive/10 text-destructive'}`}>{a.status === 'pending' ? 'بانتظار القرار' : a.status === 'approved' ? 'مفعّلة' : 'مرفوضة'}</span></div><div className="grid grid-cols-2 gap-2"><Button size="sm" disabled={a.status === 'approved'} onClick={() => void action('agency_decide', { id: a.id, status: 'approved' })}>قبول</Button><Button variant="outline" size="sm" disabled={a.status === 'rejected'} onClick={() => void action('agency_decide', { id: a.id, status: 'rejected' })}>رفض / إيقاف</Button></div></div>; })}{!d.agencies.length && <Empty text="لا توجد وكالات" />}</Block></>;
+}
+
+function AssetSounds({ d, save }: P) {
+  const [assetId, setAssetId] = useState('');
+  const [soundId, setSoundId] = useState('');
+  const selected = d.assets.find(a => a.id === assetId);
+  const presentation = d.assetPresentation.find((x: any) => x.asset_id === assetId) as any;
+  useEffect(() => { setSoundId(String(presentation?.audio_asset_id ?? '')); }, [assetId, presentation?.audio_asset_id]);
+  const sounds = d.assets.filter(a => (a.mime ?? '').startsWith('audio/'));
+  const sound = sounds.find(a => a.id === soundId);
+  const saveSound = () => {
+    if (!assetId) return;
+    void save(() => supabase.from('asset_presentation_controls').upsert({
+      asset_id: assetId,
+      audio_asset_id: soundId || null,
+      updated_by: d.profile?.id ?? null,
+    } as any), soundId ? 'تم ربط الصوت بالأصل' : 'تم حفظ الأصل بدون صوت');
+  };
+  return <>
+    <Block title="ربط صوت بأي أصل">
+      <Field label="اختيار الأصل المرئي">
+        <select className={fieldClass} value={assetId} onChange={e => setAssetId(e.target.value)}>
+          <option value="">اختر أصلاً</option>
+          {d.assets.filter(a => !(a.mime ?? '').startsWith('audio/')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+        </select>
+      </Field>
+      {selected && <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted p-2"><Media src={selected.url} mime={selected.mime} className="max-h-24 w-full" /></div>}
+      <Field label="الصوت المرتبط">
+        <select className={fieldClass} value={soundId} onChange={e => setSoundId(e.target.value)}>
+          <option value="">بدون صوت</option>
+          {sounds.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </Field>
+      {sound && <div className="rounded-xl bg-muted p-2"><p className="mb-1 text-[11px] font-bold text-navy">{sound.name}</p><Media src={sound.url} mime={sound.mime} controls className="w-full" /></div>}
+      <Button className="h-11 w-full font-black" disabled={!assetId} onClick={saveSound}>حفظ ربط الصوت</Button>
+      <p className="text-[10.5px] text-muted-foreground">اختر صوتاً للأصل أو اتركه «بدون صوت». لا يتم تعديل الملف الأصلي. يتم تشغيل الصوت المرتبط عند عرض الدخولية أو إرسال الهدية.</p>
+    </Block>
+    <Block title={`الأصول التي لها أصوات (${d.assetPresentation.filter((x: any) => x.audio_asset_id).length})`}>
+      {d.assets.filter(a => (d.assetPresentation as any[]).some(x => x.asset_id === a.id && x.audio_asset_id)).map(a => {
+        const row = (d.assetPresentation as any[]).find(x => x.asset_id === a.id);
+        const audio = sounds.find(x => x.id === row?.audio_asset_id);
+        return <button key={a.id} type="button" onClick={() => setAssetId(a.id)} className="flex w-full items-center gap-2 border-b border-border/60 py-2 text-start last:border-0">
+          <span className="min-w-0 flex-1"><b className="block truncate text-[12px] text-navy">{a.name}</b><span className="text-[10px] text-muted-foreground">{audio?.name ?? 'الصوت غير متاح'}</span></span>
+          <span className="text-[10px] font-bold text-primary">تعديل</span>
+        </button>;
+      })}
+    </Block>
+  </>;
 }
 
 function AssetDisplay({ d, save, refresh }: P) {
