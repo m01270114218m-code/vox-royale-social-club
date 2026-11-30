@@ -3,11 +3,11 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon } from "lucide-react";
 import { toast } from "./toast";
 import { Coin } from "./AppShell";
-import { images, ui, entries, bubbles, emojis, giftTabs, LUXURY_BANNER_MIN, type GiftTab, type ShopGift, type User } from "./data";
+import { images, ui, entries, bubbles, emojis, giftTabs, type GiftTab, type ShopGift, type User } from "./data";
 import { readImageFile, uploadImageDataUrl } from "./imageUpload";
 import { addStat, findUser, setProfile, setRoomMedia, spendCoins, toggleFollow, useProfile } from "./profile";
 import { can, roleLabel, type Role } from "./permissions";
-import { LUCKY_BANNER_MIN_X, luckyRtp, pickLucky } from "./lucky";
+import { } from "./lucky";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
 import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
@@ -87,6 +87,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [present, setPresent] = useState<string[]>([]);
   const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: roomMicCount }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
   const [hearts, setHearts] = useState<number[]>(() => Array.from({ length: roomMicCount }, () => 0));
+  useEffect(() => {
+    setSeats(current => Array.from({ length: roomMicCount }, (_: unknown, i: number) =>
+      current[i] ?? { uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false }
+    ));
+    setHearts(current => Array.from({ length: roomMicCount }, (_: unknown, i: number) => current[i] ?? 0));
+  }, [roomMicCount, hostHere, room.hostId]);
   const [micOn, setMicOn] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
   const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);
@@ -106,8 +112,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftSending, setGiftSending] = useState(false);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift } | null>(null);
-  const [luckyWin, setLuckyWin] = useState<{ k: number; x: number; win: number } | null>(null);
-  const cloudState = useCloudState();
+"  const cloudState = useCloudState();
   const qc = useQueryClient();
   const [fly, setFly] = useState<{ k: number; img: string; dx: number; dy: number } | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
@@ -717,7 +722,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   ].filter((t) => t.ok);
 
   return (
-    <div ref={roomRef} dir="rtl" className={`fixed inset-0 z-50 mx-auto max-w-[440px] overflow-hidden bg-night text-night-foreground ${minimized ? "hidden" : ""}`}>
+    <div ref={roomRef} dir="rtl" className={`fixed inset-0 z-50 mx-auto max-w-[440px] overflow-hidden bg-night text-night-foreground ${minimized ? "hidden" : "`}>
       <img src={roomBg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
       <div className="absolute inset-0 bg-gradient-to-b from-night/50 via-night/10 to-night/90" />
       {roomFrameUrl && (
