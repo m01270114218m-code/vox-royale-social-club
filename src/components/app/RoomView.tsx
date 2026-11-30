@@ -111,6 +111,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
   const [giftQuick, setGiftQuick] = useState(false);
+  const [quickGift, setQuickGift] = useState<{ g: ShopGift & { id?: string }; to: string; qty: number } | null>(null);
+  const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift } | null>(null);
   const cloudState = useCloudState();
@@ -726,10 +728,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => { void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp]);
 
-  const sendGift = async (g: ShopGift & {id?:string}) => {
+  const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
     if (giftSending) return;
     if (!g.id) { toast("الهدية غير متاحة حاليًا"); return; }
-    const recipient = user(giftTo);
+    const recipient = user(targetId);
     if (!roomDbId || !recipient.id) {
       toast("اختر مستخدمًا موجودًا فعليًا في الغرفة");
       return;
@@ -740,11 +742,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         p_catalog_id: g.id,
         p_receiver_id: recipient.id,
         p_room_id: roomDbId,
-        p_quantity: qty,
+        p_quantity: quantity,
       });
       if (error) throw new Error(error.message);
       setSheet(null);
       setGiftQuick(true);
+      setQuickGift({ g, to: targetId, qty: quantity });
+      clearTimeout(quickGiftTimer.current);
+      quickGiftTimer.current = setTimeout(() => { setGiftQuick(false); setQuickGift(null); }, 5000);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
@@ -763,6 +768,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const shown = (tab === 0 ? msgs : msgs.filter((m) => m.kind === "chat")).filter((m) => m.kind !== "gift" && m.kind !== "lucky");
   const giftTargets = [...new Set([...(roomMemberIds ?? []), ...(cloud?.profile?.id ? [cloud.profile.id] : [])])];
   const onlineCount = present.length;
+  useEffect(() => () => clearTimeout(quickGiftTimer.current), []);
+
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
   const minimize = () => { setExitMenu(false); leave(); };
   const close = async () => {
@@ -968,7 +975,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
-          <button onClick={() => { setGiftQuick(false); setGiftTo(giftTargets[0] ?? room.hostId); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
+          <button onClick={() => { setGiftQuick(false); setQuickGift(null); clearTimeout(quickGiftTimer.current); setGiftTo(giftTargets[0] ?? room.hostId); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
           </button>
         </div>
@@ -976,7 +983,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       {giftQuick && !sheet && (
         <button
-          onClick={() => { setGiftQuick(false); setSheet({ kind: "gift" }); }}
+          onClick={() => { if (!quickGift || giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
           aria-label="إرسال هدايا مجددًا"
           className="absolute bottom-[76px] right-3 z-30 grid h-11 w-11 place-items-center rounded-full gold-bg text-navy shadow-xl ring-2 ring-white/20"
         >
@@ -1005,6 +1012,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 : roomMemberIds.find((uid) => uid !== cloud?.profile?.id);
               if (!targetId) { toast("لا يوجد مستخدم حاليًا داخل الغرفة لإرسال الهدية"); return; }
               setGiftQuick(false);
+              setQuickGift(null);
+              clearTimeout(quickGiftTimer.current);
               setGiftTo(targetId);
               setSheet({ kind: "gift" });
             }}
