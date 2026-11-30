@@ -14,6 +14,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
   const { catalog } = useCloudState();
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [uploadedTracks, setUploadedTracks] = useState<UploadedTrack[]>([]);
+  const [localTracks, setLocalTracks] = useState<Track[]>([]);
   const [uploading, setUploading] = useState(false);
   const [myUserId, setMyUserId] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement | null>(null);
@@ -33,7 +34,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
   currentIdRef.current = currentId;
   volumeRef.current = volume;
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
-  const tracks: Track[] = [...catalog.filter(c => c.kind === 'music' && c.enabled && c.url).map(c => ({ id: c.id, name: c.name, url: c.url })), ...uploadedTracks.map(t => ({ id: t.id, name: t.name, url: t.url }))];
+  const tracks: Track[] = [...catalog.filter(c => c.kind === 'music' && c.enabled && c.url).map(c => ({ id: c.id, name: c.name, url: c.url })), ...uploadedTracks.map(t => ({ id: t.id, name: t.name, url: t.url })), ...localTracks];
   const index = Math.max(0, tracks.findIndex(t => t.id === currentId));
   const current = tracks.find(t => t.id === currentId) ?? null;
   // Music is shared room playback: any current room member may choose, play,
@@ -57,28 +58,27 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     if (file.size > 50 * 1024 * 1024) { toast('حجم الأغنية يجب ألا يتجاوز 50 ميجابايت'); return; }
     setUploading(true);
     try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error('سجّل الدخول أولاً');
-      setMyUserId(auth.user.id);
-      const ext = file.name.split('.').pop()?.toLowerCase() || 'mp3';
-      const path = 'room-music/' + roomId + '/' + auth.user.id + '/' + crypto.randomUUID() + '.' + ext;
-      const { error: uploadError } = await supabase.storage.from('sada-app-assets').upload(path, file, { contentType: file.type || 'audio/mpeg', upsert: false, cacheControl: '3600' });
-      if (uploadError) throw uploadError;
-      const { data: publicData } = supabase.storage.from('sada-app-assets').getPublicUrl(path);
-      const title = file.name.replace(/\.[^.]+$/, '').slice(0, 100) || 'أغنية جديدة';
-      const { data: row, error: insertError } = await supabase.from('room_music_tracks').insert({ room_id: roomId, uploader_id: auth.user.id, name: title, storage_path: path, public_url: publicData.publicUrl, mime_type: file.type || 'audio/mpeg', size_bytes: file.size }).select('id,name,public_url,storage_path,uploader_id').single();
-      if (insertError) { await supabase.storage.from('sada-app-assets').remove([path]); throw insertError; }
-      const track = { id: row.id, name: row.name, url: row.public_url, storage_path: row.storage_path, uploader_id: row.uploader_id };
-      setUploadedTracks(old => [...old, track]);
-      void channelRef.current?.send({ type: 'broadcast', event: 'music-track-added', payload: track });
-      toast('تمت إضافة الأغنية وأصبحت متاحة لأعضاء الغرفة');
+      // Keep the original file on this device. Only its live audio is sent
+      // through Agora; the file itself is never uploaded to Supabase.
+      const id = 'local-' + crypto.randomUUID();
+      const track = { id, name: file.name.replace(/\.[^.]+$/, '').slice(0, 100) || 'أغنية من جهازي', url: URL.createObjectURL(file) };
+      setLocalTracks(old => [...old, track]);
+      setTime(0);
+      setDuration(0);
+      wantPlay.current = true;
+      playbackOwner.current = true;
+      setCurrentId(id);
+      toast('تم اختيار الأغنية من جهازك؛ سيصل صوتها مباشرة إلى أعضاء الغرفة');
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'تعذرت إضافة الأغنية');
+      toast(error instanceof Error ? error.message : 'تعذّر فتح الأغنية من الجهاز');
     } finally {
       setUploading(false);
       if (fileInput.current) fileInput.current.value = '';
     }
   };
+  useEffect(() => () => {
+    localTracks.forEach(track => URL.revokeObjectURL(track.url));
+  }, [localTracks]);
   useEffect(() => {
     if (!roomId) return;
     const channel = supabase.channel(`room-music:${roomId}`);
@@ -131,7 +131,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     return () => window.clearInterval(timer);
   }, [playing, currentId, volume]);
   return <>
-    <audio ref={audio} src={current?.url} loop={repeat} onCanPlay={() => { const el = audio.current; if (pendingTime.current !== null && el) { try { el.currentTime = pendingTime.current; } catch { /* metadata may not be ready */ } pendingTime.current = null; } if (wantPlay.current) { wantPlay.current = false; void el?.play().catch(() => toast('اضغط تشغيل للسماح بسماع موسيقى الغرفة')); } }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onEnded={() => step(1)} onError={() => { if (current) toast('تعذّر تشغيل الملف على هذا الجهاز'); }} />
+    <audio ref={audio} src={current?.url} loop={repeat} onCanPlay={() => { const el = audio.current; if (pendingTime.current !== null && el) { try { el.currentTime = pendingTime.current; } catch { /* metadata may not be ready */ } pendingTime.current = null; } if (wantPlay.current) { wantPlay.current = false; void el?.play().catch(() => toast('اضغط تشغيل للسماح بسماع موسيقى الغرفة')); } }} onPlay={() => { setPlaying(true); if (audio.current) window.dispatchEvent(new CustomEvent("sada-room-music-play", { detail: audio.current })); }} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onEnded={() => step(1)} onError={() => { if (current) toast('تعذّر تشغيل الملف على هذا الجهاز'); }} />
     <Sheet open={open} onClose={onClose} dark title="موسيقى الغرفة"><div className="space-y-4 px-4 pt-1">
       <div className="flex items-center gap-3.5">
         <span className={`music-disc relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full ${playing ? 'music-disc-on' : ''}`}><Music2 className="h-5 w-5 text-gold" /></span>
@@ -149,13 +149,13 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
         <button type="button" aria-label="تكرار الأغنية" aria-pressed={repeat} onClick={() => setRepeat(v => !v)} className={`press grid h-9 w-9 place-items-center rounded-full ${repeat ? 'text-gold' : 'opacity-60'}`}><Repeat className="h-4 w-4" /></button>
       </div>
       <div className="flex items-center gap-3 rounded-full night-glass px-3 py-2"><Volume2 className="h-4 w-4 shrink-0 text-ice" /><input aria-label="مستوى الصوت" type="range" min="0" max="1" step="0.01" value={volume} className="min-w-0 flex-1 accent-[var(--gold)]" onChange={e => { const v = Number(e.target.value); setVolume(v); broadcast({ ...(currentId ? { id: currentId } : {}), playing, time: audio.current?.currentTime ?? 0, volume: v }); }} dir="ltr" /><span className="w-8 text-[10.5px] font-bold" dir="ltr">{Math.round(volume * 100)}%</span></div>
-      <div className="flex items-center justify-between gap-2"><p className="text-[13px] font-black">أغاني الغرفة المشتركة ({tracks.length})</p><button type="button" onClick={() => fileInput.current?.click()} disabled={uploading} className="press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full gold-bg px-3 text-[11px] font-black text-navy disabled:opacity-60">{uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}{uploading ? "جارٍ الرفع" : "إضافة من الجهاز"}</button><span className="hidden text-[10px] text-gold sm:inline">تُسمع لكل الموجودين</span></div>
+      <div className="flex items-center justify-between gap-2"><p className="text-[13px] font-black">أغاني الغرفة المشتركة ({tracks.length})</p><button type="button" onClick={() => fileInput.current?.click()} disabled={uploading} className="press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full gold-bg px-3 text-[11px] font-black text-navy disabled:opacity-60">{uploading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}{uploading ? "جارٍ التجهيز" : "من جهازك"}</button><span className="hidden text-[10px] text-gold sm:inline">تُسمع لكل الموجودين</span></div>
       <input ref={fileInput} type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" className="hidden" aria-label="اختيار أغنية من الجهاز" onChange={e => void uploadFromDevice(e.target.files?.[0])} />
       <div className="max-h-56 space-y-1.5 overflow-y-auto pb-1">
         {tracks.map((t, i) => { const on = t.id === currentId; return <div key={t.id} className={`flex items-center gap-2.5 rounded-xl px-2.5 py-2 ${on ? 'bg-night-foreground/15 ring-1 ring-gold/60' : 'night-glass'}`}>
           <button type="button" onClick={() => select(t.id)}  className="flex min-w-0 flex-1 items-center gap-2.5 text-start">
             <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-black ${on ? 'gold-bg text-navy' : 'bg-night-foreground/10'}`}>{on && playing ? <span className="eq"><i /><i /><i /></span> : i + 1}</span>
-            <span className="min-w-0"><span className={`block truncate text-[12.5px] font-bold ${on ? 'text-gold' : ''}`}>{t.name}</span><span className="block text-[10px] opacity-60">موسيقى مشتركة بالغرفة</span></span>
+            <span className="min-w-0"><span className={`block truncate text-[12.5px] font-bold ${on ? 'text-gold' : ''}`}>{t.name}</span><span className="block text-[10px] opacity-60">{t.id.startsWith('local-') ? 'ملف محلي يُبث مباشرة' : 'موسيقى الغرفة'}</span></span>
           </button>
         </div>; })}
         {!tracks.length && <p className="py-8 text-center text-[12px] opacity-70">لا توجد أغانٍ بعد؛ أضف أغنية من جهازك</p>}
