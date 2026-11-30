@@ -123,7 +123,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
   };
   useEffect(() => { if (audio.current) audio.current.volume = volume; }, [volume]);
   const play = async () => { const el = audio.current; if (!el || !currentId || !canControl) return; playbackOwner.current = true; wantPlay.current = true; try { await el.play(); broadcast({ id: currentId, playing: true, time: el.currentTime, volume }); } catch { toast('اضغط تشغيل مرة واحدة للسماح بسماع موسيقى الغرفة'); setPlaying(false); } };
-  const select = (id: string) => { const selected = uploadedTracks.find(t => t.id === id); if (selected && selected.uploader_id !== myUserId) return; playbackOwner.current = true; wantPlay.current = true; setTime(0); setDuration(0); if (id === currentId) void play(); else { setCurrentId(id); broadcast({ id, playing: true, time: 0, volume }); } };
+  const select = (id: string) => { playbackOwner.current = true; wantPlay.current = true; setTime(0); setDuration(0); if (id === currentId) void play(); else { setCurrentId(id); broadcast({ id, playing: true, time: 0, volume }); } };
   const step = (delta: number) => { if (!tracks.length || !canControl) return; const next = shuffle && tracks.length > 1 ? (index + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (index + delta + tracks.length) % tracks.length; select(tracks[next]!.id); };
   useEffect(() => {
     if (!playing || !playbackOwner.current || !currentId) return;
