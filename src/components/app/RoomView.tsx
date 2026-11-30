@@ -160,12 +160,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const next = entryQ.current.shift();
     if (!next) { entryBusy.current = false; setEntry(null); return; }
     entryBusy.current = true;
-    setEntry({ k: Date.now(), uid: next });
-    const selectedEntry = user(next).entry;
-    const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-    const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
+    setEntry(null);
     clearTimeout(entryTimer.current);
-    if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, 4500);
+    // Give every room member's client three seconds to fetch/decode the selected entry asset.
+    entryTimer.current = setTimeout(() => {
+      setEntry({ k: Date.now(), uid: next });
+      const selectedEntry = user(next).entry;
+      const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
+      const isEntryVideo = /^video\\//i.test(entryCatalog?.mime ?? "");
+      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, 4500);
+    }, 3000);
   };
   const enqueueEntry = (uid: string) => { entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
@@ -1224,7 +1228,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           src={cloud.url}
           mime={cloud.mime}
           alt=""
-          controls={isVideo && !sound}
+          controls={false}
+          muted={Boolean(sound)}
           loop={!isVideo}
           onEnded={isVideo ? onSkip : undefined}
           className="h-full w-full object-contain"
