@@ -43,7 +43,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const live = !!room.cloud;
   const roomCover = live ? room.img : roomOv?.cover || room.img;
   const roomBg = live ? (room.bg || room.img || "") : (roomOv?.bg || images.room);
-  const roomControl = live ? cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) : undefined;
+  const roomControl = live ? (cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) as { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string; } | undefined) : undefined;
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
   const roomFrameUrl = roomControl?.frame_id ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === roomControl.frame_id)?.url || "" : "";
   const meU: User = findUser("me", profile) ?? {
