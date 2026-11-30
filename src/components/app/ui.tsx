@@ -19,9 +19,9 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
-        <img src={img || avatarAt(0)} alt="" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
+        <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <img src={frameImage} alt="" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
+      {frameImage && <img src={frameImage} alt="" loading="lazy" decoding="sync" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
     </span>
   );
 }
@@ -87,7 +87,7 @@ function ChromaImage({src,alt,className,color,tolerance}:{src:string;alt:string;
     img.src=src;
     return ()=>{dead=true;};
   },[src,color,tolerance]);
-  return <img src={processed || src} alt={alt} className={`object-contain ${className}`} />;
+  return <img src={processed || src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
@@ -138,7 +138,7 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
 
 export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; className?: string }) {
   if (role === "member") return null;
-  return <img src={roleImg[role]} alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
+  return <img src={roleImg[role]} loading="lazy" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
 }
 
 /** Level badge — restore the original individual artwork for every level number. */
@@ -149,7 +149,7 @@ export function LevelChip({ level }: { level: number }) {
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={custom?.url || original || rankArt.level[lv-1]} alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
+    <img src={custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
@@ -161,7 +161,7 @@ export function VipChip({ vip }: { vip: number }) {
   const custom=catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
   const original=assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
   const tier=n<=3?0:n<=6?1:n<=9?2:3;
-  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
+  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
