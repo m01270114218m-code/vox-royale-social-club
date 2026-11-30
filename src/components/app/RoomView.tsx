@@ -47,8 +47,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
   const roomFrameUrl = roomControl?.frame_id ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === roomControl.frame_id)?.url || "" : "";
   const roomFramePresentation = roomControl?.frame_id ? cloud?.assetPresentation?.find((a: { asset_id: string }) => a.asset_id === roomControl.frame_id) : undefined;
-  const entryPresentation = cloud?.assetPresentation?.find((a: { asset_id: string }) => a.asset_id === (room.hostId === "me" ? room.hostId : "")); // kept optional; per-entry controls are applied below by asset id
-  const voiceWaveConfig = useMemo(() => {
+    const voiceWaveConfig = useMemo(() => {
     const row = cloud?.settings?.find((x: { key?: string }) => x.key === "voice_wave");
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     const assetId = typeof v["asset_id"] === "string" ? v["asset_id"] : "";
@@ -567,9 +566,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       mapping: (() => {
         const out: Record<GiftTab, GiftTab> = { static: "static", animated: "animated", lucky: "lucky" };
         const assignments: Array<[GiftTab, GiftTab]> = [
-          ["static", source(v["lucky_banner"]) ?? "lucky"],
-          ["animated", source(v["static_banner"]) ?? "static"],
-          ["lucky", source(v["luxury_banner"]) ?? "animated"],
+          ["static", source(v["static_banner"]) ?? "static"],
+          ["animated", source(v["luxury_banner"]) ?? "animated"],
+          ["lucky", source(v["lucky_banner"]) ?? "lucky"],
         ];
         for (const [dest, src] of assignments) out[dest] = src;
         return out;
@@ -1045,6 +1044,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 }
 
 function GiftBanner({ b }: { b: Banner }) {
+  const { data: cloudData } = useCloud();
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
@@ -1054,7 +1054,7 @@ function GiftBanner({ b }: { b: Banner }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[84px] z-30 h-[120px]">
       {big && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 14 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.22}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-3 h-[64px] w-[344px]`}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-3 h-[64px] w-[344px]`} style={{ transform: `scale(${Math.max(0.5, Math.min(2.5, Number((cloudData?.assetPresentation?.find((p: { asset_id: string }) => p.asset_id === (cloudData?.catalog?.find(c => c.id === b.gift.id)?.asset_id))?.display_scale ?? 1)))})` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[18px] pe-[74px] ps-2">
@@ -1062,7 +1062,7 @@ function GiftBanner({ b }: { b: Banner }) {
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
-                <p className="truncate text-[10.5px]">ربح من <b>{b.gift.n}</b> <span className="gb-amount">{(b.gift.p * b.qty * x).toLocaleString("en")}</span></p>
+                <p className="truncate text-[10.5px]">ربح من <b>{b.gift.n}</b></p>
               ) : (
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
               )}
@@ -1072,7 +1072,7 @@ function GiftBanner({ b }: { b: Banner }) {
         </div>
         <div className="absolute -top-5 left-1 flex w-[78px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
-          <img src={b.gift.img} alt="" className="banner-gift relative h-[60px] w-[60px] object-contain" />
+          <Media src={b.gift.img} mime={b.gift.mime} alt="" className="banner-gift relative h-[60px] w-[60px] object-contain" loop={false} />
           <span className="gb-num relative -mt-2 text-[22px] font-black leading-none" dir="ltr">×{lucky ? x : b.qty}</span>
         </div>
         {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
