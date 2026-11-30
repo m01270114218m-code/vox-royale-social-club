@@ -561,7 +561,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const m = (c.metadata ?? {}) as Record<string, unknown>;
       const type = String(m["type"] ?? "static");
       const audioKey = typeof m["audio_asset_key"] === "string" ? m["audio_asset_key"] : "";
-      const soundUrl = cloudState.assets.find(a => a.asset_key === audioKey)?.url;
+      const presentation = cloudState.assetPresentation.find((p: any) => p.asset_id === c.asset_id) as any;
+      const soundUrl = cloudState.assets.find(a => a.id === presentation?.audio_asset_id)?.url
+        || cloudState.assets.find(a => a.asset_key === audioKey)?.url;
       return { id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "", lucky: type === "lucky", animated: type === "animated", full: m["full"] === true, ...(soundUrl ? { soundUrl } : {}) };
     }), [cloudState.catalog, cloudState.assets]);
   const giftBarConfig = useMemo(() => {
@@ -1204,7 +1206,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const presentation = cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined;
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
-  const sound=assets.find(a=>a.asset_key===audioKey)?.url;
+  const sound=assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
   useEffect(() => {
     if (!sound) return;
