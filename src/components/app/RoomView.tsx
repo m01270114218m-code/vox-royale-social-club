@@ -10,6 +10,7 @@ import { can, roleLabel, type Role } from "./permissions";
 import { LUCKY_BANNER_MIN_X, luckyRtp, pickLucky } from "./lucky";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
+import type { Json } from "@/integrations/supabase/types";
 import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
@@ -532,7 +533,33 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const soundUrl = cloudState.assets.find(a => a.asset_key === audioKey)?.url;
       return { id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "", lucky: type === "lucky", animated: type === "animated", full: m["full"] === true, ...(soundUrl ? { soundUrl } : {}) };
     }), [cloudState.catalog, cloudState.assets]);
-  const list = cloudGifts.filter((g) => (gTab === "lucky" ? g.lucky : gTab === "animated" ? g.animated : !g.lucky && !g.animated));
+  const giftBarConfig = useMemo(() => {
+    const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
+    const v = (row?.value && typeof row.value === "object" && !Array.isArray(row.value)) ? row.value as Record<string, unknown> : {};
+    const source = (value: unknown): GiftTab | null => value === "static" || value === "animated" || value === "lucky" ? value : null;
+    return {
+      enabled: v["lucky_enabled"] !== false,
+      rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
+      mapping: {
+        static: source(v["static_banner"]) ?? "static",
+        animated: source(v["luxury_banner"]) ?? "animated",
+        lucky: source(v["lucky_banner"]) ?? "lucky",
+      } as Record<GiftTab, GiftTab>,
+    };
+  }, [cloud?.settings]);
+  const baseGiftLists: Record<GiftTab, ShopGift[]> = useMemo(() => ({
+    static: cloudGifts.filter(g => !g.lucky && !g.animated),
+    animated: cloudGifts.filter(g => !g.lucky && g.animated),
+    lucky: cloudGifts.filter(g => g.lucky),
+  }), [cloudGifts]);
+  const giftLists: Record<GiftTab, ShopGift[]> = useMemo(() => {
+    const out: Record<GiftTab, ShopGift[]> = { static: [], animated: [], lucky: [] };
+    (Object.keys(out) as GiftTab[]).forEach(dest => {
+      out[dest] = baseGiftLists[giftBarConfig.mapping[dest]] ?? [];
+    });
+    return out;
+  }, [baseGiftLists, giftBarConfig.mapping]);
+  const list = giftLists[gTab] ?? [];
 
   // The database event is the single source of truth for gift visuals. Every
   // member in the room (sender, receiver and listeners) sees the same gift.
@@ -578,12 +605,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           setBigGift({ k: Date.now(), g: gift });
           window.setTimeout(() => setBigGift(null), 4200);
         }
-        if (gift.lucky) {
+        if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
           setLuckyWin({ k: Date.now(), x, win });
           window.setTimeout(() => setLuckyWin(null), 3000);
-          if (x > 0) push({ kind: "lucky", uid: senderId, t: `ربح ×${x} من ${gift.n} (+${win.toLocaleString("en")} عملة)`, gift: gift.img });
+          if (x > 0) push({ kind: "lucky", uid: senderId, t: `ربح ×${x} · مردود ${giftBarConfig.rtp}% من ${gift.n} (+${win.toLocaleString("en")} عملة)`, gift: gift.img });
           if (x >= LUCKY_BANNER_MIN_X) enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x });
         } else if (gift.animated || Number(event.total_price) >= LUXURY_BANNER_MIN) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount });
@@ -592,7 +619,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp]);
 
   const sendGift = async (g: ShopGift & {id?:string}) => {
     if (giftSending) return;
@@ -932,7 +959,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="gift-tabs my-1.5 flex gap-1 rounded-full p-1">
             {giftTabs.map((t) => (
               <button key={t.k} onClick={() => { setGTab(t.k); setGSel(0); }} className={`flex h-7 items-center gap-1 rounded-full px-3 text-[12.5px] transition ${gTab === t.k ? "gold-bg font-black text-navy shadow-md" : "opacity-70"}`}>
-                {t.n}
+                {t.n}{t.k === "lucky" && giftBarConfig.enabled && <span className="rounded-full bg-navy/10 px-1.5 text-[9.5px] font-black">{giftBarConfig.rtp}%</span>}
               </button>
             ))}
           </div>
