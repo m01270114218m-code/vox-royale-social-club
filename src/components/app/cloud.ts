@@ -61,14 +61,13 @@ export async function fetchCloud() {
     id ? supabase.from('agency_hosts').select('*') : none,
     id ? supabase.rpc('agency_leaderboard') : none,
   ]);
-  const [items, equippedItems, follows, notifications, ledger, roomControlsResult, rooms, audit, userRooms] = await Promise.all([
+  const [items, equippedItems, follows, notifications, ledger, roomControlsResult, audit, userRooms] = await Promise.all([
     id ? supabase.from('user_items').select('*') : none,
     id ? (supabase as any).from('public_equipped_items').select('*') : none,
     id ? (supabase as any).from('follows').select('*') : none,
     id ? supabase.from('app_notifications').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(50) : none,
     supabase.from('room_controls').select('*'),
-    id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
     id ? supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50) : none,
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
   ]);
