@@ -390,7 +390,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       .on("postgres_changes", { event: "*", schema: "public", table: "room_seats", filter: `room_id=eq.${roomDbId}` }, () => { void loadSeats(); })
       .subscribe();
     return () => { cancelled = true; setRoomSeatsLoaded(false); void supabase.removeChannel(channel); };
-  }, [live, roomDbId, membershipReady, cloud?.profile?.id, room.ownerId]);
+  }, [live, roomDbId, membershipReady, cloud?.profile?.id, room.ownerId, roomMicCount]);
 
   // All clients derive the room roster from the same room_members rows.
   // Newly observed members trigger the same room-entry announcement/effect on every device.
