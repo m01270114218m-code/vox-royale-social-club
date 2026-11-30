@@ -1,8 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 import { SubHeader, Coin } from "@/components/app/AppShell";
 import { ui } from "@/components/app/data";
 import { useCloud, useCloudActions } from '@/components/app/cloud';
+import { toast } from "@/components/app/toast";
 
 export const Route = createFileRoute("/wallet")({
   head: () => ({ meta: [{ title: "المحفظة | صدى شات" }, { name: "description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:title", content: "المحفظة | صدى شات" }, { property: "og:description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -16,6 +19,7 @@ const when = (s: string) => new Date(s).toLocaleString("ar", { dateStyle: "short
 
 function WalletPage() {
   const { data } = useCloud();
+  const qc = useQueryClient();
   const act = useCloudActions();
   const me = data?.profile?.id;
   const coins = data?.profile?.coins ?? 0;
@@ -23,6 +27,8 @@ function WalletPage() {
   const [tab, setTab] = useState(0);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [diamondsToOpen, setDiamondsToOpen] = useState(0);
+  const [exchangeBusy, setExchangeBusy] = useState(false);
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
   const pack = packs[sel]!;
@@ -42,6 +48,32 @@ function WalletPage() {
           <div className="mt-2 flex items-center justify-between text-[12px]"><Coin n={data?.profile?.diamonds ?? 0} gem /></div>
         </div>
         <div className="flex gap-2">{["شحن العملات", `طلباتي${pending ? ` (${pending})` : ""}`, "سجل المعاملات"].map((l, i) => <button key={l} onClick={() => setTab(i)} className={`chip press ${tab === i ? "chip-active" : ""}`}>{l}</button>)}</div>
+        <div className="surface overflow-hidden rounded-2xl p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[12px] font-bold text-muted-foreground">فك الألماس</p>
+              <p className="mt-0.5 text-[13px] font-black text-navy">تحويل الألماس إلى عملات بنسبة 50%</p>
+            </div>
+            <Coin n={data?.profile?.diamonds ?? 0} gem />
+          </div>
+          <div className="mt-2 flex items-center gap-2">
+            <input type="number" min="2" step="2" inputMode="numeric" value={diamondsToOpen || ""} onChange={e => setDiamondsToOpen(Math.max(0, Number(e.target.value) || 0))} placeholder="عدد الألماس" className="min-w-0 flex-1 rounded-full bg-secondary px-3 py-2 text-[12px] font-bold text-navy outline-none ring-1 ring-border focus:ring-primary" />
+            <button
+              disabled={exchangeBusy || diamondsToOpen <= 0 || diamondsToOpen > (data?.profile?.diamonds ?? 0) || diamondsToOpen % 2 !== 0}
+              onClick={async () => {
+                setExchangeBusy(true);
+                const { error } = await supabase.rpc("exchange_diamonds_to_coins", { p_diamonds: diamondsToOpen });
+                if (error) toast(error.message);
+                else { toast.success(`تم فك ${diamondsToOpen.toLocaleString("en")} ألماسة وإضافة ${(diamondsToOpen / 2).toLocaleString("en")} عملة`); setDiamondsToOpen(0); await qc.invalidateQueries({ queryKey: ["cloud"] }); }
+                setExchangeBusy(false);
+              }}
+              className="press shrink-0 rounded-full gold-bg px-4 py-2 text-[12px] font-black text-navy disabled:opacity-50"
+            >{exchangeBusy ? "جارٍ…" : "فك الألماس"}</button>
+          </div>
+          <p className="mt-1 text-[10px] text-muted-foreground">كل 2 ألماسة = 1 عملة. أدخل عددًا زوجيًا.</p>
+        </div>
+
+
         {tab === 0 && (
           <>
             <div className="grid grid-cols-3 gap-2">
