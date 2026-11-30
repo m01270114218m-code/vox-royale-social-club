@@ -611,6 +611,17 @@ function AssetDisplay({ d, save, refresh }: P) {
       </Field>
       <p className="text-[10.5px] text-muted-foreground">المدة لا يتم تقصيرها: إذا كان الأصل GIF/SVGA/فيديو يحتفظ بدورة/مدة الملف المرفوع، ويمكن ضبط الحجم فقط.</p>
     </Block>
+    <Block title="خلفية زخرفية خلف رقم الـ ID">
+      <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
+      <Field label="أصل خلفية الـ ID">
+        <select className={fieldClass} value={String(read('special_id_frame')['asset_id'] ?? '')} onChange={e => void update('special_id_frame', { asset_id: e.target.value || null })}>
+          <option value="">الخلفية الافتراضية</option>
+          {d.assets.filter(a => /^(image\/|image\/gif)/i.test(a.mime ?? '')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+        </select>
+      </Field>
+      {d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? '')) && <div className="flex justify-center rounded-xl bg-muted p-3"><Media src={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.mime} className="h-12 w-48 rounded-full object-cover" /></div>}
+      <p className="text-[10.5px] text-muted-foreground">التغيير يُحفظ في Supabase ويظهر للمستخدمين دون تحديث التطبيق.</p>
+    </Block>
     <Block title="موجات الصوت في الغرف">
       <AssetPicker assets={d.assets} section="general" value={waveAssetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       <div className="grid grid-cols-2 gap-2">
