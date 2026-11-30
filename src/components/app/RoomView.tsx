@@ -120,6 +120,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [emo, setEmo] = useState<Record<string, { k: number; img: string }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -162,12 +163,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const enqueueEntry = (uid: string) => { entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
   // gift banner queue (luxury + lucky), shown one after another
+  useEffect(() => {
+    const row = cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display");
+    const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    setAssetDisplay({
+      giftScale: Math.max(0.5, Math.min(2.5, Number(v["gift_scale"] ?? 1))),
+      frameScale: Math.max(0.5, Math.min(2.5, Number(v["frame_scale"] ?? 1))),
+      fullscreen: v["fullscreen"] !== false,
+    });
+  }, [cloud?.settings]);
+
   const playBanner = () => {
     const next = bannerQ.current.shift();
     if (!next) { bannerBusy.current = false; setBanner(null); return; }
     bannerBusy.current = true;
     setBanner(next);
-    setTimeout(playBanner, next.kind === "lucky" ? ((next.x ?? 0) >= 200 ? 5600 : 4600) : next.gift.p * next.qty >= 100000 ? 5600 : 4600);
+    setTimeout(playBanner, Math.max(500, Number((next.gift as any).duration_ms ?? 0) || (next.kind === "lucky" ? ((next.x ?? 0) >= 200 ? 5600 : 4600) : next.gift.p * next.qty >= 100000 ? 5600 : 4600)));
   };
   const enqueueBanner = (b: Omit<Banner, "k">) => { bannerQ.current.push({ ...b, k: Date.now() + Math.random() }); if (!bannerBusy.current) playBanner(); };
 
@@ -1186,8 +1197,8 @@ function EntryShow({ u }: { u: User }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex h-[72px] items-end justify-center overflow-visible" role="status" aria-label="دخول الغرفة">
       {cloud?.url && <span
-        className="absolute inset-x-0 bottom-0 mx-auto block h-[120px] w-full"
-        style={{ transform: `scale(${Math.max(0.5, Math.min(2, Number(presentation?.entry_size ?? 1)))})` }}
+        className="absolute inset-0 mx-auto block h-full w-full"
+        style={{ transform: `scale(${Math.max(0.5, Math.min(2.5, Number(presentation?.entry_size ?? 1)))})` }}
       >
         <Media src={cloud.url} mime={cloud.mime} alt="" className="h-full w-full object-contain" />
       </span>}
@@ -1199,5 +1210,8 @@ function EntryShow({ u }: { u: User }) {
         </div>
       </div>
     </div>
+  );
+}
+div>
   );
 }
