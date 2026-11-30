@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search, AudioLines, X } from "lucide-react";
 import { images, roomById, roomExists, ui, type Room } from "./data";
 import { RoomView } from "./RoomView";
@@ -221,12 +221,36 @@ function MiniRoom({ id, lifted }: { id: string; lifted: boolean }) {
   const room = roomById(id);
   const profile = useProfile();
   const cover = profile.roomMedia[id]?.cover || room.img;
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      if (!drag.current) return;
+      setPos({ x: Math.max(8, Math.min(window.innerWidth - 70, e.clientX - drag.current.dx)), y: Math.max(8, Math.min(window.innerHeight - 82, e.clientY - drag.current.dy)) });
+    };
+    const onUp = () => { drag.current = null; };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
+  }, []);
+  const style = pos ? { left: pos.x, top: pos.y } : { left: "max(12px, calc(50% - 208px))", ...(lifted ? { bottom: 78 } : { bottom: 20 }) };
   return (
-    <div className={`fade-up fixed z-[45] ${lifted ? "bottom-[78px]" : "bottom-5"}`} style={{ left: "max(12px, calc(50% - 208px))" }}>
-      <Link to="/room/$id" params={{ id }} aria-label={`العودة إلى ${room.name}`} className="mini-room press relative block h-14 w-14 rounded-full">
-        <img src={cover} alt="" className="mini-spin h-full w-full rounded-full object-cover" />
-        <span className="absolute inset-x-0 -bottom-1 mx-auto flex w-fit items-center gap-0.5 rounded-full bg-night/85 px-1.5 text-[8.5px] font-bold text-night-foreground"><AudioLines className="h-2.5 w-2.5 text-gold" />مباشر</span>
-      </Link>
+    <div className="fade-up fixed z-[45] touch-none select-none" style={style}>
+      <div
+        onPointerDown={(e) => {
+          if ((e.target as HTMLElement).closest("a,button")) return;
+          const r = e.currentTarget.getBoundingClientRect();
+          drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        aria-label="تحريك الغرفة المصغرة"
+        className="cursor-grab active:cursor-grabbing"
+      >
+        <Link to="/room/$id" params={{ id }} aria-label={`العودة إلى ${room.name}`} className="mini-room press relative block h-14 w-14 rounded-full">
+          <img src={cover} alt="" className="mini-spin h-full w-full rounded-full object-cover" />
+          <span className="absolute inset-x-0 -bottom-1 mx-auto flex w-fit items-center gap-0.5 rounded-full bg-night/85 px-1.5 text-[8.5px] font-bold text-night-foreground"><AudioLines className="h-2.5 w-2.5 text-gold" />مباشر</span>
+        </Link>
+      </div>
       <button onClick={() => setActiveRoom(null)} aria-label="مغادرة الغرفة" className="absolute -top-1 -right-1 grid h-5 w-5 place-items-center rounded-full bg-night text-night-foreground shadow"><X className="h-3 w-3" /></button>
     </div>
   );
