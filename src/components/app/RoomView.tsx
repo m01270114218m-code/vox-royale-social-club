@@ -94,7 +94,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [roomMicCount, hostHere, room.hostId]);
   const [micOn, setMicOn] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
-  const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);\n  const [bannedMembers, setBannedMembers] = useState<{ user_id: string; created_at: string }[]>([]);
+  const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);
+  const [bannedMembers, setBannedMembers] = useState<{ user_id: string; created_at: string }[]>([]);
   const [roomSeatsLoaded, setRoomSeatsLoaded] = useState(false);
   const seenChatIds = useRef<Set<string>>(new Set());
   const previousRoomMembers = useRef<Set<string>>(new Set());
