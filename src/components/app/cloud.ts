@@ -51,7 +51,7 @@ export async function fetchCloud() {
   } catch (error) {
     console.warn('[cloud] auth lookup unavailable:', error);
   }
-  const cloudQueries = await Promise.all([
+  const [catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
     id ? supabase.from('app_assets').select('*').order('created_at', { ascending: false }) : none,
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
@@ -62,6 +62,9 @@ export async function fetchCloud() {
     id ? supabase.rpc('agency_leaderboard') : none,
     id ? supabase.from('user_items').select('*') : none,
     id ? (supabase as any).from('public_equipped_items').select('*') : none,
+  ]);
+
+  const [follows, notifications, ledger, roomControlsResult, rooms, audit, userRooms, recharges, roomMembers] = await Promise.all([
     id ? (supabase as any).from('follows').select('*') : none,
     id ? supabase.from('app_notifications').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(50) : none,
@@ -70,8 +73,7 @@ export async function fetchCloud() {
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
     id ? supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
-  ]) as any[];
-  const [catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, rooms, audit, userRooms, recharges, roomMembers] = cloudQueries;
+  ]);
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
   for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, rooms, audit, userRooms, recharges, roomMembers })) {
