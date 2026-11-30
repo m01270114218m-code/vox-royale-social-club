@@ -1215,6 +1215,3 @@ function EntryShow({ u }: { u: User }) {
     </div>
   );
 }
-div>
-  );
-}
