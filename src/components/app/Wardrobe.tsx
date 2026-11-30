@@ -1,0 +1,101 @@
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { useCloud, useCloudActions } from './cloud';
+import { Media, Sheet } from './ui';
+import { remainingLabel } from './daily';
+
+const TABS = [
+  { id: 'all', label: 'الكل' },
+  { id: 'frame', label: 'الإطارات' },
+  { id: 'entry', label: 'الدخوليات' },
+  { id: 'bubble', label: 'الفقاعات' },
+  { id: 'seat', label: 'المقاعد' },
+  { id: 'badge', label: 'الشارات' },
+  { id: 'sid', label: 'الأرقام' },
+  { id: 'vip', label: 'VIP' },
+] as const;
+
+const KIND_LABEL: Record<string, string> = {
+  frame: 'إطار', entry: 'دخولية', bubble: 'فقاعة', seat: 'مقعد',
+  badge: 'شارة', sid: 'رقم مميز', vip: 'VIP',
+};
+
+/** Supabase-backed inventory with equip and unequip controls. */
+export function Wardrobe() {
+  const { data } = useCloud();
+  const act = useCloudActions();
+  const [tab, setTab] = useState<string>('all');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const me = data?.profile?.id;
+  const inventory = (data?.items ?? [])
+    .filter(item => item.user_id === me)
+    .flatMap(item => {
+      const catalog = data?.catalog.find(c => c.id === item.catalog_id);
+      return catalog && ['frame','entry','bubble','seat','badge','sid','vip'].includes(catalog.kind)
+        ? [{ item, catalog }] : [];
+    })
+    .sort((a, b) => Number(b.item.equipped) - Number(a.item.equipped) || a.catalog.position - b.catalog.position);
+  const visible = inventory.filter(row => tab === 'all' || row.catalog.kind === tab);
+  const chosen = inventory.find(row => row.item.id === selected);
+
+  const toggle = async (row: (typeof inventory)[number]) => {
+    if (busy) return;
+    setBusy(row.item.id);
+    try {
+      const action = row.item.equipped ? 'unequip' : 'equip';
+      const ok = await act(action, { id: row.catalog.id }, row.item.equipped ? 'تم خلع العنصر' : 'تم ارتداء العنصر');
+      if (ok) setSelected(null);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section id="wardrobe" className="surface overflow-hidden">
+      <div className="flex items-center justify-between px-3.5 py-3">
+        <div>
+          <h2 className="text-[15px] font-black text-navy">حقيبتي</h2>
+          <p className="text-[11px] text-muted-foreground">إدارة الإطارات والدخوليات وباقي الزينات</p>
+        </div>
+        <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{inventory.length} عنصر</span>
+      </div>
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-3 pb-3">
+        {TABS.map(item => (
+          <button key={item.id} type="button" onClick={() => setTab(item.id)}
+            className={`chip press shrink-0 ${tab === item.id ? 'chip-active' : ''}`}>{item.label}</button>
+        ))}
+      </div>
+      {!me ? (
+        <p className="px-3 py-8 text-center text-[12px] text-muted-foreground">سجّل الدخول لعرض حقيبتك</p>
+      ) : !visible.length ? (
+        <p className="px-3 py-8 text-center text-[12px] text-muted-foreground">{inventory.length ? 'لا توجد عناصر في هذا القسم' : 'حقيبتك فارغة حالياً. العناصر التي تشتريها أو تستلمها ستظهر هنا.'}</p>
+      ) : (
+        <div className="grid grid-cols-3 gap-2 px-3 pb-3">
+          {visible.map(({ item, catalog }) => (
+            <button key={item.id} type="button" onClick={() => setSelected(item.id)}
+              className="surface press flex min-w-0 flex-col items-center gap-1.5 p-2 text-center">
+              <span className="grid h-[76px] w-full place-items-center">
+                {catalog.url ? <Media src={catalog.url} mime={catalog.mime} alt={catalog.name} className="h-[72px] w-full object-contain" /> : <span className="text-[12px] font-black text-navy">{catalog.name}</span>}
+              </span>
+              <span className="w-full truncate text-[11.5px] font-bold text-navy">{catalog.name}</span>
+              <span className="text-[10px] text-muted-foreground">{remainingLabel(item.expires_at, Date.now())}</span>
+              <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.equipped ? 'bg-primary/10 text-primary' : 'bg-muted text-navy'}`}>{item.equipped ? 'مُرتدى' : 'غير مُرتدى'}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <Sheet open={!!chosen} onClose={() => setSelected(null)} title={chosen?.catalog.name ?? 'العنصر'}>
+        {chosen && <div className="space-y-3 px-4 pb-4 pt-2">
+          <div className="grid h-36 place-items-center">
+            {chosen.catalog.url ? <Media src={chosen.catalog.url} mime={chosen.catalog.mime} alt={chosen.catalog.name} controls={chosen.catalog.kind === 'entry'} className="h-32 w-full object-contain" /> : <p className="font-black text-navy">{chosen.catalog.name}</p>}
+          </div>
+          <p className="text-center text-[12px] text-muted-foreground">{KIND_LABEL[chosen.catalog.kind] ?? 'عنصر'} · {remainingLabel(chosen.item.expires_at, Date.now())}</p>
+          <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>
+            {busy === chosen.item.id ? 'جارٍ الحفظ…' : chosen.item.equipped ? 'خلع العنصر' : 'ارتداء العنصر'}
+          </Button>
+        </div>}
+      </Sheet>
+    </section>
+  );
+}
