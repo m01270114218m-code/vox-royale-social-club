@@ -1113,11 +1113,14 @@ function EntryShow({ u }: { u: User }) {
     return () => { audio.pause(); audio.currentTime = 0; };
   }, [sound]);
   return (
-    <div className="entry-strip pointer-events-none absolute inset-x-0 bottom-0 z-40 h-12 overflow-hidden" role="status" aria-label="دخول الغرفة">
-      <div className={`entry-strip-track ${u.vip >= 5 ? "entry-strip-gold" : ""} flex h-full w-max items-center gap-2 px-3`}>
-        <Avatar img={u.avatar} frame={u.frame} size={34} />
-        <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
-        <VipChip vip={u.vip} />
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex h-[72px] items-end justify-center overflow-visible" role="status" aria-label="دخول الغرفة">
+      {cloud?.url && <Media src={cloud.url} mime={cloud.mime} alt="" className="absolute inset-x-0 bottom-0 mx-auto h-[120px] w-full object-contain" />}
+      <div className={`entry-strip relative z-10 h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : ""}`}>
+        <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
+          <Avatar img={u.avatar} frame={u.frame} size={34} />
+          <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
+          <VipChip vip={u.vip} />
+        </div>
       </div>
     </div>
   );
