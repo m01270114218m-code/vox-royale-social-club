@@ -41,6 +41,9 @@ type RtcClient = {
 export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = true) {
   const clientRef = useRef<RtcClient | null>(null);
   const trackRef = useRef<LocalAudioTrack | null>(null);
+  const musicTrackRef = useRef<LocalAudioTrack | null>(null);
+  const musicContextRef = useRef<AudioContext | null>(null);
+  const musicElementRef = useRef<HTMLAudioElement | null>(null);
   const remoteUsersRef = useRef(new Map<string, RemoteAudioUser>());
   const publishRef = useRef(publishAudio);
   const [ready, setReady] = useState(false);
@@ -138,6 +141,41 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
           return;
         }
 
+        // Publish room music as a separate Agora audio track. It is deliberately
+        // independent from the microphone track so muting the mic never pauses music.
+        const onRoomMusicPlay = async (event: Event) => {
+          const element = (event as CustomEvent<HTMLAudioElement>).detail;
+          if (!element || musicElementRef.current === element || !clientRef.current || disposed) return;
+          try {
+            const AudioContextCtor = window.AudioContext;
+            if (!AudioContextCtor) throw new Error("Web Audio غير مدعوم على هذا الجهاز");
+            const context = new AudioContextCtor();
+            const destination = context.createMediaStreamDestination();
+            const source = context.createMediaElementSource(element);
+            source.connect(context.destination);
+            source.connect(destination);
+            const mediaTrack = destination.stream.getAudioTracks()[0];
+            if (!mediaTrack) throw new Error("تعذّر تجهيز صوت الأغنية للبث");
+            const AgoraRTC = (await import("agora-rtc-sdk-ng")).default;
+            const musicTrack = AgoraRTC.createCustomAudioTrack({ mediaStreamTrack: mediaTrack }) as unknown as LocalAudioTrack;
+            await context.resume();
+            if (disposed || clientRef.current !== instance) {
+              musicTrack.stop();
+              musicTrack.close();
+              await context.close();
+              return;
+            }
+            await instance.publish(musicTrack);
+            musicElementRef.current = element;
+            musicContextRef.current = context;
+            musicTrackRef.current = musicTrack;
+          } catch (error) {
+            console.error("[Agora] room music publish failed", error);
+            toast(error instanceof Error ? error.message : "تعذّر بث موسيقى الغرفة");
+          }
+        };
+        window.addEventListener("sada-room-music-play", onRoomMusicPlay);
+
         // Reliable speaking detection for Android: sample the real Agora
         // audio tracks. This also fixes remote-speaker waves when
         // volume-indicator is silent/unavailable in the WebView.
@@ -177,6 +215,16 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
 
     return () => {
       disposed = true;
+      window.removeEventListener("sada-room-music-play", onRoomMusicPlay);
+      const musicTrack = musicTrackRef.current;
+      musicTrackRef.current = null;
+      musicElementRef.current = null;
+      if (musicTrack && client) void client.unpublish(musicTrack).catch(() => undefined);
+      musicTrack?.stop();
+      musicTrack?.close();
+      const musicContext = musicContextRef.current;
+      musicContextRef.current = null;
+      if (musicContext && musicContext.state !== "closed") void musicContext.close();
       setReady(false);
       setSpeakingUids(new Set());
       remoteUsersRef.current.clear();
