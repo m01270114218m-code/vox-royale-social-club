@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 type Track = { id: string; name: string; url: string };
 const fmt = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
 
-/** Room music player: songs published by the administration plus songs added from the device. */
+/** Room music player: only public catalog URLs are shared, so every room member can stream the same track. */
 export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: () => void; roomId: string }) {
   const { catalog } = useCloudState();
   const [currentId, setCurrentId] = useState<string | null>(null);
@@ -20,6 +20,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
   const [shuffle, setShuffle] = useState(false);
   const audio = useRef<HTMLAudioElement | null>(null);
   const wantPlay = useRef(false);
+  const pendingTime = useRef<number | null>(null);
   const syncingRemote = useRef(false);
   const playbackOwner = useRef(false);
   const currentIdRef = useRef<string | null>(null);
@@ -43,13 +44,13 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       if (typeof p.volume === 'number') setVolume(Math.max(0, Math.min(1, p.volume)));
       wantPlay.current = p.playing === true;
       const el = audio.current;
-      if (el && typeof p.time === 'number' && Math.abs(el.currentTime - p.time) > 1.25) { try { el.currentTime = Math.max(0, p.time); } catch { /* wait for metadata */ } }
-      if (el) {
-        if (p.playing === true) {
-          void el.play().catch(() => { /* Android autoplay policy may require one user tap in the room. */ });
-        } else if (p.playing === false) {
-          el.pause();
+      pendingTime.current = typeof p.time === 'number' ? Math.max(0, p.time) : null;
+      if (el && current?.id === p.id) {
+        if (pendingTime.current !== null && Math.abs(el.currentTime - pendingTime.current) > 1.25) {
+          try { el.currentTime = pendingTime.current; } catch { /* wait for metadata */ }
         }
+        if (p.playing === true) void el.play().catch(() => { /* Android autoplay policy may require one room interaction. */ });
+        else if (p.playing === false) el.pause();
       }
       window.setTimeout(() => { syncingRemote.current = false; }, 120);
     });
@@ -77,7 +78,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     return () => window.clearInterval(timer);
   }, [playing, currentId, volume]);
   return <>
-    <audio ref={audio} src={current?.url} loop={repeat} onCanPlay={() => { if (wantPlay.current) { wantPlay.current = false; void audio.current?.play().catch(() => toast('اضغط تشغيل للسماح بسماع موسيقى الغرفة')); } }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onEnded={() => step(1)} onError={() => { if (current) toast('تعذّر تشغيل الملف على هذا الجهاز'); }} />
+    <audio ref={audio} src={current?.url} loop={repeat} onCanPlay={() => { const el = audio.current; if (pendingTime.current !== null && el) { try { el.currentTime = pendingTime.current; } catch { /* metadata may not be ready */ } pendingTime.current = null; } if (wantPlay.current) { wantPlay.current = false; void el?.play().catch(() => toast('اضغط تشغيل للسماح بسماع موسيقى الغرفة')); } }} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={e => setTime(e.currentTarget.currentTime)} onLoadedMetadata={e => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)} onEnded={() => step(1)} onError={() => { if (current) toast('تعذّر تشغيل الملف على هذا الجهاز'); }} />
     <Sheet open={open} onClose={onClose} dark title="موسيقى الغرفة"><div className="space-y-4 px-4 pt-1">
       <div className="flex items-center gap-3.5">
         <span className={`music-disc relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-full ${playing ? 'music-disc-on' : ''}`}><Music2 className="h-5 w-5 text-gold" /></span>
@@ -90,7 +91,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       <div className="flex items-center justify-between px-2" dir="ltr">
         <button type="button" aria-label="تشغيل عشوائي" aria-pressed={shuffle} onClick={() => setShuffle(v => !v)} className={`press grid h-9 w-9 place-items-center rounded-full ${shuffle ? 'text-gold' : 'opacity-60'}`}><Shuffle className="h-4 w-4" /></button>
         <button type="button" aria-label="الأغنية السابقة" disabled={!tracks.length} onClick={() => step(-1)} className="press grid h-10 w-10 place-items-center rounded-full night-glass disabled:opacity-40"><SkipBack className="h-[18px] w-[18px]" /></button>
-        <button type="button" aria-label={playing ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!tracks.length} onClick={() => { if (playing) { audio.current?.pause(); broadcast({ ...(currentId ? { id: currentId } : {}), playing: false, time: audio.current?.currentTime ?? 0, volume }); } else if (current) void play(); else select(tracks[0]!.id); }} className="press grid h-14 w-14 place-items-center rounded-full gold-bg text-navy shadow-lg disabled:opacity-50">{playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 translate-x-0.5" />}</button>
+        <button type="button" aria-label={playing ? 'إيقاف مؤقت' : 'تشغيل'} disabled={!tracks.length} onClick={() => { if (playing) { playbackOwner.current = true; audio.current?.pause(); broadcast({ ...(currentId ? { id: currentId } : {}), playing: false, time: audio.current?.currentTime ?? 0, volume }); } else if (current) void play(); else select(tracks[0]!.id); }} className="press grid h-14 w-14 place-items-center rounded-full gold-bg text-navy shadow-lg disabled:opacity-50">{playing ? <Pause className="h-6 w-6" /> : <Play className="h-6 w-6 translate-x-0.5" />}</button>
         <button type="button" aria-label="الأغنية التالية" disabled={!tracks.length} onClick={() => step(1)} className="press grid h-10 w-10 place-items-center rounded-full night-glass disabled:opacity-40"><SkipForward className="h-[18px] w-[18px]" /></button>
         <button type="button" aria-label="تكرار الأغنية" aria-pressed={repeat} onClick={() => setRepeat(v => !v)} className={`press grid h-9 w-9 place-items-center rounded-full ${repeat ? 'text-gold' : 'opacity-60'}`}><Repeat className="h-4 w-4" /></button>
       </div>
