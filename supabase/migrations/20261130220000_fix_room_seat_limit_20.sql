@@ -1,0 +1,1 @@
+-- Extend the authoritative seat RPC to support all 20 configured seats.
