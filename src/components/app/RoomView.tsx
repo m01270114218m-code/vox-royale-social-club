@@ -23,7 +23,7 @@ import { useAgoraRoom } from './voice';
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "members" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
-type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number };
+type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number };
 
 const QTYS = [1, 10, 66, 99, 520];
 let mid = 1;
@@ -563,16 +563,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return {
       enabled: v["lucky_enabled"] !== false,
       rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
-      mapping: (() => {
-        const out: Record<GiftTab, GiftTab> = { static: "static", animated: "animated", lucky: "lucky" };
-        const assignments: Array<[GiftTab, GiftTab]> = [
-          ["static", source(v["static_banner"]) ?? "static"],
-          ["animated", source(v["luxury_banner"]) ?? "animated"],
-          ["lucky", source(v["lucky_banner"]) ?? "lucky"],
-        ];
-        for (const [dest, src] of assignments) out[dest] = src;
-        return out;
-      })(),
+      // Keep the three existing tabs/categories. The fixed gifts never use a banner;
+      // luxury uses the current lucky-banner artwork and lucky uses the current luxury-banner artwork.
+      mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
   }, [cloud?.settings]);
   const baseGiftLists: Record<GiftTab, ShopGift[]> = useMemo(() => ({
@@ -636,11 +629,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
-          setLuckyWin({ k: Date.now(), x, win });
-          window.setTimeout(() => setLuckyWin(null), 3000);
-          if (x > 0) push({ kind: "lucky", uid: senderId, t: `ربح ×${x} · مردود ${giftBarConfig.rtp}% من ${gift.n} (+${win.toLocaleString("en")} عملة)`, gift: gift.img });
-          if (x >= LUCKY_BANNER_MIN_X) enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x });
-        } else if (gift.animated || Number(event.total_price) >= LUXURY_BANNER_MIN) {
+          // Lucky results are shown only inside the lucky gift bar; never show a separate green return chip.
+          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
+        } else if (gift.animated) {
+          // Fixed gifts have no banner. Luxury gifts use the existing lucky-bar artwork.
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount });
         }
         if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
@@ -897,7 +889,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       {banner && <GiftBanner key={banner.k} b={banner} />}
       {bigGift && <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center"><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-[70%] w-full" loop={false}/><p className="big-gift-name absolute bottom-[18%] rounded-full px-4 py-1 text-[13px] font-black">{meU.name} أرسل {bigGift.g.n} ×{qty}</p></div>}
-      {luckyWin && <div key={luckyWin.k} className="lucky-pop pointer-events-none absolute inset-x-0 top-[38%] z-40 mx-auto w-fit rounded-2xl px-5 py-2 text-center">{luckyWin.x > 0 ? <><b className="block text-[26px] font-black italic">×{luckyWin.x}</b><span className="text-[12px] font-bold">ربحت {luckyWin.win.toLocaleString("en")} عملة</span></> : <span className="text-[12px] font-bold">حظ أوفر المرة القادمة</span>}</div>}
+
       {fly && (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
           <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px` } as CSSProperties}>
@@ -1050,7 +1042,9 @@ function GiftBanner({ b }: { b: Banner }) {
   const value = b.gift.p * b.qty;
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
   const big = tier === "legend" || tier === "jackpot";
-  const style = b.gift.bannerStyle ?? "luxury";
+  // The existing banner designs are intentionally swapped: luxury gets the current lucky design,
+  // while lucky gets the current luxury design. Fixed gifts never call GiftBanner.
+  const style = b.kind === "luxury" ? "lucky" : "luxury";
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
@@ -1065,7 +1059,10 @@ function GiftBanner({ b }: { b: Banner }) {
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
-                <p className="truncate text-[10.5px]">ربح من <b>{b.gift.n}</b></p>
+                <p className="truncate text-[10.5px]">
+                  <b>مردود {Math.max(0, Math.min(100, Number(b.returnPercent ?? 0)))}%</b>
+                  {x > 0 ? <> · ربح <b>×{x}</b>{(b.win ?? 0) > 0 ? <> · +{Number(b.win).toLocaleString("en")} عملة</> : null}</> : <> · لم يفز هذه المرة</>}
+                </p>
               ) : (
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
               )}
@@ -1198,14 +1195,14 @@ function EntryShow({ u }: { u: User }) {
     return () => { audio.pause(); audio.currentTime = 0; };
   }, [sound]);
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex h-[72px] items-end justify-center overflow-visible" role="status" aria-label="دخول الغرفة">
+    <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" role="status" aria-label="دخول الغرفة">
       {cloud?.url && <span
-        className="absolute inset-0 mx-auto block h-full w-full"
+        className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.5, Math.min(2.5, Number(presentation?.entry_size ?? 1)))})` }}
       >
         <Media src={cloud.url} mime={cloud.mime} alt="" className="h-full w-full object-contain" playbackRate={Math.max(0.25, Math.min(3, Number(presentation?.animation_speed ?? 1)))} />
       </span>}
-      <div className={`entry-strip relative z-10 h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : ""}`}>
+      <div className={`absolute inset-x-0 bottom-16 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
         <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
