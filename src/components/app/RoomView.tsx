@@ -1051,7 +1051,6 @@ function GiftBanner({ b }: { b: Banner }) {
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
-  const big = tier === "legend" || tier === "jackpot";
   // The existing banner designs are intentionally swapped: luxury gets the current lucky design,
   // while lucky gets the current luxury design. Fixed gifts never call GiftBanner.
   const style = b.kind === "luxury" ? "lucky" : "luxury";
