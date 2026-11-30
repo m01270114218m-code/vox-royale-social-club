@@ -265,20 +265,55 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       return;
     }
     let cancelled = false;
+    // Establish a quiet initial roster before processing live joins. Realtime and
+    // polling can overlap; serialize reads so a late initial response cannot
+    // replace a newer roster and replay entry effects for everyone.
+    let initialized = false;
+    let loading = false;
+    let reloadPending = false;
     const loadMembers = async () => {
-      const { data, error } = await (supabase as any).from("room_members").select("user_id, joined_at, last_seen_at").eq("room_id", roomDbId).gt("last_seen_at", new Date(Date.now() - 180000).toISOString()).order("joined_at", { ascending: true });
       if (cancelled) return;
-      if (error) {
-        console.warn("[room] member list unavailable:", error.message);
-        setRoomMemberIds([]);
-        return;
-      }
-      setRoomMemberIds((data ?? []).map((row: { user_id: unknown }) => String(row.user_id)));
+      if (loading) { reloadPending = true; return; }
+      loading = true;
+      do {
+        reloadPending = false;
+        const { data, error } = await (supabase as any)
+          .from("room_members")
+          .select("user_id, joined_at, last_seen_at")
+          .eq("room_id", roomDbId)
+          .gt("last_seen_at", new Date(Date.now() - 180000).toISOString())
+          .order("joined_at", { ascending: true });
+        if (cancelled) break;
+        if (error) {
+          console.warn("[room] member list unavailable:", error.message);
+          // Keep the last known roster; a transient read failure must not look
+          // like everyone left and then re-entered on the next successful read.
+        } else {
+          const nextIds = (data ?? []).map((row: { user_id: unknown }) => String(row.user_id));
+          if (!initialized) {
+            initialized = true;
+            previousRoomMembers.current = new Set(nextIds);
+            previousMembersRoomId.current = roomDbId;
+            hasLoadedRoomMembers.current = true;
+            setPresent(nextIds.map(uid => uid === cloud?.profile?.id ? "me" : uid));
+            setRoomMemberIds(nextIds);
+          } else {
+            setRoomMemberIds(previous => {
+              if (previous.length === nextIds.length && previous.every((uid, index) => uid === nextIds[index])) return previous;
+              return nextIds;
+            });
+          }
+        }
+      } while (reloadPending && !cancelled);
+      loading = false;
     };
-    void loadMembers();
     const channel = supabase.channel(`room-members:${roomDbId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: `room_id=eq.${roomDbId}` }, () => { void loadMembers(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: `room_id=eq.${roomDbId}` }, () => {
+        if (initialized) void loadMembers();
+        else reloadPending = true;
+      })
       .subscribe();
+    void loadMembers();
     const timer = window.setInterval(() => { void loadMembers(); }, 15000);
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, roomMicCount]);
@@ -434,8 +469,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!live || !membershipReady) return;
     if (previousMembersRoomId.current !== roomDbId) {
       previousMembersRoomId.current = roomDbId ?? null;
-      previousRoomMembers.current = new Set();
-      hasLoadedRoomMembers.current = false;
+      previousRoomMembers.current = new Set(roomMemberIds);
+      hasLoadedRoomMembers.current = true;
+      return;
     }
     const ownId = cloud?.profile?.id;
     const current = new Set(roomMemberIds);
