@@ -126,7 +126,7 @@ const LIVE_APP_TABLES = [
 export function CloudBridge() {
   const { data } = useCloud();
   const queryClient = useQueryClient();
-  useEffect(() => { if (data) { installCatalog(data.catalog); installRooms(data.roomList); publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ asset_key: a.asset_key, url: a.url, mime: a.mime_type })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows }); } }, [data]);
+  useEffect(() => { if (data) { installCatalog(data.catalog); installRooms(data.roomList); publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime_type })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows }); } }, [data]);
   // Keep a real server timestamp for app-wide online status, including users
   // who are not currently inside a voice room.
   useEffect(() => {
