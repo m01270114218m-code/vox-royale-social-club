@@ -52,7 +52,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     void channelRef.current.send({ type: 'broadcast', event: 'music', payload });
   };
   useEffect(() => { if (audio.current) audio.current.volume = volume; }, [volume]);
-  const play = async () => { const el = audio.current; if (!el) return; try { await el.play(); broadcast({ id: currentId ?? undefined, playing: true, time: el.currentTime, volume }); } catch { toast('تعذّر تشغيل الملف؛ جرّب MP3 أو M4A أو WAV'); setPlaying(false); } };
+  const play = async () => { const el = audio.current; if (!el) return; try { await el.play(); broadcast({ ...(currentId ? { id: currentId } : {}), playing: true, time: el.currentTime, volume }); } catch { toast('تعذّر تشغيل الملف؛ جرّب MP3 أو M4A أو WAV'); setPlaying(false); } };
   const select = (id: string) => { wantPlay.current = true; setTime(0); setDuration(0); if (id === currentId) void play(); else { setCurrentId(id); broadcast({ id, playing: true, time: 0, volume }); } };
   const step = (delta: number) => { if (!tracks.length) return; const next = shuffle && tracks.length > 1 ? (index + 1 + Math.floor(Math.random() * (tracks.length - 1))) % tracks.length : (index + delta + tracks.length) % tracks.length; select(tracks[next]!.id); };
   const add = (files: File[]) => {
