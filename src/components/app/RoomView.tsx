@@ -1093,7 +1093,7 @@ function GiftBanner({ b }: { b: Banner }) {
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
           />
-          <span className="gb-num relative -mt-2 text-[22px] font-black leading-none" dir="ltr">×{lucky ? x : b.qty}</span>
+          <span className="gb-num relative -mt-2 text-[22px] font-black leading-none" dir="ltr">×{b.qty}</span>
         </div>
         {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
