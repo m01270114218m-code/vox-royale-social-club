@@ -30,8 +30,7 @@ export function Wardrobe() {
       return catalog && ['frame','entry','bubble','seat','badge','sid','vip'].includes(catalog.kind)
         ? [{ item, catalog }] : [];
     })
-    .sort((a, b) => Number(b.item.equipped) - Number(a.item.equipped) ||
-      Date.parse(b.item.created_at || '') - Date.parse(a.item.created_at || '')),
+    .sort((a, b) => Number(b.item.equipped) - Number(a.item.equipped)),
   [data?.items, data?.catalog, me]);
   const visible = inventory.filter(row => tab === 'all' || row.catalog.kind === tab);
   const chosen = inventory.find(row => row.item.id === selected);
