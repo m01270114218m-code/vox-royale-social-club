@@ -72,7 +72,7 @@ function ChromaImage({src,alt,className,color,tolerance}:{src:string;alt:string;
       const data=ctx.getImageData(0,0,canvas.width,canvas.height);
       const px=data.data; const limit=Math.max(0,tolerance)*Math.max(0,tolerance);
       for(let i=0;i<px.length;i+=4){
-        const dr=px[i]-cr, dg=px[i+1]-cg, db=px[i+2]-cb;
+        const dr=px[i]! - cr, dg=px[i+1]! - cg, db=px[i+2]! - cb;
         if(dr*dr+dg*dg+db*db<=limit) px[i+3]=0;
       }
       ctx.putImageData(data,0,0);
