@@ -10,7 +10,6 @@ import { can, roleLabel, type Role } from "./permissions";
 import { LUCKY_BANNER_MIN_X, luckyRtp, pickLucky } from "./lucky";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
-import type { Json } from "@/integrations/supabase/types";
 import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
@@ -540,11 +539,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return {
       enabled: v["lucky_enabled"] !== false,
       rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
-      mapping: {
-        static: source(v["static_banner"]) ?? "static",
-        animated: source(v["luxury_banner"]) ?? "animated",
-        lucky: source(v["lucky_banner"]) ?? "lucky",
-      } as Record<GiftTab, GiftTab>,
+      mapping: (() => {
+        const out: Record<GiftTab, GiftTab> = { static: "static", animated: "animated", lucky: "lucky" };
+        const assignments: Array<[GiftTab, GiftTab]> = [
+          ["static", source(v["lucky_banner"]) ?? "lucky"],
+          ["animated", source(v["static_banner"]) ?? "static"],
+          ["lucky", source(v["luxury_banner"]) ?? "animated"],
+        ];
+        for (const [dest, src] of assignments) out[dest] = src;
+        return out;
+      })(),
     };
   }, [cloud?.settings]);
   const baseGiftLists: Record<GiftTab, ShopGift[]> = useMemo(() => ({
