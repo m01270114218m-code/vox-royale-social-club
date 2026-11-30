@@ -10,13 +10,18 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const { catalog } = useCloudState();
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
   const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
-  const fs = Math.round(size * 1.42);
+  const display = catalog.length ? (useCloudState().settings.find(s => s.key === 'gift_display')?.value ?? {}) : {};
+  const settings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
+  const avatarScale = Math.max(.7, Math.min(1.5, Number(settings['user_avatar_scale'] ?? 1) || 1));
+  const frameScale = Math.max(.7, Math.min(1.6, Number(settings['user_frame_scale'] ?? 1) || 1));
+  const actualSize = size * avatarScale;
+  const fs = Math.round(actualSize * 1.42 * frameScale);
   return (
-    <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: size, height: size }}>
+    <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={img || avatarAt(0)} alt="" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <img src={frameImage} alt="" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (size - fs) / 2, top: (size - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
+      {frameImage && <img src={frameImage} alt="" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
     </span>
   );
 }
