@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search, AudioLines, X } from "lucide-react";
-import { images, roomById, roomExists, ui, type Room } from "./data";
+import { images, roomById, roomExists, ui, brandLogo, appName, type Room } from "./data";
 import { RoomView } from "./RoomView";
 import { setActiveRoom, useActiveRoom, useAuth } from "./session";
 import { addStat, profileAvatar, useProfile } from "./profile";
@@ -127,14 +127,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const m=maintenance&&typeof maintenance==='object'&&!Array.isArray(maintenance)?maintenance:{};
   const u=update&&typeof update==='object'&&!Array.isArray(update)?update:{};
   const blocked=cloud?.profile?.banned||m['enabled']===true||requiresUpdate(2,Number(u['minimum']??1),u['forced']===true);
-  if(blocked&&!isPublic&&!cloud?.roles.includes('admin'))return <div dir="rtl" className="mx-auto flex min-h-screen max-w-[440px] flex-col items-center justify-center gap-4 bg-background px-6 text-center"><img src={ui.castle} alt="" className="h-24 w-24 object-contain"/><h1 className="text-xl font-black text-navy">{cloud?.profile?.banned?'الحساب محظور':m['enabled']===true?'التطبيق تحت الصيانة':'تحديث مطلوب'}</h1><p className="text-sm text-muted-foreground">{m['enabled']===true?String(m['message']??'نعود إليك قريبًا'):''}</p>{typeof u['url']==='string'&&/^https:\/\//.test(u['url'])&&m['enabled']!==true&&<Button asChild><a href={u['url']} rel="noopener noreferrer">تحديث التطبيق</a></Button>}</div>;
+  if(blocked&&!isPublic&&!cloud?.roles.includes('admin'))return <div dir="rtl" className="mx-auto flex min-h-screen max-w-[440px] flex-col items-center justify-center gap-4 bg-background px-6 text-center"><img src={brandLogo} alt={appName} className="h-24 w-24 rounded-2xl object-contain"/><h1 className="text-xl font-black text-navy">{cloud?.profile?.banned?'الحساب محظور':m['enabled']===true?'التطبيق تحت الصيانة':'تحديث مطلوب'}</h1><p className="text-sm text-muted-foreground">{m['enabled']===true?String(m['message']??'نعود إليك قريبًا'):''}</p>{typeof u['url']==='string'&&/^https:\/\//.test(u['url'])&&m['enabled']!==true&&<Button asChild><a href={u['url']} rel="noopener noreferrer">تحديث التطبيق</a></Button>}</div>;
   if ((auth === null || auth === undefined) && !isPublic) return <div className="mx-auto min-h-screen max-w-[440px] bg-night" />;
   const showNav = MAIN.includes(path);
   const party = path === "/" || path === "/mine" || path === "/events";
   const counts = unreadByKind(cloud?.notifications ?? [], cloud?.profile?.id, seen);
   const unread = counts.notification + counts.official + counts.reward;
   const tabs = [
-    { to: "/", label: "حفلة", active: party, img: ui.castle, badge: 0 },
+    { to: "/", label: "حفلة", active: party, img: brandLogo, badge: 0 },
     { to: "/messages", label: "رسالة", active: path === "/messages", img: ui.mail, badge: unread },
     { to: "/me", label: "أنا", active: path === "/me", img: profileAvatar(profile), badge: 0, round: true },
   ];
