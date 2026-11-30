@@ -77,7 +77,8 @@ import eCarriage from "@/assets/entries/carriage.webp";
 import { vipArtwork, levelsArtwork } from "./rank-art";
 
 export const appName = "الوحدة العربية";
-export const images = { ice, room, mascot };
+export const brandLogo = uCastle;
+export const images = { ice, room, mascot, brand: uCastle };
 export const avatars = [a1, a2, a3, a4, a5, a6, a7, a8];
 export const avatarAt = (i: number) => avatars[((i % 8) + 8) % 8]!;
 export const ui = { coin: uCoin, gem: uGem, seat: uSeat, castle: uCastle, mail: uMail, wealth: uWealth, room: uRoom, charm: uCharm };
