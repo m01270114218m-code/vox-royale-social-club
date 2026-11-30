@@ -674,7 +674,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // remain restricted to the room where the gift was actually sent.
   useEffect(() => {
     if (!live || !roomDbId || !membershipReady) return;
-    const channel = supabase.channel("global-room-gifts")
+    const channel = supabase.channel(`global-room-gifts:${roomDbId}`)
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
