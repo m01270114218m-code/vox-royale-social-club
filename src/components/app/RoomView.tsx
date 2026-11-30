@@ -259,6 +259,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, [id, roomDbId, live, nav]);
 
+  // Initial roster hydration is silent; only subsequent membership additions play entry effects.
   // Gift recipients come only from the real room_members table.
   useEffect(() => {
     if (!live || !roomDbId || !membershipReady) {
