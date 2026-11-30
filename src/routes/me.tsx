@@ -8,6 +8,7 @@ import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName
 import { useCloud } from '@/components/app/cloud';
 import { canRecharge, canHost, canAdmin } from '@/components/app/control-rules';
 import { openDaily } from '@/components/app/DailyCard';
+import { Wardrobe } from '@/components/app/Wardrobe';
 
 export const Route = createFileRoute("/me")({
   head: () => ({ meta: [{ title: "حسابي | صدى شات" }, { name: "description", content: "ملفك الشخصي ومحفظتك وزيناتك وامتيازات VIP" }, { property: "og:title", content: "حسابي | صدى شات" }, { property: "og:description", content: "ملفك الشخصي ومحفظتك وزيناتك وامتيازات VIP" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -66,6 +67,7 @@ function Me() {
         <div className="surface grid grid-cols-4 py-3">
           {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={g.i} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
         </div>
+        <Wardrobe />
         <div className="grid grid-cols-2 gap-2.5">
           {agents.map((g) => (
             <Link key={g.l} to={g.to} className="agent-tile press relative flex flex-col items-center gap-1 overflow-hidden rounded-2xl px-2 py-3 text-center">
