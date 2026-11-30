@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useCloud, useCloudActions } from './cloud';
 import { Media, Sheet } from './ui';
-import { remainingLabel, stillValid } from './daily';
+import { stillValid } from './daily';
 
 const TABS = [
   { id: 'all', label: 'الكل' }, { id: 'frame', label: 'الإطارات' },
@@ -48,7 +48,7 @@ export function Wardrobe() {
   }, [data?.items, data?.catalog, me, now]);
   const visible = inventory.filter(row => tab === 'all' || row.catalog.kind === tab);
   const chosen = inventory.find(row => row.key === selected);
-    const expired = (row: (typeof inventory)[number]) => row.expired;
+  const expired = (row: (typeof inventory)[number]) => row.expired;
   const unavailable = (row: (typeof inventory)[number]) => !row.catalog.enabled || !stillValid(row.catalog.publish_until, now);
   const toggle = async (row: (typeof inventory)[number]) => {
     if (busy || expired(row) || unavailable(row)) return;
@@ -61,7 +61,7 @@ export function Wardrobe() {
   };
   const discard = async (row: (typeof inventory)[number]) => {
     if (busy || !window.confirm('حذف هذا العنصر من حقيبتك نهائياً؟')) return;
-    setBusy(row.item.id);
+    setBusy(row.key);
     try {
       let ok = true;
       for (const id of row.itemIds) { if (!await act('discard_item', { id }, '')) { ok = false; break; } }
@@ -86,7 +86,7 @@ export function Wardrobe() {
           return <button key={row.key} type="button" onClick={() => setSelected(row.key)} className="surface press flex min-w-0 flex-col items-center gap-1.5 p-2 text-center">
             <span className="grid h-[76px] w-full place-items-center">{catalog.url ? <Media src={catalog.url} mime={catalog.mime} alt={catalog.name} className="h-[72px] w-full object-contain" /> : <span className="text-[12px] font-black text-navy">{catalog.name}</span>}</span>
             <span className="w-full truncate text-[11.5px] font-bold text-navy">{catalog.name}</span>
-            <span className={`text-[10px] ${isExpired || isUnavailable ? 'text-destructive' : 'text-muted-foreground'}`}>{isExpired ? 'منتهي' : isUnavailable ? 'غير متاح حالياً' : remainingLabel(item.expires_at, now)}</span>
+            <span className={`text-[10px] ${isExpired || isUnavailable ? 'text-destructive' : 'text-muted-foreground'}`}>{isExpired ? 'منتهي' : isUnavailable ? 'غير متاح حالياً' : row.daysRemaining === null ? 'دائم' : `${row.daysRemaining} يوم`}</span>
             <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${item.equipped ? 'bg-primary/10 text-primary' : 'bg-muted text-navy'}`}>{item.equipped ? 'مُفعّل' : 'غير مُفعّل'}</span>
           </button>;
         })}
