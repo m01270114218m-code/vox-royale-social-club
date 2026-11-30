@@ -83,9 +83,9 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
     const channel = supabase.channel(`room-music:${roomId}`);
     channelRef.current = channel;
     channel.on('broadcast', { event: 'music' }, ({ payload }) => {
-      const p = payload as { id?: string; playing?: boolean; time?: number; volume?: number };
+      const p = payload as { id?: string; playing?: boolean; time?: number; volume?: number; controllerId?: string };
       if (!p.id || !tracks.some(t => t.id === p.id)) return;
-      playbackOwner.current = false;
+      playbackOwner.current = !!p.controllerId && p.controllerId === myUserId;
       syncingRemote.current = true;
       setCurrentId(p.id);
       if (typeof p.volume === 'number') setVolume(Math.max(0, Math.min(1, p.volume)));
@@ -115,10 +115,10 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       if (status === 'SUBSCRIBED') await channel.send({ type: 'broadcast', event: 'music-sync-request', payload: { at: Date.now() } });
     });
     return () => { channelRef.current = null; void supabase.removeChannel(channel); };
-  }, [roomId, tracks.map(t => t.id).join('|')]);
+  }, [roomId, tracks.map(t => t.id).join('|'), myUserId]);
   const broadcast = (payload: { id?: string; playing?: boolean; time?: number; volume?: number }) => {
     if (!channelRef.current || syncingRemote.current) return;
-    void channelRef.current.send({ type: 'broadcast', event: 'music', payload });
+    void channelRef.current.send({ type: 'broadcast', event: 'music', payload: { ...payload, controllerId: myUserId } });
   };
   useEffect(() => { if (audio.current) audio.current.volume = volume; }, [volume]);
   const play = async () => { const el = audio.current; if (!el || !currentId || !canControl) return; playbackOwner.current = true; wantPlay.current = true; try { await el.play(); broadcast({ id: currentId, playing: true, time: el.currentTime, volume }); } catch { toast('اضغط تشغيل مرة واحدة للسماح بسماع موسيقى الغرفة'); setPlaying(false); } };
