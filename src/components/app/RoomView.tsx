@@ -748,7 +748,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   const tools = [
     {n:'الأغاني',i:Music2,ok:true,f:()=>setSheet({kind:'music'})},
-    { n: "المتواجدون", i: Users, ok: true, f: () => setSheet({ kind: "members" }) },\n    { n: "المطرودون", i: Users, ok: can(myRole, "kickFromRoom"), f: () => { void (supabase as any).rpc("list_room_bans", { p_room_id: roomDbId }).then(({ data, error }: { data: { user_id: string; created_at: string }[] | null; error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(data ?? []); setSheet({ kind: "bans" }); }); } },
+    { n: "المتواجدون", i: Users, ok: true, f: () => setSheet({ kind: "members" }) },
+    { n: "المطرودون", i: Users, ok: can(myRole, "kickFromRoom"), f: () => { void (supabase as any).rpc("list_room_bans", { p_room_id: roomDbId }).then(({ data, error }: { data: { user_id: string; created_at: string }[] | null; error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(data ?? []); setSheet({ kind: "bans" }); }); } },
     { n: "الرسائل", i: Mail, ok: true, f: () => { setSheet(null); setExitMenu(false); void nav({ to: "/messages", replace: true }); } },
     { n: "مشاركة", i: Share2, ok: true, f: () => { setSheet(null); toast("تم نسخ رابط الغرفة"); } },
     { n: "تعديل الغرفة", i: Pencil, ok: can(myRole, "editRoom"), f: () => setSheet({ kind: "edit" }) },
