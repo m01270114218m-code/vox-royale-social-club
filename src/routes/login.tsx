@@ -4,10 +4,10 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/app/session";
 import { toast } from "@/components/app/toast";
-import { loginMedia, ui } from "@/components/app/data";
+import { loginMedia, ui, brandLogo, appName } from "@/components/app/data";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "تسجيل الدخول | صدى شات" }, { name: "description", content: "سجّل دخولك إلى صدى شات وانضم لغرف الدردشة الصوتية" }, { property: "og:title", content: "تسجيل الدخول | صدى شات" }, { property: "og:description", content: "سجّل دخولك إلى صدى شات وانضم لغرف الدردشة الصوتية" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "تسجيل الدخول | الوحدة العربية" }, { name: "description", content: "سجّل دخولك إلى الوحدة العربية وانضم لغرف الدردشة الصوتية" }, { property: "og:title", content: "تسجيل الدخول | الوحدة العربية" }, { property: "og:description", content: "سجّل دخولك إلى الوحدة العربية وانضم لغرف الدردشة الصوتية" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Login,
 });
 
@@ -82,14 +82,14 @@ function Login() {
     <video className="absolute inset-0 h-full w-full object-cover" src={loginMedia.video} poster={loginMedia.poster} autoPlay muted loop playsInline />
     <div className="login-scrim absolute inset-0" />
     <div className="relative flex h-full flex-col items-center px-5 pb-5 pt-12">
-      <div className="auth-option relative grid h-[92px] w-[92px] place-items-center rounded-full login-glass gold-ring"><img src={ui.castle} alt="" className="h-16 w-16 object-contain" /></div>
-      <h1 className="wordmark auth-option mt-4 text-[44px] leading-none" dir="ltr" lang="en">SadaChat</h1>
-      <p className="auth-option mt-2 flex items-center gap-2 text-[13px] font-bold tracking-wide opacity-90"><span className="h-px w-7 bg-gold/60" />صدى شات<span className="h-px w-7 bg-gold/60" /></p>
+      <div className="auth-option relative grid h-[92px] w-[92px] place-items-center rounded-full login-glass gold-ring"><img src={brandLogo} alt={appName} className="h-20 w-20 rounded-2xl object-contain drop-shadow-xl" /></div>
+      <h1 className="auth-option mt-4 text-[30px] leading-none font-black text-gold">{appName}</h1>
+      <p className="auth-option mt-2 flex items-center gap-2 text-[13px] font-bold tracking-wide opacity-90"><span className="h-px w-7 bg-gold/60" />{appName}<span className="h-px w-7 bg-gold/60" /></p>
       <p className="auth-option mt-1.5 text-[11.5px] opacity-70">غرف صوتية، هدايا فاخرة وأصدقاء جدد</p>
       <div className="flex-1" />
       <div className="auth-option w-full space-y-3 rounded-3xl login-glass p-4">
         <p className="text-center text-[15px] font-black">{mode === "login" ? "تسجيل الدخول" : "إنشاء حساب جديد"}</p>
-        <p className="text-center text-[11.5px] opacity-70">{mode === "login" ? "ادخل إلى حسابك واحتفظ ببياناتك وأصدقائك" : "أنشئ حسابك في صدى شات باستخدام بريدك وكلمة مرور"}</p>
+        <p className="text-center text-[11.5px] opacity-70">{mode === "login" ? "ادخل إلى حسابك واحتفظ ببياناتك وأصدقائك" : "أنشئ حسابك في الوحدة العربية باستخدام بريدك وكلمة مرور"}</p>
         <div className="flex gap-2 rounded-2xl bg-black/10 p-1">
           <button type="button" className={mode === "login" ? activeTab : idleTab} onClick={() => { setMode("login"); setNotice(""); }}>تسجيل الدخول</button>
           <button type="button" className={mode === "signup" ? activeTab : idleTab} onClick={() => { setMode("signup"); setNotice(""); }}>حساب جديد</button>
