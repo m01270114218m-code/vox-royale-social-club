@@ -557,7 +557,13 @@ function AssetDisplay({ d, save, refresh }: P) {
     </Block>
     <Block title="حجم وحركة الأصل + الاسم المزخرف">
       <Field label="اختيار الأصل"><select className={fieldClass} value={assetId} onChange={e => load(e.target.value)}><option value="">اختر أصلاً</option>{d.assets.map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}</select></Field>
-      {selected && <div className="grid place-items-center rounded-xl bg-muted p-3"><Media src={selected.url} mime={selected.mime} className="max-h-32 w-full" /></div>}
+      {selected && <div className="grid place-items-center rounded-xl bg-muted p-3"><Media
+        src={selected.url}
+        mime={selected.mime}
+        className="max-h-32 w-full"
+        transparentColor={color}
+        colorTolerance={Number(tolerance) || 18}
+      /></div>}
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم الإطار"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={frameSize} onChange={e => setFrameSize(e.target.value)} /></Field>
         <Field label="حجم الدخولية"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={entrySize} onChange={e => setEntrySize(e.target.value)} /></Field>
