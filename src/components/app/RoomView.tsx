@@ -161,7 +161,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!next) { entryBusy.current = false; setEntry(null); return; }
     entryBusy.current = true;
     setEntry({ k: Date.now(), uid: next });
-    clearTimeout(entryTimer.current); entryTimer.current = setTimeout(playEntry, 4500);
+    const selectedEntry = user(next).entry;
+    const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
+    const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
+    clearTimeout(entryTimer.current);
+    entryTimer.current = setTimeout(playEntry, isEntryVideo ? 30000 : 4500);
   };
   const enqueueEntry = (uid: string) => { entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
@@ -837,7 +841,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           })}
         </div>
 
-        {entry && <div className="pointer-events-none fixed inset-x-0 bottom-[72px] z-[35] mx-auto w-full max-w-[440px]"><EntryShow key={entry.k} u={user(entry.uid)} /></div>}
+        {entry && <EntryShow key={entry.k} u={user(entry.uid)} onSkip={() => { clearTimeout(entryTimer.current); setEntry(null); playEntry(); }} />}
 
         {/* chat tabs */}
         <div className="mt-3 flex items-center gap-5 px-4 text-[13.5px]">
