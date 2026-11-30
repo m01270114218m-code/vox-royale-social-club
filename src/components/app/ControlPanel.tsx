@@ -577,6 +577,20 @@ function AssetDisplay({ d, save, refresh }: P) {
   const wave = read('voice_wave');
   const waveAssetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <>
+    <Block title="حجم صور المستخدمين والإطارات في التطبيق">
+      <p className="mb-2 text-[11px] text-muted-foreground">تحكم مركزي في الحجم النسبي لصورة المستخدم والإطار حولها في واجهات التطبيق، مع الحفاظ على التصميم الحالي.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم صورة المستخدم">
+          <Input type="number" min=".7" max="1.5" step=".05" className={fieldClass} defaultValue={String(giftDisplay['user_avatar_scale'] ?? 1)}
+            onBlur={e => setGiftDisplay({ user_avatar_scale: Math.max(.7, Math.min(1.5, Number(e.target.value) || 1)) })} />
+        </Field>
+        <Field label="حجم إطار المستخدم">
+          <Input type="number" min=".7" max="1.6" step=".05" className={fieldClass} defaultValue={String(giftDisplay['user_frame_scale'] ?? 1)}
+            onBlur={e => setGiftDisplay({ user_frame_scale: Math.max(.7, Math.min(1.6, Number(e.target.value) || 1)) })} />
+        </Field>
+      </div>
+      <p className="mt-2 text-[10.5px] text-muted-foreground">1.00 = الحجم الحالي. التغيير يُحفظ في قاعدة البيانات ويصبح متاحًا للتطبيق بدون تحديث APK.</p>
+    </Block>
     <Block title="عرض الهدايا والإطارات على الشاشة">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الهدايا">
