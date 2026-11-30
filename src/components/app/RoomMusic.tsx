@@ -41,7 +41,15 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       setCurrentId(p.id);
       if (typeof p.volume === 'number') setVolume(Math.max(0, Math.min(1, p.volume)));
       wantPlay.current = p.playing === true;
-      if (typeof p.time === 'number' && audio.current) audio.current.currentTime = Math.max(0, p.time);
+      const el = audio.current;
+      if (el && typeof p.time === 'number') el.currentTime = Math.max(0, p.time);
+      if (el) {
+        if (p.playing === true) {
+          void el.play().catch(() => { /* Android autoplay policy may require one user tap in the room. */ });
+        } else if (p.playing === false) {
+          el.pause();
+        }
+      }
       window.setTimeout(() => { syncingRemote.current = false; }, 120);
     });
     channel.subscribe();
