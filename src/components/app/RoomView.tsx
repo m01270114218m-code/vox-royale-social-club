@@ -659,7 +659,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const shown = (tab === 0 ? msgs : msgs.filter((m) => m.kind === "chat")).filter((m) => m.kind !== "gift" && m.kind !== "lucky");
-  const giftTargets = [...new Set(roomMemberIds)];
+  const giftTargets = [...new Set([...(roomMemberIds ?? []), ...(cloud?.profile?.id ? [cloud.profile.id] : [])])];
   const onlineCount = Math.max(room.online, present.length);
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
   const minimize = () => { setExitMenu(false); leave(); };
@@ -748,9 +748,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <span className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Heart className="h-3 w-3 fill-badge text-badge" />{hearts.reduce((a, b) => a + b, 0).toLocaleString("en")}</span>
         </div>
 
-        {/* seats */}
-        <div className="mt-7 grid grid-cols-4 gap-y-5 px-2">
+        {/* seats — keep the chat/input area visible when the owner raises the count above 8 */}
+        <div
+          className="mt-5 grid px-2"
+          style={{
+            gridTemplateColumns: roomMicCount <= 8 ? "repeat(4,minmax(0,1fr))" : roomMicCount <= 16 ? "repeat(4,minmax(0,1fr))" : "repeat(5,minmax(0,1fr))",
+            columnGap: roomMicCount > 16 ? "4px" : "6px",
+            rowGap: roomMicCount > 8 ? "8px" : "14px",
+          }}
+        >
           {seats.map((s, i) => {
+            const compact = roomMicCount > 8;
+            const avatarSize = compact ? (roomMicCount > 16 ? 40 : 44) : 54;
+            const artSize = compact ? (roomMicCount > 16 ? 38 : 42) : 48;
+            const nameWidth = compact ? (roomMicCount > 16 ? 64 : 72) : 78;
             const u = s.uid ? user(s.uid) : null;
             const myMicOff = !!u && !s.micEnabled;
             const isTyping = !!u && (s.uid === "me" ? !!text.trim() : typingUids.has(u.id));
@@ -759,8 +770,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const speakingLevel = speakingLevels.get(speakerUid) ?? 0;
             const e = s.uid ? emo[s.uid] : undefined;
             return (
-              <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex flex-col items-center">
-                <span className="relative grid h-[60px] w-[60px] place-items-center">
+              <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
+                <span className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
                   {speaking && (
                     <>
@@ -770,24 +781,30 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     </>
                   )}
                   {u ? (
-                    <Avatar img={u.avatar} frame={u.frame} size={54} ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
+                    <Avatar img={u.avatar} frame={u.frame} size={avatarSize} ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
                   ) : s.locked ? (
-                    <span className="relative grid h-[54px] w-[54px] place-items-center"><img src={seatArt} alt="" className="h-12 w-12 object-contain opacity-45 grayscale-[60%]" /><span className="absolute bottom-0 grid h-5 w-5 place-items-center rounded-full bg-night/85"><Lock className="h-3 w-3 text-gold" strokeWidth={2.6} /></span></span>
+                    <span className="relative grid place-items-center" style={{ width: avatarSize, height: avatarSize }}>
+                      <img src={seatArt} alt="" style={{ width: artSize, height: artSize }} className="object-contain opacity-45 grayscale-[60%]" />
+                      <span className="absolute bottom-0 grid h-4 w-4 place-items-center rounded-full bg-night/85"><Lock className="h-2.5 w-2.5 text-gold" strokeWidth={2.6} /></span>
+                    </span>
                   ) : (
-                    <img src={seatArt} alt="" className="seat-float h-12 w-12 object-contain" />
+                    <img src={seatArt} alt="" style={{ width: artSize, height: artSize }} className="seat-float object-contain" />
                   )}
-                  {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-[18px] w-[18px] place-items-center rounded-full"><MicOff className="h-2.5 w-2.5" strokeWidth={3} /></span>}
-                  {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-[18px] w-[18px] place-items-center rounded-full"><MicOff className="h-2.5 w-2.5" strokeWidth={3} /></span>}
-                  {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-4 w-4" /></span>}
-                  {e && <img key={e.k} src={e.img} alt="" className="emoji-pop pointer-events-none absolute z-20 h-12 w-12" />}
+                  {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
+                  {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
+                  {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-3.5 w-3.5" /></span>}
+                  {e && <img key={e.k} src={e.img} alt="" className="emoji-pop pointer-events-none absolute z-20 object-contain" style={{ width: compact ? 38 : 48, height: compact ? 38 : 48 }} />}
                   {isTyping && !e && (
-                    <span className="typing-bubble pop-in absolute -top-6 left-1/2 z-10 flex h-[18px] -translate-x-1/2 items-center gap-[3px] rounded-full px-2">
+                    <span className="typing-bubble pop-in absolute -top-5 left-1/2 z-10 flex h-4 -translate-x-1/2 items-center gap-[2px] rounded-full px-1.5">
                       <i className="typing-dot" /><i className="typing-dot" /><i className="typing-dot" />
                     </span>
                   )}
                 </span>
-                <span className="relative z-[1] seat-name mt-3 flex max-w-[78px] items-center gap-0.5 text-[10.5px] font-bold">{speaking && <span className="eq shrink-0"><i /><i /><i /></span>}<span className="user-name">{u ? u.name : i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span></span>
-                <span className="flex items-center gap-0.5 rounded-full night-glass px-1.5 text-[9.5px] leading-4"><Heart className="h-2.5 w-2.5 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
+                <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
+                  {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
+                  {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
+                </span>
+                <span className="mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1 py-[1px] text-[8.5px] leading-3"><Heart className="h-2 w-2 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
               </button>
             );
           })}
