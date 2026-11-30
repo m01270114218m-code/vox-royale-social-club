@@ -516,6 +516,12 @@ export type Database = {
           },
         ]
       }
+      room_music_tracks: {
+        Row: { id: string; room_id: string; uploader_id: string; name: string; storage_path: string; public_url: string; mime_type: string; size_bytes: number; created_at: string }
+        Insert: { id?: string; room_id: string; uploader_id?: string; name: string; storage_path: string; public_url: string; mime_type: string; size_bytes?: number; created_at?: string }
+        Update: { id?: string; room_id?: string; uploader_id?: string; name?: string; storage_path?: string; public_url?: string; mime_type?: string; size_bytes?: number; created_at?: string }
+        Relationships: []
+      }
       room_controls: {
         Row: {
           banned: boolean
