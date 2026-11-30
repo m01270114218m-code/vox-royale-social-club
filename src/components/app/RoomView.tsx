@@ -43,7 +43,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const live = !!room.cloud;
   const roomCover = live ? room.img : roomOv?.cover || room.img;
   const roomBg = live ? (room.bg || room.img || "") : (roomOv?.bg || images.room);
-  const roomControl = live ? cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean }) => x.room_id === room.dbId) : undefined;
+  const roomControl = live ? cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) : undefined;
+  const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
   const roomFrameUrl = roomControl?.frame_id ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === roomControl.frame_id)?.url || "" : "";
   const meU: User = findUser("me", profile) ?? {
     id: "", uid: "", name: "", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
@@ -71,8 +72,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [roomName, setRoomName] = useState(live ? room.name : roomOv?.name || room.name);
   const [roles, setRoles] = useState<Record<string, Role>>({});
   const [present, setPresent] = useState<string[]>([]);
-  const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: 8 }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
-  const [hearts, setHearts] = useState<number[]>([0, 0, 0, 0, 0, 0, 0, 0]);
+  const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: roomMicCount }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
+  const [hearts, setHearts] = useState<number[]>(() => Array.from({ length: roomMicCount }, () => 0));
   const [micOn, setMicOn] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
   const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);
@@ -244,7 +245,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       .subscribe();
     const timer = window.setInterval(() => { void loadMembers(); }, 15000);
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel); };
-  }, [live, roomDbId, membershipReady]);
+  }, [live, roomDbId, membershipReady, roomMicCount]);
 
 
   // Typing is ephemeral room activity: broadcast only the user's ID and typing flag,
@@ -345,9 +346,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!live || !roomDbId || !membershipReady) { setRoomSeatsLoaded(false); return; }
     let cancelled = false;
     const applySeatRows = (rows: Array<{ seat_number: number; user_id: string | null; seat_status: string; mic_enabled?: boolean }>) => {
-      const next: SeatS[] = Array.from({ length: 8 }, () => ({ uid: null, locked: false, muted: false, micEnabled: false }));
+      const next: SeatS[] = Array.from({ length: roomMicCount }, () => ({ uid: null, locked: false, muted: false, micEnabled: false }));
       for (const row of rows) {
-        if (row.seat_number < 0 || row.seat_number > 7) continue;
+        if (row.seat_number < 0 || row.seat_number >= roomMicCount) continue;
         const uid = row.user_id === cloud?.profile?.id ? "me" : row.user_id;
         next[row.seat_number] = {
           uid,
@@ -597,7 +598,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (giftSending) return;
     if (!g.id) { toast("الهدية غير متاحة حاليًا"); return; }
     const recipient = user(giftTo);
-    if (!roomDbId || !recipient.id || recipient.id === cloud?.profile?.id) {
+    if (!roomDbId || !recipient.id) {
       toast("اختر مستخدمًا موجودًا فعليًا في الغرفة");
       return;
     }
@@ -627,7 +628,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const shown = (tab === 0 ? msgs : msgs.filter((m) => m.kind === "chat")).filter((m) => m.kind !== "gift" && m.kind !== "lucky");
-  const giftTargets = [...new Set(roomMemberIds.filter((uid) => uid !== cloud?.profile?.id))];
+  const giftTargets = [...new Set(roomMemberIds)];
   const onlineCount = Math.max(room.online, present.length);
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
   const minimize = () => { setExitMenu(false); leave(); };
@@ -890,12 +891,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           bg={roomBg}
           hasCustomCover={live ? false : Boolean(roomOv?.cover)}
           hasCustomBg={Boolean(roomOv?.bg)}
-          onSave={async (n, t, cover, bg) => {
+          micCount={roomMicCount}
+          onSave={async (n, t, cover, bg, micCount) => {
             try {
               if (live) {
                 const uploadedCover = cover ? await uploadImageDataUrl(cover, "room-covers") : null;
                 const uploadedBackground = bg ? await uploadImageDataUrl(bg, "room-backgrounds") : null;
-                const { error } = await (supabase as any).rpc("save_room_settings", { p_name: n, p_notice: t, p_cover_url: uploadedCover, p_background_url: uploadedBackground });
+                const { error } = await (supabase as any).rpc("save_room_settings", { p_name: n, p_notice: t, p_cover_url: uploadedCover, p_background_url: uploadedBackground, p_mic_count: micCount });
                 if (error) throw new Error(error.message || "تعذّر حفظ إعدادات الغرفة");
                 setRoomName(n);
                 await qc.invalidateQueries({ queryKey: ["cloud"] });
@@ -916,12 +918,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
         <div className="gift-tray-anim">
         <div className="no-scrollbar flex items-center gap-2.5 overflow-x-auto px-3 pb-2 pt-1">
-          {giftTargets.filter((u) => u !== "me").map((uid) => {
+          {giftTargets.map((uid) => {
             const si = seats.findIndex((s) => s.uid === uid);
             return (
               <button key={uid} aria-label={`إرسال إلى ID ${user(uid).uid}`} onClick={() => setGiftTo(uid)} className="relative flex shrink-0 flex-col items-center">
                 <img src={user(uid).avatar} alt="" className={`h-9 w-9 rounded-full object-cover transition ${giftTo === uid ? "gold-ring" : "opacity-50"}`} />
-                {si >= 0 && <span className="absolute -bottom-1 rounded-full bg-primary px-1 text-[8px] font-black leading-3">{si === 0 ? "مضيف" : si + 1}</span>}
+                {si >= 0 && <span className="absolute -bottom-1 rounded-full bg-primary px-1 text-[8px] font-black leading-3">{uid === "me" ? "أنا" : si === 0 ? "مضيف" : si + 1}</span>}
               </button>
             );
           })}
@@ -957,7 +959,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
         </div>
       </Sheet>
-      <RoomMusic open={sheet?.kind==='music'} onClose={()=>setSheet(null)}/>
+      <RoomMusic open={sheet?.kind==='music'} onClose={()=>setSheet(null)} roomId={roomDbId ?? ""}/>
     </div>
   );
 }
@@ -1045,14 +1047,15 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   );
 }
 
-function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, onSave }: {
-  name: string; notice: string; cover: string; bg: string; hasCustomCover: boolean; hasCustomBg: boolean;
-  onSave: (n: string, t: string, cover: string | null, bg: string | null) => void | Promise<void>;
+function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCount, onSave }: {
+  name: string; notice: string; cover: string; bg: string; hasCustomCover: boolean; hasCustomBg: boolean; micCount: number;
+  onSave: (n: string, t: string, cover: string | null, bg: string | null, micCount: number) => void | Promise<void>;
 }) {
   const [n, setN] = useState(name);
   const [t, setT] = useState(notice);
   const [cImg, setCImg] = useState<string | null>(hasCustomCover ? cover : null);
   const [bImg, setBImg] = useState<string | null>(hasCustomBg ? bg : null);
+  const [mics, setMics] = useState(Math.min(20, Math.max(1, micCount)));
   const coverRef = useRef<HTMLInputElement | null>(null);
   const bgRef = useRef<HTMLInputElement | null>(null);
 
@@ -1089,8 +1092,9 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, onSave
         </div>
       </div>
       <label className="block text-[12px] font-bold text-muted-foreground">اسم الغرفة<input value={n} maxLength={24} onChange={(e) => setN(e.target.value)} className="mt-1 w-full rounded-xl bg-secondary px-3 py-2 text-[14px] text-navy outline-none" /></label>
+      <label className="block text-[12px] font-bold text-muted-foreground">عدد الميكات (1–20)<input type="number" min={1} max={20} value={mics} onChange={e => setMics(Math.min(20, Math.max(1, Number(e.target.value) || 1)))} className="mt-1 w-full rounded-xl bg-secondary px-3 py-2 text-[14px] text-navy outline-none" /></label>
       <label className="block text-[12px] font-bold text-muted-foreground">إعلان الغرفة<textarea value={t} maxLength={120} rows={3} onChange={(e) => setT(e.target.value)} className="mt-1 w-full resize-none rounded-xl bg-secondary px-3 py-2 text-[13px] text-navy outline-none" /></label>
-      <button onClick={() => { if (n.trim()) void onSave(n.trim(), t.trim(), cImg, bImg); }} className="press w-full rounded-full gold-bg py-2.5 text-[14px] font-black text-navy">حفظ</button>
+      <button onClick={() => { if (n.trim()) void onSave(n.trim(), t.trim(), cImg, bImg, mics); }} className="press w-full rounded-full gold-bg py-2.5 text-[14px] font-black text-navy">حفظ</button>
     </div>
   );
 }
