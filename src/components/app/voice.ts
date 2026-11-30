@@ -56,6 +56,7 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
   useEffect(() => {
     let disposed = false;
     let client: RtcClient | null = null;
+    let onRoomMusicPlay: ((event: Event) => void) | null = null;
 
     const getToken = async () => {
       // The backend uses the authenticated profile UID as the Agora UID.
@@ -143,7 +144,7 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
 
         // Publish room music as a separate Agora audio track. It is deliberately
         // independent from the microphone track so muting the mic never pauses music.
-        const onRoomMusicPlay = async (event: Event) => {
+        onRoomMusicPlay = async (event: Event) => {
           const element = (event as CustomEvent<HTMLAudioElement>).detail;
           if (!element || musicElementRef.current === element || !clientRef.current || disposed) return;
           try {
@@ -215,7 +216,7 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
 
     return () => {
       disposed = true;
-      window.removeEventListener("sada-room-music-play", onRoomMusicPlay);
+      if (onRoomMusicPlay) window.removeEventListener("sada-room-music-play", onRoomMusicPlay);
       const musicTrack = musicTrackRef.current;
       musicTrackRef.current = null;
       musicElementRef.current = null;
