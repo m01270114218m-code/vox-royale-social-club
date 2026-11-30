@@ -15,16 +15,15 @@ android {
         }
     }
     signingConfigs {
+        // Use Android Gradle's managed debug key for CI packaging. The workflow
+        // builds a release variant but never stores a private key in the repo.
         release {
-            storeFile file(System.getProperty('user.home') + '/.android/debug.keystore')
-            storePassword 'android'
-            keyAlias 'androiddebugkey'
-            keyPassword 'android'
+            initWith signingConfigs.debug
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
