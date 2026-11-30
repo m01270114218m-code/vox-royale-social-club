@@ -65,7 +65,7 @@ export function RoomMusic({ open, onClose, roomId }: { open: boolean; onClose: (
       if (uploadError) throw uploadError;
       const { data: publicData } = supabase.storage.from('sada-app-assets').getPublicUrl(path);
       const title = file.name.replace(/\.[^.]+$/, '').slice(0, 100) || 'أغنية جديدة';
-      const { data: row, error: insertError } = await supabase.from('room_music_tracks').insert({ room_id: roomId, uploader_id: auth.user.id, name: title, storage_path: path, public_url: publicData.publicUrl, mime_type: file.type || 'audio/mpeg', size_bytes: file.size }).select('id,name,public_url,storage_path').single();
+      const { data: row, error: insertError } = await supabase.from('room_music_tracks').insert({ room_id: roomId, uploader_id: auth.user.id, name: title, storage_path: path, public_url: publicData.publicUrl, mime_type: file.type || 'audio/mpeg', size_bytes: file.size }).select('id,name,public_url,storage_path,uploader_id').single();
       if (insertError) { await supabase.storage.from('sada-app-assets').remove([path]); throw insertError; }
       const track = { id: row.id, name: row.name, url: row.public_url, storage_path: row.storage_path, uploader_id: row.uploader_id };
       setUploadedTracks(old => [...old, track]);
