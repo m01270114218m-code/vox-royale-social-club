@@ -1072,7 +1072,15 @@ function GiftBanner({ b }: { b: Banner }) {
         </div>
         <div className="absolute -top-5 left-1 flex w-[78px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
-          <Media src={b.gift.img} mime={b.gift.mime} alt="" className="banner-gift relative h-[60px] w-[60px] object-contain" loop={false} />
+          <Media
+            src={b.gift.img}
+            mime={b.gift.mime}
+            alt=""
+            className="banner-gift relative h-[60px] w-[60px] object-contain"
+            loop={false}
+            transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
+            colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
+          />
           <span className="gb-num relative -mt-2 text-[22px] font-black leading-none" dir="ltr">×{lucky ? x : b.qty}</span>
         </div>
         {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
@@ -1200,7 +1208,15 @@ function EntryShow({ u }: { u: User }) {
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.5, Math.min(2.5, Number(presentation?.entry_size ?? 1)))})` }}
       >
-        <Media src={cloud.url} mime={cloud.mime} alt="" className="h-full w-full object-contain" playbackRate={Math.max(0.25, Math.min(3, Number(presentation?.animation_speed ?? 1)))} />
+        <Media
+          src={cloud.url}
+          mime={cloud.mime}
+          alt=""
+          className="h-full w-full object-contain"
+          playbackRate={Math.max(0.25, Math.min(3, Number(presentation?.animation_speed ?? 1)))}
+          transparentColor={presentation?.transparent_color ?? null}
+          colorTolerance={Number(presentation?.color_tolerance ?? 18)}
+        />
       </span>}
       <div className={`absolute inset-x-0 bottom-16 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
         <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
