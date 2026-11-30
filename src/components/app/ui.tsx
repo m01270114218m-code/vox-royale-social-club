@@ -127,7 +127,7 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const frameSetting = settings.find(s => s.key === 'special_id_frame')?.value;
   const frameAssetId = frameSetting && typeof frameSetting === 'object' && !Array.isArray(frameSetting)
     ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
-  const frameAsset = assets.find(a => a.asset_key === frameAssetId || (a as any).id === frameAssetId);
+  const frameAsset = assets.find(a => a.id === frameAssetId || a.asset_key === frameAssetId);
   return (
     <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${tone || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
       {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
