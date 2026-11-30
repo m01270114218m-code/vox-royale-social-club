@@ -222,29 +222,38 @@ function MiniRoom({ id, lifted }: { id: string; lifted: boolean }) {
   const profile = useProfile();
   const cover = profile.roomMedia[id]?.cover || room.img;
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const drag = useRef<{ dx: number; dy: number } | null>(null);
+  const drag = useRef<{ dx: number; dy: number; startX: number; startY: number; moved: boolean } | null>(null);
+  const movedClick = useRef(false);
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
-      if (!drag.current) return;
-      setPos({ x: Math.max(8, Math.min(window.innerWidth - 70, e.clientX - drag.current.dx)), y: Math.max(8, Math.min(window.innerHeight - 82, e.clientY - drag.current.dy)) });
+      const d = drag.current;
+      if (!d) return;
+      if (Math.abs(e.clientX - d.startX) + Math.abs(e.clientY - d.startY) > 6) d.moved = true;
+      if (d.moved) setPos({ x: Math.max(8, Math.min(window.innerWidth - 68, e.clientX - d.dx)), y: Math.max(8, Math.min(window.innerHeight - 76, e.clientY - d.dy)) });
     };
-    const onUp = () => { drag.current = null; };
-    window.addEventListener("pointermove", onMove);
+    const onUp = () => {
+      if (drag.current?.moved) movedClick.current = true;
+      drag.current = null;
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
     window.addEventListener("pointerup", onUp);
-    return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); };
+    window.addEventListener("pointercancel", onUp);
+    return () => { window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp); window.removeEventListener("pointercancel", onUp); };
   }, []);
   const style = pos ? { left: pos.x, top: pos.y } : { left: "max(12px, calc(50% - 208px))", ...(lifted ? { bottom: 78 } : { bottom: 20 }) };
   return (
     <div className="fade-up fixed z-[45] touch-none select-none" style={style}>
       <div
         onPointerDown={(e) => {
-          if ((e.target as HTMLElement).closest("a,button")) return;
           const r = e.currentTarget.getBoundingClientRect();
-          drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top };
+          drag.current = { dx: e.clientX - r.left, dy: e.clientY - r.top, startX: e.clientX, startY: e.clientY, moved: false };
           e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
+        onClickCapture={(e) => {
+          if (movedClick.current) { e.preventDefault(); e.stopPropagation(); movedClick.current = false; }
+        }}
         aria-label="تحريك الغرفة المصغرة"
-        className="cursor-grab active:cursor-grabbing"
+        className="cursor-grab touch-none active:cursor-grabbing"
       >
         <Link to="/room/$id" params={{ id }} aria-label={`العودة إلى ${room.name}`} className="mini-room press relative block h-14 w-14 rounded-full">
           <img src={cover} alt="" className="mini-spin h-full w-full rounded-full object-cover" />
