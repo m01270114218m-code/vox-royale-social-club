@@ -122,16 +122,10 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const colors=useUserColors(uid);
   const tone = sidTone(sid);
   const style=colors.id?{['--idc' as string]:colors.id}:undefined;
-  if (!sid) return (
-    <span className={`id-glass inline-flex h-[18px] items-center gap-0.5 rounded-full pe-2 ps-0.5 text-[10.5px] font-black leading-none tracking-wide ${className}`} style={style} dir="ltr">
-      <span className="id-glass-tag">ID</span>
-      <span>{uid}</span>
-    </span>
-  );
+  const value = sid || uid;
   return (
-    <span className={`sid-pro sid-${tone||'blue'} relative inline-flex h-[22px] items-center ps-1 pe-2.5 ${className}`} style={colors.id?{['--sid' as string]:colors.id}:undefined} dir="ltr" title="ID مميز">
-      <span className="sid-pro-tag">ID</span>
-      <span className="sid-text text-[12.5px] font-black tracking-[0.06em]">{sid}</span>
+    <span className={`id-glass inline-flex h-[20px] items-center gap-1 rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${tone || 'blue'}` : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
+      <span className="id-glass-tag">ID</span><span>{value}</span>
     </span>
   );
 }
