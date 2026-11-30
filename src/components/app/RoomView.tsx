@@ -46,7 +46,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomControl = live ? (cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) as { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string; } | undefined) : undefined;
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
   const roomFrameUrl = roomControl?.frame_id ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === roomControl.frame_id)?.url || "" : "";
-  const roomFramePresentation = roomControl?.frame_id ? cloud?.assetPresentation?.find((a: { asset_id: string }) => a.asset_id === roomControl.frame_id) : undefined;
+  const roomFramePresentation = roomControl?.frame_id ? cloud?.assetPresentation?.find((a: { asset_id: string | null }) => a.asset_id === roomControl.frame_id) : undefined;
     const voiceWaveConfig = useMemo(() => {
     const row = cloud?.settings?.find((x: { key?: string }) => x.key === "voice_wave");
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
@@ -1052,7 +1052,7 @@ function GiftBanner({ b }: { b: Banner }) {
   const big = tier === "legend" || tier === "jackpot";
   const style = b.gift.bannerStyle ?? "luxury";
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
-  const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
+  const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[84px] z-30 h-[120px]">
@@ -1186,7 +1186,7 @@ function EntryShow({ u }: { u: User }) {
   const {catalog, assets}=useCloudState();
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
-  const presentation = cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string }) => p.asset_id === cloud.asset_id) : undefined;
+  const presentation = cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined;
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=assets.find(a=>a.asset_key===audioKey)?.url;
