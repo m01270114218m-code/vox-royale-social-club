@@ -4,7 +4,7 @@ import { useCloud, useCloudActions } from './cloud';
 import { Coin } from './AppShell';
 import { avatars } from './data';
 import { Sheet, Media, VipChip } from './ui';
-import { remainingLabel } from './daily';
+import { remainingLabel, stillValid } from './daily';
 import { BannerCarousel } from './BannerCarousel';
 
 const OWN = ['frame', 'entry', 'bubble', 'sid', 'seat', 'badge', 'vip'];
@@ -15,12 +15,12 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const me = data?.profile?.id;
+  const now = Date.now();
   const ownedOf = (id: string) => data?.items.find(i => i.user_id === me && i.catalog_id === id);
-  const list = data?.catalog.filter(c => c.enabled && (kind ? c.kind === kind : home ? c.home : OWN.includes(c.kind) && c.kind !== 'vip') && (!OWN.includes(c.kind) || (c.kind === 'sid' ? c.in_store : c.in_store || !!ownedOf(c.id)))) ?? [];
+  const list = data?.catalog.filter(c => c.enabled && stillValid(c.publish_until, now) && (kind ? c.kind === kind : home ? c.home : OWN.includes(c.kind) && c.kind !== 'vip') && (home || !OWN.includes(c.kind) || c.in_store)) ?? [];
   const sel = data?.catalog.find(c => c.id === selected);
   const ownedItem = sel ? ownedOf(sel.id) : undefined;
   if (!list.length) return <>{empty ?? null}</>;
-  const now = Date.now();
   const purchase = async () => { if (!sel) return; setBusy(true); try { if (await act(ownedItem ? 'equip' : 'buy', { id: sel.id }, ownedItem ? 'تم الارتداء' : 'تم الشراء')) setSelected(null); } finally { setBusy(false); } };
   if (home || kind === 'banner') return <BannerCarousel slides={list} />;
   const wide = kind === 'event';
