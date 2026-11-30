@@ -209,6 +209,37 @@ function Assets({ d, busy, save, refresh }: P) {
   </>;
 }
 
+function LuckySettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('room_gift_bars');
+  const enabled = cfg['lucky_enabled'] !== false;
+  const chance = Math.max(0, Math.min(100, Number(cfg['lucky_chance_percent'] ?? 30)));
+  const rtp = Math.max(0, Math.min(100, Number(cfg['lucky_return_percent'] ?? cfg['lucky_rtp'] ?? 30)));
+  const multipliers = Array.isArray(cfg['lucky_multipliers']) ? cfg['lucky_multipliers'].map(Number).filter(n => Number.isFinite(n) && n >= 1 && n <= 500).map(n => Math.floor(n)) : [1, 2, 5, 10, 50, 500];
+  const [chanceText, setChanceText] = useState(String(chance));
+  const [rtpText, setRtpText] = useState(String(rtp));
+  const [multiText, setMultiText] = useState(multipliers.join(', '));
+  useEffect(() => { setChanceText(String(chance)); setRtpText(String(rtp)); setMultiText(multipliers.join(', ')); }, [chance, rtp, JSON.stringify(multipliers)]);
+  const commitNumber = (key: 'lucky_chance_percent' | 'lucky_return_percent', raw: string) => {
+    const value = Math.max(0, Math.min(100, Number(raw) || 0));
+    void update('room_gift_bars', { [key]: value, lucky_rtp: key === 'lucky_return_percent' ? value : rtp });
+  };
+  const commitMultipliers = (raw: string) => {
+    const values = [...new Set(raw.split(',').map(v => Math.floor(Number(v.trim()))).filter(v => Number.isFinite(v) && v >= 1 && v <= 500))].slice(0, 12);
+    if (!values.length) return;
+    void update('room_gift_bars', { lucky_multipliers: values });
+  };
+  return <Block title="إعدادات شريط هدايا الحظ">
+    <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>تشغيل نظام الحظ</span><Switch checked={enabled} onCheckedChange={v => void update('room_gift_bars', { lucky_enabled: v })} /></div>
+    <div className="grid grid-cols-2 gap-2">
+      <Field label="نسبة الحظ %"><Input type="number" min="0" max="100" className={fieldClass} value={chanceText} onChange={e => setChanceText(e.target.value)} onBlur={() => commitNumber('lucky_chance_percent', chanceText)} /></Field>
+      <Field label="نسبة المردود %"><Input type="number" min="0" max="100" className={fieldClass} value={rtpText} onChange={e => setRtpText(e.target.value)} onBlur={() => commitNumber('lucky_return_percent', rtpText)} /></Field>
+    </div>
+    <Field label="المضاعفات المتاحة" hint="افصل بينها بفواصل. المسموح من ×1 إلى ×500. يتم اختيار مضاعف عشوائي بعد تحقق نسبة الحظ."><Input dir="ltr" className={fieldClass} value={multiText} onChange={e => setMultiText(e.target.value)} onBlur={() => commitMultipliers(multiText)} /></Field>
+    <p className="text-[10.5px] text-muted-foreground">المردود يطبق فعليًا على قيمة الربح: الربح = قيمة الهدية × المضاعف × نسبة المردود ÷ 100.</p>
+  </Block>;
+}
+
 function Catalog({ kind, ...p }: P & { kind: string }) {
   const { d, busy, save, refresh } = p;
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
@@ -223,6 +254,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const submit = () => { if (!editor) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury' } : {} })}>إضافة إلى {name}</Button>
+    {kind === 'gift' && <LuckySettings {...p} />}
     <div className="space-y-2">{list.map(c => { const expired = !!c.publish_until && Date.parse(c.publish_until) <= now; return <div key={c.id} className="surface flex items-center gap-3 p-2.5">
       <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted">{c.url ? <Media src={c.url} mime={c.mime} className="h-14 w-14" /> : <Hash className="h-5 w-5 text-muted-foreground" />}</div>
       <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-black text-navy">{c.name}</p>
