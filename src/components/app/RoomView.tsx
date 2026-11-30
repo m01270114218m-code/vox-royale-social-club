@@ -165,7 +165,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
     const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
     clearTimeout(entryTimer.current);
-    entryTimer.current = setTimeout(playEntry, isEntryVideo ? 30000 : 4500);
+    if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, 4500);
   };
   const enqueueEntry = (uid: string) => { entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
