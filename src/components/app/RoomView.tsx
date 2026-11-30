@@ -790,12 +790,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   <span className="seat-shadow" />
                   {speaking && (voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
-                      <Media
-                        src={voiceWaveConfig.url}
-                        mime={voiceWaveConfig.mime}
-                        className="object-contain"
-                        style={{ width: `${48 * voiceWaveConfig.size}px`, height: `${48 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }}
-                      />
+                      <span style={{ width: `${48 * voiceWaveConfig.size}px`, height: `${48 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
+                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-contain" />
+                      </span>
                     </span>
                   ) : (
                     <>
@@ -1173,7 +1170,9 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 
 function EntryShow({ u }: { u: User }) {
   const {catalog, assets}=useCloudState();
+  const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
+  const presentation = cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string }) => p.asset_id === cloud.asset_id) : undefined;
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=assets.find(a=>a.asset_key===audioKey)?.url;
@@ -1186,11 +1185,12 @@ function EntryShow({ u }: { u: User }) {
   }, [sound]);
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-40 flex h-[72px] items-end justify-center overflow-visible" role="status" aria-label="دخول الغرفة">
-      {cloud?.url && (() => {
-        const p = assets.find(a => a.id === cloud.id)?.id;
-        const pc = p ? undefined : undefined;
-        return <Media src={cloud.url} mime={cloud.mime} alt="" className="absolute inset-x-0 bottom-0 mx-auto h-[120px] w-full object-contain" />;
-      })()}
+      {cloud?.url && <span
+        className="absolute inset-x-0 bottom-0 mx-auto block h-[120px] w-full"
+        style={{ transform: `scale(${Math.max(0.5, Math.min(2, Number(presentation?.entry_size ?? 1)))})` }}
+      >
+        <Media src={cloud.url} mime={cloud.mime} alt="" className="h-full w-full object-contain" />
+      </span>}
       <div className={`entry-strip relative z-10 h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : ""}`}>
         <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
