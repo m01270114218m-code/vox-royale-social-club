@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, type LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -637,19 +637,22 @@ function AssetDisplay({ d, save, refresh }: P) {
 
 function Rooms({ d, busy, save }: P) {
   const all = d.roomList;
-  // room_controls.frame_id references app_assets.id, not app_catalog.id.
-  // Catalog entries can point to their backing asset through asset_id.
-  const frames = d.catalog
-    .filter(c => c.kind === 'room_frame' || c.kind === 'frame')
-    .map(c => ({ id: c.asset_id, name: c.name }))
-    .filter((c): c is { id: string; name: string } => Boolean(c.id) && d.assets.some(a => a.id === c.id));
-  return <Block title={`الغرف (${all.length})`}>{all.map(r => { const roomDbId = r.dbId; if (!roomDbId) return null; const control = d.roomControls.find(c => c.room_id === roomDbId); return <div key={r.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0">
+  const { read, update } = useSetting({ d, save });
+  const display = read('room_display_order');
+  const pinned = Array.isArray(display['pinned']) ? display['pinned'].filter((x): x is string => typeof x === 'string') : [];
+  const order = Array.isArray(display['order']) ? display['order'].filter((x): x is string => typeof x === 'string') : [];
+  const persist = (nextPinned: string[], nextOrder: string[]) => update('room_display_order', { pinned: nextPinned, order: nextOrder });
+  const move = (id: string, delta: number) => { const ids = [...(order.length ? order : all.map(r => r.id))]; const index = ids.indexOf(id); const target = index + delta; if (index < 0 || target < 0 || target >= ids.length) return; [ids[index], ids[target]] = [ids[target]!, ids[index]!]; void persist(pinned, ids); };
+  const frames = d.catalog.filter(c => c.kind === 'room_frame' || c.kind === 'frame').map(c => ({ id: c.asset_id, name: c.name })).filter((c): c is { id: string; name: string } => Boolean(c.id) && d.assets.some(a => a.id === c.id));
+  return <Block title={`الغرف (${all.length})`}><p className="mb-2 text-[11px] text-muted-foreground">ثبّت الغرف المهمة بالأعلى، واستخدم السهمين لتحديد ترتيب ظهورها في الصفحة الرئيسية. التغييرات تُحفظ مباشرة.</p>{all.map(r => { const roomDbId = r.dbId; if (!roomDbId) return null; const control = d.roomControls.find(c => c.room_id === roomDbId); const isPinned = pinned.includes(r.id); const ids = order.length ? order : all.map(x => x.id); const pos = ids.indexOf(r.id); return <div key={r.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0">
     <div className="flex items-center gap-2.5"><img src={r.img} alt="" className="h-11 w-11 rounded-xl object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-[13px] font-black text-navy">{r.name}</p><p className="text-start text-[10.5px] text-muted-foreground" dir="ltr">ID {r.id}</p></div>
+      <Button variant={isPinned ? 'default' : 'outline'} disabled={busy} size="sm" className="h-8 px-2 text-[11px]" onClick={() => void persist(isPinned ? pinned.filter(x => x !== r.id) : [...pinned, r.id], ids)}><Pin className="me-1 h-3.5 w-3.5" />{isPinned ? 'مثبتة' : 'تثبيت'}</Button>
+      <Button variant="outline" disabled={busy || pos <= 0} size="icon" className="h-8 w-8" aria-label="رفع ترتيب الغرفة" onClick={() => move(r.id, -1)}><ArrowUp className="h-4 w-4" /></Button>
+      <Button variant="outline" disabled={busy || pos < 0 || pos >= ids.length - 1} size="icon" className="h-8 w-8" aria-label="خفض ترتيب الغرفة" onClick={() => move(r.id, 1)}><ArrowDown className="h-4 w-4" /></Button>
       <Button variant={control?.banned ? 'outline' : 'destructive'} disabled={busy} size="sm" className="h-8 text-[11px]" onClick={() => void save(() => supabase.from('room_controls').upsert({ room_id: roomDbId, banned: !control?.banned, frame_id: control?.frame_id && d.assets.some(a => a.id === control.frame_id) ? control.frame_id : null }))}>{control?.banned ? 'فك الحظر' : 'حظر'}</Button></div>
     <select aria-label={`إطار ${r.name}`} disabled={busy} className={fieldClass} value={control?.frame_id ?? ''} onChange={e => void save(() => supabase.from('room_controls').upsert({ room_id: roomDbId, frame_id: e.target.value && d.assets.some(a => a.id === e.target.value) ? e.target.value : null, banned: control?.banned ?? false }))}><option value="">بدون إطار</option>{frames.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
   </div>; })}</Block>;
 }
-
 function useSetting({ d, save }: Pick<P, 'd' | 'save'>) {
   const read = (key: string) => obj(d.settings.find(s => s.key === key)?.value);
   const update = (key: string, patch: Record<string, Json>) => save(() => supabase.from('app_settings').upsert({ key, setting_key: key, value: { ...read(key), ...patch } } as any));
