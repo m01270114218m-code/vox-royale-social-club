@@ -23,22 +23,36 @@ export function Wardrobe() {
   const [busy, setBusy] = useState<string | null>(null);
   const now = Date.now();
   const me = data?.profile?.id;
-  const inventory = useMemo(() => (data?.items ?? [])
-    .filter(item => item.user_id === me)
-    .flatMap(item => {
-      const catalog = data?.catalog.find(c => c.id === item.catalog_id);
-      return catalog && ['frame','entry','bubble','seat','vip'].includes(catalog.kind)
-        ? [{ item, catalog }] : [];
-    })
-    .sort((a, b) => Number(b.item.equipped) - Number(a.item.equipped)),
-  [data?.items, data?.catalog, me]);
+  const inventory = useMemo(() => {
+    const rows = (data?.items ?? [])
+      .filter(item => item.user_id === me)
+      .flatMap(item => {
+        const catalog = data?.catalog.find(c => c.id === item.catalog_id);
+        return catalog && ['frame','entry','bubble','seat','vip'].includes(catalog.kind)
+          ? [{ item, catalog }] : [];
+      });
+    const groups = new Map<string, { key: string; item: typeof rows[number]['item']; catalog: typeof rows[number]['catalog']; rows: typeof rows }>();
+    for (const row of rows) {
+      const key = `${row.catalog.kind}:${row.catalog.asset_id || row.catalog.id}`;
+      const current = groups.get(key);
+      if (current) current.rows.push(row);
+      else groups.set(key, { key, item: row.item, catalog: row.catalog, rows: [row] });
+    }
+    return [...groups.values()].map(group => {
+      group.rows.sort((a, b) => Number(b.item.equipped) - Number(a.item.equipped) || Date.parse(b.item.expires_at ?? '9999-12-31') - Date.parse(a.item.expires_at ?? '9999-12-31'));
+      const primary = group.rows[0]!;
+      const permanent = group.rows.some(row => row.item.expires_at === null);
+      const days = permanent ? null : group.rows.reduce((sum, row) => sum + Math.max(0, Math.ceil((Date.parse(row.item.expires_at ?? '') - now) / 86400000)), 0);
+      return { ...group, item: primary.item, catalog: primary.catalog, itemIds: group.rows.map(row => row.item.id), daysRemaining: days, expired: !permanent && days === 0 };
+    }).sort((a, b) => Number(b.item.equipped) - Number(a.item.equipped));
+  }, [data?.items, data?.catalog, me, now]);
   const visible = inventory.filter(row => tab === 'all' || row.catalog.kind === tab);
-  const chosen = inventory.find(row => row.item.id === selected);
-  const expired = (row: (typeof inventory)[number]) => !stillValid(row.item.expires_at, now);
+  const chosen = inventory.find(row => row.key === selected);
+    const expired = (row: (typeof inventory)[number]) => row.expired;
   const unavailable = (row: (typeof inventory)[number]) => !row.catalog.enabled || !stillValid(row.catalog.publish_until, now);
   const toggle = async (row: (typeof inventory)[number]) => {
     if (busy || expired(row) || unavailable(row)) return;
-    setBusy(row.item.id);
+    setBusy(row.key);
     try {
       const action = row.item.equipped ? 'unequip' : 'equip';
       const ok = await act(action, { id: row.catalog.id }, row.item.equipped ? 'تم خلع العنصر' : 'تم تفعيل العنصر');
@@ -49,7 +63,8 @@ export function Wardrobe() {
     if (busy || !window.confirm('حذف هذا العنصر من حقيبتك نهائياً؟')) return;
     setBusy(row.item.id);
     try {
-      const ok = await act('discard_item', { id: row.item.id }, 'تم حذف العنصر من حقيبتك');
+      let ok = true;
+      for (const id of row.itemIds) { if (!await act('discard_item', { id }, '')) { ok = false; break; } }
       if (ok) setSelected(null);
     } finally { setBusy(null); }
   };
@@ -65,10 +80,10 @@ export function Wardrobe() {
       {!me ? <p className="px-3 py-8 text-center text-[12px] text-muted-foreground">سجّل الدخول لعرض حقيبتك</p>
       : !visible.length ? <p className="px-3 py-8 text-center text-[12px] text-muted-foreground">{inventory.length ? 'لا توجد عناصر في هذا القسم' : 'حقيبتك فارغة حالياً. العناصر التي تشتريها أو تستلمها ستظهر هنا.'}</p>
       : <div className="grid grid-cols-3 gap-2 px-3 pb-3">
-        {visible.map(({ item, catalog }) => {
-          const isExpired = !stillValid(item.expires_at, now);
+        {visible.map((row) => { const { item, catalog } = row;
+          const isExpired = row.expired;
           const isUnavailable = !catalog.enabled || !stillValid(catalog.publish_until, now);
-          return <button key={item.id} type="button" onClick={() => setSelected(item.id)} className="surface press flex min-w-0 flex-col items-center gap-1.5 p-2 text-center">
+          return <button key={row.key} type="button" onClick={() => setSelected(row.key)} className="surface press flex min-w-0 flex-col items-center gap-1.5 p-2 text-center">
             <span className="grid h-[76px] w-full place-items-center">{catalog.url ? <Media src={catalog.url} mime={catalog.mime} alt={catalog.name} className="h-[72px] w-full object-contain" /> : <span className="text-[12px] font-black text-navy">{catalog.name}</span>}</span>
             <span className="w-full truncate text-[11.5px] font-bold text-navy">{catalog.name}</span>
             <span className={`text-[10px] ${isExpired || isUnavailable ? 'text-destructive' : 'text-muted-foreground'}`}>{isExpired ? 'منتهي' : isUnavailable ? 'غير متاح حالياً' : remainingLabel(item.expires_at, now)}</span>
@@ -79,11 +94,11 @@ export function Wardrobe() {
       <Sheet open={!!chosen} onClose={() => setSelected(null)} title={chosen?.catalog.name ?? 'العنصر'}>
         {chosen && <div className="space-y-3 px-4 pb-4 pt-2">
           <div className="grid h-36 place-items-center">{chosen.catalog.url ? <Media src={chosen.catalog.url} mime={chosen.catalog.mime} alt={chosen.catalog.name} controls={chosen.catalog.kind === 'entry'} className="h-32 w-full object-contain" /> : <p className="font-black text-navy">{chosen.catalog.name}</p>}</div>
-          <p className="text-center text-[12px] text-muted-foreground">{KIND_LABEL[chosen.catalog.kind] ?? 'عنصر'} · {remainingLabel(chosen.item.expires_at, now)}</p>
+          <p className="text-center text-[12px] text-muted-foreground">{KIND_LABEL[chosen.catalog.kind] ?? 'عنصر'} · {(chosen.daysRemaining === null ? 'دائم' : `${chosen.daysRemaining} يوم`)}</p>
           {expired(chosen) || unavailable(chosen)
             ? <p className="text-center text-[11px] text-destructive">{expired(chosen) ? 'انتهت صلاحية هذا العنصر' : 'هذا العنصر لم يعد منشوراً أو متاحاً'}</p>
-            : <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>{busy === chosen.item.id ? 'جارٍ الحفظ…' : chosen.item.equipped ? 'إلغاء التفعيل / خلع العنصر' : 'تفعيل / ارتداء العنصر'}</Button>}
-          <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>{busy === chosen.item.id ? 'جارٍ الحذف…' : 'حذف من حقيبتي'}</Button>
+            : <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>{busy === chosen.key ? 'جارٍ الحفظ…' : chosen.item.equipped ? 'إلغاء التفعيل / خلع العنصر' : 'تفعيل / ارتداء العنصر'}</Button>}
+          <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>{busy === chosen.key ? 'جارٍ الحذف…' : 'حذف من حقيبتي'}</Button>
         </div>}
       </Sheet>
     </section></Sheet>
