@@ -7,7 +7,6 @@ import { images, ui, entries, bubbles, emojis, giftTabs, type GiftTab, type Shop
 import { readImageFile, uploadImageDataUrl } from "./imageUpload";
 import { addStat, findUser, setProfile, setRoomMedia, spendCoins, toggleFollow, useProfile } from "./profile";
 import { can, roleLabel, type Role } from "./permissions";
-import { } from "./lucky";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
 import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
@@ -112,7 +111,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftSending, setGiftSending] = useState(false);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift } | null>(null);
-"  const cloudState = useCloudState();
+  const cloudState = useCloudState();
   const qc = useQueryClient();
   const [fly, setFly] = useState<{ k: number; img: string; dx: number; dy: number } | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
