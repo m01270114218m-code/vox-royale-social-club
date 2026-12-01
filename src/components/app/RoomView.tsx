@@ -128,7 +128,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
-  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }>; durationMs: number; displayScale: number; onEnd: () => void }>>([]);
+  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
@@ -228,8 +228,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => {
-    // The original remains large until its configured/native presentation ends.
-    // Then it shrinks/copies for exactly 2 seconds before the copies start moving.
+    // Original gift stays large for its configured duration, then visibly shrinks for 2 seconds.
+    // Copies are prepared during that shrink phase and are released together at its end.
     const assetDuration = Number(gift.duration_ms ?? 0);
     const configuredDuration = assetDuration > 0 ? assetDuration : assetDisplay.giftDurationMs;
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
@@ -238,18 +238,23 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     const duration = configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
     const displayScale = Number(gift.display_scale ?? 1) * Number(assetDisplay.giftScale ?? 1);
+    const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
     const k = Date.now() + Math.random();
     let finished = false;
+    let timer: number | undefined;
+    let shrinkTimer: number | undefined;
     const finish = () => {
       if (finished) return;
       finished = true;
-      window.clearTimeout(timer);
-      setBigGifts(current => current.filter(item => item.k !== k));
-      const shrinkMs = Number((assetDisplay as any).giftShrinkMs ?? 2000) || 2000;
-      window.setTimeout(() => showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale), Math.max(0, shrinkMs));
+      if (timer) window.clearTimeout(timer);
+      setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
+      shrinkTimer = window.setTimeout(() => {
+        setBigGifts(current => current.filter(item => item.k !== k));
+        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale);
+      }, shrinkMs);
     };
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, onEnd: finish }]);
-    const timer = window.setTimeout(finish, Math.max(0, duration));
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, phase: "original", onEnd: finish }]);
+    timer = window.setTimeout(finish, Math.max(0, duration));
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -1183,7 +1188,27 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className="grid h-full w-full place-items-center" style={{ transform: `scale(${bigGift.displayScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)} onEnded={bigGift.onEnd} loop={false} /></div></div>)}
+      {bigGifts.map((bigGift) => (
+        <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}>
+          <div
+            className="grid h-full w-full place-items-center"
+            style={{
+              transform: `scale(${bigGift.displayScale * (bigGift.phase === "shrinking" ? 0.12 : 1)})`,
+              transition: bigGift.phase === "shrinking" ? `transform ${Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000)}ms linear` : "none"
+            }}
+          >
+            <Media
+              src={bigGift.g.img}
+              mime={bigGift.g.mime}
+              className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
+              playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
+              onEnded={bigGift.onEnd}
+              loop={false}
+            />
+          </div>
+        </div>
+      ))}
+
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
