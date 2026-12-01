@@ -418,7 +418,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const now = Date.now();
   const submit = () => { if (!editor) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
   return <>
-    <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury' } : {} })}>إضافة إلى {name}</Button>
+    <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury', duration_ms: 0, display_scale: 1, animation_speed: 1 } : {} })}>إضافة إلى {name}</Button>
     {kind === 'gift' && <LuckySettings {...p} />}
     {kind === 'vip' && <VipProtectionSettings {...p} />}
     <div className="space-y-2">{list.map(c => { const expired = !!c.publish_until && Date.parse(c.publish_until) <= now; return <div key={c.id} className="surface flex items-center gap-3 p-2.5">
@@ -445,8 +445,9 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
         <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>عرض بملء الشاشة عند الإرسال</span><Switch checked={meta['full'] === true} onCheckedChange={full => setEditor({ ...editor, metadata: { ...meta, full } })} /></div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="مدة عرض الهدية (مللي ثانية)" hint="يُستخدم للشريط/الحركة ويمكن ضبطه لكل هدية."><Input type="number" min="1" step="1" className={fieldClass} value={String(meta['duration_ms'] ?? 3000)} onChange={e => setEditor({ ...editor, metadata: { ...meta, duration_ms: Math.max(1, Number(e.target.value) || 3000) } })} /></Field>
-          <Field label="سرعة الحركة"><Input type="number" min=".01" step=".01" className={fieldClass} value={String(meta['animation_speed'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, animation_speed: Math.max(.01, Number(e.target.value) || 1) } })} /></Field>
+          <Field label="مدة عرض الهدية (مللي ثانية)" hint="0 = استخدام المدة الافتراضية للعرض؛ اكتب مدة أطول لإبقاء الهدية على الشاشة."><Input type="number" min="0" max="60000" step="100" className={fieldClass} value={String(meta['duration_ms'] ?? 0)} onChange={e => setEditor({ ...editor, metadata: { ...meta, duration_ms: Math.max(0, Math.min(60000, Number(e.target.value) || 0)) } })} /></Field>
+          <Field label="سرعة حركة ملف الهدية"><Input type="number" min=".1" max="10" step=".1" className={fieldClass} value={String(meta['animation_speed'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, animation_speed: Math.max(.1, Math.min(10, Number(e.target.value) || 1)) } })} /></Field>
+          <Field label="حجم عرض الهدية"><Input type="number" min=".1" max="8" step=".1" className={fieldClass} value={String(meta['display_scale'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, display_scale: Math.max(.1, Math.min(8, Number(e.target.value) || 1)) } })} /></Field>
         </div></>}
       {(kind === 'gift' || kind === 'entry') && <Field label="صوت اختياري للهدية / الدخولية" hint="ارفع ملف الصوت أولاً في مكتبة الأصول ضمن نفس القسم، ثم اختره هنا."><select className={fieldClass} value={String(meta['audio_asset_key'] ?? '')} onChange={e => setEditor({ ...editor, metadata: { ...meta, audio_asset_key: e.target.value || null } })}><option value="">بدون صوت</option>{d.assets.filter(a => String(a.mime ?? a.mime_type ?? '').startsWith('audio/')).map(a => <option key={a.asset_key} value={a.asset_key}>{a.name}</option>)}</select>{meta['audio_asset_key'] && <audio className="mt-2 w-full" controls preload="none" src={d.assets.find(a => a.asset_key === meta['audio_asset_key'])?.url} />}</Field>}
       <div className="grid grid-cols-2 gap-2">
@@ -780,9 +781,13 @@ function AssetDisplay({ d, save, refresh }: P) {
           <Input type="number" min="0" max="60000" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
             onBlur={e => setGiftDisplay({ gift_duration_ms: Math.max(0, Math.min(60000, Math.floor(Number(e.target.value) || 0))) })} />
         </Field>
-        <Field label="مدة انتقال الهدية للمستلمين (مللي ثانية)">
-          <Input type="number" min="250" max="3000" step="50" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 700)}
-            onBlur={e => setGiftDisplay({ gift_fly_ms: Math.max(250, Math.min(3000, Math.floor(Number(e.target.value) || 700))) })} />
+        <Field label="مدة انتقال الهدية إلى صور المستلمين (مللي ثانية)">
+          <Input type="number" min="250" max="10000" step="50" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 720)}
+            onBlur={e => setGiftDisplay({ gift_fly_ms: Math.max(250, Math.min(10000, Math.floor(Number(e.target.value) || 720))) })} />
+        </Field>
+        <Field label="سرعة تشغيل ملفات الهدايا">
+          <Input type="number" min=".1" max="10" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_speed'] ?? 1)}
+            onBlur={e => setGiftDisplay({ gift_speed: Math.max(.1, Math.min(10, Number(e.target.value) || 1)) })} />
         </Field>
       </div>
       <Field label="عرض الإطار/الدخولية">
@@ -792,7 +797,7 @@ function AssetDisplay({ d, save, refresh }: P) {
           <option value="false">الحجم الطبيعي</option>
         </select>
       </Field>
-      <p className="text-[10.5px] text-muted-foreground">كل هدية تظهر كاملة قبل التالية. القيمة 0 تستخدم مدة الأصل المسجلة، وإذا لم توجد مدة للأصل تستخدم 4.2 ثانية. كل هدية جديدة تنتظر في الطابور ولا تستبدل المعروضة.</p>
+      <p className="text-[10.5px] text-muted-foreground">المدة العامة تُستخدم عندما لا توجد مدة خاصة بالهدية. يمكن ضبط المدة والحجم وسرعة الملف لكل هدية من قسم الهدايا. إذا كانت المدة 0 ولم توجد مدة مسجلة للملف، يبقى العرض 4.2 ثانية كقيمة افتراضية. الهدايا المتزامنة لا تستبدل بعضها.</p>
     </Block>
     <Block title="خلفية زخرفية خلف رقم الـ ID">
       <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
