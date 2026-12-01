@@ -117,14 +117,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
-  const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift } | null>(null);
+  const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }> } | null>(null);
   const cloudState = useCloudState();
   const qc = useQueryClient();
-  const [fly, setFly] = useState<{ k: number; img: string; dx: number; dy: number } | null>(null);
-  const flyQ = useRef<Array<{ img: string; dx: number; dy: number }>>([]);
-  const flyBusy = useRef(false);
-  const bigGiftQ = useRef<ShopGift[]>([]);
-  const bigGiftBusy = useRef(false);
+  const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number }>>([]);
+  const bigGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
@@ -185,38 +182,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
-  // Gift flight/fullscreen effects are queued so repeated sends never overwrite
-  // the previous animation. Each event keeps its own target coordinates.
-  const playFly = () => {
-    const next = flyQ.current.shift();
-    if (!next) {
-      flyBusy.current = false;
-      setFly(null);
-      return;
-    }
-    flyBusy.current = true;
-    setFly({ k: Date.now() + Math.random(), ...next });
-    window.setTimeout(playFly, 2600);
+  // Gifts are deliberately not queued: a new send immediately replaces the
+  // fullscreen gift. The old gift shrinks to its recipient, then the new gift
+  // takes over the screen. Multi-recipient sends use one fullscreen animation
+  // and one small flight per recipient.
+  const showGiftFly = (img: string, targets: Array<{ dx: number; dy: number }>) => {
+    const now = Date.now();
+    const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target }));
+    setFlys(items);
+    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 720);
   };
-  const enqueueFly = (item: { img: string; dx: number; dy: number }) => {
-    flyQ.current.push(item);
-    if (!flyBusy.current) playFly();
-  };
-
-  const playBigGift = () => {
-    const next = bigGiftQ.current.shift();
-    if (!next) {
-      bigGiftBusy.current = false;
+  const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
+    if (bigGift) showGiftFly(bigGift.g.img, bigGift.targets);
+    clearTimeout(bigGiftTimer.current);
+    setBigGift({ k: Date.now() + Math.random(), g: gift, targets });
+    const configured = Number((gift as any).duration_ms ?? 0);
+    const duration = configured > 0 ? Math.max(650, Math.min(5000, configured)) : 2600;
+    bigGiftTimer.current = window.setTimeout(() => {
       setBigGift(null);
-      return;
-    }
-    bigGiftBusy.current = true;
-    setBigGift({ k: Date.now() + Math.random(), g: next });
-    window.setTimeout(playBigGift, 4200);
-  };
-  const enqueueBigGift = (gift: ShopGift) => {
-    bigGiftQ.current.push(gift);
-    if (!bigGiftBusy.current) playBigGift();
+      showGiftFly(gift.img, targets);
+    }, duration);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -743,7 +728,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const event = payload.new as {
           id: string; room_id: string; sender_id: string; receiver_id: string; catalog_id: string;
           gift_name: string; quantity: number; total_price: number;
-          lucky_multiplier: number; lucky_win: number;
+          lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
         };
         const gift = cloudGifts.find((item) => item.id === event.catalog_id);
         if (!gift) {
@@ -767,11 +752,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           }
           const root = roomRef.current?.getBoundingClientRect();
           const seatEl = roomRef.current?.querySelector<HTMLElement>(`[data-seat-uid="${receiverId}"]`)?.getBoundingClientRect();
-          const dx = root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0;
-          const dy = root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200;
-          enqueueFly({ img: gift.img, dx, dy });
-          if (gift.full || gift.mime?.startsWith("video")) {
-            enqueueBigGift(gift);
+          const target = {
+            dx: root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0,
+            dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
+          };
+          const metadata = event.metadata && typeof event.metadata === "object" ? event.metadata : {};
+          const batchTotal = Math.max(1, Number(metadata.batch_total ?? 1));
+          const batchIndex = Math.max(1, Number(metadata.batch_index ?? 1));
+          const isBatch = batchTotal > 1;
+          const isFullscreen = !!gift.full || gift.mime?.startsWith("video");
+          if (isFullscreen) {
+            // In a multi-recipient batch only the first event owns the fullscreen
+            // animation; every event still gets its own small flight at the end.
+            if (!isBatch || batchIndex === 1) showBigGift(gift, [target]);
+            else showGiftFly(gift.img, [target]);
+          } else {
+            showGiftFly(gift.img, [target]);
           }
         }
 
@@ -780,6 +776,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
+          if (win <= 0) return;
           // Lucky bar is shown only when the database confirms an actual return.
           // The event itself is global, so the winning bar appears in every active room.
           enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win, sound: String(event.room_id) === String(roomDbId) });
@@ -792,37 +789,71 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => { void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats]);
 
+  const sendGiftRpc = async (
+    g: ShopGift & { id?: string },
+    targetId: string,
+    quantity: number,
+    batchId?: string,
+    batchIndex = 1,
+    batchTotal = 1,
+  ) => {
+    if (!g.id) throw new Error("الهدية غير متاحة حاليًا");
+    const recipient = user(targetId);
+    if (!roomDbId || !recipient.id) throw new Error("اختر مستخدمًا موجودًا فعليًا في الغرفة");
+    const { error } = await (supabase as any).rpc("send_catalog_gift", {
+      p_catalog_id: g.id,
+      p_receiver_id: recipient.id,
+      p_room_id: roomDbId,
+      p_quantity: quantity,
+      p_batch_id: batchId ?? null,
+      p_batch_index: batchIndex,
+      p_batch_total: batchTotal,
+    });
+    if (error) throw new Error(error.message);
+  };
+
+  const finishGiftQuick = (g: ShopGift & { id?: string }, targetId: string, quantity: number) => {
+    setSheet(null);
+    setGiftQuick(true);
+    setQuickGift({ g, to: targetId, qty: quantity });
+    setComboCount(current => {
+      const next = current + 1;
+      clearTimeout(comboTimer.current);
+      comboTimer.current = setTimeout(() => setComboCount(0), 2200);
+      return next;
+    });
+    clearTimeout(quickGiftTimer.current);
+    quickGiftTimer.current = setTimeout(() => { setGiftQuick(false); setQuickGift(null); }, 5000);
+  };
+
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
     if (giftSending) return;
-    if (!g.id) { toast("الهدية غير متاحة حاليًا"); return; }
-    const recipient = user(targetId);
-    if (!roomDbId || !recipient.id) {
-      toast("اختر مستخدمًا موجودًا فعليًا في الغرفة");
-      return;
-    }
     setGiftSending(true);
     try {
-      const { error } = await (supabase as any).rpc("send_catalog_gift", {
-        p_catalog_id: g.id,
-        p_receiver_id: recipient.id,
-        p_room_id: roomDbId,
-        p_quantity: quantity,
-      });
-      if (error) throw new Error(error.message);
-      setSheet(null);
-      setGiftQuick(true);
-      setQuickGift({ g, to: targetId, qty: quantity });
-      setComboCount(current => {
-        const next = current + 1;
-        clearTimeout(comboTimer.current);
-        comboTimer.current = setTimeout(() => setComboCount(0), 2200);
-        return next;
-      });
-      clearTimeout(quickGiftTimer.current);
-      quickGiftTimer.current = setTimeout(() => { setGiftQuick(false); setQuickGift(null); }, 5000);
+      await sendGiftRpc(g, targetId, quantity);
+      finishGiftQuick(g, targetId, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
+    } finally {
+      setGiftSending(false);
+    }
+  };
+
+  const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
+    const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
+    if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
+    if (giftSending) return;
+    setGiftSending(true);
+    try {
+      const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
+      for (let i = 0; i < uniqueTargets.length; i++) {
+        await sendGiftRpc(g, uniqueTargets[i]!, quantity, batchId, i + 1, uniqueTargets.length);
+      }
+      finishGiftQuick(g, uniqueTargets[0]!, quantity);
+      void qc.invalidateQueries({ queryKey: ["cloud"] });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
     } finally {
       setGiftSending(false);
     }
@@ -1073,14 +1104,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGift && <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div>}
 
-      {fly && (
+      {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
           <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px` } as CSSProperties}>
             <span className="gift-fx-glow" />
-            <img src={fly.img} alt="" className="relative h-44 w-44 object-contain drop-shadow-[0_10px_30px_rgba(0,0,0,0.5)]" />
+            <img src={fly.img} alt="" className="relative h-20 w-20 object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]" />
           </div>
         </div>
-      )}
+      ))}
       <Sheet open={sheet?.kind === "user"} onClose={() => setSheet(null)}>
         {sheet?.kind === "user" && (
           <UserCard u={user(sheet.uid)} self={sheet.uid === "me"} role={roleOf(sheet.uid)} myRole={myRole} onMic={seated.includes(sheet.uid)} muted={!!seats.find((s) => s.uid === sheet.uid)?.muted}
@@ -1218,8 +1249,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
-          <button disabled={giftSending || !giftTargets.length || !list[gSel]} onClick={() => { if (!list[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } void (async () => { for (const uid of selectedGiftTargets) await sendGift(list[gSel]!, uid, qty); })(); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[13px] font-black text-navy shadow-lg disabled:opacity-50">
-            <span>{giftSending ? "جارٍ..." : "إرسال"}</span>
+          <button disabled={giftSending || !giftTargets.length || !list[gSel]} onClick={() => { if (!list[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } void sendGiftToTargets(list[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
+            <span>{giftSending ? "جارٍ..." : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
             {list[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(list[gSel]!.p * qty).toLocaleString("en")}</span>}
           </button>
         </div>
