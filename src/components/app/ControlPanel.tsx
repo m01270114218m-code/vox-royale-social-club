@@ -307,8 +307,15 @@ function VipProtectionSettings(p: P) {
   const vipCatalog = (kind: string) => p.d.catalog.filter(c => c.kind === kind && c.enabled);
   const sel = (key: string) => String(cfg[key] ?? '');
   const tierCfg = obj(tiers[String(selectedTier)]);
+  const tierCatalog = p.d.catalog.find(item => item.kind === 'vip' && item.rank === selectedTier);
   const saveTier = (patch: Record<string, Json>) => void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...patch } } as Json });
   const tierValue = (key: string) => String(tierCfg[key] ?? '');
+  const [priceText, setPriceText] = useState(String(tierCfg['price_coins'] ?? tierCatalog?.price ?? selectedTier * 30000));
+  const [durationText, setDurationText] = useState(String(tierCfg['duration_days'] ?? tierCatalog?.duration_days ?? 30));
+  useEffect(() => {
+    setPriceText(String(tierCfg['price_coins'] ?? tierCatalog?.price ?? selectedTier * 30000));
+    setDurationText(String(tierCfg['duration_days'] ?? tierCatalog?.duration_days ?? 30));
+  }, [selectedTier, tierSettings, tierCatalog?.price, tierCatalog?.duration_days]);
   const tierBool = (key: string) => {
     if (tierCfg[key] !== undefined) return tierCfg[key] !== false;
     const protection = ['protect_kick','protect_ban','protect_mute','protect_down'].includes(key);
@@ -343,7 +350,15 @@ function VipProtectionSettings(p: P) {
           {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
         </div>
       </Field>
-      <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات منفصلة. إذا تركت الخيار فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
+      <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات وسعر ومدة منفصلة. إذا تركت أصلًا فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="سعر VIP بالعملات">
+          <Input type="number" min="0" className={fieldClass} value={priceText} onChange={e => setPriceText(e.target.value)} onBlur={() => saveTier({ price_coins: Math.max(0, Math.floor(Number(priceText) || 0)) })} />
+        </Field>
+        <Field label="مدة الاشتراك بالأيام">
+          <Input type="number" min="1" max="3650" className={fieldClass} value={durationText} onChange={e => setDurationText(e.target.value)} onBlur={() => saveTier({ duration_days: Math.max(1, Math.min(3650, Math.floor(Number(durationText) || 30))) })} />
+        </Field>
+      </div>
       <div className="mt-2 space-y-2">
         <Field label={`شارة VIP ${selectedTier}`}>
           <select className={fieldClass} value={tierValue('badge_catalog_id')} onChange={e => saveTier({ badge_catalog_id: e.target.value || null })}>
