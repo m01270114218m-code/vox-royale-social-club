@@ -1,7 +1,7 @@
 {
   "name": "sada-chat-android",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.1",
   "dependencies": {
     "@capacitor/core": "^7.4.0",
     "@capacitor/android": "^7.4.0",
