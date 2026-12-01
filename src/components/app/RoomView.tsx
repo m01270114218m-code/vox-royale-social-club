@@ -201,7 +201,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const now = Date.now();
     const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target }));
     setFlys(current => [...current, ...items]);
-    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 680);
+    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 720);
   };
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
     // Preserve the previous gift presentation timing; only add simultaneous
