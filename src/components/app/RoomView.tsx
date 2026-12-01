@@ -143,7 +143,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [bannerLeaving, setBannerLeaving] = useState(false);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 700 });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -201,14 +201,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const now = Date.now();
     const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target }));
     setFlys(current => [...current, ...items]);
-    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), Math.max(250, Math.min(3000, assetDisplay.giftFlyMs)));
+    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 680);
   };
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
+    // Preserve the previous gift presentation timing; only add simultaneous
+    // recipient copies after the original on-screen presentation finishes.
     const assetDuration = Number(gift.duration_ms ?? 0);
-    const configuredDuration = Number(assetDisplay.giftDurationMs ?? 0);
-    const duration = Math.max(500, Math.min(60000,
-      configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : 4200
-    ));
+    const duration = assetDuration > 0
+      ? Math.max(450, Math.min(1100, assetDuration))
+      : 850;
     const k = Date.now() + Math.random();
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration }]);
     window.setTimeout(() => {
@@ -225,8 +226,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftScale: Math.max(0.5, Math.min(2.5, Number(v["gift_scale"] ?? 1))),
       frameScale: Math.max(0.5, Math.min(2.5, Number(v["frame_scale"] ?? 1))),
       fullscreen: v["fullscreen"] !== false,
-      giftDurationMs: Math.max(0, Math.min(60000, Number(v["gift_duration_ms"] ?? 0))),
-      giftFlyMs: Math.max(250, Math.min(3000, Number(v["gift_fly_ms"] ?? 700))),
     });
   }, [cloud?.settings]);
 
