@@ -151,7 +151,7 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
     <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
       {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
       {vipSidAsset?.url && <img src={vipSidAsset.url} alt="" aria-hidden="true" className="relative z-10 h-3.5 w-3.5 shrink-0 object-contain" />}
-      <span className="id-glass-tag relative z-10">ID</span><span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
+      <span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
     </span>
   );
 }
