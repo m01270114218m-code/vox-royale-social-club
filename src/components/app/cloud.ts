@@ -93,9 +93,9 @@ export async function fetchCloud() {
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
   const list: CatalogItem[] = (catalog.data ?? []).filter(c => isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id)).map(c => { const a = art.find(x => x.id === c.asset_id); return { ...c, url: a?.url ?? '', mime: a?.mime ?? '' }; });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
-  const people = (profiles.data ?? []).map(liveVip);
+  const people = (profiles.data ?? []).map(p => liveVip(p as typeof p & { country?: string | null }));
   const own = id ? await supabase.from('profiles').select('*').eq('id', id).maybeSingle() : { data: null };
-  const profile = own.data ? liveVip(own.data) : null;
+  const profile = own.data ? liveVip(own.data as typeof own.data & { country?: string | null }) : null;
   const memberCounts = new Map<string, number>();
   for (const member of roomMembers.data ?? []) {
     const roomId = String(member.room_id ?? '');
