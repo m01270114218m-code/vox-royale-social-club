@@ -321,7 +321,7 @@ function VipProtectionSettings(p: P) {
         ['force_special_id','ID VIP تلقائي'],
         ['special_seat','مقعد VIP مميز'],
         ['exclusive_gifts','هدايا VIP حصرية'],
-      ].map(([key,label]) => <label key={key} className="flex items-center justify-between rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={cfg[key] !== false} onCheckedChange={v => toggle(key,v)} /></label>)}
+      ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={cfg[key] !== false} onCheckedChange={v => toggle(key,v)} /></label>)}
     </div>
     <div className="mt-2 grid grid-cols-1 gap-1.5">
       <Field label="إطار VIP الافتراضي"><select className={fieldClass} value={sel('frame_catalog_id')} onChange={e => setSel('frame_catalog_id',e.target.value)}><option value="">بدون</option>{vipCatalog('frame').map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
