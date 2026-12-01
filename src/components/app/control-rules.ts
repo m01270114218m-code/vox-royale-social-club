@@ -5,7 +5,7 @@ export const canCreateAgency = (roles: readonly string[]) => roles.includes('adm
 const versionParts = (value: string | number): number[] => {
   const clean = String(value ?? '0').trim().replace(/^v/i, '').split(/[+-]/, 1)[0] ?? '0';
   return clean.split('.').slice(0, 3).map(part => {
-    const match = part.match(/^\\d+/);
+    const match = part.match(/^[0-9]+/);
     return match ? Number(match[0]) : 0;
   });
 };
