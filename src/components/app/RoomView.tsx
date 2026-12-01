@@ -121,7 +121,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const cloudState = useCloudState();
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number }>>([]);
-  const bigGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const bigGiftTimer = useRef<number | undefined>(undefined);
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
@@ -759,8 +759,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
           };
           const metadata = event.metadata && typeof event.metadata === "object" ? event.metadata : {};
-          const batchTotal = Math.max(1, Number(metadata.batch_total ?? 1));
-          const batchIndex = Math.max(1, Number(metadata.batch_index ?? 1));
+          const batchTotal = Math.max(1, Number(metadata['batch_total'] ?? 1));
+          const batchIndex = Math.max(1, Number(metadata['batch_index'] ?? 1));
           const isBatch = batchTotal > 1;
           const isFullscreen = !!gift.full || gift.mime?.startsWith("video");
           if (isFullscreen) {
@@ -1325,14 +1325,14 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
 }) {
   const vipCfgRaw = readCloud().settings.find(s => s.key === "vip_protection")?.value;
   const vipCfg = vipCfgRaw && typeof vipCfgRaw === "object" && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
-  const vipMin = Math.max(1, Number(vipCfg.min_vip ?? 10) || 10);
+  const vipMin = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
   const vipActive = u.vip >= vipMin;
   const protectedVip = vipActive && myRole !== "admin";
   const acts: { k: "mute" | "down" | "kick" | "admin"; n: string; ok: boolean; danger?: boolean }[] = self ? [] : [
-    { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedVip && vipCfg.protect_mute !== false) },
-    { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) && !(protectedVip && vipCfg.protect_down !== false) },
+    { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedVip && vipCfg['protect_mute'] !== false) },
+    { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) && !(protectedVip && vipCfg['protect_down'] !== false) },
     { k: "admin", n: role === "admin" ? "إزالة الإشراف" : "تعيين مشرف", ok: can(myRole, "setAdmin", role) },
-    { k: "kick", n: "طرد من الغرفة", ok: can(myRole, "kickFromRoom", role) && !(protectedVip && vipCfg.protect_kick !== false), danger: true },
+    { k: "kick", n: "طرد من الغرفة", ok: can(myRole, "kickFromRoom", role) && !(protectedVip && vipCfg['protect_kick'] !== false), danger: true },
   ];
   const allowed = acts.filter((a) => a.ok);
   return (
