@@ -445,9 +445,9 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
         <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>عرض بملء الشاشة عند الإرسال</span><Switch checked={meta['full'] === true} onCheckedChange={full => setEditor({ ...editor, metadata: { ...meta, full } })} /></div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="مدة عرض الهدية (مللي ثانية)" hint="0 = استخدام المدة الافتراضية للعرض؛ اكتب مدة أطول لإبقاء الهدية على الشاشة."><Input type="number" min="0" max="60000" step="100" className={fieldClass} value={String(meta['duration_ms'] ?? 0)} onChange={e => setEditor({ ...editor, metadata: { ...meta, duration_ms: Math.max(0, Math.min(60000, Number(e.target.value) || 0)) } })} /></Field>
-          <Field label="سرعة حركة ملف الهدية"><Input type="number" min=".1" max="10" step=".1" className={fieldClass} value={String(meta['animation_speed'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, animation_speed: Math.max(.1, Math.min(10, Number(e.target.value) || 1)) } })} /></Field>
-          <Field label="حجم عرض الهدية"><Input type="number" min=".1" max="8" step=".1" className={fieldClass} value={String(meta['display_scale'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, display_scale: Math.max(.1, Math.min(8, Number(e.target.value) || 1)) } })} /></Field>
+          <Field label="مدة عرض الهدية (مللي ثانية)" hint="0 = استخدام المدة الافتراضية للعرض؛ اكتب مدة أطول لإبقاء الهدية على الشاشة."><Input type="number" step="100" className={fieldClass} value={String(meta['duration_ms'] ?? 0)} onChange={e => setEditor({ ...editor, metadata: { ...meta, duration_ms: Number(e.target.value) || 0 } })} /></Field>
+          <Field label="سرعة حركة ملف الهدية"><Input type="number" step=".1" className={fieldClass} value={String(meta['animation_speed'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, animation_speed: Number(e.target.value) || 1 } })} /></Field>
+          <Field label="حجم عرض الهدية"><Input type="number" step=".1" className={fieldClass} value={String(meta['display_scale'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, display_scale: Number(e.target.value) || 1 } })} /></Field>
         </div></>}
       {(kind === 'gift' || kind === 'entry') && <Field label="صوت اختياري للهدية / الدخولية" hint="ارفع ملف الصوت أولاً في مكتبة الأصول ضمن نفس القسم، ثم اختره هنا."><select className={fieldClass} value={String(meta['audio_asset_key'] ?? '')} onChange={e => setEditor({ ...editor, metadata: { ...meta, audio_asset_key: e.target.value || null } })}><option value="">بدون صوت</option>{d.assets.filter(a => String(a.mime ?? a.mime_type ?? '').startsWith('audio/')).map(a => <option key={a.asset_key} value={a.asset_key}>{a.name}</option>)}</select>{meta['audio_asset_key'] && <audio className="mt-2 w-full" controls preload="none" src={d.assets.find(a => a.asset_key === meta['audio_asset_key'])?.url} />}</Field>}
       <div className="grid grid-cols-2 gap-2">
@@ -770,24 +770,32 @@ function AssetDisplay({ d, save, refresh }: P) {
     <Block title="عرض الهدايا والإطارات على الشاشة">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الهدايا">
-          <Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
-            onBlur={e => setGiftDisplay({ gift_scale: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} />
+          <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
+            onBlur={e => setGiftDisplay({ gift_scale: Number(e.target.value) || 1 })} />
         </Field>
         <Field label="حجم عرض الإطارات">
-          <Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(giftDisplay['frame_scale'] ?? 1)}
-            onBlur={e => setGiftDisplay({ frame_scale: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} />
+          <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['frame_scale'] ?? 1)}
+            onBlur={e => setGiftDisplay({ frame_scale: Number(e.target.value) || 1 })} />
         </Field>
         <Field label="مدة عرض الهدية بالمللي ثانية (0 = مدة الأصل)">
-          <Input type="number" min="0" max="60000" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
-            onBlur={e => setGiftDisplay({ gift_duration_ms: Math.max(0, Math.min(60000, Math.floor(Number(e.target.value) || 0))) })} />
+          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
+            onBlur={e => setGiftDisplay({ gift_duration_ms: Number(e.target.value) || 0 })} />
         </Field>
-        <Field label="مدة انتقال الهدية إلى صور المستلمين (مللي ثانية)">
-          <Input type="number" min="250" max="10000" step="50" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 720)}
-            onBlur={e => setGiftDisplay({ gift_fly_ms: Math.max(250, Math.min(10000, Math.floor(Number(e.target.value) || 720))) })} />
+        <Field label="مدة التصغير ونسخ الهدية قبل التوزيع (ms)">
+          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_shrink_ms'] ?? 2000)}
+            onBlur={e => setGiftDisplay({ gift_shrink_ms: Number(e.target.value) || 0 })} />
         </Field>
-        <Field label="سرعة تشغيل ملفات الهدايا">
-          <Input type="number" min=".1" max="10" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_speed'] ?? 1)}
-            onBlur={e => setGiftDisplay({ gift_speed: Math.max(.1, Math.min(10, Number(e.target.value) || 1)) })} />
+        <Field label="مدة التوزيع إلى صور المستلمين (ms)">
+          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 2500)}
+            onBlur={e => setGiftDisplay({ gift_fly_ms: Number(e.target.value) || 0 })} />
+        </Field>
+        <Field label="مدة ظهور الهدية فوق صورة المستلم (ms)">
+          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_avatar_ms'] ?? 2000)}
+            onBlur={e => setGiftDisplay({ gift_avatar_ms: Number(e.target.value) || 0 })} />
+        </Field>
+        <Field label="سرعة تشغيل ملف الهدية">
+          <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_speed'] ?? 1)}
+            onBlur={e => setGiftDisplay({ gift_speed: Number(e.target.value) || 1 })} />
         </Field>
       </div>
       <Field label="عرض الإطار/الدخولية">
@@ -797,7 +805,7 @@ function AssetDisplay({ d, save, refresh }: P) {
           <option value="false">الحجم الطبيعي</option>
         </select>
       </Field>
-      <p className="text-[10.5px] text-muted-foreground">المدة العامة تُستخدم عندما لا توجد مدة خاصة بالهدية. يمكن ضبط المدة والحجم وسرعة الملف لكل هدية من قسم الهدايا. إذا كانت المدة 0 ولم توجد مدة مسجلة للملف، يبقى العرض 4.2 ثانية كقيمة افتراضية. الهدايا المتزامنة لا تستبدل بعضها.</p>
+      <p className="text-[10.5px] text-muted-foreground">التسلسل: الهدية الأصلية تظهر في المنتصف، ثم تتصغر وتُنسخ لمدة الإعداد، وبعدها تتحرك النسخ ببطء إلى جميع المستلمين في نفس الوقت، وتغطي صورة كل مستلم للمدة المحددة ثم تختفي. لا توجد حدود دنيا أو عليا لهذه القيم.</p>
     </Block>
     <Block title="خلفية زخرفية خلف رقم الـ ID">
       <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
