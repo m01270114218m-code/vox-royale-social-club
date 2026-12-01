@@ -90,6 +90,31 @@ function ChromaImage({src,alt,className,color,tolerance}:{src:string;alt:string;
   return <img src={processed || src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
 }
 
+/** Plays one natural GIF cycle and reports its original frame-duration total. */
+function GifMedia({ src, alt, className, onEnded }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined }) {
+  const ended = useRef(onEnded);
+  ended.current = onEnded;
+  useEffect(() => {
+    let dead = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    void fetch(src).then(response => response.arrayBuffer()).then(buffer => {
+      if (dead) return;
+      const bytes = new Uint8Array(buffer);
+      let totalMs = 0;
+      for (let i = 0; i + 7 < bytes.length; i++) {
+        if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 0x04) {
+          const delay = bytes[i + 4]! | (bytes[i + 5]! << 8);
+          totalMs += Math.max(2, delay) * 10;
+          i += 7;
+        }
+      }
+      if (totalMs > 0 && !dead) timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs));
+    }).catch(() => undefined);
+    return () => { dead = true; if (timer) clearTimeout(timer); };
+  }, [src]);
+  return <img src={src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
+}
+
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number}){
   if(!src)return null;
@@ -102,6 +127,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
   if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))}/>;
+  if (ext === 'gif' && onEnded) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} />;
   return <img src={src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.mascot; } }} />;
 }
 
