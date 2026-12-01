@@ -128,7 +128,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
-  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }>; durationMs: number; displayScale: number }>>([]);
+  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }>; durationMs: number; displayScale: number; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number; durationMs: number; scale: number }>>([]);
@@ -222,7 +222,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.filter(item => item.k !== k));
       showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale);
     };
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale }]);
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, onEnd: finish }]);
     const timer = window.setTimeout(finish, duration);
   };
 
@@ -1154,7 +1154,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className="grid h-full w-full place-items-center" style={{ transform: `scale(${bigGift.displayScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} playbackRate={Math.max(.1, Math.min(10, Number(bigGift.g.animation_speed ?? 1) * assetDisplay.giftSpeed))} onEnded={Number(bigGift.g.duration_ms ?? 0) <= 0 && assetDisplay.giftDurationMs <= 0 ? () => { setBigGifts(current => current.filter(item => item.k !== bigGift.k)); showGiftFly(bigGift.g.img, bigGift.targets, assetDisplay.giftFlyMs, bigGift.displayScale); } : undefined} loop={false} /></div></div>)}
+      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className="grid h-full w-full place-items-center" style={{ transform: `scale(${bigGift.displayScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} playbackRate={Math.max(.1, Math.min(10, Number(bigGift.g.animation_speed ?? 1) * assetDisplay.giftSpeed))} onEnded={bigGift.onEnd} loop={false} /></div></div>)}
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
