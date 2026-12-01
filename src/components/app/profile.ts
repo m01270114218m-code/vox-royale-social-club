@@ -155,18 +155,19 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   const tier = Math.max(0, Number(row.vip ?? 0));
   const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === "object" && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
   const min = Math.max(1, Number(cfg['min_vip'] ?? 10) || 10);
-  const hasTierOverride = Object.keys(tierCfg).some(key => key !== 'price_coins' && key !== 'duration_days');
-  const active = tier > 0 && (hasTierOverride || tier >= min) && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
+  const active = tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
   if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null };
   const pick = (key: string, kind: string) => {
     const id = String(tierCfg[key] ?? cfg[key] ?? "");
     return id && cloud.catalog.some(c => c.id === id && c.kind === kind && c.enabled) ? id : null;
   };
+  const allowed = (flag: string, asset: string, globalFlag: string) =>
+    tierCfg[flag] === undefined ? (tier >= min || !!tierCfg[asset]) && cfg[globalFlag] !== false : tierCfg[flag] !== false;
   return {
     active,
-    frame: tierCfg['force_frame'] === false ? null : pick("frame_catalog_id", "frame"),
-    entry: tierCfg['force_entry'] === false ? null : pick("entry_catalog_id", "entry"),
-    bubble: tierCfg['force_bubble'] === false ? null : pick("bubble_catalog_id", "bubble"),
+    frame: allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null,
+    entry: allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null,
+    bubble: allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null,
   };
 }
 
