@@ -157,6 +157,39 @@ function ShellInner({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const nav = useNavigate();
   const unread = useUnread(user?.id);
+
+  // Keep the Android/WebView display awake while the app is in use.
+  // Native Android also sets FLAG_KEEP_SCREEN_ON in MainActivity.
+  useEffect(() => {
+    let active = true;
+    let wakeLock: { release?: () => Promise<void> } | null = null;
+    const acquire = async () => {
+      if (!active || document.visibilityState !== "visible") return;
+      try {
+        const api = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
+        if (api?.request) {
+          wakeLock = await api.request("screen");
+        }
+      } catch (error) {
+        console.debug("[WakeLock] unavailable", error);
+      }
+    };
+    const release = async () => {
+      try { await wakeLock?.release?.(); } catch {}
+      wakeLock = null;
+    };
+    void acquire();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void acquire();
+      else void release();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", onVisible);
+      void release();
+    };
+  }, []);
   useEffect(() => {
     const onPop = () => {
       if (window.history.length <= 1) return;
