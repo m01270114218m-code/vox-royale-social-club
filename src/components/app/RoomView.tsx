@@ -144,7 +144,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [bannerLeaving, setBannerLeaving] = useState(false);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 700 });
+  const giftQueue = useRef<Array<{ gift: ShopGift; targets: Array<{ dx: number; dy: number }> }>>([]);
+  const giftQueueBusy = useRef(false);
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -196,27 +198,40 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
-  // Gifts are deliberately not queued: a new send immediately replaces the
-  // fullscreen gift. The old gift shrinks to its recipient, then the new gift
-  // takes over the screen. Multi-recipient sends use one fullscreen animation
-  // and one small flight per recipient.
+  // Every gift gets its own full presentation slot. New arrivals wait in FIFO order;
+  // after the presentation, all recipient copies launch together in one frame.
   const showGiftFly = (img: string, targets: Array<{ dx: number; dy: number }>) => {
     const now = Date.now();
-    // One state update mounts every recipient copy in the same render/frame.
     const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target }));
     setFlys(items);
-    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 720);
+    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), Math.max(250, Math.min(3000, assetDisplay.giftFlyMs)));
   };
-  const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
-    clearTimeout(bigGiftTimer.current);
+  const playGiftQueue = () => {
+    const next = giftQueue.current.shift();
+    if (!next) {
+      giftQueueBusy.current = false;
+      setBigGift(null);
+      return;
+    }
+    giftQueueBusy.current = true;
+    const { gift, targets } = next;
     setBigGift({ k: Date.now() + Math.random(), g: gift, targets });
-    // Fast shared presentation, then one synchronized burst to all recipients.
-    const configured = Number((gift as any).duration_ms ?? 0);
-    const duration = configured > 0 ? Math.min(1100, Math.max(450, configured)) : 850;
+    // Per-asset duration wins when present; otherwise use the admin override.
+    // Zero in the panel means keep the asset's own duration, falling back to 4.2s.
+    const assetDuration = Number(gift.duration_ms ?? 0);
+    const configuredDuration = Number(assetDisplay.giftDurationMs ?? 0);
+    const duration = Math.max(500, Math.min(60000,
+      configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : 4200
+    ));
     bigGiftTimer.current = window.setTimeout(() => {
       setBigGift(null);
       showGiftFly(gift.img, targets);
+      window.setTimeout(playGiftQueue, Math.max(250, Math.min(3000, assetDisplay.giftFlyMs)));
     }, duration);
+  };
+  const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
+    giftQueue.current.push({ gift, targets });
+    if (!giftQueueBusy.current) playGiftQueue();
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -227,6 +242,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftScale: Math.max(0.5, Math.min(2.5, Number(v["gift_scale"] ?? 1))),
       frameScale: Math.max(0.5, Math.min(2.5, Number(v["frame_scale"] ?? 1))),
       fullscreen: v["fullscreen"] !== false,
+      giftDurationMs: Math.max(0, Math.min(60000, Number(v["gift_duration_ms"] ?? 0))),
+      giftFlyMs: Math.max(250, Math.min(3000, Number(v["gift_fly_ms"] ?? 700))),
     });
   }, [cloud?.settings]);
 
@@ -1144,7 +1161,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGift && <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div>}
+      {bigGift && <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className={bigGift.g.full ? "grid h-full w-full place-items-center" : "grid h-[70%] w-full place-items-center"} style={{ transform: `scale(${assetDisplay.giftScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-full w-full object-contain" {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div></div>}
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
