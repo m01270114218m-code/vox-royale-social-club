@@ -14,7 +14,7 @@ export const Route = createFileRoute("/me_/edit")({
   component: EditProfile,
 });
 
-const flags = ["🇪🇬", "🇸🇦", "🇦🇪", "🇯🇴", "🇲🇦", "🇮🇶", "🇰🇼", "🇩🇿"];
+const flags = ["🇪🇬", "🇾🇪", "🇸🇦", "🇦🇪", "🇯🇴", "🇲🇦", "🇮🇶", "🇰🇼", "🇩🇿"];
 
 function EditProfile() {
   const act=useCloudActions();
@@ -40,7 +40,7 @@ function EditProfile() {
     if (!cleanName) { toast("اكتب اسمك أولاً"); return; }
     try {
       const avatar = f.customAvatar ? await uploadImageDataUrl(f.customAvatar, "profile") : avatars[f.avatar] || "";
-      if(!await act('profile',{name:cleanName,bio:cleanBio,avatar}))return;
+      if(!await act('profile',{name:cleanName,bio:cleanBio,avatar,country:f.flag}))return;
       setProfile({ name: cleanName, bio: cleanBio, gender: f.gender, flag: f.flag, avatar: f.avatar, customAvatar: f.customAvatar ? avatar : null });
     } catch (error) {
       toast(error instanceof Error ? error.message : "تعذّر رفع الصورة");
