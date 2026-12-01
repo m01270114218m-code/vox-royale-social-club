@@ -177,7 +177,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const selectedEntry = user(next).entry;
       const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, 4500);
+      const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
+      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
+      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
@@ -925,7 +927,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           src={roomFrameUrl}
           alt=""
           aria-hidden="true"
-          style={{ transform: `scale(${Math.max(0.5, Math.min(2, Number(roomFramePresentation?.frame_size ?? 1)))})` }}
+          style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(roomFramePresentation?.frame_size ?? 1)))})` }}
           className="pointer-events-none absolute inset-0 z-[35] h-full w-full object-contain"
         />
       )}
@@ -1435,7 +1437,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-black" role="status" aria-label="دخول الغرفة">
       {cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
-        style={{ transform: `scale(${Math.max(0.5, Math.min(2.5, Number(presentation?.entry_size ?? 1)))})` }}
+        style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
         <Media
           src={cloud.url}
@@ -1446,7 +1448,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           loop={!isVideo}
           onEnded={isVideo ? onSkip : undefined}
           className="h-full w-full object-contain"
-          {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(presentation.animation_speed))) } : {})}
+          {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
         />
