@@ -257,13 +257,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const row = cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display");
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     setAssetDisplay({
-      giftScale: Math.max(0.5, Math.min(2.5, Number(v["gift_scale"] ?? 1))),
-      frameScale: Math.max(0.5, Math.min(2.5, Number(v["frame_scale"] ?? 1))),
+      giftScale: Number(v["gift_scale"] ?? 1) || 1,
+      frameScale: Number(v["frame_scale"] ?? 1) || 1,
       fullscreen: v["fullscreen"] !== false,
-      giftDurationMs: Math.max(0, Math.min(60000, Number(v["gift_duration_ms"] ?? 0) || 0)),
-      giftFlyMs: Math.max(250, Math.min(10000, Number(v["gift_fly_ms"] ?? 720) || 720)),
-      giftSpeed: Math.max(.1, Math.min(10, Number(v["gift_speed"] ?? 1) || 1)),
-    });
+      giftDurationMs: Number(v["gift_duration_ms"] ?? 0) || 0,
+      giftFlyMs: Number(v["gift_fly_ms"] ?? 2500) || 2500,
+      giftSpeed: Number(v["gift_speed"] ?? 1) || 1,
+      giftShrinkMs: Number(v["gift_shrink_ms"] ?? 2000) || 2000,
+      giftAvatarMs: Number(v["gift_avatar_ms"] ?? 2000) || 2000,
+    } as typeof assetDisplay);
   }, [cloud?.settings]);
 
   const playBanner = () => {
