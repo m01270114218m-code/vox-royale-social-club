@@ -240,11 +240,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
     const configuredDuration = Number((next.gift as any).duration_ms ?? 0);
     const duration = configuredDuration > 0
-      ? configuredDuration
+      ? Math.max(3600, configuredDuration)
       : next.kind === "lucky"
-        ? ((next.x ?? 0) >= 200 ? 3400 : 2800)
-        : next.gift.p * next.qty >= 100000 ? 3800 : 3000;
-    setTimeout(playBanner, Math.max(700, duration));
+        ? 4600
+        : next.gift.p * next.qty >= 100000 ? 4400 : 4000;
+    setTimeout(playBanner, duration);
   };
   const enqueueBanner = (b: Omit<Banner, "k">) => {
     const sameLucky = (a: Banner, z: Omit<Banner, "k">) =>
@@ -782,9 +782,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           const win = Number(event.lucky_win) || 0;
           // Lucky bar is shown only when the database confirms an actual return.
           // The event itself is global, so the winning bar appears in every active room.
-          if (win > 0) {
-            enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
-          }
+          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
         } else if (gift.animated) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount });
         }
@@ -1015,7 +1013,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         {typingUids.size > 0 && <p className="px-4 text-[10.5px] text-ice/90">{[...typingUids].map(uid => user(uid).name).filter(Boolean).join("، ")} يكتب الآن...</p>}
         <div ref={chatRef} className="no-scrollbar mt-1.5 flex-1 space-y-2 overflow-y-auto px-3 pb-2">
           {shown.map((m) => {
-            if (m.kind === "notice") return <div key={m.id} className="rounded-2xl border border-gold/30 bg-gradient-to-r from-primary/30 via-night/55 to-night/35 px-3 py-2 shadow-lg backdrop-blur-sm"><div className="flex items-center gap-1.5 text-[10px] font-black text-gold"><span className="grid h-5 w-5 place-items-center rounded-full bg-gold/20">📢</span><span>إعلان الغرفة</span></div><p className="mt-0.5 text-[11.5px] leading-snug text-night-foreground/90">{m.t}</p></div>;
+            if (m.kind === "notice") return <div key={m.id} className="flex items-start gap-1.5">
+  <button onClick={() => setSheet({ kind: "user", uid: room.ownerId || room.hostId })} className="mt-0.5 shrink-0"><Avatar img={user(room.ownerId || room.hostId).avatar} frame={user(room.ownerId || room.hostId).frame} size={30} /></button>
+  <div className="min-w-0">
+    <div className="flex items-center gap-1 text-[10.5px]"><span className="font-black text-gold">إعلان الغرفة</span><RoleBadge role="owner" className="h-3.5 w-3.5" /></div>
+    <ChatText bubble={user(room.ownerId || room.hostId).bubble} text={m.t} />
+  </div>
+</div>;
             const u = m.uid ? user(m.uid) : null;
             if (m.kind !== "chat") return (
               <div key={m.id} className={`inline-flex w-fit max-w-[92%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] leading-snug ${m.kind === "lucky" ? "lucky-chip" : m.kind === "gift" ? "gift-chip" : "night-glass"}`}>
@@ -1060,9 +1064,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <button
           onClick={() => { if (!quickGift || giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
           aria-label="إرسال هدايا مجددًا"
-          className="absolute bottom-[76px] right-3 z-30 grid h-11 w-11 place-items-center rounded-full gold-bg text-navy shadow-xl ring-2 ring-white/20"
+          className="absolute bottom-[72px] right-2 z-30 flex min-w-[158px] max-w-[190px] items-center gap-2 rounded-2xl border border-gold/40 bg-night/95 px-2.5 py-2 text-start text-night-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur"
         >
-          <GiftIcon className="h-5 w-5" strokeWidth={2.5} />
+          <img src={quickGift.g.img} alt="" className="h-10 w-10 shrink-0 rounded-xl object-contain bg-black/10" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[10px] opacity-70">كومبو</div>
+            <div className="truncate text-[12px] font-black">×{Math.max(1, comboCount)}</div>
+          </div>
+          <span className="rounded-full gold-bg px-2 py-1 text-[10px] font-black text-navy">إرسال مجدد</span>
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} />}
@@ -1240,11 +1249,11 @@ function GiftBanner({ b }: { b: Banner }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[52px] w-[316px]`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px]`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[62px] ps-1.5">
-            <Avatar img={b.from.avatar} frame={b.from.frame} size={34} ring="gb-avatar" />
+          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
+            <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
@@ -1261,13 +1270,13 @@ function GiftBanner({ b }: { b: Banner }) {
             <span className="gb-gloss" />
           </div>
         </div>
-        <div className="absolute -top-4 left-0 flex w-[66px] flex-col items-center">
+        <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
           <Media
             src={b.gift.img}
             mime={b.gift.mime}
             alt=""
-            className="banner-gift relative h-[50px] w-[50px] object-contain"
+            className="banner-gift relative h-[44px] w-[44px] object-contain"
             loop={false}
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
