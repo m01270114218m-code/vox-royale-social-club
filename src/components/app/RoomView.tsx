@@ -131,7 +131,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }>; durationMs: number; displayScale: number; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
   const qc = useQueryClient();
-  const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number; durationMs: number; scale: number }>>([]);
+  const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -195,18 +195,41 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
-  // Show every incoming gift immediately; concurrent gifts remain visible together.
-  // Each gift owns its own dismissal timer and recipient-flight animation.
-  const showGiftFly = (img: string, targets: Array<{ dx: number; dy: number }>, durationMs = assetDisplay.giftFlyMs, scale = 1) => {
-    const now = Date.now();
-    const duration = Math.max(250, Math.min(10000, Number(durationMs) || 720));
-    const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target, durationMs: duration, scale }));
+  // Gift sequence: original in the center -> 2-second shrink/copy phase -> slow copies
+  // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
+  const showGiftFly = (
+    img: string,
+    targets: Array<{ dx: number; dy: number; targetSize?: number }>,
+    durationMs = assetDisplay.giftFlyMs,
+    scale = 1,
+  ) => {
+    const duration = Number(durationMs) || 1;
+    const holdMs = Number((assetDisplay as any).giftAvatarMs ?? 2000) || 2000;
+    const items = targets.map((target, i) => ({
+      k: Date.now() + i + Math.random(),
+      img,
+      dx: target.dx,
+      dy: target.dy,
+      durationMs: duration,
+      holdMs,
+      scale,
+      targetSize: Math.max(Number(target.targetSize ?? 88), 88),
+      phase: "moving" as const,
+    }));
     setFlys(current => [...current, ...items]);
-    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), duration + 80);
+    items.forEach(item => {
+      window.setTimeout(() => {
+        setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "arrived" as const } : x));
+      }, Math.max(0, duration));
+      window.setTimeout(() => {
+        setFlys(current => current.filter(x => x.k !== item.k));
+      }, Math.max(0, duration) + Math.max(0, holdMs));
+    });
   };
-  const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
-    // One original gift plays in the center; after its configured/native presentation
-    // every recipient copy starts together from the same center point.
+
+  const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => {
+    // The original remains large until its configured/native presentation ends.
+    // Then it shrinks/copies for exactly 2 seconds before the copies start moving.
     const assetDuration = Number(gift.duration_ms ?? 0);
     const configuredDuration = assetDuration > 0 ? assetDuration : assetDisplay.giftDurationMs;
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
@@ -214,7 +237,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     const duration = configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
-    const displayScale = Math.max(0.1, Math.min(8, Number(gift.display_scale ?? 1) * assetDisplay.giftScale));
+    const displayScale = Number(gift.display_scale ?? 1) * Number(assetDisplay.giftScale ?? 1);
     const k = Date.now() + Math.random();
     let finished = false;
     const finish = () => {
@@ -222,10 +245,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       finished = true;
       window.clearTimeout(timer);
       setBigGifts(current => current.filter(item => item.k !== k));
-      showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale);
+      const shrinkMs = Number((assetDisplay as any).giftShrinkMs ?? 2000) || 2000;
+      window.setTimeout(() => showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale), Math.max(0, shrinkMs));
     };
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, onEnd: finish }]);
-    const timer = window.setTimeout(finish, duration);
+    const timer = window.setTimeout(finish, Math.max(0, duration));
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -783,6 +807,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           const target = {
             dx: root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0,
             dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
+            targetSize: seatEl ? Math.max(seatEl.width, seatEl.height) * 1.35 : 96,
           };
           const metadata = event.metadata && typeof event.metadata === "object" ? event.metadata : {};
           const batchTotal = Math.max(1, Number(metadata['batch_total'] ?? 1));
@@ -1160,12 +1185,29 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
-          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": `${fly.durationMs}ms` } as CSSProperties}>
-            <span className="gift-fx-glow" />
-            <img src={fly.img} alt="" style={{ width: 80 * fly.scale, height: 80 * fly.scale }} className="relative object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]" />
+          <div
+            className="relative flex items-center justify-center"
+            style={{
+              transform: `translate(${fly.phase === "arrived" ? fly.dx : 0}px, ${fly.phase === "arrived" ? fly.dy : 0}px)`,
+              transition: fly.phase === "moving" ? `transform ${fly.durationMs}ms linear` : "none",
+              width: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
+              height: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
+            }}
+          >
+            <span className="gift-fx-glow absolute inset-0" />
+            <img
+              src={fly.img}
+              alt=""
+              style={{
+                width: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
+                height: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale
+              }}
+              className="relative object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+            />
           </div>
         </div>
       ))}
+
       <Sheet open={sheet?.kind === "user"} onClose={() => setSheet(null)}>
         {sheet?.kind === "user" && (
           <UserCard u={user(sheet.uid)} self={sheet.uid === "me"} role={roleOf(sheet.uid)} myRole={myRole} onMic={seated.includes(sheet.uid)} muted={!!seats.find((s) => s.uid === sheet.uid)?.muted}
