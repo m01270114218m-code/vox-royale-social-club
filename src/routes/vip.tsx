@@ -26,6 +26,9 @@ function Vip() {
   const tierMap = vipSettings['tiers'] && typeof vipSettings['tiers'] === 'object' && !Array.isArray(vipSettings['tiers']) ? vipSettings['tiers'] as Record<string, unknown> : {};
   const tierRaw = tierMap[String(lv)];
   const tierCfg = tierRaw && typeof tierRaw === 'object' && !Array.isArray(tierRaw) ? tierRaw as Record<string, unknown> : {};
+  const vipGlobalRaw = cloud?.settings.find(s => s.key === 'vip_protection')?.value;
+  const vipGlobal = vipGlobalRaw && typeof vipGlobalRaw === 'object' && !Array.isArray(vipGlobalRaw) ? vipGlobalRaw as Record<string, unknown> : {};
+  const minVip = Math.max(1, Number(vipGlobal['min_vip'] ?? 10) || 10);
   const vipPackage = cloud?.catalog.find(item => item.kind === 'vip' && item.rank === lv);
   const vipPrice = Math.max(0, Number(tierCfg['price_coins'] ?? vipPackage?.price ?? lv * 30000) || 0);
   const vipDuration = Math.max(1, Math.min(3650, Number(tierCfg['duration_days'] ?? vipPackage?.duration_days ?? 30) || 30));
@@ -39,14 +42,14 @@ function Vip() {
   };
   const tierPerks: Array<{ l: string; i: string; asset?: { url?: string | null; mime?: string | null }; enabled?: boolean }> = [
     { ...perks[0], asset: catalogAsset('badge_catalog_id', 'vip') },
-    { ...perks[1], asset: catalogAsset('frame_catalog_id', 'frame') },
-    { ...perks[2], asset: catalogAsset('entry_catalog_id', 'entry') },
-    { ...perks[3], asset: catalogAsset('bubble_catalog_id', 'bubble') },
-    { ...perks[4], enabled: tierCfg['protect_kick'] !== false },
-    { ...perks[5], enabled: tierCfg['protect_mute'] !== false },
-    { ...perks[6], asset: catalogAsset('seat_catalog_id', 'seat'), enabled: tierCfg['special_seat'] !== false },
-    { ...perks[7], asset: (() => { const ids = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? tierCfg['vip_gift_catalog_ids'] as unknown[] : []; const id = ids.find(x => typeof x === 'string'); return typeof id === 'string' ? cloud?.catalog.find(item => item.id === id && item.kind === 'gift' && item.enabled) : undefined; })(), enabled: tierCfg['exclusive_gifts'] !== false },
-    { ...perks[8], asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] !== false },
+    { ...perks[1], asset: catalogAsset('frame_catalog_id', 'frame'), enabled: tierCfg['force_frame'] === undefined ? vipGlobal['force_frame'] !== false : tierCfg['force_frame'] !== false },
+    { ...perks[2], asset: catalogAsset('entry_catalog_id', 'entry'), enabled: tierCfg['force_entry'] === undefined ? vipGlobal['force_entry'] !== false : tierCfg['force_entry'] !== false },
+    { ...perks[3], asset: catalogAsset('bubble_catalog_id', 'bubble'), enabled: tierCfg['force_bubble'] === undefined ? vipGlobal['force_bubble'] !== false : tierCfg['force_bubble'] !== false },
+    { ...perks[4], enabled: tierCfg['protect_kick'] === undefined ? lv >= minVip && vipGlobal['protect_kick'] !== false : tierCfg['protect_kick'] !== false },
+    { ...perks[5], enabled: tierCfg['protect_mute'] === undefined ? lv >= minVip && vipGlobal['protect_mute'] !== false : tierCfg['protect_mute'] !== false },
+    { ...perks[6], asset: catalogAsset('seat_catalog_id', 'seat'), enabled: tierCfg['special_seat'] === undefined ? vipGlobal['special_seat'] !== false : tierCfg['special_seat'] !== false },
+    { ...perks[7], asset: (() => { const ids = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? tierCfg['vip_gift_catalog_ids'] as unknown[] : []; const id = ids.find(x => typeof x === 'string'); return typeof id === 'string' ? cloud?.catalog.find(item => item.id === id && item.kind === 'gift' && item.enabled) : undefined; })(), enabled: tierCfg['exclusive_gifts'] === undefined ? vipGlobal['exclusive_gifts'] !== false : tierCfg['exclusive_gifts'] !== false },
+    { ...perks[8], asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] === undefined ? vipGlobal['force_special_id'] !== false : tierCfg['force_special_id'] !== false },
   ];
   const [buying, setBuying] = useState(false);
   const qc = useQueryClient();
