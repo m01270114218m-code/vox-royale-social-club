@@ -40,6 +40,11 @@ const VIP: VipLevel[] = [
 
 const FALLBACK_PERKS: Perk[] = [
   { code: "vip_badge", name: "شارة VIP", description: "شارة VIP ثلاثية الأبعاد", min_level: 1, icon: "badge", sort_order: 10 },
+  { code: "special_id", name: "ID مميز بلون VIP", description: "لون ID مميز حسب مستوى VIP", min_level: 1, icon: "id", sort_order: 25 },
+  { code: "vip_frame", name: "إطار VIP", description: "إطار VIP من مكتبة الأصول", min_level: 1, icon: "image", sort_order: 35 },
+  { code: "vip_entry", name: "دخولية VIP", description: "تأثير دخول VIP عند دخول الغرفة", min_level: 1, icon: "sparkles", sort_order: 45 },
+  { code: "vip_bubble", name: "فقاعة VIP", description: "فقاعة دردشة VIP", min_level: 2, icon: "message", sort_order: 55 },
+  { code: "vip_sound_wave", name: "موجة صوت VIP", description: "مؤثر موجة صوتية للمستخدم على الميك", min_level: 3, icon: "sparkles", sort_order: 65 },
   { code: "noble_gifts", name: "هدايا Noble", description: "الوصول إلى هدايا Noble الخاصة", min_level: 1, icon: "gift", sort_order: 20 },
   { code: "diamond_refund", name: "استرداد Diamond", description: "ميزة استرداد الألماس الخاصة بالمستوى", min_level: 1, icon: "diamond", sort_order: 30 },
   { code: "entry_effects", name: "تأثيرات الدخول", description: "تأثير دخول VIP عند دخول الغرفة", min_level: 1, icon: "sparkles", sort_order: 40 },
