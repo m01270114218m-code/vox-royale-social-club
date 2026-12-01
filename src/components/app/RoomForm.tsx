@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, ChevronRight, ImagePlus, Megaphone, PencilLine, Sparkles } from "lucide-react";
-import { useCloudActions } from "./cloud";
+import { Camera, Check, ChevronRight, ImagePlus, Megaphone, PencilLine, Sparkles, Globe2 } from "lucide-react";
 import { readImageFile, uploadImageDataUrl } from "./imageUpload";
 import { images, roomCover, roomCovers } from "./data";
 import { pushBack } from "./back";
 import { toast } from "./toast";
+import { supabase } from "@/integrations/supabase/client";
 
 const NAME_MAX = 24;
 const NOTICE_MAX = 200;
 const nameIdeas = ["سهرة الأصدقاء", "ليالي الطرب", "مجلس الكرام", "دردشة وضحك"];
+const roomCountries = [{ k: "🇪🇬", l: "مصر" }, { k: "🇾🇪", l: "اليمن" }, { k: "🇸🇦", l: "السعودية" }, { k: "🇦🇪", l: "الإمارات" }, { k: "🇯🇴", l: "الأردن" }, { k: "🇲🇦", l: "المغرب" }];
 const noticeIdeas = [
   "أهلاً بكم في غرفتي، الاحترام أولاً والجميع مرحّب به.",
   "ممنوع الإساءة والإعلانات. استمتعوا بوقتكم معنا.",
@@ -16,10 +17,10 @@ const noticeIdeas = [
 ];
 
 /** Full-screen studio to create or edit the user's own room: picture, name and announcement. */
-export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: string; notice: string; cover: string } | undefined; uid: string; onDone: () => void; onClose: () => void }) {
-  const act = useCloudActions();
+export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: string; notice: string; cover: string; country?: string } | undefined; uid: string; onDone: () => void; onClose: () => void }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [notice, setNotice] = useState(initial?.notice ?? "");
+  const [country, setCountry] = useState(initial?.country ?? "🇪🇬");
   const [cover, setCover] = useState<string | null>(null);
   const [preset, setPreset] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,7 +47,9 @@ export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: 
     setBusy(true);
     try {
       const uploadedCover = cover ? await uploadImageDataUrl(cover, "room-covers") : null;
-      const done = await act("room_save", { name: trimmed, notice: notice.trim(), ...(uploadedCover ? { cover: uploadedCover } : {}) }, initial ? "تم حفظ الغرفة" : "تم إنشاء غرفتك");
+      const { error } = await (supabase as any).rpc("save_room_settings", { p_name: trimmed, p_notice: notice.trim(), p_cover_url: uploadedCover || null, p_country: country, p_mic_count: 8 });
+      if (error) throw new Error(error.message);
+      const done = true;
       if (done) onDone();
     } catch (error) {
       toast(error instanceof Error ? error.message : "تعذّر رفع صورة الغرفة");
@@ -99,6 +102,18 @@ export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: 
             {nameIdeas.map((n) => <button key={n} type="button" onClick={() => setName(n)} className="press shrink-0 rounded-full night-glass px-3 py-1 text-[11.5px] font-bold ring-1 ring-night-foreground/15">{n}</button>)}
           </div>
           {name.length > 0 && !ok && <p className="mt-1.5 text-[11px] font-bold text-destructive">الاسم من حرفين إلى {NAME_MAX} حرفاً</p>}
+        </section>
+
+        <section>
+          <p className="flex items-center gap-1.5 text-[12.5px] font-extrabold"><Globe2 className="h-4 w-4 text-gold" />دولة الغرفة</p>
+          <div className="no-scrollbar -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 pb-1">
+            {roomCountries.map((item) => (
+              <button key={item.k} type="button" onClick={() => setCountry(item.k)} aria-pressed={country === item.k} className={`press flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-black ring-1 ${country === item.k ? "gold-bg text-navy ring-gold" : "night-glass ring-night-foreground/15"}`}>
+                <span>{item.k}</span>{item.l}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1.5 text-[10.5px] opacity-60">ستظهر الغرفة تحت الدولة المختارة بجانب «شائع».</p>
         </section>
 
         <section>
