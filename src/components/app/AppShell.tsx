@@ -54,7 +54,7 @@ const MAIN = ["/", "/mine", "/events", "/messages", "/me"];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = useRouterState({ select: (s) => s.location.pathname });
-  const [installedAppVersion, setInstalledAppVersion] = useState<string | null>(Capacitor.isNativePlatform() ? null : "3.0.3");
+  const [installedAppVersion, setInstalledAppVersion] = useState<string | null>(Capacitor.isNativePlatform() ? null : "3.0.4");
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     let active = true;
