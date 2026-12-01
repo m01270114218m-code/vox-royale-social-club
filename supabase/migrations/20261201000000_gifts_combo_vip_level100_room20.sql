@@ -266,7 +266,7 @@ begin
         or lower(si.asset_key) like lower('%vip-'||_level||'%')
         or lower(si.asset_key) like lower('%vip_'||_level||'%')
       )
-    order by si.sort_order, si.created_at nulls last
+    order by si.sort_order
   loop
     if not exists(select 1 from public.user_items ui where ui.user_id=auth.uid() and ui.item_id=v_item_id) then
       insert into public.user_items(user_id,item_id) values(auth.uid(),v_item_id);
