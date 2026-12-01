@@ -867,12 +867,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const shown = (tab === 0 ? msgs : msgs.filter((m) => m.kind === "chat")).filter((m) => m.kind !== "gift" && m.kind !== "lucky");
-  const giftTargets = [...new Set([...(roomMemberIds ?? []), ...(cloud?.profile?.id ? [cloud.profile.id] : [])])];
+  const giftTargets = [...new Set((roomMemberIds ?? []).filter(uid => uid !== cloud?.profile?.id && uid !== 'me'))];
   const selectedGiftTargets = giftMulti.filter((uid) => giftTargets.includes(uid));
   const onlineCount = present.length;
   useEffect(() => () => {
     clearTimeout(quickGiftTimer.current);
     clearTimeout(comboTimer.current);
+    clearTimeout(bigGiftTimer.current);
   }, []);
 
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
