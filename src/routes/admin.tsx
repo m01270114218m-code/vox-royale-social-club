@@ -644,7 +644,7 @@ function GiftsTab() {
   const [categories, setCategories] = useState<GiftCategory[]>([]);
   const [categoryName, setCategoryName] = useState("");
   const [categoryMode, setCategoryMode] = useState<"static" | "animated">("static");
-  const [luckyBar, setLuckyBar] = useState({ enabled: true, position: "top", duration_ms: "3000", width_px: "390", gift_size_px: "48", show_name: true, asset_key: "", global_min_reward: "10000" });
+  const [luckyBar, setLuckyBar] = useState({ enabled: true, position: "top", duration_ms: "2200", width_px: "330", gift_size_px: "42", show_name: false, asset_key: "", sound_asset_key: "", global_min_reward: "10000" });
   const [form, setForm] = useState({ name: "", emoji: "🎁", price_coins: "100", asset_url: "", category_id: "", animation_style: "zoom", animation_speed: "1", display_duration_ms: "2600" });
   async function load() {
     const [{ data, error }, { data: gifts, error: catalogError }, { data: lucky, error: luckyError }, { data: cats, error: categoryError }] = await Promise.all([
@@ -666,16 +666,17 @@ function GiftsTab() {
     if (barConfig) setLuckyBar({
       enabled: barConfig.enabled !== false,
       position: barConfig.position ?? "top",
-      duration_ms: "3000",
-      width_px: String(barConfig.width_px ?? 390),
-      gift_size_px: String(barConfig.gift_size_px ?? 48),
-      show_name: barConfig.show_name !== false,
+      duration_ms: String(barConfig.duration_ms ?? 2200),
+      width_px: String(barConfig.width_px ?? 330),
+      gift_size_px: String(barConfig.gift_size_px ?? 42),
+      show_name: barConfig.show_name === true,
       asset_key: String(barConfig.asset_key ?? ""),
+      sound_asset_key: String(barConfig.sound_asset_key ?? ""),
       global_min_reward: String(barConfig.global_min_reward ?? 10000),
     });
   }
   async function saveLuckyBar() {
-    const duration_ms = Math.min(15000, Math.max(1500, Number(luckyBar.duration_ms) || 5200));
+    const duration_ms = Math.min(8000, Math.max(1200, Number(luckyBar.duration_ms) || 2200));
     const width_px = Math.min(700, Math.max(220, Number(luckyBar.width_px) || 390));
     const gift_size_px = Math.min(140, Math.max(32, Number(luckyBar.gift_size_px) || 56));
     const payload = {
@@ -686,6 +687,7 @@ function GiftsTab() {
       width_px,
       gift_size_px,
       show_name: luckyBar.show_name,
+      sound_asset_key: luckyBar.sound_asset_key.trim() || null,
       updated_at: new Date().toISOString(),
     };
     const { error } = await supabase.from("lucky_gift_bar_config").upsert(payload);
@@ -762,10 +764,11 @@ function GiftsTab() {
         <div className="grid grid-cols-2 gap-2">
           <label className="text-xs text-muted-foreground">التفعيل<select className="mt-1 w-full rounded-md border border-input bg-input p-2" value={luckyBar.enabled ? "on" : "off"} onChange={e=>setLuckyBar({...luckyBar,enabled:e.target.value==="on"})}><option value="on">مفعل</option><option value="off">مخفي</option></select></label>
           <label className="text-xs text-muted-foreground">الموضع<select className="mt-1 w-full rounded-md border border-input bg-input p-2" value={luckyBar.position} onChange={e=>setLuckyBar({...luckyBar,position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></label>
-          <Input type="number" min="1500" max="15000" step="100" placeholder="مدة العرض ms" value={luckyBar.duration_ms} onChange={e=>setLuckyBar({...luckyBar,duration_ms:e.target.value})}/>
+          <Input type="number" min="1200" max="8000" step="100" placeholder="مدة العرض ms" value={luckyBar.duration_ms} onChange={e=>setLuckyBar({...luckyBar,duration_ms:e.target.value})}/>
           <Input type="number" min="220" max="700" placeholder="عرض الشريط px" value={luckyBar.width_px} onChange={e=>setLuckyBar({...luckyBar,width_px:e.target.value})}/>
           <Input type="number" min="32" max="140" placeholder="حجم الهدية px" value={luckyBar.gift_size_px} onChange={e=>setLuckyBar({...luckyBar,gift_size_px:e.target.value})}/>
           <label className="flex items-center gap-2 rounded-md border border-input bg-input px-3 py-2 text-sm"><input type="checkbox" checked={luckyBar.show_name} onChange={e=>setLuckyBar({...luckyBar,show_name:e.target.checked})}/> عرض اسم الهدية</label>
+          <Input className="col-span-2" dir="ltr" placeholder="asset_key لصوت شريط هدايا الحظ" value={luckyBar.sound_asset_key} onChange={e=>setLuckyBar({...luckyBar,sound_asset_key:e.target.value})}/>
         </div>
         <Button className="bg-gold" onClick={() => void saveLuckyBar()}>حفظ تخصيص الشريط</Button>
       </section>
