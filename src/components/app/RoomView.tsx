@@ -1414,7 +1414,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           loop={!isVideo}
           onEnded={isVideo ? onSkip : undefined}
           className="h-full w-full object-contain"
-          playbackRate={Math.max(0.25, Math.min(3, Number(presentation?.animation_speed ?? 1)))}
+          {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
         />
