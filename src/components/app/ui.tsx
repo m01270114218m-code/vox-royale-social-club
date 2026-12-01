@@ -125,13 +125,20 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const vipCfgRaw = settings.find(s => s.key === 'vip_protection')?.value;
   const vipCfg = vipCfgRaw && typeof vipCfgRaw === 'object' && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
   const minVip = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
-  const vipActive = !!row && Number(row.vip ?? 0) >= minVip && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
-  const styleColor = vipActive && vipCfg['force_special_id'] !== false && typeof vipCfg['vip_id_color'] === 'string' ? vipCfg['vip_id_color'] : colors.id;
+  const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
+  const tiersRoot = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
+  const tiers = tiersRoot['tiers'] && typeof tiersRoot['tiers'] === 'object' && !Array.isArray(tiersRoot['tiers']) ? tiersRoot['tiers'] as Record<string, unknown> : {};
+  const tier = Math.max(0, Number(row?.vip ?? 0));
+  const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === 'object' && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
+  const vipActive = !!row && tier > 0 && (Object.keys(tierCfg).length > 0 || tier >= minVip) && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
+  const vipIdEnabled = tierCfg['force_special_id'] === undefined ? vipCfg['force_special_id'] !== false : tierCfg['force_special_id'] !== false;
+  const styleColor = vipActive && vipIdEnabled && typeof (tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) === 'string' ? String(tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) : colors.id;
   const style=styleColor?{['--idc' as string]:styleColor}:undefined;
   const value = sid || uid;
   const frameSetting = settings.find(s => s.key === 'special_id_frame')?.value;
-  const frameAssetId = vipActive && vipCfg['force_special_id'] !== false && vipCfg['vip_id_frame_asset_id']
-    ? String(vipCfg['vip_id_frame_asset_id'])
+  const configuredVipFrame = tierCfg['vip_id_frame_asset_id'] ?? vipCfg['vip_id_frame_asset_id'];
+  const frameAssetId = vipActive && vipIdEnabled && configuredVipFrame
+    ? String(configuredVipFrame)
     : frameSetting && typeof frameSetting === 'object' && !Array.isArray(frameSetting)
       ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
   const frameAsset = assets.find(a => a.id === frameAssetId || a.asset_key === frameAssetId);
