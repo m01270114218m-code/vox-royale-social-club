@@ -1217,16 +1217,34 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
         <div className="gift-tray-anim">
-        <div className="no-scrollbar flex items-center gap-2.5 overflow-x-auto px-3 pb-2 pt-1">
-          {giftTargets.map((uid) => {
-            const si = seats.findIndex((s) => s.uid === uid);
-            return (
-              <button key={uid} aria-label={`إرسال إلى ID ${user(uid).uid}`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex shrink-0 flex-col items-center">
-                <img src={user(uid).avatar} alt="" className={`h-9 w-9 rounded-full object-cover transition ${selectedGiftTargets.includes(uid) ? "gold-ring" : "opacity-50"}`} />
-                {si >= 0 && <span className="absolute -bottom-1 rounded-full bg-primary px-1 text-[8px] font-black leading-3">{uid === "me" ? "أنا" : si === 0 ? "مضيف" : si + 1}</span>}
-              </button>
-            );
-          })}
+        <div className="px-3 pb-2 pt-1">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-[12px] font-black text-night-foreground">إرسال الهدية إلى</span>
+              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{selectedGiftTargets.length} محدد</span>
+            </div>
+            <button type="button" disabled={!giftTargets.length} onClick={() => setGiftMulti(selectedGiftTargets.length === giftTargets.length ? [] : giftTargets)} className="shrink-0 rounded-full border border-primary/40 px-2.5 py-1 text-[10px] font-bold text-primary disabled:opacity-40">
+              {selectedGiftTargets.length === giftTargets.length && giftTargets.length > 0 ? "إلغاء تحديد الكل" : "تحديد الكل"}
+            </button>
+          </div>
+          <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-1">
+            {giftTargets.map((uid) => {
+              const target = user(uid);
+              const si = seats.findIndex((s) => s.uid === uid);
+              const selected = selectedGiftTargets.includes(uid);
+              return (
+                <button type="button" key={uid} aria-pressed={selected} aria-label={`تحديد ${target.name} لإرسال الهدية`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex w-14 shrink-0 flex-col items-center gap-1">
+                  <span className="relative">
+                    <img src={target.avatar} alt="" className={`h-10 w-10 rounded-full border-2 object-cover transition ${selected ? "gold-ring border-primary" : "border-transparent opacity-65"}`} />
+                    {selected && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-[9px] text-navy"><Check className="h-3 w-3" /></span>}
+                  </span>
+                  <span className="w-full truncate text-center text-[9px] font-bold text-night-foreground">{target.name}</span>
+                  {si >= 0 && <span className="text-[8px] text-night-foreground/55">{si === 0 ? "مضيف" : `مقعد ${si + 1}`}</span>}
+                </button>
+              );
+            })}
+            {!giftTargets.length && <span className="py-3 text-[11px] text-night-foreground/65">لا يوجد أعضاء حاليون في الغرفة</span>}
+          </div>
         </div>
         <div className="flex items-center justify-between px-3">
           <div className="gift-tabs my-1.5 flex gap-1 rounded-full p-1">
