@@ -87,6 +87,29 @@ export function AppShell({ children }: { children: ReactNode }) {
       document.removeEventListener("copy", block, true);
     };
   }, []);
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+    let lock: WakeLockSentinel | null = null;
+    let cancelled = false;
+    const acquire = async () => {
+      if (cancelled || document.visibilityState !== "visible") return;
+      try {
+        const wakeLock = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinel> } }).wakeLock;
+        if (wakeLock) lock = await wakeLock.request("screen");
+      } catch { /* unsupported WebView: keep normal app behavior */ }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void acquire();
+      else { void lock?.release().catch(() => {}); lock = null; }
+    };
+    void acquire();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibility);
+      void lock?.release().catch(() => {});
+    };
+  }, [auth]);
   useEffect(() => { if (routeRoom) setActiveRoom(routeRoom); }, [routeRoom]);
   // device-only sign-in gate (auth is undefined until hydrated)
   useEffect(() => { if (auth === null && !isPublic) void nav({ to: "/login", replace: true }); }, [auth, isPublic, nav]);
