@@ -149,18 +149,23 @@ export function sendDm(uid: string, text: string) {
 function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud: ReturnType<typeof readCloud>) {
   const s = cloud.settings.find((x: { key?: string }) => x.key === "vip_protection");
   const cfg = s?.value && typeof s.value === "object" && !Array.isArray(s.value) ? s.value as Record<string, unknown> : {};
+  const tiersSetting = cloud.settings.find((x: { key?: string }) => x.key === "vip_tiers")?.value;
+  const tiersRoot = tiersSetting && typeof tiersSetting === "object" && !Array.isArray(tiersSetting) ? tiersSetting as Record<string, unknown> : {};
+  const tiers = tiersRoot['tiers'] && typeof tiersRoot['tiers'] === "object" && !Array.isArray(tiersRoot['tiers']) ? tiersRoot['tiers'] as Record<string, unknown> : {};
+  const tier = Math.max(0, Number(row.vip ?? 0));
+  const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === "object" && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
   const min = Math.max(1, Number(cfg['min_vip'] ?? 10) || 10);
-  const active = Number(row.vip ?? 0) >= min && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
+  const active = tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
   if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null };
   const pick = (key: string, kind: string) => {
-    const id = String(cfg[key] ?? "");
+    const id = String(tierCfg[key] ?? cfg[key] ?? "");
     return id && cloud.catalog.some(c => c.id === id && c.kind === kind && c.enabled) ? id : null;
   };
   return {
     active,
-    frame: cfg['force_frame'] === false ? null : pick("frame_catalog_id", "frame"),
-    entry: cfg['force_entry'] === false ? null : pick("entry_catalog_id", "entry"),
-    bubble: cfg['force_bubble'] === false ? null : pick("bubble_catalog_id", "bubble"),
+    frame: tierCfg['force_frame'] === false ? null : pick("frame_catalog_id", "frame"),
+    entry: tierCfg['force_entry'] === false ? null : pick("entry_catalog_id", "entry"),
+    bubble: tierCfg['force_bubble'] === false ? null : pick("bubble_catalog_id", "bubble"),
   };
 }
 
