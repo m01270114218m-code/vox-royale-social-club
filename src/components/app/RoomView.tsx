@@ -694,8 +694,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       return {
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
         lucky: type === "lucky", animated: type === "animated", full: m["full"] === true,
-        duration_ms: Math.max(700, Number(m["duration_ms"] ?? 0) || 0),
-        animation_speed: Math.max(0.25, Math.min(5, Number((presentation as any)?.animation_speed ?? 1))),
+        duration_ms: Math.max(0, Number(m["duration_ms"] ?? 0) || 0),
+        animation_speed: Math.max(0.01, Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1),
         ...(soundUrl ? { soundUrl } : {})
       };
     }), [cloudState.catalog, cloudState.assets]);
