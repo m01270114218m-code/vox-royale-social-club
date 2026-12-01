@@ -766,7 +766,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             void audio.play().catch(() => undefined);
           }
           const root = roomRef.current?.getBoundingClientRect();
-          const seatEl = roomRef.current?.querySelector<HTMLElement>(`[data-seat-uid="${receiverId}"]`)?.getBoundingClientRect();
+          const seatEl = roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-avatar="${receiverId}"]`)?.getBoundingClientRect();
           const target = {
             dx: root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0,
             dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
@@ -1032,7 +1032,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const e = s.uid ? emo[s.uid] : undefined;
             return (
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
-                <span className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
+                <span data-gift-target-avatar={s.uid ?? undefined} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
                   {speaking && (voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
