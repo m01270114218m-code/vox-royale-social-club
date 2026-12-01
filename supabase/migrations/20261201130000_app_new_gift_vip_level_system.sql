@@ -103,3 +103,4 @@ begin
   return to_jsonb(result_row);
 end;
 $$;
+revoke execute on function public.apply_gift_xp_level() from public,anon,authenticated;
