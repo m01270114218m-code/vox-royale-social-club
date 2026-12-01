@@ -394,6 +394,10 @@ function DirectSend({ d, busy, action, uid, setUid, refresh, kind }: P & { kind?
 
 function Levels({ d, action, uid, setUid }: P) {
   const user = findProfile(d.profiles, uid);
+  const { read, update } = useSetting({ d, action, uid, setUid } as P);
+  const levelCfg = read('gift_level_system');
+  const [xpStep, setXpStep] = useState(String(Math.max(1, Number(levelCfg['xp_per_level'] ?? 10000))));
+  useEffect(() => setXpStep(String(Math.max(1, Number(levelCfg['xp_per_level'] ?? 10000)))), [levelCfg['xp_per_level']]);
   const [level, setLevel] = useState('1');
   const [vip, setVip] = useState('0');
   const [days, setDays] = useState(0);
@@ -403,6 +407,9 @@ function Levels({ d, action, uid, setUid }: P) {
     {user?.vip_until && <p className="text-[11px] font-bold text-primary">VIP الحالي ينتهي بعد {remainingLabel(user.vip_until, Date.now())}</p>}
     <div className="grid grid-cols-2 gap-2"><Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field><Field label="VIP"><Input type="number" min="0" max="12" className={fieldClass} value={vip} onChange={e => setVip(e.target.value)} /></Field></div>
     <DurationPicker label="مدة VIP" value={days} onChange={setDays} />
+    <Field label="XP المطلوب لكل مستوى من الهدايا" hint="الإرسال والاستلام يضيفان XP حقيقيًا. الحد الأقصى ثابت 100.">
+      <Input type="number" min="1" className={fieldClass} value={xpStep} onChange={e => setXpStep(e.target.value)} onBlur={() => void update('gift_level_system', { xp_per_level: Math.max(1, Number(xpStep) || 10000), max_level: 100 })} />
+    </Field>
     <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Number(vip), days })}>حفظ</Button>
   </Block>;
 }
