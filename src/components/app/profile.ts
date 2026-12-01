@@ -155,7 +155,8 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   const tier = Math.max(0, Number(row.vip ?? 0));
   const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === "object" && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
   const min = Math.max(1, Number(cfg['min_vip'] ?? 10) || 10);
-  const active = tier > 0 && (Object.keys(tierCfg).length > 0 || tier >= min) && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
+  const hasTierOverride = Object.keys(tierCfg).some(key => key !== 'price_coins' && key !== 'duration_days');
+  const active = tier > 0 && (hasTierOverride || tier >= min) && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
   if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null };
   const pick = (key: string, kind: string) => {
     const id = String(tierCfg[key] ?? cfg[key] ?? "");
