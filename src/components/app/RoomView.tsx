@@ -209,8 +209,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // every recipient copy starts together from the same center point.
     const assetDuration = Number(gift.duration_ms ?? 0);
     const configuredDuration = assetDuration > 0 ? assetDuration : assetDisplay.giftDurationMs;
-    const usesNativeEnd = /\\.(gif|svga|mp4|webm|mov|m4v|ogv)(?:$|\\?)/i.test(gift.img) ||
-      /image\\/(gif|apng)|video\\//i.test(String(gift.mime ?? '')) || /svga/i.test(String(gift.mime ?? ''));
+    const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
+    const giftMime = String(gift.mime ?? '').toLowerCase();
+    const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(giftExtension) ||
+      giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     const duration = configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
     const displayScale = Math.max(0.1, Math.min(8, Number(gift.display_scale ?? 1) * assetDisplay.giftScale));
     const k = Date.now() + Math.random();
