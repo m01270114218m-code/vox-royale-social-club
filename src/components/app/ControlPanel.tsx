@@ -805,6 +805,21 @@ function AssetDisplay({ d, save, refresh }: P) {
       {d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? '')) && <div className="flex justify-center rounded-xl bg-muted p-3"><Media src={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.mime} className="h-12 w-48 rounded-full object-cover" /></div>}
       <p className="text-[10.5px] text-muted-foreground">التغيير يُحفظ في Supabase ويظهر للمستخدمين دون تحديث التطبيق.</p>
     </Block>
+    <Block title="شارة ID عامة لكل المستخدمين">
+      <p className="mb-2 text-[11px] text-muted-foreground">اختر أصلاً واحداً فقط ليظهر بجوار رقم الـID الأصلي عند جميع المستخدمين. عند تفعيل الشارة العامة تُعرض بدلاً من شارة ID الخاصة بمستوى VIP حتى لا تتكرر الشارات. يمكن تغييرها أو إخفاؤها من هنا دون تحديث التطبيق.</p>
+      <AssetPicker
+        assets={d.assets}
+        section="badge"
+        value={typeof read('special_id_badge')['asset_id'] === 'string' ? String(read('special_id_badge')['asset_id']) : null}
+        onChange={id => void update('special_id_badge', { asset_id: id ?? null })}
+        userId={d.profile?.id ?? ''}
+        onUploaded={refresh}
+      />
+      {d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? '')) && <div className="flex items-center justify-center gap-2 rounded-xl bg-muted p-3">
+        <span className="text-[12px] font-black text-navy" dir="ltr">123456</span>
+        <Media src={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.mime} className="h-[22px] w-[22px]" />
+      </div>}
+    </Block>
     <Block title="موجات الصوت في الغرف">
       <AssetPicker assets={d.assets} section="general" value={waveAssetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       <div className="grid grid-cols-2 gap-2">
