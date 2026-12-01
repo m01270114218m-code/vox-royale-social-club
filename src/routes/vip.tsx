@@ -14,7 +14,7 @@ export const Route = createFileRoute("/vip")({
 
 const perks = [
   { l: "شارة VIP", i: icons.badge }, { l: "إطار حصري", i: frames.wings.img }, { l: "مركبة دخول", i: entries.lion.img }, { l: "فقاعة ذهبية", i: bubbles.gold.img },
-  { l: "حماية الطرد", i: icons.level }, { l: "مقعد مميز", i: storeItems.find((s) => s.key === "seat:throne")!.img }, { l: "هدايا حصرية", i: icons.shop }, { l: "ID مميز", i: icons.id },
+  { l: "حماية الطرد", i: icons.level }, { l: "حماية الكتم", i: icons.level }, { l: "مقعد مميز", i: storeItems.find((s) => s.key === "seat:throne")!.img }, { l: "هدايا حصرية", i: icons.shop }, { l: "ID مميز", i: icons.id },
 ];
 
 function Vip() {
@@ -49,12 +49,13 @@ function Vip() {
             <div>
               <span className="inline-block rounded-full bg-gold/20 px-2.5 py-0.5 text-[10.5px] font-black text-gold">عضوية ملكية</span>
               <p className="text-gold-grad mt-1.5 text-[34px] font-black leading-none">VIP {lv}</p>
-              <p className="mt-1.5 text-[12px] opacity-85">{Math.min(lv + 1, 8)} من 8 امتيازات حصرية</p>
+              <p className="mt-1.5 text-[12px] opacity-85">{Math.min(lv + 1, perks.length)} من {perks.length} امتيازات حصرية</p>
+              <p className="mt-1 text-[10.5px] text-gold">VIP10+ محمي من الطرد والكتم وإنزال المايك</p>
             </div>
             <span className="grid h-24 w-24 place-items-center"><span className="scale-[3]"><VipChip vip={lv}/></span></span>
           </div>
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-night/45">
-            <div className="gold-bg h-full rounded-full transition-all duration-300" style={{ width: `${Math.round((Math.min(lv + 1, 8) / 8) * 100)}%` }} />
+            <div className="gold-bg h-full rounded-full transition-all duration-300" style={{ width: `${Math.round((Math.min(lv + 1, perks.length) / perks.length) * 100)}%` }} />
           </div>
         </div>
         <p className="mt-4 mb-2 text-[14px] font-extrabold">الامتيازات</p>
