@@ -189,7 +189,7 @@ export const loginMedia = { video: (import.meta.env["VITE_LOGIN_VIDEO"] as strin
 
 /* ---------- gift categories ---------- */
 export type GiftTab = "static" | "animated" | "lucky";
-export type ShopGift = Gift & { lucky?: boolean; id?: string; animated?: boolean; full?: boolean; mime?: string; soundUrl?: string; bannerStyle?: "glass"|"luxury"|"minimal"|"neon" };
+export type ShopGift = Gift & { lucky?: boolean; id?: string; animated?: boolean; full?: boolean; mime?: string; soundUrl?: string; animation_speed?: number; bannerStyle?: "glass"|"luxury"|"minimal"|"neon" };
 export const luckyGifts: ShopGift[] = [];
 /** Total value (price × quantity) at which a gift is broadcast as a luxury banner across rooms. */
 export const LUXURY_BANNER_MIN = 5000;
