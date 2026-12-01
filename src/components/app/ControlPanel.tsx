@@ -197,6 +197,10 @@ function Assets({ d, busy, save, refresh }: P) {
     setWorking(false); setFilter(target);
     toast(ok === files.length ? `تم رفع ${ok} ملف إلى ${sectionName(target)}` : `تم رفع ${ok} من ${files.length}`);
   };
+  const savePresentation = async (assetId: string, patch: Record<string, unknown>) => {
+    const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined && v !== ''));
+    await save(() => supabase.from('asset_presentation_controls').upsert({ asset_id: assetId, ...clean, updated_by: d.profile?.id ?? null }), 'تم حفظ إعدادات العرض');
+  };
   const shown = d.assets.filter(a => (filter === 'all' || a.section === filter) && (type === 'all' || assetType(a.mime ?? '') === type));
   const count = (k: string) => d.assets.filter(a => k === 'all' || a.section === k).length;
   return <>
@@ -220,11 +224,33 @@ function Assets({ d, busy, save, refresh }: P) {
       <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted"><Media src={a.url} mime={a.mime} alt={a.name} controls={['audio','video'].includes(assetType(a.mime ?? ''))} className="max-h-28 w-full" /></div>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
-      <div className="flex items-center gap-1"><select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 flex-1 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
-        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'مستخدم في عنصر منشور' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy || used || a.path.startsWith('bundled/')} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error) await supabase.storage.from('app-assets').remove([a.path]); return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button></div>
-    </div>; })}</div>
+      <div className="grid grid-cols-[1fr_auto] gap-1.5">
+        <select aria-label={\`قسم \${a.name}\`} disabled={busy} className={\`\${fieldClass} h-8 min-w-0 px-1.5 text-[11px]\`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
+        <Button variant="ghost" size="icon" aria-label={\`حذف \${a.name}\`} title={used ? 'مستخدم في عنصر منشور' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy || used || a.path.startsWith('bundled/')} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error) await supabase.storage.from('app-assets').remove([a.path]); return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
+      </div>
+      <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {!shown.length && <Empty text="لا توجد أصول في هذا القسم" />}
   </>;
+}
+
+function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: string, patch: Record<string, unknown>) => Promise<void> }) {
+  const current = asset.presentation ?? {};
+  const [scale, setScale] = useState(String(current.display_scale ?? 1));
+  const [speed, setSpeed] = useState(String(current.animation_speed ?? 1));
+  const [duration, setDuration] = useState(String(current.duration_ms ?? 0));
+  const [frame, setFrame] = useState(String(current.frame_size ?? 1));
+  const [entry, setEntry] = useState(String(current.entry_size ?? 1));
+  const commit = (key: string, raw: string, min = 0.1, max = 10) => void save(asset.id, { [key]: Math.max(min, Math.min(max, Number(raw) || 1)) });
+  return <div className="rounded-xl bg-secondary/60 p-2">
+    <p className="mb-1 text-[10px] font-black text-navy">حجم · مدة · سرعة · الإطار · الدخولية</p>
+    <div className="grid grid-cols-2 gap-1.5">
+      <label className="text-[9px] font-bold text-muted-foreground">الحجم<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={scale} onChange={e=>setScale(e.target.value)} onBlur={()=>commit('display_scale',scale)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">السرعة<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={speed} onChange={e=>setSpeed(e.target.value)} onBlur={()=>commit('animation_speed',speed)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">المدة ms<input type="number" step="100" min="0" max="60000" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={()=>commit('duration_ms',duration,0,60000)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">حجم الإطار<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={frame} onChange={e=>setFrame(e.target.value)} onBlur={()=>commit('frame_size',frame)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry)} /></label>
+    </div>
+  </div>;
 }
 
 function LuckySettings(p: P) {
