@@ -130,7 +130,8 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const tiers = tiersRoot['tiers'] && typeof tiersRoot['tiers'] === 'object' && !Array.isArray(tiersRoot['tiers']) ? tiersRoot['tiers'] as Record<string, unknown> : {};
   const tier = Math.max(0, Number(row?.vip ?? 0));
   const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === 'object' && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
-  const vipActive = !!row && tier > 0 && (Object.keys(tierCfg).length > 0 || tier >= minVip) && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
+  const hasTierOverride = Object.keys(tierCfg).some(key => key !== 'price_coins' && key !== 'duration_days');
+  const vipActive = !!row && tier > 0 && (hasTierOverride || tier >= minVip) && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
   const vipIdEnabled = tierCfg['force_special_id'] === undefined ? vipCfg['force_special_id'] !== false : tierCfg['force_special_id'] !== false;
   const styleColor = vipActive && vipIdEnabled && typeof (tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) === 'string' ? String(tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) : colors.id;
   const style=styleColor?{['--idc' as string]:styleColor}:undefined;
