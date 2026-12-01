@@ -1143,11 +1143,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGifts.map((bigGift) => <div key={bigGift.k} style={{ animationDuration: `${bigGift.durationMs}ms` }} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className={bigGift.g.full ? "grid h-full w-full place-items-center" : "grid h-[70%] w-full place-items-center"} style={{ transform: `scale(${assetDisplay.giftScale * Math.max(0.1, Math.min(5, Number(bigGift.g.display_scale ?? 1)))})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-full w-full object-contain" {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div></div>)}
+      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div>)}
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
-          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": "680ms" } as CSSProperties}>
+          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": "720ms" } as CSSProperties}>
             <span className="gift-fx-glow" />
             <img src={fly.img} alt="" className="relative h-20 w-20 object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]" />
           </div>
