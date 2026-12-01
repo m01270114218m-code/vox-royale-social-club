@@ -106,7 +106,7 @@ function RoomPage() {
   }, []);
   const [luckyRewardBanner, setLuckyRewardBanner] = useState<{ id: number; reward: number; percent: number } | null>(null);
   const [gift99Banner, setGift99Banner] = useState<{ id: number; senderName: string; receiverName: string; assetUrl?: string | null; giftName: string; quantity: number } | null>(null);
-  const [luckyBarConfig, setLuckyBarConfig] = useState<{ enabled: boolean; position: "top" | "bottom" | "center"; duration_ms: number; width_px: number; gift_size_px: number; show_name: boolean; asset_key?: string | null; sound_asset_key?: string | null; global_min_reward?: number }>({ enabled: true, position: "top", duration_ms: 2200, width_px: 330, gift_size_px: 42, show_name: false, asset_key: null, sound_asset_key: null, global_min_reward: 10000 });
+  const [luckyBarConfig, setLuckyBarConfig] = useState<{ enabled: boolean; position: "top" | "bottom" | "center"; duration_ms: number; width_px: number; gift_size_px: number; show_name: boolean; asset_key?: string | null; asset_url?: string | null; sound_asset_key?: string | null; sound_url?: string | null; global_min_reward?: number }>({ enabled: true, position: "top", duration_ms: 2200, width_px: 330, gift_size_px: 42, show_name: false, asset_key: null, asset_url: null, sound_asset_key: null, sound_url: null, global_min_reward: 10000 });
   const [coins, setCoins] = useState(0);
   const luckyBarAudioRef = useRef<HTMLAudioElement | null>(null);
   const [anim, setAnim] = useState<{ key: number; emoji: string; name: string; style: string; speed: number; duration: number; mode: "static" | "animated"; width?: number; height?: number; audioEnabled: boolean; playbackSpeed: number } | null>(null);
@@ -225,6 +225,8 @@ function RoomPage() {
     const loadLuckyBar = async () => {
       const { data } = await supabase.from("lucky_gift_bar_config").select("*").eq("id", true).maybeSingle();
       if (!active || !data) return;
+      const assetUrl = data.asset_key ? await getAdminAssetUrl(data.asset_key) : null;
+      const soundUrl = data.sound_asset_key ? await getAdminAssetUrl(data.sound_asset_key) : null;
       setLuckyBarConfig({
         enabled: data.enabled !== false,
         position: data.position ?? "top",
@@ -233,7 +235,9 @@ function RoomPage() {
         gift_size_px: Math.max(28, Math.min(100, Number(data.gift_size_px ?? 42))),
         show_name: data.show_name === true,
         asset_key: data.asset_key ?? null,
+        asset_url: assetUrl,
         sound_asset_key: data.sound_asset_key ?? null,
+        sound_url: soundUrl,
         global_min_reward: Number(data.global_min_reward ?? 10000),
       });
     };
@@ -246,7 +250,7 @@ function RoomPage() {
     const playLuckyBarSound = async () => {
       if (!luckyRewardBanner || !luckyBarConfig.enabled || !luckyBarConfig.sound_asset_key) return;
       try {
-        const url = await getAdminAssetUrl(luckyBarConfig.sound_asset_key);
+        const url = luckyBarConfig.sound_url || await getAdminAssetUrl(luckyBarConfig.sound_asset_key);
         if (!active || !url) return;
         luckyBarAudioRef.current?.pause();
         const audio = new Audio(url);
@@ -1314,7 +1318,7 @@ function RoomPage() {
         style={{ width: `min(92vw, ${luckyBarConfig.width_px}px)` }}
       >
         <div className="flex w-full items-center justify-center gap-2 text-xs font-black">
-          {luckyBarConfig.asset_key ? <AdminAssetMedia src={luckyBarConfig.asset_key} muted className="shrink-0 object-contain" style={{ width: luckyBarConfig.gift_size_px, height: luckyBarConfig.gift_size_px }} /> : <span className="text-lg">🍀</span>}
+          {luckyBarConfig.asset_url ? <AdminAssetMedia src={luckyBarConfig.asset_url} muted className="shrink-0 object-contain" style={{ width: luckyBarConfig.gift_size_px, height: luckyBarConfig.gift_size_px }} /> : <span className="text-lg">🍀</span>}
           <span className="text-amber-100">حظ</span>
           <span className="tabular-nums text-white">{luckyRewardBanner.reward.toLocaleString()} عملة</span>
           <span className="rounded-full border border-amber-200/50 bg-black/25 px-2.5 py-1 text-[11px] font-black text-emerald-300">{new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(luckyRewardBanner.percent)}%</span>
