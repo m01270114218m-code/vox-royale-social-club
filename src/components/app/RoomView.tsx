@@ -713,6 +713,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
         lucky: type === "lucky", animated: type === "animated", full: m["full"] === true,
         duration_ms: Math.max(0, Number((presentation as any)?.duration_ms ?? m["duration_ms"] ?? 0) || 0),
+        display_scale: Math.max(0.1, Math.min(5, Number((presentation as any)?.display_scale ?? m["display_scale"] ?? 1) || 1)),
         animation_speed: Math.max(0.1, Math.min(10, Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1)),
         ...(soundUrl ? { soundUrl } : {})
       };
@@ -1161,7 +1162,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGift && <div key={bigGift.k} style={{ animationDuration: `${bigGift.durationMs}ms` }} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className={bigGift.g.full ? "grid h-full w-full place-items-center" : "grid h-[70%] w-full place-items-center"} style={{ transform: `scale(${assetDisplay.giftScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-full w-full object-contain" {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div></div>}
+      {bigGift && <div key={bigGift.k} style={{ animationDuration: `${bigGift.durationMs}ms` }} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className={bigGift.g.full ? "grid h-full w-full place-items-center" : "grid h-[70%] w-full place-items-center"} style={{ transform: `scale(${assetDisplay.giftScale * Math.max(0.1, Math.min(5, Number(bigGift.g.display_scale ?? 1)))})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-full w-full object-contain" {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div></div>}
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
