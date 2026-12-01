@@ -223,3 +223,86 @@ end;
 $$;
 revoke all on function public.admin_upsert_lucky_gift_bar_config(boolean,text,integer,integer,boolean,text,bigint) from public, anon;
 grant execute on function public.admin_upsert_lucky_gift_bar_config(boolean,text,integer,integer,boolean,text,bigint) to authenticated;
+
+
+create or replace function public.buy_vip(_level int)
+returns bigint
+language plpgsql security definer
+set search_path = public, auth, pg_temp
+as $$
+declare
+  v_price bigint;
+  v_cur int;
+  v_bal bigint;
+  v_item_id uuid;
+  v_asset_key text;
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  if _level < 1 or _level > 6 then raise exception 'bad level'; end if;
+  v_price := (array[1000,3000,8000,20000,50000,120000])[_level];
+
+  select vip_level into v_cur from public.profiles where id=auth.uid() for update;
+  if coalesce(v_cur,0) >= _level then raise exception 'already vip'; end if;
+  select coins into v_bal from public.wallets where user_id=auth.uid() for update;
+  if coalesce(v_bal,0) < v_price then raise exception 'insufficient coins'; end if;
+
+  update public.wallets set coins=coins-v_price,updated_at=now() where user_id=auth.uid();
+  insert into public.wallet_transactions(user_id,currency,amount,reason)
+  values(auth.uid(),'coins',-v_price,'vip_purchase');
+  update public.profiles set vip_level=_level where id=auth.uid();
+
+  -- If the admin catalog contains level-specific VIP cosmetics, activate them
+  -- automatically. This keeps frame/entry/bubble/wave perks real and editable
+  -- from the same asset catalog instead of hard-coding asset URLs.
+  for v_item_id, v_asset_key in
+    select si.id, si.asset_key
+    from public.store_items si
+    where si.kind in ('frame','entry','bubble','sound_wave')
+      and coalesce(si.is_direct_grant,false)=false
+      and coalesce(si.asset_key,'') <> ''
+      and (
+        lower(si.name) like lower('%vip '||_level||'%')
+        or lower(si.name) like lower('%vip'||_level||'%')
+        or lower(si.asset_key) like lower('%vip-'||_level||'%')
+        or lower(si.asset_key) like lower('%vip_'||_level||'%')
+      )
+    order by si.sort_order, si.created_at nulls last
+  loop
+    if not exists(select 1 from public.user_items ui where ui.user_id=auth.uid() and ui.item_id=v_item_id) then
+      insert into public.user_items(user_id,item_id) values(auth.uid(),v_item_id);
+    end if;
+  end loop;
+
+  select si.asset_key into v_asset_key
+  from public.store_items si
+  where si.kind='frame' and coalesce(si.is_direct_grant,false)=false
+    and (lower(si.name) like lower('%vip '||_level||'%') or lower(si.name) like lower('%vip'||_level||'%') or lower(si.asset_key) like lower('%vip-'||_level||'%'))
+  order by si.sort_order limit 1;
+  if v_asset_key is not null then update public.profiles set equipped_frame=v_asset_key where id=auth.uid(); end if;
+
+  select si.asset_key into v_asset_key
+  from public.store_items si
+  where si.kind='entry' and coalesce(si.is_direct_grant,false)=false
+    and (lower(si.name) like lower('%vip '||_level||'%') or lower(si.name) like lower('%vip'||_level||'%') or lower(si.asset_key) like lower('%vip-'||_level||'%'))
+  order by si.sort_order limit 1;
+  if v_asset_key is not null then update public.profiles set equipped_entry=v_asset_key where id=auth.uid(); end if;
+
+  select si.asset_key into v_asset_key
+  from public.store_items si
+  where si.kind='bubble' and coalesce(si.is_direct_grant,false)=false
+    and (lower(si.name) like lower('%vip '||_level||'%') or lower(si.name) like lower('%vip'||_level||'%') or lower(si.asset_key) like lower('%vip-'||_level||'%'))
+  order by si.sort_order limit 1;
+  if v_asset_key is not null then update public.profiles set chat_bubble_asset_key=v_asset_key where id=auth.uid(); end if;
+
+  select si.asset_key into v_asset_key
+  from public.store_items si
+  where si.kind='sound_wave' and coalesce(si.is_direct_grant,false)=false
+    and (lower(si.name) like lower('%vip '||_level||'%') or lower(si.name) like lower('%vip'||_level||'%') or lower(si.asset_key) like lower('%vip-'||_level||'%'))
+  order by si.sort_order limit 1;
+  if v_asset_key is not null then update public.profiles set sound_wave_asset_key=v_asset_key where id=auth.uid(); end if;
+
+  return v_bal-v_price;
+end
+$$;
+revoke all on function public.buy_vip(integer) from public, anon;
+grant execute on function public.buy_vip(integer) to authenticated;
