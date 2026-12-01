@@ -5,7 +5,8 @@ import { toast } from "@/components/app/toast";
 import { supabase } from "@/integrations/supabase/client";
 import { SubHeader, Coin } from "@/components/app/AppShell";
 import { icons, frames, entries, bubbles, storeItems } from "@/components/app/data";
-import { VipChip } from '@/components/app/ui';
+import { VipChip, Media } from '@/components/app/ui';
+import { useCloud } from '@/components/app/cloud';
 
 export const Route = createFileRoute("/vip")({
   head: () => ({ meta: [{ title: "VIP | صدى شات" }, { name: "description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }, { property: "og:title", content: "VIP | صدى شات" }, { property: "og:description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -18,7 +19,32 @@ const perks = [
 ];
 
 function Vip() {
+  const { data: cloud } = useCloud();
   const [lv, setLv] = useState(1);
+  const vipSettingsRaw = cloud?.settings.find(s => s.key === 'vip_tiers')?.value;
+  const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === 'object' && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
+  const tierMap = vipSettings['tiers'] && typeof vipSettings['tiers'] === 'object' && !Array.isArray(vipSettings['tiers']) ? vipSettings['tiers'] as Record<string, unknown> : {};
+  const tierRaw = tierMap[String(lv)];
+  const tierCfg = tierRaw && typeof tierRaw === 'object' && !Array.isArray(tierRaw) ? tierRaw as Record<string, unknown> : {};
+  const catalogAsset = (key: string, kind: string) => {
+    const id = String(tierCfg[key] ?? '');
+    return id ? cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled) : undefined;
+  };
+  const libraryAsset = (key: string) => {
+    const id = String(tierCfg[key] ?? '');
+    return id ? cloud?.assets.find(asset => asset.id === id || asset.asset_key === id) : undefined;
+  };
+  const tierPerks = [
+    { ...perks[0], asset: catalogAsset('badge_catalog_id', 'vip') },
+    { ...perks[1], asset: catalogAsset('frame_catalog_id', 'frame') },
+    { ...perks[2], asset: catalogAsset('entry_catalog_id', 'entry') },
+    { ...perks[3], asset: catalogAsset('bubble_catalog_id', 'bubble') },
+    { ...perks[4], enabled: tierCfg['protect_kick'] !== false },
+    { ...perks[5], enabled: tierCfg['protect_mute'] !== false },
+    { ...perks[6], asset: catalogAsset('seat_catalog_id', 'seat'), enabled: tierCfg['special_seat'] !== false },
+    { ...perks[7], asset: (() => { const ids = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? tierCfg['vip_gift_catalog_ids'] as unknown[] : []; const id = ids.find(x => typeof x === 'string'); return typeof id === 'string' ? cloud?.catalog.find(item => item.id === id && item.kind === 'gift' && item.enabled) : undefined; })(), enabled: tierCfg['exclusive_gifts'] !== false },
+    { ...perks[8], asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] !== false },
+  ];
   const [buying, setBuying] = useState(false);
   const qc = useQueryClient();
   const buyVip = async () => {
@@ -49,8 +75,8 @@ function Vip() {
             <div>
               <span className="inline-block rounded-full bg-gold/20 px-2.5 py-0.5 text-[10.5px] font-black text-gold">عضوية ملكية</span>
               <p className="text-gold-grad mt-1.5 text-[34px] font-black leading-none">VIP {lv}</p>
-              <p className="mt-1.5 text-[12px] opacity-85">{Math.min(lv + 1, perks.length)} من {perks.length} امتيازات حصرية</p>
-              <p className="mt-1 text-[10.5px] text-gold">VIP10+ محمي من الطرد والكتم وإنزال المايك</p>
+              <p className="mt-1.5 text-[12px] opacity-85">{tierPerks.filter(x => x.enabled !== false).length} من {perks.length} امتيازات مفعّلة لهذا المستوى</p>
+              <p className="mt-1 text-[10.5px] text-gold">امتيازات وأصول VIP{lv} المحددة من لوحة التحكم</p>
             </div>
             <span className="grid h-24 w-24 place-items-center"><span className="scale-[3]"><VipChip vip={lv}/></span></span>
           </div>
@@ -60,9 +86,11 @@ function Vip() {
         </div>
         <p className="mt-4 mb-2 text-[14px] font-extrabold">الامتيازات</p>
         <div className="grid grid-cols-4 gap-y-3">
-          {perks.map((p, i) => (
-            <div key={p.l} className={`flex flex-col items-center gap-1 text-center text-[11px] transition ${i <= lv ? "" : "opacity-30 grayscale"}`}>
-              <span className="grid h-[52px] w-[52px] place-items-center rounded-2xl night-glass ring-1 ring-ice/40"><img src={p.i} alt="" className="h-9 w-9 object-contain" onError={(e) => { e.currentTarget.parentElement?.remove(); }} /></span>{p.l}
+          {tierPerks.map((p, i) => (
+            <div key={p.l} className={`flex flex-col items-center gap-1 text-center text-[11px] transition ${p.enabled === false ? "opacity-30 grayscale" : ""}`}>
+              <span className="grid h-[52px] w-[52px] place-items-center rounded-2xl night-glass ring-1 ring-ice/40">
+                {p.asset?.url ? <Media src={p.asset.url} mime={p.asset.mime} alt="" className="h-9 w-9" /> : <img src={p.i} alt="" className="h-9 w-9 object-contain" onError={(e) => { e.currentTarget.parentElement?.remove(); }} />}
+              </span>{p.l}
             </div>
           ))}
         </div>
