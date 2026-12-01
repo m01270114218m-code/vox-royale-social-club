@@ -714,7 +714,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       // luxury uses the current lucky-banner artwork and lucky uses the current luxury-banner artwork.
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
-  }, [cloud?.settings]);
+  }, [cloud?.settings, cloud?.assets]);
   const baseGiftLists: Record<GiftTab, ShopGift[]> = useMemo(() => ({
     static: cloudGifts.filter(g => !g.lucky && !g.animated),
     animated: cloudGifts.filter(g => !g.lucky && g.animated),
