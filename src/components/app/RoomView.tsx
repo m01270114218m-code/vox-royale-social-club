@@ -71,13 +71,24 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // rooms owned by real users have no simulated guests
   const hostHere = room.hostId === "me";
   const cloudMembers=cloud?.profiles.filter(p=>p.id!==cloud.profile?.id&&!p.banned).map(p=>p.id) ?? [];
-  // Mic/seat artwork is room-authoritative, never based on the viewer's own inventory.
+  // Mic/seat artwork is room-authoritative. The room owner's active VIP tier can override the equipped seat.
   const roomOwnerId = room.ownerId || room.hostId;
+  const roomOwnerProfile = cloud?.profiles.find(p => p.id === roomOwnerId) || (cloud?.profile?.id === roomOwnerId ? cloud.profile : null);
+  const vipSettingsRaw = cloud?.settings.find(s => s.key === 'vip_tiers')?.value;
+  const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === 'object' && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
+  const vipTierMap = vipSettings['tiers'] && typeof vipSettings['tiers'] === 'object' && !Array.isArray(vipSettings['tiers']) ? vipSettings['tiers'] as Record<string, unknown> : {};
+  const roomOwnerVip = Math.max(0, Number(roomOwnerProfile?.vip ?? 0));
+  const roomOwnerVipCfgRaw = vipTierMap[String(roomOwnerVip)];
+  const roomOwnerVipCfg = roomOwnerVipCfgRaw && typeof roomOwnerVipCfgRaw === 'object' && !Array.isArray(roomOwnerVipCfgRaw) ? roomOwnerVipCfgRaw as Record<string, unknown> : {};
+  const roomOwnerVipActive = roomOwnerVip > 0 && (!roomOwnerProfile?.vip_until || Date.parse(roomOwnerProfile.vip_until) > Date.now());
+  const vipSeatId = roomOwnerVipActive && roomOwnerVipCfg['special_seat'] !== false ? String(roomOwnerVipCfg['seat_catalog_id'] ?? '') : '';
+  const vipSeat = vipSeatId ? cloud?.catalog.find(c => c.id === vipSeatId && c.kind === 'seat' && c.enabled && c.url) : undefined;
   const equippedSeat = cloud?.equippedItems.find((i: { user_id: string; catalog_id: string }) =>
     i.user_id === roomOwnerId &&
     cloud.catalog.some(c => c.id === i.catalog_id && c.kind === 'seat' && c.enabled && c.url)
   );
-  const seatArt = cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.enabled && c.url)?.url
+  const seatArt = vipSeat?.url
+    || cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.enabled && c.url)?.url
     || cloud?.catalog.find(c => c.kind === 'seat' && c.enabled && c.url)?.url
     || "";
 
