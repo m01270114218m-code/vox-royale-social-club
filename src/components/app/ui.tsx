@@ -124,19 +124,19 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const row = profiles.find(p => String(p.uid) === uid || p.special_id === uid);
   const vipCfgRaw = settings.find(s => s.key === 'vip_protection')?.value;
   const vipCfg = vipCfgRaw && typeof vipCfgRaw === 'object' && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
-  const minVip = Math.max(1, Number(vipCfg.min_vip ?? 10) || 10);
+  const minVip = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
   const vipActive = !!row && Number(row.vip ?? 0) >= minVip && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
-  const styleColor = vipActive && vipCfg.force_special_id !== false && typeof vipCfg.vip_id_color === 'string' ? vipCfg.vip_id_color : colors.id;
+  const styleColor = vipActive && vipCfg['force_special_id'] !== false && typeof vipCfg['vip_id_color'] === 'string' ? vipCfg['vip_id_color'] : colors.id;
   const style=styleColor?{['--idc' as string]:styleColor}:undefined;
   const value = sid || uid;
   const frameSetting = settings.find(s => s.key === 'special_id_frame')?.value;
-  const frameAssetId = vipActive && vipCfg.force_special_id !== false && vipCfg.vip_id_frame_asset_id
-    ? String(vipCfg.vip_id_frame_asset_id)
+  const frameAssetId = vipActive && vipCfg['force_special_id'] !== false && vipCfg['vip_id_frame_asset_id']
+    ? String(vipCfg['vip_id_frame_asset_id'])
     : frameSetting && typeof frameSetting === 'object' && !Array.isArray(frameSetting)
       ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
   const frameAsset = assets.find(a => a.id === frameAssetId || a.asset_key === frameAssetId);
   return (
-    <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${tone || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
+    <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
       {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
       <span className="id-glass-tag relative z-10">ID</span><span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
     </span>
