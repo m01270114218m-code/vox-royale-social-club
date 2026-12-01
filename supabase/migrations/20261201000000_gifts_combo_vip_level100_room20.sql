@@ -193,3 +193,33 @@ values
 on conflict (code) do update set
   name=excluded.name, description=excluded.description, min_level=excluded.min_level,
   icon=excluded.icon, sort_order=excluded.sort_order;
+
+
+create or replace function public.admin_upsert_lucky_gift_bar_config(
+  _enabled boolean default true,
+  _position text default 'top',
+  _width_px integer default 330,
+  _gift_size_px integer default 42,
+  _show_name boolean default false,
+  _asset_key text default null,
+  _global_min_reward bigint default 10000
+) returns void
+language plpgsql security definer
+set search_path = public, auth, pg_temp
+as $$
+begin
+  if auth.uid() is null or not public.is_admin(auth.uid()) then raise exception 'admin_required'; end if;
+  if _position not in ('top','bottom','center') then raise exception 'invalid_position'; end if;
+  if _width_px<220 or _width_px>700 or _gift_size_px<28 or _gift_size_px>120 then raise exception 'invalid_dimensions'; end if;
+  if _global_min_reward<0 or _global_min_reward>1000000000 then raise exception 'invalid_global_reward'; end if;
+  insert into public.lucky_gift_bar_config(id,enabled,position,duration_ms,width_px,gift_size_px,show_name,asset_key,global_min_reward)
+  values(true,coalesce(_enabled,true),_position,2200,_width_px,_gift_size_px,coalesce(_show_name,false),nullif(btrim(_asset_key),''),_global_min_reward)
+  on conflict(id) do update set
+    enabled=excluded.enabled,position=excluded.position,duration_ms=2200,
+    width_px=excluded.width_px,gift_size_px=excluded.gift_size_px,show_name=excluded.show_name,
+    asset_key=excluded.asset_key,global_min_reward=excluded.global_min_reward,
+    updated_at=now(),updated_by=auth.uid();
+end;
+$$;
+revoke all on function public.admin_upsert_lucky_gift_bar_config(boolean,text,integer,integer,boolean,text,bigint) from public, anon;
+grant execute on function public.admin_upsert_lucky_gift_bar_config(boolean,text,integer,integer,boolean,text,bigint) to authenticated;
