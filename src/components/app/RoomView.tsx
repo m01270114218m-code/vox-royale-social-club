@@ -199,7 +199,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     clearTimeout(bigGiftTimer.current);
     setBigGift({ k: Date.now() + Math.random(), g: gift, targets });
     const configured = Number((gift as any).duration_ms ?? 0);
-    const duration = configured > 0 ? Math.max(650, Math.min(5000, configured)) : 2600;
+    const duration = configured > 0 ? Math.max(100, Math.min(60000, configured)) : 2600;
     bigGiftTimer.current = window.setTimeout(() => {
       setBigGift(null);
       showGiftFly(gift.img, targets);
@@ -682,8 +682,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       return {
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
         lucky: type === "lucky", animated: type === "animated", full: m["full"] === true,
-        duration_ms: Math.max(0, Number(m["duration_ms"] ?? 0) || 0),
-        animation_speed: Math.max(0.01, Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1),
+        duration_ms: Math.max(0, Number((presentation as any)?.duration_ms ?? m["duration_ms"] ?? 0) || 0),
+        animation_speed: Math.max(0.1, Math.min(10, Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1)),
         ...(soundUrl ? { soundUrl } : {})
       };
     }), [cloudState.catalog, cloudState.assets]);
