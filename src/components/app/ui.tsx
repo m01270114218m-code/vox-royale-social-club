@@ -148,10 +148,12 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const vipSidId = vipActive && vipIdEnabled ? String(tierCfg['sid_catalog_id'] ?? '') : '';
   const vipSidAsset = vipSidId ? catalog.find(item => item.id === vipSidId && item.kind === 'sid' && item.enabled && item.url) : undefined;
   return (
-    <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} dir="ltr" title={sid ? "ID مميز" : "ID"}>
-      {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
-      {vipSidAsset?.url && <img src={vipSidAsset.url} alt="" aria-hidden="true" className="relative z-10 h-3.5 w-3.5 shrink-0 object-contain" />}
-      <span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
+    <span className="inline-flex max-w-full items-center gap-1" dir="ltr">
+      <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} title={sid ? "ID مميز" : "ID"}>
+        {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
+        <span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
+      </span>
+      {vipSidAsset?.url && <img src={vipSidAsset.url} alt="شارة ID المميز" title="شارة ID المميز" className="h-[22px] w-[22px] shrink-0 object-contain" />}
     </span>
   );
 }
