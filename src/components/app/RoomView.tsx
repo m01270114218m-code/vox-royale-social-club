@@ -133,6 +133,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number }>>([]);
   const bigGiftTimer = useRef<number | undefined>(undefined);
+  const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
@@ -203,7 +204,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const now = Date.now();
     const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target }));
     setFlys(items);
-    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 720);
+    // Keep every flight mounted for the complete synchronized center-to-avatar animation.
+    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 1550);
   };
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
     if (bigGift) showGiftFly(bigGift.g.img, bigGift.targets);
@@ -771,14 +773,34 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           };
           const metadata = event.metadata && typeof event.metadata === "object" ? event.metadata : {};
           const batchTotal = Math.max(1, Number(metadata['batch_total'] ?? 1));
-          const batchIndex = Math.max(1, Number(metadata['batch_index'] ?? 1));
-          const isBatch = batchTotal > 1;
+          const batchId = String(metadata['batch_id'] ?? "");
+          const isBatch = batchTotal > 1 && !!batchId;
           const isFullscreen = !!gift.full || gift.mime?.startsWith("video");
-          if (isFullscreen) {
-            // In a multi-recipient batch only the first event owns the fullscreen
-            // animation; every event still gets its own small flight at the end.
-            if (!isBatch || batchIndex === 1) showBigGift(gift, [target]);
-            else showGiftFly(gift.img, [target]);
+          if (isFullscreen && isBatch) {
+            // Collect all recipient events first, then launch ONE shared fullscreen
+            // presentation followed by simultaneous flights to every recipient.
+            let batch = giftBatches.current.get(batchId);
+            if (!batch) {
+              batch = { gift, targets: [], receiverIds: new Set<string>(), total: batchTotal };
+              batch.timer = window.setTimeout(() => {
+                const pending = giftBatches.current.get(batchId);
+                if (!pending) return;
+                giftBatches.current.delete(batchId);
+                if (pending.targets.length) showBigGift(pending.gift, pending.targets);
+              }, 1800);
+              giftBatches.current.set(batchId, batch);
+            }
+            if (!batch.receiverIds.has(receiverId)) {
+              batch.receiverIds.add(receiverId);
+              batch.targets.push(target);
+            }
+            if (batch.receiverIds.size >= batch.total) {
+              if (batch.timer) window.clearTimeout(batch.timer);
+              giftBatches.current.delete(batchId);
+              showBigGift(batch.gift, batch.targets);
+            }
+          } else if (isFullscreen) {
+            showBigGift(gift, [target]);
           } else {
             showGiftFly(gift.img, [target]);
           }
@@ -887,6 +909,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     clearTimeout(quickGiftTimer.current);
     clearTimeout(comboTimer.current);
     clearTimeout(bigGiftTimer.current);
+    for (const batch of giftBatches.current.values()) if (batch.timer) window.clearTimeout(batch.timer);
+    giftBatches.current.clear();
   }, []);
 
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
