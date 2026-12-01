@@ -1323,11 +1323,16 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   u: User; self: boolean; role: Role; myRole: Role; onMic: boolean; muted: boolean; following: boolean;
   onFollow: () => void; onGift: () => void; onMention: () => void; onMessage: () => void; onMod: (a: "mute" | "down" | "kick" | "admin") => void;
 }) {
+  const vipCfgRaw = readCloud().settings.find(s => s.key === "vip_protection")?.value;
+  const vipCfg = vipCfgRaw && typeof vipCfgRaw === "object" && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
+  const vipMin = Math.max(1, Number(vipCfg.min_vip ?? 10) || 10);
+  const vipActive = u.vip >= vipMin;
+  const protectedVip = vipActive && myRole !== "admin";
   const acts: { k: "mute" | "down" | "kick" | "admin"; n: string; ok: boolean; danger?: boolean }[] = self ? [] : [
-    { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) },
-    { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) },
+    { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedVip && vipCfg.protect_mute !== false) },
+    { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) && !(protectedVip && vipCfg.protect_down !== false) },
     { k: "admin", n: role === "admin" ? "إزالة الإشراف" : "تعيين مشرف", ok: can(myRole, "setAdmin", role) },
-    { k: "kick", n: "طرد من الغرفة", ok: can(myRole, "kickFromRoom", role), danger: true },
+    { k: "kick", n: "طرد من الغرفة", ok: can(myRole, "kickFromRoom", role) && !(protectedVip && vipCfg.protect_kick !== false), danger: true },
   ];
   const allowed = acts.filter((a) => a.ok);
   return (
