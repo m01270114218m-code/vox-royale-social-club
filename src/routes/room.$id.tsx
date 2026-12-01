@@ -99,14 +99,16 @@ function RoomPage() {
   const [luckySel, setLuckySel] = useState<LuckyGiftT | null>(null);
   const [qty, setQty] = useState(1);
   const [repeatGift, setRepeatGift] = useState<{ kind: "normal"; gift: GiftT; receiverId: string; qty: number } | { kind: "lucky"; gift: LuckyGiftT; receiverId: string; qty: number } | null>(null);
+  const [comboCount, setComboCount] = useState(0);
   const repeatGiftTimer = useRef<number | null>(null);
   const showRoomMessage = useCallback((message: Msg) => {
     setMsgs((current) => current.some((item) => item.id === message.id) ? current : [...current.slice(-99), message]);
   }, []);
   const [luckyRewardBanner, setLuckyRewardBanner] = useState<{ id: number; reward: number; percent: number } | null>(null);
   const [gift99Banner, setGift99Banner] = useState<{ id: number; senderName: string; receiverName: string; assetUrl?: string | null; giftName: string; quantity: number } | null>(null);
-  const [luckyBarConfig, setLuckyBarConfig] = useState<{ enabled: boolean; position: "top" | "bottom" | "center"; duration_ms: number; width_px: number; gift_size_px: number; show_name: boolean; asset_key?: string | null; global_min_reward?: number }>({ enabled: true, position: "top", duration_ms: 3000, width_px: 390, gift_size_px: 48, show_name: true, asset_key: null, global_min_reward: 10000 });
+  const [luckyBarConfig, setLuckyBarConfig] = useState<{ enabled: boolean; position: "top" | "bottom" | "center"; duration_ms: number; width_px: number; gift_size_px: number; show_name: boolean; asset_key?: string | null; sound_asset_key?: string | null; global_min_reward?: number }>({ enabled: true, position: "top", duration_ms: 2200, width_px: 330, gift_size_px: 42, show_name: false, asset_key: null, sound_asset_key: null, global_min_reward: 10000 });
   const [coins, setCoins] = useState(0);
+  const luckyBarAudioRef = useRef<HTMLAudioElement | null>(null);
   const [anim, setAnim] = useState<{ key: number; emoji: string; name: string; style: string; speed: number; duration: number; mode: "static" | "animated"; width?: number; height?: number; audioEnabled: boolean; playbackSpeed: number } | null>(null);
   const [entryAnim, setEntryAnim] = useState<{ key: number; src: string; name: string; avatar: string; level: number; vip: number; width?: number; height?: number; audioEnabled: boolean; playbackSpeed: number; animationStyle: string; animationSpeed: number } | null>(null);
   const [voiceControls, setVoiceControls] = useState<{ mic_style?: string; show_mic_effect?: boolean; mic_asset_url?: string; muted_asset_url?: string; locked_asset_url?: string; effect_asset_url?: string; seat_gap_px?: number; avatar_size_px?: number; mic_icon_size_px?: number }>({});
@@ -141,6 +143,7 @@ function RoomPage() {
     if (!repeatGift || giftOpen) return;
     repeatGiftTimer.current = window.setTimeout(() => {
       setRepeatGift(null);
+      setComboCount(0);
       repeatGiftTimer.current = null;
     }, 5000);
     return () => {
@@ -225,11 +228,12 @@ function RoomPage() {
       setLuckyBarConfig({
         enabled: data.enabled !== false,
         position: data.position ?? "top",
-        duration_ms: 3000,
-        width_px: Number(data.width_px ?? 390),
-        gift_size_px: Number(data.gift_size_px ?? 48),
-        show_name: data.show_name !== false,
+        duration_ms: Math.max(1200, Math.min(8000, Number(data.duration_ms ?? 2200))),
+        width_px: Math.max(220, Math.min(520, Number(data.width_px ?? 330))),
+        gift_size_px: Math.max(28, Math.min(100, Number(data.gift_size_px ?? 42))),
+        show_name: data.show_name === true,
         asset_key: data.asset_key ?? null,
+        sound_asset_key: data.sound_asset_key ?? null,
         global_min_reward: Number(data.global_min_reward ?? 10000),
       });
     };
@@ -855,6 +859,7 @@ function RoomPage() {
     }
     await roomLive.current?.send({ type: "broadcast", event: "gift_sent", payload: { roomId: id, giftId: giftSel.id, eventId: crypto.randomUUID(), senderId: uid, receiverId: giftTo, quantity: qty } });
     setRepeatGift({ kind: "normal", gift: giftSel, receiverId: giftTo, qty });
+    setComboCount(1);
     setGiftOpen(false);
   }
 
@@ -882,12 +887,14 @@ function RoomPage() {
       await supabase.channel("vox-global-lucky-gifts").send({ type: "broadcast", event: "lucky_global", payload: { reward, spentCoins, rewardPercent } });
     }
     setRepeatGift({ kind: "lucky", gift: luckySel, receiverId: giftTo, qty });
+    setComboCount(1);
     setGiftOpen(false);
   }
 
   async function sendAgain() {
     if (!repeatGift) return;
     setRepeatGift((current) => current ? { ...current } : current);
+    setComboCount((current) => Math.min(99, current + 1));
     const target = repeatGift.receiverId;
     const amount = repeatGift.qty;
     if (repeatGift.kind === "normal") {
@@ -961,7 +968,7 @@ function RoomPage() {
   }
 
   if (!room) return <div className="flex min-h-screen items-center justify-center"><img src={icons3d.micHost} alt="صدى شات" className="h-16 w-16 animate-pulse object-contain" /></div>;
-  const cols = room.seat_count <= 4 ? "grid-cols-4" : room.seat_count === 6 || room.seat_count === 9 ? "grid-cols-3" : "grid-cols-4";
+  const cols = room.seat_count <= 4 ? "grid-cols-4" : room.seat_count <= 9 ? "grid-cols-3" : room.seat_count <= 16 ? "grid-cols-4" : "grid-cols-5";
   const giftCategories = giftCategoriesList;
   const visibleGifts = giftCategory === "all" ? gifts : gifts.filter((gift) => gift.category_id === giftCategory);
 
@@ -1294,7 +1301,7 @@ function RoomPage() {
           <span className="rounded-full border border-amber-200/50 bg-black/25 px-2.5 py-1 text-[11px] font-black text-emerald-300">{new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(luckyRewardBanner.percent)}%</span>
         </div>
       </div>}
-      {repeatGift && !giftOpen && <button type="button" onClick={() => void sendAgain()} className="fixed bottom-24 left-4 z-[135] flex items-center gap-2 rounded-full border border-amber-300/80 bg-gradient-to-r from-[#221332] to-[#805018] px-4 py-3 text-sm font-black text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,.55)] ring-1 ring-amber-100/30"><Gift className="h-5 w-5" />إرسال متتالي ×{repeatGift.qty}</button>}
+      {repeatGift && !giftOpen && <button type="button" onClick={() => void sendAgain()} aria-label={"كومبو ×" + Math.max(1, comboCount)} className="fixed bottom-24 left-4 z-[135] flex items-center gap-2 rounded-full border border-amber-300/80 bg-gradient-to-r from-[#221332] to-[#805018] px-4 py-3 text-sm font-black text-amber-50 shadow-[0_10px_30px_rgba(0,0,0,.55)] ring-1 ring-amber-100/30"><Gift className="h-5 w-5" />كومبو ×{Math.max(1, comboCount)}</button>}
       <Sheet open={giftOpen} onOpenChange={setGiftOpen}>
         <SheetContent side="bottom" dir="rtl" className="max-h-[80vh] overflow-y-auto rounded-t-3xl">
           <SheetHeader><SheetTitle className="flex justify-between"><span>الهدايا</span><span className="text-primary">🪙 {coins}</span></SheetTitle></SheetHeader>
