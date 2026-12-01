@@ -363,12 +363,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       loading = true;
       do {
         reloadPending = false;
-        const { data, error } = await (supabase as any)
-          .from("room_members")
-          .select("user_id, joined_at, last_seen_at")
-          .eq("room_id", roomDbId)
-          .gt("last_seen_at", new Date(Date.now() - 180000).toISOString())
-          .order("joined_at", { ascending: true });
+        // Use a scoped RPC so active room members can see the roster without
+        // depending on the room_members table's row-level SELECT policy.
+        const { data, error } = await (supabase as any).rpc(
+          "get_room_gift_recipient_ids",
+          { p_room_id: roomDbId },
+        );
         if (cancelled) break;
         if (error) {
           console.warn("[room] member list unavailable:", error.message);
