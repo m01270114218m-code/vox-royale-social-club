@@ -131,7 +131,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }>; durationMs: number }>>([]);
   const cloudState = useCloudState();
   const qc = useQueryClient();
-  const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number }>>([]);
+  const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number; durationMs: number; scale: number }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -143,7 +143,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [bannerLeaving, setBannerLeaving] = useState(false);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 720, giftSpeed: 1 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -197,25 +197,34 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   // Show every incoming gift immediately; concurrent gifts remain visible together.
   // Each gift owns its own dismissal timer and recipient-flight animation.
-  const showGiftFly = (img: string, targets: Array<{ dx: number; dy: number }>) => {
+  const showGiftFly = (img: string, targets: Array<{ dx: number; dy: number }>, durationMs = assetDisplay.giftFlyMs, scale = 1) => {
     const now = Date.now();
-    const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target }));
+    const duration = Math.max(250, Math.min(10000, Number(durationMs) || 720));
+    const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target, durationMs: duration, scale }));
     setFlys(current => [...current, ...items]);
-    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 720);
+    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), duration + 80);
   };
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
-    // Preserve the previous gift presentation timing; only add simultaneous
-    // recipient copies after the original on-screen presentation finishes.
+    // One original gift plays in the center; after its configured/native presentation
+    // every recipient copy starts together from the same center point.
     const assetDuration = Number(gift.duration_ms ?? 0);
     const duration = assetDuration > 0
-      ? Math.max(450, Math.min(1100, assetDuration))
-      : 850;
+      ? assetDuration
+      : assetDisplay.giftDurationMs > 0
+        ? assetDisplay.giftDurationMs
+        : 4200;
+    const displayScale = Math.max(0.1, Math.min(8, Number(gift.display_scale ?? 1) * assetDisplay.giftScale));
     const k = Date.now() + Math.random();
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration }]);
-    window.setTimeout(() => {
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      window.clearTimeout(timer);
       setBigGifts(current => current.filter(item => item.k !== k));
-      showGiftFly(gift.img, targets);
-    }, duration);
+      showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale);
+    };
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale }]);
+    const timer = window.setTimeout(finish, duration);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -226,6 +235,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftScale: Math.max(0.5, Math.min(2.5, Number(v["gift_scale"] ?? 1))),
       frameScale: Math.max(0.5, Math.min(2.5, Number(v["frame_scale"] ?? 1))),
       fullscreen: v["fullscreen"] !== false,
+      giftDurationMs: Math.max(0, Math.min(60000, Number(v["gift_duration_ms"] ?? 0) || 0)),
+      giftFlyMs: Math.max(250, Math.min(10000, Number(v["gift_fly_ms"] ?? 720) || 720)),
+      giftSpeed: Math.max(.1, Math.min(10, Number(v["gift_speed"] ?? 1) || 1)),
     });
   }, [cloud?.settings]);
 
@@ -1143,13 +1155,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div>)}
+      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className="grid h-full w-full place-items-center" style={{ transform: `scale(${bigGift.displayScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} playbackRate={Math.max(.1, Math.min(10, Number(bigGift.g.animation_speed ?? 1) * assetDisplay.giftSpeed))} loop={false} /></div></div>)}
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
-          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": "720ms" } as CSSProperties}>
+          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": `${fly.durationMs}ms` } as CSSProperties}>
             <span className="gift-fx-glow" />
-            <img src={fly.img} alt="" className="relative h-20 w-20 object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]" />
+            <img src={fly.img} alt="" style={{ width: 80 * fly.scale, height: 80 * fly.scale }} className="relative object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]" />
           </div>
         </div>
       ))}
