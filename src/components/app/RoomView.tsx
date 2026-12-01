@@ -118,6 +118,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const cloudState = useCloudState();
   const qc = useQueryClient();
   const [fly, setFly] = useState<{ k: number; img: string; dx: number; dy: number } | null>(null);
+  const flyQ = useRef<Array<{ img: string; dx: number; dy: number }>>([]);
+  const flyBusy = useRef(false);
+  const bigGiftQ = useRef<ShopGift[]>([]);
+  const bigGiftBusy = useRef(false);
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
@@ -176,6 +180,40 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
+
+  // Gift flight/fullscreen effects are queued so repeated sends never overwrite
+  // the previous animation. Each event keeps its own target coordinates.
+  const playFly = () => {
+    const next = flyQ.current.shift();
+    if (!next) {
+      flyBusy.current = false;
+      setFly(null);
+      return;
+    }
+    flyBusy.current = true;
+    setFly({ k: Date.now() + Math.random(), ...next });
+    window.setTimeout(playFly, 2600);
+  };
+  const enqueueFly = (item: { img: string; dx: number; dy: number }) => {
+    flyQ.current.push(item);
+    if (!flyBusy.current) playFly();
+  };
+
+  const playBigGift = () => {
+    const next = bigGiftQ.current.shift();
+    if (!next) {
+      bigGiftBusy.current = false;
+      setBigGift(null);
+      return;
+    }
+    bigGiftBusy.current = true;
+    setBigGift({ k: Date.now() + Math.random(), g: next });
+    window.setTimeout(playBigGift, 4200);
+  };
+  const enqueueBigGift = (gift: ShopGift) => {
+    bigGiftQ.current.push(gift);
+    if (!bigGiftBusy.current) playBigGift();
+  };
 
   // gift banner queue (luxury + lucky), shown one after another
   useEffect(() => {
@@ -709,11 +747,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           const seatEl = roomRef.current?.querySelector<HTMLElement>(`[data-seat-uid="${receiverId}"]`)?.getBoundingClientRect();
           const dx = root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0;
           const dy = root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200;
-          setFly({ k: Date.now(), img: gift.img, dx, dy });
-          window.setTimeout(() => setFly(null), 2600);
+          enqueueFly({ img: gift.img, dx, dy });
           if (gift.full || gift.mime?.startsWith("video")) {
-            setBigGift({ k: Date.now(), g: gift });
-            window.setTimeout(() => setBigGift(null), 4200);
+            enqueueBigGift(gift);
           }
         }
 
@@ -722,7 +758,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
-          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
+          // Lucky bar is shown only when the database confirms an actual return.
+          // The event itself is global, so the winning bar appears in every active room.
+          if (win > 0) {
+            enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
+          }
         } else if (gift.animated) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount });
         }
