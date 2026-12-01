@@ -1060,18 +1060,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
-      {giftQuick && !sheet && (
+      {giftQuick && !sheet && quickGift && (
         <button
-          onClick={() => { if (!quickGift || giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
-          aria-label="إرسال هدايا مجددًا"
-          className="absolute bottom-[70px] right-1 z-30 flex min-w-[132px] max-w-[150px] items-center gap-1.5 rounded-xl border border-gold/40 bg-night/95 px-2.5 py-2 text-start text-night-foreground shadow-2xl ring-1 ring-white/10 backdrop-blur"
+          onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
+          aria-label={`كومبو ×${Math.max(1, comboCount)}`}
+          className="absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center rounded-full gold-bg px-3 text-[14px] font-black text-navy shadow-xl ring-2 ring-gold/30"
         >
-          <img src={quickGift.g.img} alt="" className="h-8 w-8 shrink-0 rounded-lg object-contain bg-black/10" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[9px] opacity-70">كومبو</div>
-            <div className="truncate text-[11px] font-black">×{Math.max(1, comboCount)}</div>
-          </div>
-          <span className="rounded-full gold-bg px-1.5 py-1 text-[9px] font-black text-navy">إرسال</span>
+          ×{Math.max(1, comboCount)}
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} />}
