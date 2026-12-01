@@ -824,7 +824,14 @@ function AssetDisplay({ d, save, refresh }: P) {
         assets={d.assets}
         section="badge"
         value={typeof read('special_id_badge')['asset_id'] === 'string' ? String(read('special_id_badge')['asset_id']) : null}
-        onChange={id => void update('special_id_badge', { asset_id: id ?? null })}
+        onChange={id => {
+          const asset = id ? d.assets.find(a => a.id === id) : undefined;
+          void update('special_id_badge', {
+            asset_id: id ?? null,
+            url: asset?.url ?? null,
+            mime: asset?.mime ?? null,
+          });
+        }}
         userId={d.profile?.id ?? ''}
         onUploaded={refresh}
       />
