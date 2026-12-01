@@ -91,28 +91,43 @@ function ChromaImage({src,alt,className,color,tolerance}:{src:string;alt:string;
 }
 
 /** Plays one natural GIF cycle and reports its original frame-duration total. */
-function GifMedia({ src, alt, className, onEnded }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined }) {
+function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number }) {
   const ended = useRef(onEnded);
+  const [renderSrc, setRenderSrc] = useState(src);
   ended.current = onEnded;
   useEffect(() => {
     let dead = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let objectUrl: string | undefined;
+    setRenderSrc(src);
     void fetch(src).then(response => response.arrayBuffer()).then(buffer => {
       if (dead) return;
       const bytes = new Uint8Array(buffer);
+      const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
       let totalMs = 0;
       for (let i = 0; i + 7 < bytes.length; i++) {
         if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 0x04) {
-          const delay = bytes[i + 4]! | (bytes[i + 5]! << 8);
-          totalMs += Math.max(2, delay) * 10;
+          const originalDelay = bytes[i + 4]! | (bytes[i + 5]! << 8);
+          const adjustedDelay = Math.max(2, Math.min(65535, Math.round(Math.max(2, originalDelay) / rate)));
+          bytes[i + 4] = adjustedDelay & 0xff;
+          bytes[i + 5] = (adjustedDelay >> 8) & 0xff;
+          totalMs += adjustedDelay * 10;
           i += 7;
         }
       }
-      if (totalMs > 0 && !dead) timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs));
-    }).catch(() => undefined);
-    return () => { dead = true; if (timer) clearTimeout(timer); };
-  }, [src]);
-  return <img src={src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
+      if (totalMs > 0 && !dead) {
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+        setRenderSrc(objectUrl);
+        timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs));
+      } else if (!dead) {
+        timer = setTimeout(() => ended.current?.(), 4200);
+      }
+    }).catch(() => {
+      if (!dead) timer = setTimeout(() => ended.current?.(), 4200);
+    });
+    return () => { dead = true; if (timer) clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [src, playbackRate]);
+  return <img src={renderSrc} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
@@ -127,7 +142,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
   if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))}/>;
-  if (ext === 'gif' && onEnded) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} />;
+  if (ext === 'gif' && onEnded) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} />;
   return <img src={src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.mascot; } }} />;
 }
 
