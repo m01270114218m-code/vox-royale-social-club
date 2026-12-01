@@ -262,7 +262,7 @@ function LuckySettings(p: P) {
     <Field label="صوت شريط هدايا الحظ" hint="ارفع الصوت من مكتبة الأصول، ثم اختره هنا. يُشغّل عند ظهور شريط الحظ.">
       <select className={fieldClass} value={soundKey} onChange={e => { const value = e.target.value; setSoundKey(value); void update('room_gift_bars', { lucky_bar_sound_asset_key: value || null }); }}>
         <option value="">بدون صوت</option>
-        {d.assets.filter(a => String(a.mime ?? '').startsWith('audio/')).map(a => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
+        {p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('audio/')).map((a: any) => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
       </select>
     </Field>
     <p className="text-[10.5px] text-muted-foreground">المردود يطبق فعليًا على قيمة الربح: الربح = قيمة الهدية × المضاعف × نسبة المردود ÷ 100.</p>
