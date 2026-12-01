@@ -26,6 +26,9 @@ function Vip() {
   const tierMap = vipSettings['tiers'] && typeof vipSettings['tiers'] === 'object' && !Array.isArray(vipSettings['tiers']) ? vipSettings['tiers'] as Record<string, unknown> : {};
   const tierRaw = tierMap[String(lv)];
   const tierCfg = tierRaw && typeof tierRaw === 'object' && !Array.isArray(tierRaw) ? tierRaw as Record<string, unknown> : {};
+  const vipPackage = cloud?.catalog.find(item => item.kind === 'vip' && item.rank === lv);
+  const vipPrice = Math.max(0, Number(tierCfg['price_coins'] ?? vipPackage?.price ?? lv * 30000) || 0);
+  const vipDuration = Math.max(1, Math.min(3650, Number(tierCfg['duration_days'] ?? vipPackage?.duration_days ?? 30) || 30));
   const catalogAsset = (key: string, kind: string) => {
     const id = String(tierCfg[key] ?? '');
     return id ? cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled) : undefined;
@@ -54,7 +57,7 @@ function Vip() {
       const { data, error } = await supabase.rpc("purchase_vip", { p_level: lv });
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["cloud"] });
-      toast.success(`تم تفعيل VIP${lv} لمدة 30 يومًا`);
+      toast.success(`تم تفعيل VIP${lv} لمدة ${vipDuration} يومًا`);
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذر شراء VIP");
     } finally {
@@ -94,7 +97,7 @@ function Vip() {
             </div>
           ))}
         </div>
-        <button disabled={buying} onClick={() => void buyVip()} className="press mt-6 flex w-full items-center justify-center gap-2 rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-lg disabled:opacity-60">{buying ? "جارٍ التفعيل..." : `شراء VIP${lv}`} <Coin n={lv * 30000} /></button>
+        <button disabled={buying} onClick={() => void buyVip()} className="press mt-6 flex w-full items-center justify-center gap-2 rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-lg disabled:opacity-60">{buying ? "جارٍ التفعيل..." : `شراء VIP${lv} · ${vipDuration} يوم`} <Coin n={vipPrice} /></button>
       </div>
     </div>
   );
