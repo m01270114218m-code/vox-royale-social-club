@@ -104,3 +104,30 @@ begin
 end;
 $$;
 revoke execute on function public.apply_gift_xp_level() from public,anon,authenticated;
+
+
+insert into public.vip_packages(name,duration_days,price,currency,benefits,is_active)
+select 'VIP'||g,30,g*30000,'coins',
+jsonb_build_object('level',g,'frame',true,'entry_effect',g>=2,'bubble',g>=3,'special_id',g>=4,'seat',g>=5,'gift_bonus',least(50,g*5),'kick_protection',g>=10,'mute_protection',g>=10,'priority',g>=8),true
+from generate_series(1,12) g
+where not exists(select 1 from public.vip_packages p where p.name='VIP'||g);
+
+create or replace function public.purchase_vip(p_level integer)
+returns jsonb language plpgsql security definer set search_path=''
+as $$
+declare actor uuid:=auth.uid(); pkg public.vip_packages; amount bigint; balance bigint; expiry timestamptz;
+begin
+  if actor is null then raise exception 'سجل الدخول أولاً'; end if;
+  if p_level is null or p_level<1 or p_level>12 then raise exception 'مستوى VIP غير صحيح'; end if;
+  select * into pkg from public.vip_packages where name='VIP'||p_level and is_active=true limit 1;
+  if pkg.id is null then raise exception 'باقة VIP غير متاحة'; end if;
+  amount:=pkg.price;
+  expiry:=greatest(coalesce((select vip_until from public.profiles where id=actor),now()),now()) + make_interval(days=>pkg.duration_days);
+  update public.profiles set coins=coins-amount,vip=p_level,vip_until=expiry,updated_at=now() where id=actor and coins>=amount returning coins into balance;
+  if not found then raise exception 'رصيد غير كاف لشراء VIP'; end if;
+  insert into public.user_vips(user_id,package_id,starts_at,expires_at) values(actor,pkg.id,now(),expiry)
+  on conflict(user_id) do update set package_id=excluded.package_id,starts_at=excluded.starts_at,expires_at=excluded.expires_at;
+  insert into public.coin_ledger(sender_id,recipient_id,amount,kind) values(actor,actor,amount,'vip_purchase');
+  return jsonb_build_object('ok',true,'vip',p_level,'price',amount,'coins',balance,'vip_until',expiry,'benefits',pkg.benefits);
+end;
+$$;
