@@ -202,17 +202,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // and one small flight per recipient.
   const showGiftFly = (img: string, targets: Array<{ dx: number; dy: number }>) => {
     const now = Date.now();
+    // One state update mounts every recipient copy in the same render/frame.
     const items = targets.map((target, i) => ({ k: now + i + Math.random(), img, ...target }));
     setFlys(items);
-    // Keep every flight mounted for the complete synchronized center-to-avatar animation.
-    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 1550);
+    window.setTimeout(() => setFlys(current => current.filter(item => !items.some(done => done.k === item.k))), 720);
   };
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number }>) => {
-    if (bigGift) showGiftFly(bigGift.g.img, bigGift.targets);
     clearTimeout(bigGiftTimer.current);
     setBigGift({ k: Date.now() + Math.random(), g: gift, targets });
+    // Fast shared presentation, then one synchronized burst to all recipients.
     const configured = Number((gift as any).duration_ms ?? 0);
-    const duration = configured > 0 ? Math.max(100, Math.min(60000, configured)) : 2600;
+    const duration = configured > 0 ? Math.min(1100, Math.max(450, configured)) : 850;
     bigGiftTimer.current = window.setTimeout(() => {
       setBigGift(null);
       showGiftFly(gift.img, targets);
@@ -774,11 +774,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           const metadata = event.metadata && typeof event.metadata === "object" ? event.metadata : {};
           const batchTotal = Math.max(1, Number(metadata['batch_total'] ?? 1));
           const batchId = String(metadata['batch_id'] ?? "");
-          const isBatch = batchTotal > 1 && !!batchId;
-          const isFullscreen = !!gift.full || gift.mime?.startsWith("video");
-          if (isFullscreen && isBatch) {
-            // Collect all recipient events first, then launch ONE shared fullscreen
-            // presentation followed by simultaneous flights to every recipient.
+          if (batchTotal > 1 && batchId) {
+            // Aggregate the complete recipient set for every gift type (including lucky gifts).
             let batch = giftBatches.current.get(batchId);
             if (!batch) {
               batch = { gift, targets: [], receiverIds: new Set<string>(), total: batchTotal };
@@ -787,7 +784,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 if (!pending) return;
                 giftBatches.current.delete(batchId);
                 if (pending.targets.length) showBigGift(pending.gift, pending.targets);
-              }, 1800);
+              }, 1400);
               giftBatches.current.set(batchId, batch);
             }
             if (!batch.receiverIds.has(receiverId)) {
@@ -799,10 +796,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               giftBatches.current.delete(batchId);
               showBigGift(batch.gift, batch.targets);
             }
-          } else if (isFullscreen) {
-            showBigGift(gift, [target]);
           } else {
-            showGiftFly(gift.img, [target]);
+            // Single-recipient and non-batched gifts follow the same center-then-flight path.
+            showBigGift(gift, [target]);
           }
         }
 
@@ -882,9 +878,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftSending(true);
     try {
       const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
-      for (let i = 0; i < uniqueTargets.length; i++) {
-        await sendGiftRpc(g, uniqueTargets[i]!, quantity, batchId, i + 1, uniqueTargets.length);
-      }
+      // Dispatch all recipient RPCs concurrently so their realtime events form one visual batch.
+      await Promise.all(uniqueTargets.map((uid, i) =>
+        sendGiftRpc(g, uid, quantity, batchId, i + 1, uniqueTargets.length)
+      ));
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
