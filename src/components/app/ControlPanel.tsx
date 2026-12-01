@@ -776,6 +776,14 @@ function AssetDisplay({ d, save, refresh }: P) {
           <Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(giftDisplay['frame_scale'] ?? 1)}
             onBlur={e => setGiftDisplay({ frame_scale: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} />
         </Field>
+        <Field label="مدة عرض الهدية بالمللي ثانية (0 = مدة الأصل)">
+          <Input type="number" min="0" max="60000" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
+            onBlur={e => setGiftDisplay({ gift_duration_ms: Math.max(0, Math.min(60000, Math.floor(Number(e.target.value) || 0))) })} />
+        </Field>
+        <Field label="مدة انتقال الهدية للمستلمين (مللي ثانية)">
+          <Input type="number" min="250" max="3000" step="50" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 700)}
+            onBlur={e => setGiftDisplay({ gift_fly_ms: Math.max(250, Math.min(3000, Math.floor(Number(e.target.value) || 700))) })} />
+        </Field>
       </div>
       <Field label="عرض الإطار/الدخولية">
         <select className={fieldClass} defaultValue={String(giftDisplay['fullscreen'] !== false)}
@@ -784,7 +792,7 @@ function AssetDisplay({ d, save, refresh }: P) {
           <option value="false">الحجم الطبيعي</option>
         </select>
       </Field>
-      <p className="text-[10.5px] text-muted-foreground">المدة لا يتم تقصيرها: إذا كان الأصل GIF/SVGA/فيديو يحتفظ بدورة/مدة الملف المرفوع، ويمكن ضبط الحجم فقط.</p>
+      <p className="text-[10.5px] text-muted-foreground">كل هدية تظهر كاملة قبل التالية. القيمة 0 تستخدم مدة الأصل المسجلة، وإذا لم توجد مدة للأصل تستخدم 4.2 ثانية. كل هدية جديدة تنتظر في الطابور ولا تستبدل المعروضة.</p>
     </Block>
     <Block title="خلفية زخرفية خلف رقم الـ ID">
       <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
