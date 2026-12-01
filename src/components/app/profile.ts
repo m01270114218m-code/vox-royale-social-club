@@ -112,7 +112,7 @@ export function meAsUser(p: Profile): User {
   const cloud = readCloud().profile;
   return {
     id: "me", uid: cloud ? String(cloud.uid) : MY_UID, name: cloud?.name ?? p.name, avatar: cloud?.avatar_url || cloud?.avatar || p.customAvatar || avatarAt(p.avatar), frame: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="frame"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as FrameKey : p.frame; })(), bubble: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="bubble"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as BubbleKey : p.bubble; })(), entry: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="entry"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as EntryKey : p.entry; })(), sid: cloud?.special_id ?? p.sid,
-    level: cloud?.level ?? 1, vip: cloud?.vip ?? 0, gender: p.gender, flag: p.flag, bio: cloud?.bio ?? p.bio, fans: readCloud().follows.filter(f=>f.following_id===cloud?.id).length, following: readCloud().follows.filter(f=>f.follower_id===cloud?.id).length, charm: cloud?.gift_value ?? giftsIn, wealth: cloud?.coins ?? p.coins, gifts: [],
+    level: cloud?.level ?? 1, vip: cloud?.vip ?? 0, gender: p.gender, flag: cloud?.country ?? p.flag, bio: cloud?.bio ?? p.bio, flag: cloud?.country ?? p.flag, fans: readCloud().follows.filter(f=>f.following_id===cloud?.id).length, following: readCloud().follows.filter(f=>f.follower_id===cloud?.id).length, charm: cloud?.gift_value ?? giftsIn, wealth: cloud?.coins ?? p.coins, gifts: [],
   };
 }
 
