@@ -89,12 +89,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
   useEffect(() => {
     if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
+    let lock: { release: () => Promise<void> } | null = null;
     let cancelled = false;
     const acquire = async () => {
       if (cancelled || document.visibilityState !== "visible") return;
       try {
-        const wakeLock = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinel> } }).wakeLock;
+        const wakeLock = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<{ release: () => Promise<void> }> } }).wakeLock;
         if (wakeLock) lock = await wakeLock.request("screen");
       } catch { /* unsupported WebView: keep normal app behavior */ }
     };
