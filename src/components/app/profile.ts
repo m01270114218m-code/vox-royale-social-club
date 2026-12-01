@@ -112,7 +112,7 @@ export function meAsUser(p: Profile): User {
   const cloud = readCloud().profile;
   return {
     id: "me", uid: cloud ? String(cloud.uid) : MY_UID, name: cloud?.name ?? p.name, avatar: cloud?.avatar_url || cloud?.avatar || p.customAvatar || avatarAt(p.avatar), frame: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="frame"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as FrameKey : p.frame; })(), bubble: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="bubble"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as BubbleKey : p.bubble; })(), entry: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="entry"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as EntryKey : p.entry; })(), sid: cloud?.special_id ?? p.sid,
-    level: cloud?.level ?? 1, vip: cloud?.vip ?? 0, gender: p.gender, flag: cloud?.country ?? p.flag, bio: cloud?.bio ?? p.bio, flag: cloud?.country ?? p.flag, fans: readCloud().follows.filter(f=>f.following_id===cloud?.id).length, following: readCloud().follows.filter(f=>f.follower_id===cloud?.id).length, charm: cloud?.gift_value ?? giftsIn, wealth: cloud?.coins ?? p.coins, gifts: [],
+    level: cloud?.level ?? 1, vip: cloud?.vip ?? 0, gender: p.gender, flag: cloud?.country ?? p.flag, bio: cloud?.bio ?? p.bio, fans: readCloud().follows.filter(f=>f.following_id===cloud?.id).length, following: readCloud().follows.filter(f=>f.follower_id===cloud?.id).length, charm: cloud?.gift_value ?? giftsIn, wealth: cloud?.coins ?? p.coins, gifts: [],
   };
 }
 
@@ -149,7 +149,7 @@ export function sendDm(uid: string, text: string) {
 function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud: ReturnType<typeof readCloud>) {
   const s = cloud.settings.find((x: { key?: string }) => x.key === "vip_protection");
   const cfg = s?.value && typeof s.value === "object" && !Array.isArray(s.value) ? s.value as Record<string, unknown> : {};
-  const min = Math.max(1, Number(cfg.min_vip ?? 10) || 10);
+  const min = Math.max(1, Number(cfg['min_vip'] ?? 10) || 10);
   const active = Number(row.vip ?? 0) >= min && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
   if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null };
   const pick = (key: string, kind: string) => {
@@ -158,16 +158,16 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   };
   return {
     active,
-    frame: cfg.force_frame === false ? null : pick("frame_catalog_id", "frame"),
-    entry: cfg.force_entry === false ? null : pick("entry_catalog_id", "entry"),
-    bubble: cfg.force_bubble === false ? null : pick("bubble_catalog_id", "bubble"),
+    frame: cfg['force_frame'] === false ? null : pick("frame_catalog_id", "frame"),
+    entry: cfg['force_entry'] === false ? null : pick("entry_catalog_id", "entry"),
+    bubble: cfg['force_bubble'] === false ? null : pick("bubble_catalog_id", "bubble"),
   };
 }
 
 export function findUser(id: string, p: Profile): User | undefined {
   const cloud=readCloud();
   const row=cloud.profiles.find(u=>u.id===id||String(u.uid)===id) ?? (id === "me" ? cloud.profile : null);
-  if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null};const own=cloud.equippedItems.filter(i=>i.user_id===row.id);const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&c.enabled&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row,cloud);const vipFrame=vip.frame ? `cloud-${vip.frame}` : null;const vipEntry=vip.entry ? `cloud-${vip.entry}` : null;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:row.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
+  if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null;country?:string|null};const own=cloud.equippedItems.filter(i=>i.user_id===row.id);const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&c.enabled&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row,cloud);const vipFrame=vip.frame ? `cloud-${vip.frame}` : null;const vipEntry=vip.entry ? `cloud-${vip.entry}` : null;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:row.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
   return undefined;
 }
 
