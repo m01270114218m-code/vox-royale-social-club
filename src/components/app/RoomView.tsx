@@ -880,7 +880,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const shown = (tab === 0 ? msgs : msgs.filter((m) => m.kind === "chat")).filter((m) => m.kind !== "gift" && m.kind !== "lucky");
-  const giftTargets = [...new Set((roomMemberIds ?? []).filter(uid => uid !== cloud?.profile?.id && uid !== 'me'))];
+  const giftTargets = [...new Set((roomMemberIds ?? []).map(uid => uid === cloud?.profile?.id ? "me" : uid).filter(Boolean))];
   const selectedGiftTargets = giftMulti.filter((uid) => giftTargets.includes(uid));
   const onlineCount = present.length;
   useEffect(() => () => {
