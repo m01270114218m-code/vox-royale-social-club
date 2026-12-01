@@ -309,7 +309,11 @@ function VipProtectionSettings(p: P) {
   const tierCfg = obj(tiers[String(selectedTier)]);
   const saveTier = (patch: Record<string, Json>) => void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...patch } } as Json });
   const tierValue = (key: string) => String(tierCfg[key] ?? '');
-  const tierBool = (key: string) => tierCfg[key] === undefined ? cfg[key] !== false : tierCfg[key] !== false;
+  const tierBool = (key: string) => {
+    if (tierCfg[key] !== undefined) return tierCfg[key] !== false;
+    const protection = ['protect_kick','protect_ban','protect_mute','protect_down'].includes(key);
+    return (!protection || selectedTier >= Math.max(1, Number(minVip) || 10)) && cfg[key] !== false;
+  };
   const tierGiftIds = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? (tierCfg['vip_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const assetList = p.d.assets.filter(a => a.is_active !== false);
   return <>
