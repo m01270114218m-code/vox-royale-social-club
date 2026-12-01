@@ -133,6 +133,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
+  const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
@@ -779,6 +780,34 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   useEffect(() => {
     if (!live || !roomDbId || !membershipReady) return;
     const channel = supabase.channel(`global-room-gifts:${roomDbId}`)
+      .on("broadcast", { event: "gift_animation" }, (message) => {
+        const payload = (message.payload ?? {}) as {
+          roomId?: string;
+          gift?: ShopGift;
+          targetIds?: string[];
+          targetSeatIndexes?: number[];
+        };
+        if (String(payload.roomId ?? "") !== String(roomDbId) || !payload.gift) return;
+        const ids = Array.isArray(payload.targetIds) ? payload.targetIds : [];
+        const seatIndexes = Array.isArray(payload.targetSeatIndexes) ? payload.targetSeatIndexes : [];
+        const root = roomRef.current?.getBoundingClientRect();
+        if (!root) return;
+        const targets = ids.map((rawUid, index) => {
+          const uid = rawUid === cloud?.profile?.id ? "me" : rawUid;
+          const seatIndex = Number.isInteger(seatIndexes[index]) ? Number(seatIndexes[index]) : -1;
+          const seatEl = seatIndex >= 0
+            ? roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-seat="${seatIndex}"]`)
+            : roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-avatar="${uid}"]`);
+          const rect = seatEl?.getBoundingClientRect();
+          if (!rect) return null;
+          return {
+            dx: rect.left + rect.width / 2 - (root.left + root.width / 2),
+            dy: rect.top + rect.height / 2 - (root.top + root.height * 0.42),
+            targetSize: Math.max(rect.width, rect.height) * 1.35,
+          };
+        }).filter((x): x is { dx: number; dy: number; targetSize: number } => !!x);
+        if (targets.length) showBigGift(payload.gift, targets);
+      })
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
@@ -810,41 +839,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             void audio.play().catch(() => undefined);
           }
           const root = roomRef.current?.getBoundingClientRect();
-          const seatEl = roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-avatar="${receiverId}"]`)?.getBoundingClientRect();
+          const receiverSeatIndex = seats.findIndex((seat) => seat.uid === receiverId);
+          const seatEl = receiverSeatIndex >= 0
+            ? roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-seat="${receiverSeatIndex}"]`)?.getBoundingClientRect()
+            : roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-avatar="${receiverId}"]`)?.getBoundingClientRect();
           const target = {
             dx: root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0,
             dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
             targetSize: seatEl ? Math.max(seatEl.width, seatEl.height) * 1.35 : 96,
           };
-          const metadata = event.metadata && typeof event.metadata === "object" ? event.metadata : {};
-          const batchTotal = Math.max(1, Number(metadata['batch_total'] ?? 1));
-          const batchId = String(metadata['batch_id'] ?? "");
-          if (batchTotal > 1 && batchId) {
-            // Aggregate the complete recipient set for every gift type (including lucky gifts).
-            let batch = giftBatches.current.get(batchId);
-            if (!batch) {
-              batch = { gift, targets: [], receiverIds: new Set<string>(), total: batchTotal };
-              batch.timer = window.setTimeout(() => {
-                const pending = giftBatches.current.get(batchId);
-                if (!pending) return;
-                giftBatches.current.delete(batchId);
-                if (pending.targets.length) showBigGift(pending.gift, pending.targets);
-              }, 1400);
-              giftBatches.current.set(batchId, batch);
-            }
-            if (!batch.receiverIds.has(receiverId)) {
-              batch.receiverIds.add(receiverId);
-              batch.targets.push(target);
-            }
-            if (batch.receiverIds.size >= batch.total) {
-              if (batch.timer) window.clearTimeout(batch.timer);
-              giftBatches.current.delete(batchId);
-              showBigGift(batch.gift, batch.targets);
-            }
-          } else {
-            // Single-recipient and non-batched gifts follow the same center-then-flight path.
-            showBigGift(gift, [target]);
-          }
+          // The fullscreen gift animation is delivered by Realtime Broadcast so every
+          // active client in the room starts the same sequence together. The database
+          // event remains responsible for chat/hearts/banners and persistence.
         }
 
         // Keep the existing banner eligibility, appearance and timed dismissal;
@@ -862,7 +868,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
       })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    giftLiveChannelRef.current = channel;
+    return () => {
+      if (giftLiveChannelRef.current === channel) giftLiveChannelRef.current = null;
+      void supabase.removeChannel(channel);
+    };
   }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats]);
 
   const sendGiftRpc = async (
@@ -907,6 +917,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftSending(true);
     try {
       await sendGiftRpc(g, targetId, quantity);
+      const targetIds = [targetId === "me" ? cloud?.profile?.id : targetId].filter((id): id is string => !!id);
+      const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
+      await giftLiveChannelRef.current?.send({
+        type: "broadcast",
+        event: "gift_animation",
+        payload: { roomId: roomDbId, gift: g, targetIds, targetSeatIndexes },
+      });
       finishGiftQuick(g, targetId, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
@@ -927,6 +944,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       await Promise.all(uniqueTargets.map((uid, i) =>
         sendGiftRpc(g, uid, quantity, batchId, i + 1, uniqueTargets.length)
       ));
+      const targetIds = uniqueTargets.map(uid => uid === "me" ? cloud?.profile?.id : uid).filter((id): id is string => !!id);
+      const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
+      await giftLiveChannelRef.current?.send({
+        type: "broadcast",
+        event: "gift_animation",
+        payload: { roomId: roomDbId, gift: g, targetIds, targetSeatIndexes },
+      });
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
@@ -1073,7 +1097,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const e = s.uid ? emo[s.uid] : undefined;
             return (
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
-                <span data-gift-target-avatar={s.uid ?? undefined} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
+                <span data-gift-target-avatar={s.uid ?? undefined} data-gift-target-seat={i} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
                   {speaking && (voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
