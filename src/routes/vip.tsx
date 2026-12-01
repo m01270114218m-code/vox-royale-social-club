@@ -34,7 +34,7 @@ function Vip() {
     const id = String(tierCfg[key] ?? '');
     return id ? cloud?.assets.find(asset => asset.id === id || asset.asset_key === id) : undefined;
   };
-  const tierPerks = [
+  const tierPerks: Array<{ l: string; i: string; asset?: { url?: string | null; mime?: string | null }; enabled?: boolean }> = [
     { ...perks[0], asset: catalogAsset('badge_catalog_id', 'vip') },
     { ...perks[1], asset: catalogAsset('frame_catalog_id', 'frame') },
     { ...perks[2], asset: catalogAsset('entry_catalog_id', 'entry') },
