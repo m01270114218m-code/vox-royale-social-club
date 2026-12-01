@@ -309,6 +309,8 @@ function VipProtectionSettings(p: P) {
   const tierCfg = obj(tiers[String(selectedTier)]);
   const saveTier = (patch: Record<string, Json>) => void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...patch } } as Json });
   const tierValue = (key: string) => String(tierCfg[key] ?? '');
+  const tierBool = (key: string) => tierCfg[key] === undefined ? cfg[key] !== false : tierCfg[key] !== false;
+  const tierGiftIds = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? (tierCfg['vip_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const assetList = p.d.assets.filter(a => a.is_active !== false);
   return <>
     <Block title="صلاحيات VIP العامة">
@@ -354,15 +356,32 @@ function VipProtectionSettings(p: P) {
         <Field label="فقاعة الدردشة">
           <select className={fieldClass} value={tierValue('bubble_catalog_id')} onChange={e => saveTier({ bubble_catalog_id: e.target.value || null })}><option value="">استخدم الفقاعة العامة</option>{vipCatalog('bubble').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Field>
+        <Field label="شكل الميك / المقعد الخاص">
+          <select className={fieldClass} value={tierValue('seat_catalog_id')} onChange={e => saveTier({ seat_catalog_id: e.target.value || null })}><option value="">استخدم شكل الميك العام</option>{vipCatalog('seat').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        </Field>
+        <Field label="رقم ID المميز لهذا المستوى">
+          <select className={fieldClass} value={tierValue('sid_catalog_id')} onChange={e => saveTier({ sid_catalog_id: e.target.value || null })}><option value="">بدون رقم مميز خاص</option>{vipCatalog('sid').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        </Field>
+        <Field label="هدايا VIP الحصرية (يمكن اختيار أكثر من هدية)">
+          <select multiple size={4} className={fieldClass} value={tierGiftIds} onChange={e => saveTier({ vip_gift_catalog_ids: Array.from(e.target.selectedOptions).map(o => o.value) })}>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        </Field>
         <Field label="إطار ID">
           <select className={fieldClass} value={tierValue('vip_id_frame_asset_id')} onChange={e => saveTier({ vip_id_frame_asset_id: e.target.value || null })}><option value="">استخدم إطار ID العام</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title}</option>)}</select>
         </Field>
         <Field label="لون ID">
           <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '#FFD54A')} onChange={e => saveTier({ vip_id_color: e.target.value })} placeholder="#FFD54A" />
         </Field>
-
       </div>
-      <p className="mt-2 text-[10px] font-bold text-muted-foreground">يتم حفظ إعدادات كل VIP منفصلة في قاعدة البيانات، وتُستخدم الأصول المختارة لهذا المستوى فقط.</p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        {([
+          ['protect_kick','حماية من الطرد'], ['protect_ban','حماية من الحظر'],
+          ['protect_mute','حماية من الكتم'], ['protect_down','حماية من إنزال الميك'],
+          ['force_frame','تفعيل إطار المستوى'], ['force_entry','تفعيل دخولية المستوى'],
+          ['force_bubble','تفعيل فقاعة المستوى'], ['force_special_id','تفعيل ID المستوى'],
+          ['special_seat','تفعيل شكل الميك الخاص'], ['exclusive_gifts','تفعيل هدايا VIP الحصرية'],
+        ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={tierBool(key)} onCheckedChange={v => saveTier({ [key]: v })} /></label>)}
+      </div>
+      <p className="mt-2 text-[10px] font-bold text-muted-foreground">كل مفتاح يحفظ داخل إعداد VIP المحدد فقط. صلاحيات الحماية تُطبّق من قاعدة البيانات، والأصول تظهر حسب المستوى الفعلي للمستخدم.</p>
     </Block>
   </>;
 }
