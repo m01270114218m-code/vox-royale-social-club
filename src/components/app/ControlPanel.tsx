@@ -170,6 +170,8 @@ function Assets({ d, busy, save, refresh }: P) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [working, setWorking] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [preScale, setPreScale] = useState("1");
+  const [preSpeed, setPreSpeed] = useState("1");
   const input = useRef<HTMLInputElement>(null);
   const uploadMany = async (files: File[]) => {
     if (!files.length || working) return;
@@ -178,7 +180,17 @@ function Assets({ d, busy, save, refresh }: P) {
     let ok = 0;
     for (const [i, file] of files.entries()) {
       setQueue(list => list.map((x, j) => j === i ? { ...x, state: 'up' } : x));
-      try { await uploadAsset(file, target, d.profile?.id ?? ''); ok++; setQueue(list => list.map((x, j) => j === i ? { ...x, state: 'ok' } : x)); }
+      try {
+        const assetId = await uploadAsset(file, target, d.profile?.id ?? '');
+        await (supabase as any).from('asset_presentation_controls').upsert({
+          asset_id: assetId,
+          display_scale: Math.max(.5, Math.min(5, Number(preScale) || 1)),
+          animation_speed: Math.max(.25, Math.min(5, Number(preSpeed) || 1)),
+          updated_by: d.profile?.id ?? null,
+        });
+        ok++;
+        setQueue(list => list.map((x, j) => j === i ? { ...x, state: 'ok' } : x));
+      }
       catch (e) { const error = e instanceof Error ? e.message : 'تعذّر الرفع'; setQueue(list => list.map((x, j) => j === i ? { ...x, state: 'err', error } : x)); }
     }
     await refresh();
@@ -190,6 +202,10 @@ function Assets({ d, busy, save, refresh }: P) {
   return <>
     <Block title="رفع ملفات جديدة">
       <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => setTarget(e.target.value)}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم العرض من لحظة الرفع" hint="1.00 = الحجم الحالي. هذا الإعداد يُحفظ مع الأصل ويُستخدم في كل مكان يعرضه."><Input type="number" min=".5" max="5" step=".1" className={fieldClass} value={preScale} onChange={e => setPreScale(e.target.value)} /></Field>
+        <Field label="سرعة الحركة من لحظة الرفع" hint="1.00 = السرعة الحالية. GIF/SVGA/فيديو تستفيد منه عند العرض."><Input type="number" min=".25" max="5" step=".1" className={fieldClass} value={preSpeed} onChange={e => setPreSpeed(e.target.value)} /></Field>
+      </div>
       <input ref={input} aria-label="اختيار ملفات للرفع" className="sr-only" type="file" multiple accept={ACCEPT} onChange={e => { void uploadMany(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
       <button type="button" disabled={working} onClick={() => input.current?.click()} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); void uploadMany(Array.from(e.dataTransfer.files)); }} className={`press flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-3 py-5 text-center transition ${drag ? 'border-primary bg-primary/15' : 'border-primary/50 bg-primary/5'}`}>
         <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground">{working ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}</span>
@@ -221,7 +237,13 @@ function LuckySettings(p: P) {
   const [chanceText, setChanceText] = useState(String(chance));
   const [rtpText, setRtpText] = useState(String(rtp));
   const [multiText, setMultiText] = useState(multipliers.join(', '));
-  useEffect(() => { setChanceText(String(chance)); setRtpText(String(rtp)); setMultiText(multipliers.join(', ')); }, [chance, rtp, JSON.stringify(multipliers)]);
+  const [soundKey, setSoundKey] = useState(String(cfg['lucky_bar_sound_asset_key'] ?? ''));
+  useEffect(() => {
+    setChanceText(String(chance));
+    setRtpText(String(rtp));
+    setMultiText(multipliers.join(', '));
+    setSoundKey(String(cfg['lucky_bar_sound_asset_key'] ?? ''));
+  }, [chance, rtp, JSON.stringify(multipliers), cfg['lucky_bar_sound_asset_key']]);
   const commitNumber = (key: 'lucky_chance_percent' | 'lucky_return_percent', raw: string) => {
     const value = Math.max(0, Math.min(100, Number(raw) || 0));
     void update('room_gift_bars', { [key]: value, lucky_rtp: key === 'lucky_return_percent' ? value : rtp });
@@ -237,7 +259,12 @@ function LuckySettings(p: P) {
       <Field label="نسبة الحظ %"><Input type="number" min="0" max="100" className={fieldClass} value={chanceText} onChange={e => setChanceText(e.target.value)} onBlur={() => commitNumber('lucky_chance_percent', chanceText)} /></Field>
       <Field label="نسبة المردود %"><Input type="number" min="0" max="100" className={fieldClass} value={rtpText} onChange={e => setRtpText(e.target.value)} onBlur={() => commitNumber('lucky_return_percent', rtpText)} /></Field>
     </div>
-    <Field label="المضاعفات المتاحة" hint="افصل بينها بفواصل. المسموح من ×1 إلى ×500. يتم اختيار مضاعف عشوائي بعد تحقق نسبة الحظ."><Input dir="ltr" className={fieldClass} value={multiText} onChange={e => setMultiText(e.target.value)} onBlur={() => commitMultipliers(multiText)} /></Field>
+    <Field label="صوت شريط هدايا الحظ" hint="ارفع الصوت من مكتبة الأصول، ثم اختره هنا. يُشغّل عند ظهور شريط الحظ.">
+      <select className={fieldClass} value={soundKey} onChange={e => { const value = e.target.value; setSoundKey(value); void update('room_gift_bars', { lucky_bar_sound_asset_key: value || null }); }}>
+        <option value="">بدون صوت</option>
+        {d.assets.filter(a => String(a.mime ?? '').startsWith('audio/')).map(a => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
+      </select>
+    </Field>
     <p className="text-[10.5px] text-muted-foreground">المردود يطبق فعليًا على قيمة الربح: الربح = قيمة الهدية × المضاعف × نسبة المردود ÷ 100.</p>
   </Block>;
 }
