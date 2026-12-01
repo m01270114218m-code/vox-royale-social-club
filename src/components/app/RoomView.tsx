@@ -133,7 +133,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const lastTypingBroadcast = useRef(0);
   const [emo, setEmo] = useState<Record<string, { k: number; img: string }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
-  const [banner, setBanner] = useState<Banner | null>(null);\n  const [bannerLeaving, setBannerLeaving] = useState(false);
+  const [banner, setBanner] = useState<Banner | null>(null);
+  const [bannerLeaving, setBannerLeaving] = useState(false);
   const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
