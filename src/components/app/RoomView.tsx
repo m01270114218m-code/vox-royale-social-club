@@ -1147,7 +1147,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
-          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": `${assetDisplay.giftFlyMs}ms` } as CSSProperties}>
+          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": "680ms" } as CSSProperties}>
             <span className="gift-fx-glow" />
             <img src={fly.img} alt="" className="relative h-20 w-20 object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]" />
           </div>
