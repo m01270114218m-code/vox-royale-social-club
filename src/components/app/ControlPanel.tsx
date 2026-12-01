@@ -315,7 +315,7 @@ function VipProtectionSettings(p: P) {
   useEffect(() => {
     setPriceText(String(tierCfg['price_coins'] ?? tierCatalog?.price ?? selectedTier * 30000));
     setDurationText(String(tierCfg['duration_days'] ?? tierCatalog?.duration_days ?? 30));
-  }, [selectedTier, tierSettings, tierCatalog?.price, tierCatalog?.duration_days]);
+  }, [selectedTier, p.d.settings, p.d.catalog]);
   const tierBool = (key: string) => {
     if (tierCfg[key] !== undefined) return tierCfg[key] !== false;
     const protection = ['protect_kick','protect_ban','protect_mute','protect_down'].includes(key);
