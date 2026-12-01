@@ -342,7 +342,7 @@ function VipProtectionSettings(p: P) {
         <Field label={`شارة VIP ${selectedTier}`}>
           <select className={fieldClass} value={tierValue('badge_catalog_id')} onChange={e => saveTier({ badge_catalog_id: e.target.value || null })}>
             <option value="">استخدم شارة VIP الافتراضية</option>
-            {vipCatalog('vip').filter(x => Number(x.rank) === selectedTier).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+            {vipCatalog('vip').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </Field>
         <Field label="إطار الصورة">
