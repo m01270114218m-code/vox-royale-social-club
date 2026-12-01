@@ -1070,7 +1070,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {banner && <GiftBanner key={banner.k} b={banner} />}
+      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGift && <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} loop={false} playbackRate={bigGift.g.animation_speed} /></div>}
 
       {fly && (
@@ -1230,7 +1230,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function GiftBanner({ b }: { b: Banner }) {
+function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const { data: cloudData } = useCloud();
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
@@ -1245,7 +1245,7 @@ function GiftBanner({ b }: { b: Banner }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${bannerLeaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
