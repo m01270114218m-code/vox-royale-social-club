@@ -40,16 +40,16 @@ function Vip() {
     const id = String(tierCfg[key] ?? '');
     return id ? cloud?.assets.find(asset => asset.id === id || asset.asset_key === id) : undefined;
   };
-  const tierPerks: Array<{ l: string; i: string; asset?: { url?: string | null; mime?: string | null }; enabled?: boolean }> = [
-    { ...perks[0], asset: catalogAsset('badge_catalog_id', 'vip') },
-    { ...perks[1], asset: catalogAsset('frame_catalog_id', 'frame'), enabled: tierCfg['force_frame'] === undefined ? vipGlobal['force_frame'] !== false : tierCfg['force_frame'] !== false },
-    { ...perks[2], asset: catalogAsset('entry_catalog_id', 'entry'), enabled: tierCfg['force_entry'] === undefined ? vipGlobal['force_entry'] !== false : tierCfg['force_entry'] !== false },
-    { ...perks[3], asset: catalogAsset('bubble_catalog_id', 'bubble'), enabled: tierCfg['force_bubble'] === undefined ? vipGlobal['force_bubble'] !== false : tierCfg['force_bubble'] !== false },
-    { ...perks[4], enabled: tierCfg['protect_kick'] === undefined ? lv >= minVip && vipGlobal['protect_kick'] !== false : tierCfg['protect_kick'] !== false },
-    { ...perks[5], enabled: tierCfg['protect_mute'] === undefined ? lv >= minVip && vipGlobal['protect_mute'] !== false : tierCfg['protect_mute'] !== false },
-    { ...perks[6], asset: catalogAsset('seat_catalog_id', 'seat'), enabled: tierCfg['special_seat'] === undefined ? vipGlobal['special_seat'] !== false : tierCfg['special_seat'] !== false },
-    { ...perks[7], asset: (() => { const ids = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? tierCfg['vip_gift_catalog_ids'] as unknown[] : []; const id = ids.find(x => typeof x === 'string'); return typeof id === 'string' ? cloud?.catalog.find(item => item.id === id && item.kind === 'gift' && item.enabled) : undefined; })(), enabled: tierCfg['exclusive_gifts'] === undefined ? vipGlobal['exclusive_gifts'] !== false : tierCfg['exclusive_gifts'] !== false },
-    { ...perks[8], asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] === undefined ? vipGlobal['force_special_id'] !== false : tierCfg['force_special_id'] !== false },
+  const tierPerks: Array<{ l: string; i: string; asset?: { url?: string | null; mime?: string | null } | undefined; enabled?: boolean }> = [
+    { ...perks[0]!, asset: catalogAsset('badge_catalog_id', 'vip') },
+    { ...perks[1]!, asset: catalogAsset('frame_catalog_id', 'frame'), enabled: tierCfg['force_frame'] === undefined ? vipGlobal['force_frame'] !== false : tierCfg['force_frame'] !== false },
+    { ...perks[2]!, asset: catalogAsset('entry_catalog_id', 'entry'), enabled: tierCfg['force_entry'] === undefined ? vipGlobal['force_entry'] !== false : tierCfg['force_entry'] !== false },
+    { ...perks[3]!, asset: catalogAsset('bubble_catalog_id', 'bubble'), enabled: tierCfg['force_bubble'] === undefined ? vipGlobal['force_bubble'] !== false : tierCfg['force_bubble'] !== false },
+    { ...perks[4]!, enabled: tierCfg['protect_kick'] === undefined ? lv >= minVip && vipGlobal['protect_kick'] !== false : tierCfg['protect_kick'] !== false },
+    { ...perks[5]!, enabled: tierCfg['protect_mute'] === undefined ? lv >= minVip && vipGlobal['protect_mute'] !== false : tierCfg['protect_mute'] !== false },
+    { ...perks[6]!, asset: catalogAsset('seat_catalog_id', 'seat'), enabled: tierCfg['special_seat'] === undefined ? vipGlobal['special_seat'] !== false : tierCfg['special_seat'] !== false },
+    { ...perks[7]!, asset: (() => { const ids = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? tierCfg['vip_gift_catalog_ids'] as unknown[] : []; const id = ids.find(x => typeof x === 'string'); return typeof id === 'string' ? cloud?.catalog.find(item => item.id === id && item.kind === 'gift' && item.enabled) : undefined; })(), enabled: tierCfg['exclusive_gifts'] === undefined ? vipGlobal['exclusive_gifts'] !== false : tierCfg['exclusive_gifts'] !== false },
+    { ...perks[8]!, asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] === undefined ? vipGlobal['force_special_id'] !== false : tierCfg['force_special_id'] !== false },
   ];
   const [buying, setBuying] = useState(false);
   const qc = useQueryClient();
