@@ -310,7 +310,7 @@ function VipProtectionSettings(p: P) {
       <Input type="number" min="1" max="100" className={fieldClass} value={minVip} onChange={e => setMinVip(e.target.value)} onBlur={saveNum} />
     </Field>
     <div className="grid grid-cols-2 gap-2">
-      {[
+      {([
         ['protect_kick','منع الطرد'],
         ['protect_ban','منع الحظر'],
         ['protect_mute','منع الكتم'],
