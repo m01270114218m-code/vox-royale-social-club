@@ -208,11 +208,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // One original gift plays in the center; after its configured/native presentation
     // every recipient copy starts together from the same center point.
     const assetDuration = Number(gift.duration_ms ?? 0);
-    const duration = assetDuration > 0
-      ? assetDuration
-      : assetDisplay.giftDurationMs > 0
-        ? assetDisplay.giftDurationMs
-        : 4200;
+    const configuredDuration = assetDuration > 0 ? assetDuration : assetDisplay.giftDurationMs;
+    const usesNativeEnd = /\\.(gif|svga|mp4|webm|mov|m4v|ogv)(?:$|\\?)/i.test(gift.img) ||
+      /image\\/(gif|apng)|video\\//i.test(String(gift.mime ?? '')) || /svga/i.test(String(gift.mime ?? ''));
+    const duration = configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
     const displayScale = Math.max(0.1, Math.min(8, Number(gift.display_scale ?? 1) * assetDisplay.giftScale));
     const k = Date.now() + Math.random();
     let finished = false;
@@ -1155,7 +1154,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className="grid h-full w-full place-items-center" style={{ transform: `scale(${bigGift.displayScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} playbackRate={Math.max(.1, Math.min(10, Number(bigGift.g.animation_speed ?? 1) * assetDisplay.giftSpeed))} loop={false} /></div></div>)}
+      {bigGifts.map((bigGift) => <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className="grid h-full w-full place-items-center" style={{ transform: `scale(${bigGift.displayScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} playbackRate={Math.max(.1, Math.min(10, Number(bigGift.g.animation_speed ?? 1) * assetDisplay.giftSpeed))} onEnded={Number(bigGift.g.duration_ms ?? 0) <= 0 && assetDisplay.giftDurationMs <= 0 ? () => { setBigGifts(current => current.filter(item => item.k !== bigGift.k)); showGiftFly(bigGift.g.img, bigGift.targets, assetDisplay.giftFlyMs, bigGift.displayScale); } : undefined} loop={false} /></div></div>)}
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
