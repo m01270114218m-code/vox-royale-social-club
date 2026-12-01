@@ -243,6 +243,26 @@ function RoomPage() {
 
   useEffect(() => {
     let active = true;
+    const playLuckyBarSound = async () => {
+      if (!luckyRewardBanner || !luckyBarConfig.enabled || !luckyBarConfig.sound_asset_key) return;
+      try {
+        const url = await getAdminAssetUrl(luckyBarConfig.sound_asset_key);
+        if (!active || !url) return;
+        luckyBarAudioRef.current?.pause();
+        const audio = new Audio(url);
+        audio.volume = 0.85;
+        luckyBarAudioRef.current = audio;
+        await audio.play();
+      } catch (error) {
+        console.debug("[Lucky bar sound] unavailable", error);
+      }
+    };
+    void playLuckyBarSound();
+    return () => { active = false; };
+  }, [luckyRewardBanner?.id, luckyBarConfig.enabled, luckyBarConfig.sound_asset_key, luckyBarConfig.duration_ms]);
+
+  useEffect(() => {
+    let active = true;
     const refreshGiftCatalog = async () => {
       const [{ data: rows }, { data: cats }] = await Promise.all([
         supabase.from("gifts").select("id,name,emoji,price,tier,category_id,animation_style,animation_speed,display_duration_ms,asset_key,asset_url").eq("active", true).order("sort"),
@@ -264,7 +284,7 @@ function RoomPage() {
         if (reward <= 0 || reward < Number(luckyBarConfig.global_min_reward ?? 10000)) return;
         const bannerId = Date.now();
         setLuckyRewardBanner({ id: bannerId, reward, percent: Number(event.rewardPercent ?? (event.spentCoins ? reward / event.spentCoins * 100 : 0)) });
-        window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), 3000);
+        window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), luckyBarConfig.duration_ms);
       })
       .subscribe();
 
@@ -1283,8 +1303,7 @@ function RoomPage() {
           <span className="max-w-[100px] truncate text-right">{gift99Banner.senderName}</span>
           <span className="text-white/50">أرسل</span>
           {gift99Banner.assetUrl ? <AdminAssetMedia src={gift99Banner.assetUrl} alt={gift99Banner.giftName} muted className="shrink-0 object-contain drop-shadow-lg" style={{ width: 48, height: 48 }} /> : <span className="text-2xl">🎁</span>}
-          <span className="max-w-[90px] truncate text-amber-200">{gift99Banner.giftName}</span>
-          <span className="rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-1 text-[10px] font-black text-amber-100">×{gift99Banner.quantity}</span>
+          <span className="rounded-full border border-amber-300/40 bg-amber-300/15 px-2 py-1 text-[10px] font-black text-amber-100">كومبو ×{gift99Banner.quantity}</span>
           <span className="text-white/50">إلى</span>
           <span className="max-w-[100px] truncate">{gift99Banner.receiverName}</span>
         </div>
@@ -1295,8 +1314,8 @@ function RoomPage() {
         style={{ width: `min(92vw, ${luckyBarConfig.width_px}px)` }}
       >
         <div className="flex w-full items-center justify-center gap-2 text-xs font-black">
-          <span className="flex items-center gap-1 text-amber-200"><span className="inline-block animate-bounce text-lg">🪙</span><span className="inline-block animate-pulse">🪙</span></span>
-          <span className="text-amber-100">مردود</span>
+          {luckyBarConfig.asset_key ? <AdminAssetMedia src={luckyBarConfig.asset_key} muted className="shrink-0 object-contain" style={{ width: luckyBarConfig.gift_size_px, height: luckyBarConfig.gift_size_px }} /> : <span className="text-lg">🍀</span>}
+          <span className="text-amber-100">حظ</span>
           <span className="tabular-nums text-white">{luckyRewardBanner.reward.toLocaleString()} عملة</span>
           <span className="rounded-full border border-amber-200/50 bg-black/25 px-2.5 py-1 text-[11px] font-black text-emerald-300">{new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(luckyRewardBanner.percent)}%</span>
         </div>
