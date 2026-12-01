@@ -692,7 +692,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const presentation = cloud?.assetPresentation.find((p: any) => p.asset_id === c.asset_id) as any;
       const soundUrl = cloud?.assets.find(a => a.id === presentation?.audio_asset_id)?.url
         || cloudState.assets.find(a => a.asset_key === audioKey)?.url;
-      return { id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "", lucky: type === "lucky", animated: type === "animated", full: m["full"] === true, ...(soundUrl ? { soundUrl } : {}) };
+      return {
+        id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
+        lucky: type === "lucky", animated: type === "animated", full: m["full"] === true,
+        duration_ms: Math.max(700, Number(m["duration_ms"] ?? 0) || 0),
+        animation_speed: Math.max(0.25, Math.min(5, Number((presentation as any)?.animation_speed ?? 1))),
+        ...(soundUrl ? { soundUrl } : {})
+      };
     }), [cloudState.catalog, cloudState.assets]);
   const giftBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
