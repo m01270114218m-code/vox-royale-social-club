@@ -269,6 +269,26 @@ function LuckySettings(p: P) {
   </Block>;
 }
 
+function VipProtectionSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('vip_protection');
+  const [minVip, setMinVip] = useState(String(Math.max(1, Math.min(12, Number(cfg['min_vip'] ?? 10)))));
+  useEffect(() => setMinVip(String(Math.max(1, Math.min(12, Number(cfg['min_vip'] ?? 10))))), [cfg['min_vip']]);
+  const saveMin = () => {
+    const value = Math.max(1, Math.min(12, Number(minVip) || 10));
+    setMinVip(String(value));
+    void update('vip_protection', { min_vip: value });
+  };
+  return <Block title="حماية VIP داخل الغرف">
+    <Field label="أقل VIP للحماية من الطرد والكتم وإنزال المايك" hint="VIP من هذا المستوى فأعلى يحصل على الحماية. يمكن للإداري العام تجاوزها.">
+      <Input type="number" min="1" max="12" className={fieldClass} value={minVip} onChange={e => setMinVip(e.target.value)} onBlur={saveMin} />
+    </Field>
+    <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+      {['إطار حصري','دخولية خاصة','فقاعة مميزة','ID مميز','حماية الطرد','حماية الكتم','مقعد مميز','هدايا حصرية'].map(x => <span key={x} className="rounded-lg bg-gold/15 px-2 py-1.5 font-bold text-navy">{x}</span>)}
+    </div>
+  </Block>;
+}
+
 function Catalog({ kind, ...p }: P & { kind: string }) {
   const { d, busy, save, refresh } = p;
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
@@ -284,6 +304,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury' } : {} })}>إضافة إلى {name}</Button>
     {kind === 'gift' && <LuckySettings {...p} />}
+    {kind === 'vip' && <VipProtectionSettings {...p} />}
     <div className="space-y-2">{list.map(c => { const expired = !!c.publish_until && Date.parse(c.publish_until) <= now; return <div key={c.id} className="surface flex items-center gap-3 p-2.5">
       <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted">{c.url ? <Media src={c.url} mime={c.mime} className="h-14 w-14" /> : <Hash className="h-5 w-5 text-muted-foreground" />}</div>
       <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-black text-navy">{c.name}</p>
