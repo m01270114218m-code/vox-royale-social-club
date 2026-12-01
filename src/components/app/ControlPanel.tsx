@@ -309,7 +309,6 @@ function VipProtectionSettings(p: P) {
   const tierCfg = obj(tiers[String(selectedTier)]);
   const saveTier = (patch: Record<string, Json>) => void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...patch } } as Json });
   const tierValue = (key: string) => String(tierCfg[key] ?? '');
-  const tierToggle = (key: string) => tierCfg[key] === undefined ? cfg[key] !== false : tierCfg[key] !== false;
   const assetList = p.d.assets.filter(a => a.is_active !== false);
   return <>
     <Block title="صلاحيات VIP العامة">
@@ -361,20 +360,7 @@ function VipProtectionSettings(p: P) {
         <Field label="لون ID">
           <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '#FFD54A')} onChange={e => saveTier({ vip_id_color: e.target.value })} placeholder="#FFD54A" />
         </Field>
-        <div className="grid grid-cols-2 gap-2">
-          {([
-            ['protect_kick','منع الطرد'],
-            ['protect_ban','منع الحظر'],
-            ['protect_mute','منع الكتم'],
-            ['protect_down','منع الإنزال من المايك'],
-            ['force_frame','تفعيل الإطار'],
-            ['force_entry','تفعيل الدخولية'],
-            ['force_bubble','تفعيل الفقاعة'],
-            ['force_special_id','تفعيل ID الخاص'],
-            ['special_seat','مقعد مميز'],
-            ['exclusive_gifts','هدايا حصرية'],
-          ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between rounded-lg bg-secondary px-2 py-2 text-[10px] font-bold text-navy"><span>{label}</span><Switch checked={tierToggle(key)} onCheckedChange={v => saveTier({ [key]: v })} /></label>)}
-        </div>
+
       </div>
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">يتم حفظ إعدادات كل VIP منفصلة في قاعدة البيانات، وتُستخدم الأصول المختارة لهذا المستوى فقط.</p>
     </Block>
