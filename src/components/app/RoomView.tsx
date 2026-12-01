@@ -22,7 +22,7 @@ import { useAgoraRoom } from './voice';
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
-type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number };
+type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean };
 
 const QTYS = [1, 10, 66, 99, 520];
 let mid = 1;
@@ -133,7 +133,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const lastTypingBroadcast = useRef(0);
   const [emo, setEmo] = useState<Record<string, { k: number; img: string }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
-  const [banner, setBanner] = useState<Banner | null>(null);
+  const [banner, setBanner] = useState<Banner | null>(null);\n  const [bannerLeaving, setBannerLeaving] = useState(false);
   const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
@@ -776,14 +776,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
         // Keep the existing banner eligibility, appearance and timed dismissal;
         // only its audience changes from this room to every active room.
-        if (gift.lucky && giftBarConfig.enabled && String(event.room_id) === String(roomDbId)) {
+        if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
           // Lucky bar is shown only when the database confirms an actual return.
           // The event itself is global, so the winning bar appears in every active room.
-          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win });
+          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win, sound: String(event.room_id) === String(roomDbId) });
         } else if (gift.animated) {
-          enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount });
+          enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
         if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
       })
@@ -1054,7 +1054,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
-          <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
+          <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
           </button>
         </div>
@@ -1075,7 +1075,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} />}
-      {bigGift && <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center"><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-[70%] w-full" loop={false}/></div>}
+      {bigGift && <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><Media src={bigGift.g.img} mime={bigGift.g.mime} className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"} loop={false} playbackRate={bigGift.g.animation_speed} /></div>}
 
       {fly && (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
@@ -1192,7 +1192,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const si = seats.findIndex((s) => s.uid === uid);
             return (
               <button key={uid} aria-label={`إرسال إلى ID ${user(uid).uid}`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex shrink-0 flex-col items-center">
-                <img src={user(uid).avatar} alt="" className={`h-9 w-9 rounded-full object-cover transition ${selectedGiftTargets.includes(uid) || giftTo === uid ? "gold-ring" : "opacity-50"}`} />
+                <img src={user(uid).avatar} alt="" className={`h-9 w-9 rounded-full object-cover transition ${selectedGiftTargets.includes(uid) ? "gold-ring" : "opacity-50"}`} />
                 {si >= 0 && <span className="absolute -bottom-1 rounded-full bg-primary px-1 text-[8px] font-black leading-3">{uid === "me" ? "أنا" : si === 0 ? "مضيف" : si + 1}</span>}
               </button>
             );
@@ -1249,7 +1249,7 @@ function GiftBanner({ b }: { b: Banner }) {
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px]`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${bannerLeaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
