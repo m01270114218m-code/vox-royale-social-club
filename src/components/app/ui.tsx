@@ -153,13 +153,13 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const globalIdBadge = globalBadgeId ? assets.find(a => (a.id === globalBadgeId || a.asset_key === globalBadgeId) && a.url) : undefined;
   return (
     <span className="inline-flex max-w-full items-center gap-1" dir="ltr">
+      {globalIdBadge?.url
+        ? <img src={globalIdBadge.url} alt="شارة ID العامة" title="شارة ID العامة" className="h-[22px] w-[22px] shrink-0 object-contain" />
+        : vipSidAsset?.url && <img src={vipSidAsset.url} alt="شارة ID المميز" title="شارة ID المميز" className="h-[22px] w-[22px] shrink-0 object-contain" />}
       <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} title={sid ? "ID مميز" : "ID"}>
         {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
         <span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
       </span>
-      {globalIdBadge?.url
-        ? <img src={globalIdBadge.url} alt="شارة ID العامة" title="شارة ID العامة" className="h-[22px] w-[22px] shrink-0 object-contain" />
-        : vipSidAsset?.url && <img src={vipSidAsset.url} alt="شارة ID المميز" title="شارة ID المميز" className="h-[22px] w-[22px] shrink-0 object-contain" />}
     </span>
   );
 }
