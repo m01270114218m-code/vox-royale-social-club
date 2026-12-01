@@ -112,6 +112,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftSending, setGiftSending] = useState(false);
   const [giftQuick, setGiftQuick] = useState(false);
   const [quickGift, setQuickGift] = useState<{ g: ShopGift & { id?: string }; to: string; qty: number } | null>(null);
+  const [comboCount, setComboCount] = useState(0);
+  const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift } | null>(null);
@@ -231,7 +233,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!next) { bannerBusy.current = false; setBanner(null); return; }
     bannerBusy.current = true;
     setBanner(next);
-    setTimeout(playBanner, Math.max(500, Number((next.gift as any).duration_ms ?? 0) || (next.kind === "lucky" ? ((next.x ?? 0) >= 200 ? 5600 : 4600) : next.gift.p * next.qty >= 100000 ? 5600 : 4600)));
+    if (next.kind === "lucky" && giftBarConfig.soundUrl) {
+      const audio = new Audio(giftBarConfig.soundUrl);
+      audio.volume = 0.85;
+      void audio.play().catch(() => undefined);
+    }
+    const configuredDuration = Number((next.gift as any).duration_ms ?? 0);
+    const duration = configuredDuration > 0
+      ? configuredDuration
+      : next.kind === "lucky"
+        ? ((next.x ?? 0) >= 200 ? 3400 : 2800)
+        : next.gift.p * next.qty >= 100000 ? 3800 : 3000;
+    setTimeout(playBanner, Math.max(700, duration));
   };
   const enqueueBanner = (b: Omit<Banner, "k">) => {
     const sameLucky = (a: Banner, z: Omit<Banner, "k">) =>
@@ -685,9 +698,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
     const v = (row?.value && typeof row.value === "object" && !Array.isArray(row.value)) ? row.value as Record<string, unknown> : {};
     const source = (value: unknown): GiftTab | null => value === "static" ? "static" : value === "animated" || value === "luxury" ? "animated" : value === "lucky" ? "lucky" : null;
+    const soundKey = typeof v["lucky_bar_sound_asset_key"] === "string" ? v["lucky_bar_sound_asset_key"] : "";
+    const sound = soundKey ? cloud?.assets?.find(a => a.asset_key === soundKey)?.url || "" : "";
     return {
       enabled: v["lucky_enabled"] !== false,
       rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
+      soundUrl: sound,
       // Keep the three existing tabs/categories. The fixed gifts never use a banner;
       // luxury uses the current lucky-banner artwork and lucky uses the current luxury-banner artwork.
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
@@ -770,7 +786,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, seats]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats]);
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
     if (giftSending) return;
@@ -792,6 +808,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setSheet(null);
       setGiftQuick(true);
       setQuickGift({ g, to: targetId, qty: quantity });
+      setComboCount(current => {
+        const next = current + 1;
+        clearTimeout(comboTimer.current);
+        comboTimer.current = setTimeout(() => setComboCount(0), 2200);
+        return next;
+      });
       clearTimeout(quickGiftTimer.current);
       quickGiftTimer.current = setTimeout(() => { setGiftQuick(false); setQuickGift(null); }, 5000);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
@@ -812,7 +834,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const shown = (tab === 0 ? msgs : msgs.filter((m) => m.kind === "chat")).filter((m) => m.kind !== "gift" && m.kind !== "lucky");
   const giftTargets = [...new Set([...(roomMemberIds ?? []), ...(cloud?.profile?.id ? [cloud.profile.id] : [])])];
   const onlineCount = present.length;
-  useEffect(() => () => clearTimeout(quickGiftTimer.current), []);
+  useEffect(() => () => {
+    clearTimeout(quickGiftTimer.current);
+    clearTimeout(comboTimer.current);
+  }, []);
 
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
   const minimize = () => { setExitMenu(false); leave(); };
@@ -984,7 +1009,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         {typingUids.size > 0 && <p className="px-4 text-[10.5px] text-ice/90">{[...typingUids].map(uid => user(uid).name).filter(Boolean).join("، ")} يكتب الآن...</p>}
         <div ref={chatRef} className="no-scrollbar mt-1.5 flex-1 space-y-2 overflow-y-auto px-3 pb-2">
           {shown.map((m) => {
-            if (m.kind === "notice") return <div key={m.id} className="rounded-xl border border-ice/30 bg-primary/25 px-2.5 py-1.5 text-[11.5px] leading-snug"><span className="font-bold text-ice">إعلان: </span>{m.t}</div>;
+            if (m.kind === "notice") return <div key={m.id} className="rounded-2xl border border-gold/30 bg-gradient-to-r from-primary/30 via-night/55 to-night/35 px-3 py-2 shadow-lg backdrop-blur-sm"><div className="flex items-center gap-1.5 text-[10px] font-black text-gold"><span className="grid h-5 w-5 place-items-center rounded-full bg-gold/20">📢</span><span>إعلان الغرفة</span></div><p className="mt-0.5 text-[11.5px] leading-snug text-night-foreground/90">{m.t}</p></div>;
             const u = m.uid ? user(m.uid) : null;
             if (m.kind !== "chat") return (
               <div key={m.id} className={`inline-flex w-fit max-w-[92%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] leading-snug ${m.kind === "lucky" ? "lucky-chip" : m.kind === "gift" ? "gift-chip" : "night-glass"}`}>
@@ -1019,7 +1044,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
-          <button onClick={() => { setGiftQuick(false); setQuickGift(null); clearTimeout(quickGiftTimer.current); setGiftTo(giftTargets[0] ?? room.hostId); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
+          <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftTo(giftTargets[0] ?? room.hostId); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
           </button>
         </div>
@@ -1035,7 +1060,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} />}
-      {bigGift && <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center"><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-[70%] w-full" loop={false}/><p className="big-gift-name absolute bottom-[18%] rounded-full px-4 py-1 text-[13px] font-black">{meU.name} أرسل {bigGift.g.n} ×{qty}</p></div>}
+      {bigGift && <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center"><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-[70%] w-full" loop={false}/></div>}
 
       {fly && (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
@@ -1183,7 +1208,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
           <button disabled={giftSending || !giftTargets.length || !list[gSel]} onClick={() => list[gSel] && void sendGift(list[gSel]!)} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[13px] font-black text-navy shadow-lg disabled:opacity-50">
-            <span>{giftSending ? "جارٍ الإرسال..." : "إرسال"}</span>
+            <span>{giftSending ? "جارٍ..." : `كومبو ×${Math.max(1, comboCount + 1)}`}</span>
             {list[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(list[gSel]!.p * qty).toLocaleString("en")}</span>}
           </button>
         </div>
@@ -1207,13 +1232,13 @@ function GiftBanner({ b }: { b: Banner }) {
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[84px] z-30 h-[120px]">
+    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-3 h-[64px] w-[344px]`} style={{ transform: `scale(${bannerScale})` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[52px] w-[316px]`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[18px] pe-[74px] ps-2">
-            <Avatar img={b.from.avatar} frame={b.from.frame} size={40} ring="gb-avatar" />
+          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[62px] ps-1.5">
+            <Avatar img={b.from.avatar} frame={b.from.frame} size={34} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
@@ -1230,18 +1255,18 @@ function GiftBanner({ b }: { b: Banner }) {
             <span className="gb-gloss" />
           </div>
         </div>
-        <div className="absolute -top-5 left-1 flex w-[78px] flex-col items-center">
+        <div className="absolute -top-4 left-0 flex w-[66px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
           <Media
             src={b.gift.img}
             mime={b.gift.mime}
             alt=""
-            className="banner-gift relative h-[60px] w-[60px] object-contain"
+            className="banner-gift relative h-[50px] w-[50px] object-contain"
             loop={false}
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
           />
-          <span className="gb-num relative -mt-2 text-[22px] font-black leading-none" dir="ltr">×{b.qty}</span>
+          <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>
         </div>
         {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
