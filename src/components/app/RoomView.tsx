@@ -128,7 +128,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
-  const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }> } | null>(null);
+  const [bigGift, setBigGift] = useState<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number }>; durationMs: number } | null>(null);
   const cloudState = useCloudState();
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number }>>([]);
@@ -215,7 +215,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
     giftQueueBusy.current = true;
     const { gift, targets } = next;
-    setBigGift({ k: Date.now() + Math.random(), g: gift, targets });
     // Per-asset duration wins when present; otherwise use the admin override.
     // Zero in the panel means keep the asset's own duration, falling back to 4.2s.
     const assetDuration = Number(gift.duration_ms ?? 0);
@@ -223,6 +222,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const duration = Math.max(500, Math.min(60000,
       configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : 4200
     ));
+    setBigGift({ k: Date.now() + Math.random(), g: gift, targets, durationMs: duration });
     bigGiftTimer.current = window.setTimeout(() => {
       setBigGift(null);
       showGiftFly(gift.img, targets);
@@ -1161,11 +1161,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
-      {bigGift && <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className={bigGift.g.full ? "grid h-full w-full place-items-center" : "grid h-[70%] w-full place-items-center"} style={{ transform: `scale(${assetDisplay.giftScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-full w-full object-contain" {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div></div>}
+      {bigGift && <div key={bigGift.k} style={{ animationDuration: `${bigGift.durationMs}ms` }} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}><div className={bigGift.g.full ? "grid h-full w-full place-items-center" : "grid h-[70%] w-full place-items-center"} style={{ transform: `scale(${assetDisplay.giftScale})` }}><Media src={bigGift.g.img} mime={bigGift.g.mime} className="h-full w-full object-contain" {...(bigGift.g.animation_speed != null ? { playbackRate: Math.max(0.25, Math.min(3, Number(bigGift.g.animation_speed))) } : {})} loop={false} /></div></div>}
 
       {flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
-          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px` } as CSSProperties}>
+          <div className="gift-send-fx" style={{ "--gdx": `${fly.dx}px`, "--gdy": `${fly.dy}px`, "--gift-fly-duration": `${assetDisplay.giftFlyMs}ms` } as CSSProperties}>
             <span className="gift-fx-glow" />
             <img src={fly.img} alt="" className="relative h-20 w-20 object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]" />
           </div>
