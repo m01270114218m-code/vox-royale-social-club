@@ -151,7 +151,7 @@ export function SplashAd() {
         <button type="button" onClick={() => setOpen(false)} className="press night-glass inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-black ring-1 ring-night-foreground/25">تخطي<span className="grid h-5 w-5 place-items-center rounded-full gold-bg text-[11px] text-navy" dir="ltr">{left}</span></button>
         <span className="night-glass rounded-full px-2.5 py-1 text-[10.5px] font-bold opacity-85">إعلان</span>
       </div>
-      <div className="absolute inset-x-0 bottom-0 h-1 bg-night-foreground/15"><div className="splash-bar h-full gold-bg" style={{ animationDuration: `${SPLASH_SECONDS}s` }} /></div>
+      <div className="absolute inset-x-0 bottom-0 h-1 bg-night-foreground/15"><div className="splash-bar h-full gold-bg" style={{ animationDuration: `${SPLASH_DISPLAY_SECONDS}s` }} /></div>
     </div>
   );
 }
