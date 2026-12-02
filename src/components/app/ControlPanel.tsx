@@ -467,6 +467,26 @@ function VipProtectionSettings(p: P) {
           <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '#FFD54A')} onChange={e => saveTier({ vip_id_color: e.target.value })} placeholder="#FFD54A" />
         </Field>
       </div>
+      <Block title={`تنسيق ID وتسلسله لـ VIP ${selectedTier}`}>
+        <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد متسلسل مشترك عند تفعيل VIP، مع تنسيق مستقل لكل مستوى. استخدم {level} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="بادئة ID">
+            <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-')} onChange={e => saveTier({ vip_id_prefix: e.target.value.slice(0, 18) })} placeholder="VIP{level}-" />
+          </Field>
+          <Field label="لاحقة ID (اختياري)">
+            <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_suffix'] ?? '')} onChange={e => saveTier({ vip_id_suffix: e.target.value.slice(0, 12) })} placeholder="-ROYAL" />
+          </Field>
+          <Field label="عدد خانات التسلسل">
+            <select className={fieldClass} value={String(tierCfg['vip_id_digits'] ?? 6)} onChange={e => saveTier({ vip_id_digits: Number(e.target.value) })}>
+              {[4,5,6,7,8,9,10,11,12].map(n => <option key={n} value={n}>{n} خانات</option>)}
+            </select>
+          </Field>
+        </div>
+        <div className="rounded-lg bg-muted px-3 py-2 text-center text-[11px] font-black text-navy" dir="ltr">
+          {String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-').replaceAll('{level}', String(selectedTier))}{'0'.repeat(Math.max(0, Number(tierCfg['vip_id_digits'] ?? 6) - 1))}1{String(tierCfg['vip_id_suffix'] ?? '')}
+        </div>
+        <p className="text-[10px] text-muted-foreground">مثال: VIP{selectedTier}-000001 · كل مستخدم يحصل على رقم مختلف ولا يتكرر بين مستويات VIP.</p>
+      </Block>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {([
           ['protect_kick','حماية من الطرد'], ['protect_ban','حماية من الحظر'],
