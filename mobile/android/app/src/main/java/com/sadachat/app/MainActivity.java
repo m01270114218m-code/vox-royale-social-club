@@ -11,16 +11,14 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
-    @Override
-    public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(NativeGoogleAuth.class);
-        super.onCreate(savedInstanceState);
     private static final int AUDIO_PERMISSION_REQUEST = 4101;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NativeGoogleAuth.class);
         super.onCreate(savedInstanceState);
-        // Allow fullscreen room-entry videos to autoplay with their embedded audio.
+
+        // Keep existing in-app media playback behavior while the current UI is migrated.
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
         }
@@ -46,10 +44,5 @@ public class MainActivity extends BridgeActivity {
             @NonNull int[] grantResults
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == AUDIO_PERMISSION_REQUEST
-                && grantResults.length > 0
-                && grantResults[0] != PackageManager.PERMISSION_GRANTED) {
-            // The Web/Agora layer will show its own error when the user tries to publish.
-        }
     }
 }
