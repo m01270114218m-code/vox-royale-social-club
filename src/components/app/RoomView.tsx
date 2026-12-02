@@ -284,7 +284,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     bannerBusy.current = true;
     setBanner(next);
     const barSound = next.kind === "lucky" ? giftBarConfig.soundUrl : giftBarConfig.luxurySoundUrl;
-    if (next.sound && barSound) {
+    if (roomEffectsVisible && next.sound && barSound) {
       const audio = new Audio(barSound);
       audio.volume = 0.85;
       void audio.play().catch(() => undefined);
