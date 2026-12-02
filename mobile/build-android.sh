@@ -5,15 +5,15 @@ MOBILE="$ROOT/mobile"
 APK="$MOBILE/android/app/build/outputs/apk/release/app-release.apk"
 AAB="$MOBILE/android/app/build/outputs/bundle/release/app-release.aab"
 
-if [[ ! "${VITE_GOOGLE_WEB_CLIENT_ID:-}" =~ ^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$ ]]; then
-  echo "VITE_GOOGLE_WEB_CLIENT_ID is required for native Google sign-in. Add the Google OAuth Web client ID to GitHub Actions secrets before building a release." >&2
-  exit 1
-fi
-
 cd "$ROOT"
 npm install --no-audit --no-fund
 npm test
 npx tsc --noEmit
+
+if [[ ! "${VITE_GOOGLE_WEB_CLIENT_ID:-}" =~ ^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$ ]]; then
+  echo "VITE_GOOGLE_WEB_CLIENT_ID is required for native Google sign-in. Add the Google OAuth Web client ID to GitHub Actions secrets before building a release." >&2
+  exit 1
+fi
 CAPACITOR=1 VITE_LOGIN_VIDEO=/media/ice_palace_login.mp4 npx vite build
 
 WEB_DIR="$ROOT/.output/public"
