@@ -779,7 +779,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!live || !roomDbId || !membershipReady) return;
     const channel = supabase.channel(`global-room-gifts:${roomDbId}`)
       .on("broadcast", { event: "gift_animation" }, (message) => {
-        const payload = (message.payload ?? {}) as {
+        const payload = (message['payload'] ?? {}) as {
           roomId?: string;
           gift?: ShopGift;
           targetIds?: string[];
