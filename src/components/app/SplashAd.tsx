@@ -6,7 +6,25 @@ import { SPLASH_SECONDS, SPLASH_PRELOAD_SECONDS, SPLASH_DISPLAY_SECONDS, splashA
 
 let shownThisLaunch = false;
 
-/** Preload the opening ad silently for five seconds, then show the ready asset for five seconds. */
+async function persistOpeningAsset(url: string, response: Response) {
+  if (typeof caches === "undefined") return;
+  try {
+    const parsed = new URL(url);
+    const marker = "/storage/v1/object/";
+    const at = parsed.pathname.indexOf(marker);
+    if (at < 0) return;
+    const match = parsed.pathname.slice(at + marker.length).match(/^(?:sign|public|authenticated)\/app-assets\/(.+)$/);
+    if (!match) return;
+    const version = parsed.searchParams.get("voxv") || "1";
+    const key = new URL("/__vox_asset_cache__/" + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), window.location.origin);
+    const cache = await caches.open("vox-royale-assets-v1");
+    await cache.put(key, response);
+  } catch (error) {
+    console.warn("[SplashAd] persistent cache unavailable:", error);
+  }
+}
+
+/** Preload the opening ad silently for three seconds, then show the ready asset for five seconds. */
 export function SplashAd() {
   const { data } = useCloud();
   const ad = data ? splashAd(data.settings, data.assets) : null;
@@ -33,7 +51,9 @@ export function SplashAd() {
       if (kind === "video") {
         const response = await fetch(ad.url);
         if (!response.ok) throw new Error("Splash video download failed");
+        const cacheCopy = response.clone();
         const blob = await response.blob();
+        await persistOpeningAsset(ad.url, cacheCopy);
         const video = document.createElement("video");
         video.muted = true;
         video.preload = "auto";
@@ -50,11 +70,18 @@ export function SplashAd() {
         video.load();
         URL.revokeObjectURL(objectUrl);
       } else {
+        const response = await fetch(ad.url);
+        if (!response.ok) throw new Error("Splash image download failed");
+        const cacheCopy = response.clone();
+        const blob = await response.blob();
+        await persistOpeningAsset(ad.url, cacheCopy);
+        const objectUrl = URL.createObjectURL(blob);
         const image = new Image();
         image.decoding = "async";
-        image.src = ad.url;
+        image.src = objectUrl;
         if (typeof image.decode === "function") await image.decode();
         else await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Splash image failed")); });
+        URL.revokeObjectURL(objectUrl);
       }
       if (alive) setAssetReady(true);
     };
