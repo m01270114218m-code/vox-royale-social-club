@@ -903,12 +903,40 @@ function useSetting({ d, save }: Pick<P, 'd' | 'save'>) {
 }
 function Updates(p: P) {
   const { read, update } = useSetting(p);
-  const splash = read('splash'); const adId = typeof splash['asset_id'] === 'string' ? splash['asset_id'] : null;
+  const splash = read('splash');
+  const updateCfg = read('update');
+  const adId = typeof splash['asset_id'] === 'string' ? splash['asset_id'] : null;
+  const [minimum, setMinimum] = useState(String(updateCfg['minimum'] ?? '1'));
+  const [updateUrl, setUpdateUrl] = useState(String(updateCfg['url'] ?? ''));
+  useEffect(() => {
+    setMinimum(String(updateCfg['minimum'] ?? '1'));
+    setUpdateUrl(String(updateCfg['url'] ?? ''));
+  }, [updateCfg['minimum'], updateCfg['url']]);
+
+  const saveMinimum = (raw: string) => {
+    const value = raw.trim();
+    if (/^\d+(?:\.\d+){0,2}$/.test(value)) {
+      setMinimum(value);
+      void update('update', { minimum: value });
+    } else {
+      setMinimum(String(updateCfg['minimum'] ?? '1'));
+    }
+  };
+  const saveUrl = (raw: string) => {
+    const value = raw.trim();
+    if (!value || /^https:\/\//.test(value)) {
+      setUpdateUrl(value);
+      void update('update', { url: value });
+    } else {
+      setUpdateUrl(String(updateCfg['url'] ?? ''));
+    }
+  };
+
   return <><Block title="إعلان فتح التطبيق" right={<Switch aria-label="تشغيل إعلان الفتح" checked={splash['enabled'] === true} disabled={!adId} onCheckedChange={enabled => void update('splash', { enabled })} />}>
       <p className="text-[11px] text-muted-foreground">صورة أو فيديو يراه المستخدم عند فتح التطبيق لمدة {SPLASH_SECONDS} ثوانٍ مع زر تخطي بالأعلى.</p>
       <AssetPicker assets={p.d.assets} section="splash" value={adId} onChange={id => void update('splash', id ? { asset_id: id } : { asset_id: null, enabled: false })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
     </Block><Block title="وضع الصيانة"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إيقاف التطبيق للصيانة</span><Switch checked={read('maintenance')['enabled'] === true} onCheckedChange={enabled => void update('maintenance', { enabled })} /></div><Field label="رسالة الصيانة"><Input className={fieldClass} defaultValue={String(read('maintenance')['message'] ?? '')} onBlur={e => void update('maintenance', { message: e.target.value })} /></Field></Block>
-    <Block title="التحديث الإجباري"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إجبار التحديث</span><Switch checked={read('update')['forced'] === true} onCheckedChange={forced => void update('update', { forced })} /></div><Field label="أقل إصدار مسموح (مثال: 3 أو 3.0.1)" hint="يُقارن برقم الإصدار المثبت فعليًا على جهاز المستخدم، وليس برقم ثابت داخل التطبيق."><Input className={fieldClass} type="text" inputMode="decimal" placeholder="3 أو 3.0.1" defaultValue={String(read('update')['minimum'] ?? '1')} onBlur={e => { const value = e.target.value.trim(); if (/^\\d+(?:\\.\\d+){0,2}$/.test(value)) void update('update', { minimum: value }); }} /></Field><Field label="رابط تحميل التطبيق"><Input className={fieldClass} dir="ltr" type="url" placeholder="https://" defaultValue={String(read('update')['url'] ?? '')} onBlur={e => { if (!e.target.value || /^https:\/\//.test(e.target.value)) void update('update', { url: e.target.value }); }} /></Field></Block></>;
+    <Block title="التحديث الإجباري"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إجبار التحديث</span><Switch checked={updateCfg['forced'] === true} onCheckedChange={forced => void update('update', { forced })} /></div><Field label="أقل إصدار مسموح (مثال: 3 أو 3.0.1)" hint="يُقارن برقم الإصدار المثبت فعليًا على جهاز المستخدم، وليس برقم ثابت داخل التطبيق."><Input className={fieldClass} type="text" inputMode="decimal" placeholder="3 أو 3.0.1" value={minimum} onChange={e => setMinimum(e.target.value)} onBlur={e => saveMinimum(e.target.value)} /></Field><Field label="رابط تحميل التطبيق"><Input className={fieldClass} dir="ltr" type="url" placeholder="https://" value={updateUrl} onChange={e => setUpdateUrl(e.target.value)} onBlur={e => saveUrl(e.target.value)} /></Field></Block></>;
 }
 function Development(p: P) {
   const { read, update } = useSetting(p);
