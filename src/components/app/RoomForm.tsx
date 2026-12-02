@@ -17,7 +17,7 @@ const noticeIdeas = [
 ];
 
 /** Full-screen studio to create or edit the user's own room: picture, name and announcement. */
-export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: string; notice: string; cover: string; country?: string } | undefined; uid: string; onDone: () => void; onClose: () => void }) {
+export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: string; notice: string; cover: string; country?: string } | undefined; uid: string; onDone: (roomUid?: string) => void; onClose: () => void }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [notice, setNotice] = useState(initial?.notice ?? "");
   const [country, setCountry] = useState(initial?.country ?? "🇪🇬");
@@ -47,12 +47,43 @@ export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: 
     setBusy(true);
     try {
       const uploadedCover = cover ? await uploadImageDataUrl(cover, "room-covers") : null;
-      const { error } = await (supabase as any).rpc("save_room_settings", { p_name: trimmed, p_notice: notice.trim(), p_cover_url: uploadedCover || null, p_country: country, p_mic_count: 8 });
+      let createdRoomUid: string | undefined;
+
+      // Creation and editing are separate operations: save_room_settings only
+      // updates a room that already exists, so create the room first.
+      if (!initial) {
+        const { data: createdId, error: createError } = await supabase.rpc("create_room", {
+          _name: trimmed,
+          _description: notice.trim(),
+          _category: "general",
+          _country: country,
+          _is_private: false,
+          _seat_count: 8,
+        });
+        if (createError) throw new Error(createError.message);
+        if (!createdId) throw new Error("تعذّر إنشاء الغرفة");
+
+        const { data: createdRoom, error: lookupError } = await supabase
+          .from("rooms")
+          .select("room_uid")
+          .eq("id", createdId)
+          .maybeSingle();
+        if (lookupError) throw new Error(lookupError.message);
+        if (!createdRoom) throw new Error("تم إنشاء الغرفة لكن تعذّر قراءة رقمها");
+        createdRoomUid = String(createdRoom.room_uid);
+      }
+
+      const { error } = await (supabase as any).rpc("save_room_settings", {
+        p_name: trimmed,
+        p_notice: notice.trim(),
+        p_cover_url: uploadedCover || null,
+        p_country: country,
+        p_mic_count: 8,
+      });
       if (error) throw new Error(error.message);
-      const done = true;
-      if (done) onDone();
+      onDone(createdRoomUid);
     } catch (error) {
-      toast(error instanceof Error ? error.message : "تعذّر رفع صورة الغرفة");
+      toast(error instanceof Error ? error.message : "تعذّر حفظ الغرفة");
     } finally {
       setBusy(false);
     }
