@@ -70,7 +70,7 @@ function Settings() {
     try {
       const native = Capacitor.isNativePlatform();
       const redirectTo = native ? "com.sadachat.app://login-callback" : window.location.origin;
-      localStorage.setItem("vox-google-link-email-v1", accountEmail.trim().toLowerCase());
+      localStorage.setItem("vox-google-link-email-v1", JSON.stringify({ email: accountEmail.trim().toLowerCase(), at: Date.now() }));
       const { data, error } = await supabase.auth.linkIdentity({
         provider: "google",
         options: { redirectTo, skipBrowserRedirect: true },
