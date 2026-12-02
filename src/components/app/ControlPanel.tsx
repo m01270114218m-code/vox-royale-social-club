@@ -67,7 +67,7 @@ export function ControlPanel() {
       {catalogKinds.includes(section) && <Catalog key={section} kind={section} {...p} />}
       {section === 'users' && <UsersList {...p} />}
       {section === 'account_requests' && <AccountRequests />}
-      {section === 'grants' && <><DirectSend {...p} /><Levels {...p} /></>}
+      {section === 'grants' && <><DirectSend {...p} /><SpecialIdTransfer {...p} /><Levels {...p} /></>}
       {section === 'coins' && <CoinsSec {...p} />}
       {section === 'recharge_requests' && <Recharge {...p} />}
       {section === 'recharge' && <RoleToggle role="recharge_agent" title="تفعيل وكالة شحن للمستخدم" {...p} />}
@@ -612,6 +612,31 @@ function DirectSend({ d, busy, action, uid, setUid, refresh, kind }: P & { kind?
   </Block>;
 }
 
+function SpecialIdTransfer({ d, uid, setUid, refresh }: P) {
+  const [specialId, setSpecialId] = useState('');
+  const [working, setWorking] = useState(false);
+  const target = findProfile(d.profiles, uid);
+  const previousOwner = d.profiles.find(profile => profile.special_id === specialId.trim());
+  const transfer = async () => {
+    if (!target || !specialId.trim()) return;
+    setWorking(true);
+    try {
+      const { error } = await (supabase as any).rpc('admin_transfer_special_id', { p_target_uid: target.uid, p_special_id: specialId.trim() });
+      if (error) throw error;
+      toast.success('تم نقل الإيدي المميز وسحبه من صاحبه السابق');
+      setSpecialId('');
+      await refresh();
+    } catch (error) { toast(error instanceof Error ? error.message : 'تعذّر نقل الإيدي المميز'); }
+    finally { setWorking(false); }
+  };
+  return <Block title="نقل / إرسال إيدي مميز">
+    <p className="text-[11px] text-muted-foreground">الإيدي ينتقل لمستخدم واحد فقط. يُسحب من مالكه السابق، ويُستبدل إيدي المستلم الحالي إن كان لديه إيدي آخر.</p>
+    <UserPick uid={uid} setUid={setUid} profiles={d.profiles} label="المستخدم المستلم" />
+    <Field label="الإيدي المميز المراد نقله"><Input dir="auto" className={fieldClass} value={specialId} onChange={e => setSpecialId(e.target.value)} placeholder="اكتب الإيدي المميز" /></Field>
+    {specialId.trim() && <p className="text-[10.5px] text-muted-foreground">{previousOwner ? 'المالك الحالي: ' + previousOwner.name + ' · سيتم سحب الإيدي منه.' : 'هذا الإيدي غير مسجل حاليًا؛ سيتم منحه للمستخدم المحدد.'}</p>}
+    <Button className="h-11 w-full font-black" disabled={working || !target || !specialId.trim()} onClick={() => void transfer()}>{working ? 'جارٍ النقل…' : 'نقل الإيدي إلى ' + (target?.name ?? 'المستخدم')}</Button>
+  </Block>;
+}
 function Levels({ d, action, uid, setUid }: P) {
   const user = findProfile(d.profiles, uid);
   const { read, update } = useSetting({ d, action, uid, setUid } as P);
