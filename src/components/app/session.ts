@@ -129,6 +129,7 @@ export function AuthBridge() {
         console.error("[auth] OAuth callback exchange failed", error);
         return;
       }
+      // A linked Google identity must use the same verified email as the existing account.
       const linkMarker = localStorage.getItem("vox-google-link-email-v1");
       if (linkMarker) {
         localStorage.removeItem("vox-google-link-email-v1");
