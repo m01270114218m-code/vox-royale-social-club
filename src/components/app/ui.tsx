@@ -193,7 +193,7 @@ function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: 
   return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="sync" className={`object-contain ${className}`} onError={onError} />;
 }
 
-function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: () => void; playbackRate: number }) {
+function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
