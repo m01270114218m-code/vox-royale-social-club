@@ -225,14 +225,9 @@ function LoadedAssetAudio({ src, className, onEnded }: { src: string; className:
 }
 
 function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement> }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void preloadImageOnce(src).then(() => alive && setReady(true)).catch(() => { /* Keep the asset hidden until its full file is available. */ });
-    return () => { alive = false; };
-  }, [src]);
-  if (!ready) return <span aria-hidden="true" className={`block ${className}`} />;
-  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="sync" className={`object-contain ${className}`} onError={onError} />;
+  // Preserve the original instant image/GIF rendering path. Full-file preloading
+  // is reserved for video assets only; image failures must never hide gifts.
+  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onError={onError} />;
 }
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number }) {
