@@ -30,7 +30,7 @@ function LevelPage() {
   const p = useProfile();
   const { data: cloud } = useCloud();
   const u = meAsUser(p);
-  const xp = Math.max(0, Number((cloud?.profile as (typeof cloud.profile & { gift_xp?: number }) | undefined)?.gift_xp ?? 0));
+  const xp = Math.max(0, Number((cloud?.profile as { gift_xp?: number } | undefined)?.gift_xp ?? 0));
   const step = 100_000;
   const currentLevel = Math.max(1, Math.min(100, Number(u.level) || 1));
   // Each next level requires double the previous level requirement: 100k, 200k, 400k...
