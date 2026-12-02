@@ -70,12 +70,16 @@ self.addEventListener("message", event => {
         if (!info) { failed = true; continue; }
         wanted.add(info.key);
         if (await cache.match(info.key)) continue;
-        try {
-          const response = await fetch(url, { credentials: "omit", cache: "no-store" });
-          if (!response.ok || response.type === "opaque") throw new Error("Asset download failed");
-          await cache.put(info.key, response);
-        } catch (_) {
-          failed = true;
+        let stored = false;
+        for (let attempt = 0; attempt < 3 && !stored; attempt++) {
+          try {
+            const response = await fetch(url, { credentials: "omit", cache: "no-store" });
+            if (response.status !== 200 || response.type === "opaque") throw new Error("Asset download failed");
+            await cache.put(info.key, response);
+            stored = true;
+          } catch (_) {
+            if (attempt === 2) failed = true;
+          }
         }
       }
     };
