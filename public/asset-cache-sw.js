@@ -30,6 +30,7 @@ async function cachedResponse(request, cache) {
   }
   const part = blob.slice(start, end + 1, blob.type);
   const headers = new Headers(response.headers);
+  headers.delete("Content-Encoding");
   headers.set("Accept-Ranges", "bytes");
   headers.set("Content-Range", "bytes " + start + "-" + end + "/" + blob.size);
   headers.set("Content-Length", String(part.size));
