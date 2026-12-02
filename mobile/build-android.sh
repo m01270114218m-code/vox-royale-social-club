@@ -58,17 +58,10 @@ test -s "$APK"
 
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 APKSIGNER=$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)
-ZIPALIGN=$(find "$SDK_ROOT/build-tools" -type f -name zipalign 2>/dev/null | sort -V | tail -n 1)
 test -n "$APKSIGNER"
-test -n "$ZIPALIGN"
 
-# Release is assembled unsigned, then signed in CI with the prepared runner key.
-SIGNED_APK="${APK%.apk}-signed.apk"
-"$ZIPALIGN" -f -p 4 "$APK" "$SIGNED_APK"
-mv "$SIGNED_APK" "$APK"
-"$APKSIGNER" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android --out "$APK.signed" "$APK"
-mv "$APK.signed" "$APK"
-
+# assembleRelease uses the permanent RELEASE_KEYSTORE_* Gradle signing config.
+# Never replace that certificate with a temporary debug key.
 "$APKSIGNER" verify --verbose "$APK"
 "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #|SHA-1|SHA-256"
-echo "APK successfully built and signed: $APK"
+echo "APK successfully built and signed with the configured release key: $APK"
