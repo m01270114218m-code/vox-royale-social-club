@@ -12,10 +12,12 @@ function openingAssetCacheKey(url: string): URL | null {
     const marker = "/storage/v1/object/";
     const at = parsed.pathname.indexOf(marker);
     if (at < 0) return null;
-    const match = parsed.pathname.slice(at + marker.length).match(/^(?:sign|public|authenticated)\\/app-assets\\/(.+)$/);
-    if (!match) return null;
+    const tail = parsed.pathname.slice(at + marker.length);
+    const prefixes = ["sign/app-assets/", "public/app-assets/", "authenticated/app-assets/"];
+    const prefix = prefixes.find(value => tail.startsWith(value));
+    if (!prefix || !tail.slice(prefix.length)) return null;
     const version = parsed.searchParams.get("voxv") || "1";
-    return new URL("/__vox_asset_cache__/" + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), window.location.origin);
+    return new URL("/__vox_asset_cache__/" + encodeURIComponent(decodeURIComponent(tail.slice(prefix.length))) + "?v=" + encodeURIComponent(version), window.location.origin);
   } catch {
     return null;
   }
