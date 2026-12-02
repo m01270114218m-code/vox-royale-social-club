@@ -6,22 +6,32 @@ import { SPLASH_SECONDS, SPLASH_PRELOAD_SECONDS, SPLASH_DISPLAY_SECONDS, splashA
 
 let shownThisLaunch = false;
 
-async function persistOpeningAsset(url: string, response: Response) {
-  if (typeof caches === "undefined") return;
+function openingAssetCacheKey(url: string): URL | null {
   try {
     const parsed = new URL(url);
     const marker = "/storage/v1/object/";
     const at = parsed.pathname.indexOf(marker);
-    if (at < 0) return;
-    const match = parsed.pathname.slice(at + marker.length).match(/^(?:sign|public|authenticated)\/app-assets\/(.+)$/);
-    if (!match) return;
+    if (at < 0) return null;
+    const match = parsed.pathname.slice(at + marker.length).match(/^(?:sign|public|authenticated)\\/app-assets\\/(.+)$/);
+    if (!match) return null;
     const version = parsed.searchParams.get("voxv") || "1";
-    const key = new URL("/__vox_asset_cache__/" + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), window.location.origin);
-    const cache = await caches.open("vox-royale-assets-v1");
-    await cache.put(key, response);
-  } catch (error) {
-    console.warn("[SplashAd] persistent cache unavailable:", error);
+    return new URL("/__vox_asset_cache__/" + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), window.location.origin);
+  } catch {
+    return null;
   }
+}
+
+async function loadOpeningAsset(url: string): Promise<Response> {
+  const key = openingAssetCacheKey(url);
+  if (typeof caches !== "undefined" && key) {
+    const cache = await caches.open("vox-royale-assets-v1");
+    const cached = await cache.match(key);
+    if (cached) return cached;
+    const response = await fetch(url);
+    if (response.ok) await cache.put(key, response.clone());
+    return response;
+  }
+  return fetch(url);
 }
 
 /** Preload the opening ad silently for three seconds, then show the ready asset for five seconds. */
@@ -49,11 +59,9 @@ export function SplashAd() {
     const prepare = async () => {
       const kind = mediaKind(ad.url, ad.mime);
       if (kind === "video") {
-        const response = await fetch(ad.url);
+        const response = await loadOpeningAsset(ad.url);
         if (!response.ok) throw new Error("Splash video download failed");
-        const cacheCopy = response.clone();
         const blob = await response.blob();
-        await persistOpeningAsset(ad.url, cacheCopy);
         const video = document.createElement("video");
         video.muted = true;
         video.preload = "auto";
@@ -72,9 +80,7 @@ export function SplashAd() {
       } else {
         const response = await fetch(ad.url);
         if (!response.ok) throw new Error("Splash image download failed");
-        const cacheCopy = response.clone();
         const blob = await response.blob();
-        await persistOpeningAsset(ad.url, cacheCopy);
         const objectUrl = URL.createObjectURL(blob);
         const image = new Image();
         image.decoding = "async";
