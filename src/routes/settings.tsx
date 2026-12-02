@@ -40,6 +40,8 @@ function Settings() {
   const [sheet, setSheet] = useState<"delete" | "privacy" | "about" | null>(null);
   const [confirm, setConfirm] = useState("");
   const [hideOnline, setHideOnline] = useState(false);
+  const [hideOutsideEffects, setHideOutsideEffects] = useState(false);
+  useEffect(() => { try { setHideOutsideEffects(localStorage.getItem(`vox-hide-outside-effects:${user.id}`) === "true"); } catch { setHideOutsideEffects(false); } }, [user.id]);
   const [accountEmail, setAccountEmail] = useState("");
   const [googleLinked, setGoogleLinked] = useState(false);
   const [passwordReady, setPasswordReady] = useState(false);
@@ -151,6 +153,7 @@ function Settings() {
       <Sheet open={sheet === "privacy"} onClose={() => setSheet(null)} title="الخصوصية">
         <div className="px-4">
           <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">إخفاء حالة الاتصال</span><Toggle label="إخفاء حالة الاتصال" on={hideOnline} onChange={setHideOnline} /></div>
+          <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">إخفاء التأثيرات خارج الغرف</span><Toggle label="إخفاء التأثيرات خارج الغرف" on={hideOutsideEffects} onChange={v => { setHideOutsideEffects(v); try { localStorage.setItem(`vox-hide-outside-effects:${user.id}`, String(v)); } catch { /* storage may be unavailable */ } }} /></div>
           <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">قائمة الحظر</span><span className="text-[12px] text-muted-foreground">فارغة</span></div>
         </div>
       </Sheet>
