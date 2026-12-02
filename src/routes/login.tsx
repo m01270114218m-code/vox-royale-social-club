@@ -118,7 +118,7 @@ function Login() {
         >
           <Chrome className="me-2 h-5 w-5" />
           تسجيل الدخول عبر Google
-        </Button>
+        </Button>}
       </div>
       <p className="mt-3 text-center text-[10.5px] leading-relaxed opacity-60">بمتابعتك أنت توافق على شروط الاستخدام وسياسة الخصوصية</p>
     </div>
