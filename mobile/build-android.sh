@@ -3,6 +3,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MOBILE="$ROOT/mobile"
 APK="$MOBILE/android/app/build/outputs/apk/release/app-release.apk"
+AAB="$MOBILE/android/app/build/outputs/bundle/release/app-release.aab"
 
 cd "$ROOT"
 npm install --no-audit --no-fund
@@ -43,7 +44,7 @@ chmod +x gradlew
 # Retry dependency resolution without changing the app or its dependencies.
 BUILD_OK=0
 for attempt in 1 2 3; do
-  if ./gradlew --no-daemon --refresh-dependencies assembleRelease; then
+  if ./gradlew --no-daemon --refresh-dependencies assembleRelease bundleRelease; then
     BUILD_OK=1
     break
   fi
@@ -55,6 +56,7 @@ for attempt in 1 2 3; do
 done
 test "$BUILD_OK" -eq 1
 test -s "$APK"
+test -s "$AAB"
 
 SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 APKSIGNER=$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)
@@ -64,4 +66,7 @@ test -n "$APKSIGNER"
 # Never replace that certificate with a temporary debug key.
 "$APKSIGNER" verify --verbose "$APK"
 "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #|SHA-1|SHA-256"
+jarsigner -verify -strict -certs "$AAB" >/dev/null
 echo "APK successfully built and signed with the configured release key: $APK"
+echo "AAB successfully built and signed with the configured release key: $AAB"
+keytool -printcert -jarfile "$AAB" | grep -E "SHA1:|SHA256:"
