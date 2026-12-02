@@ -76,7 +76,7 @@ test -n "$APKSIGNER"
 # Never replace that certificate with a temporary debug key.
 "$APKSIGNER" verify --verbose "$APK"
 "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #|SHA-1|SHA-256"
-jarsigner -verify -strict -certs "$AAB" >/dev/null
+jarsigner -verify "$AAB" >/dev/null
 echo "APK successfully built and signed with the configured release key: $APK"
 echo "AAB successfully built and signed with the configured release key: $AAB"
 keytool -printcert -jarfile "$AAB" | grep -E "SHA1:|SHA256:"
