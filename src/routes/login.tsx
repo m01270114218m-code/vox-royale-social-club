@@ -29,8 +29,7 @@ function Login() {
   const nav = useNavigate();
   const auth = useAuth();
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"login" | "signup">("login");
-  const [name, setName] = useState("");
+  const [emailOpen, setEmailOpen] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [notice, setNotice] = useState("");
@@ -43,31 +42,9 @@ function Login() {
     try {
       const normalized = email.trim().toLowerCase();
       if (!normalized) throw new Error("أدخل البريد الإلكتروني");
-      if (password.length < 8) throw new Error("كلمة المرور يجب ألا تقل عن 8 أحرف");
-
-      if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email: normalized, password });
-        if (error) throw new Error("البريد الإلكتروني أو كلمة المرور غير صحيحة");
-        return;
-      }
-
-      if (name.trim().length < 2) throw new Error("اكتب اسمك كما سيظهر داخل التطبيق");
-      const { data, error } = await supabase.functions.invoke("register-account", {
-        body: { displayName: name.trim(), email: normalized, password, deviceId: deviceIdentity() },
-      });
-      if (error) {
-        const context = (error as Error & { context?: { json?: () => Promise<{ error?: string }> } }).context;
-        const detail = await context?.json?.().catch(() => undefined);
-        throw new Error(detail?.error || "تعذّر إرسال طلب التسجيل. حاول مرة أخرى.");
-      }
-      if (data?.status === "pending") {
-        setNotice("تم إرسال طلب إنشاء الحساب إلى الإدارة. ستتمكن من الدخول بعد الموافقة.");
-        setPassword("");
-        return;
-      }
-      if (data?.status !== "created") throw new Error(data?.error || "تعذّر إنشاء الحساب");
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email: normalized, password });
-      if (signInError) throw new Error("تم إنشاء الحساب، لكن تعذّر تسجيل الدخول تلقائيًا. سجّل الدخول بكلمة المرور.");
+      if (!password) throw new Error("أدخل كلمة المرور");
+      const { error } = await supabase.auth.signInWithPassword({ email: normalized, password });
+      if (error) throw new Error("البريد الإلكتروني أو كلمة المرور غير صحيحة");
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       console.error("[Login] authentication failed", error);
@@ -78,8 +55,6 @@ function Login() {
   };
 
   const field = "h-12 w-full rounded-xl border border-border bg-secondary/90 px-4 text-[14px] text-navy";
-  const activeTab = "h-10 flex-1 rounded-xl bg-gold text-night font-black text-[12px] shadow";
-  const idleTab = "h-10 flex-1 rounded-xl bg-white/10 text-night-foreground/80 font-bold text-[12px]";
   return <div dir="rtl" className="relative mx-auto h-[100dvh] max-w-[440px] overflow-hidden bg-night text-night-foreground">
     <video className="absolute inset-0 h-full w-full object-cover" src={loginMedia.video} poster={loginMedia.poster} autoPlay muted loop playsInline />
     <div className="login-scrim absolute inset-0" />
@@ -90,18 +65,17 @@ function Login() {
       <p className="auth-option mt-1.5 text-[11.5px] opacity-70">غرف صوتية، هدايا فاخرة وأصدقاء جدد</p>
       <div className="flex-1" />
       <div className="auth-option w-full space-y-3 rounded-3xl login-glass p-4">
-        <p className="text-center text-[15px] font-black">{mode === "login" ? "تسجيل الدخول" : "إنشاء حساب جديد"}</p>
-        <p className="text-center text-[11.5px] opacity-70">{mode === "login" ? "ادخل إلى حسابك واحتفظ ببياناتك وأصدقائك" : "أنشئ حسابك في الوحدة العربية باستخدام بريدك وكلمة مرور"}</p>
-        <div className="flex gap-2 rounded-2xl bg-black/10 p-1">
-          <button type="button" className={mode === "login" ? activeTab : idleTab} onClick={() => { setMode("login"); setNotice(""); }}>تسجيل الدخول</button>
-          <button type="button" className={mode === "signup" ? activeTab : idleTab} onClick={() => { setMode("signup"); setNotice(""); }}>حساب جديد</button>
-        </div>
-        {mode === "signup" && <input aria-label="الاسم" type="text" required minLength={2} dir="rtl" autoComplete="name" placeholder="الاسم" className={field} value={name} onChange={e => setName(e.target.value)} disabled={busy} />}
-        <input aria-label="البريد الإلكتروني" type="email" required dir="ltr" autoComplete="email" placeholder="name@email.com" className={field} value={email} onChange={e => setEmail(e.target.value)} disabled={busy} />
-        <input aria-label="كلمة المرور" type="password" required minLength={8} dir="ltr" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="كلمة المرور" className={field} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
-        {notice && <p role="status" className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-center text-[11.5px] font-bold leading-relaxed text-night-foreground">{notice}</p>}
-        <Button type="button" disabled={busy} onClick={() => void run()} className="h-12 w-full rounded-xl text-[14px] font-bold">{busy ? "جارٍ..." : mode === "login" ? "دخول" : "إنشاء الحساب"}</Button>
-        {mode === "login" && <Button
+        <p className="text-center text-[15px] font-black">تسجيل الدخول</p>
+        <p className="text-center text-[11.5px] opacity-70">اختر طريقة الدخول إلى حسابك الحالي</p>
+        {emailOpen && <>
+          <input aria-label="البريد الإلكتروني" type="email" required dir="ltr" autoComplete="email" placeholder="البريد الإلكتروني" className={field} value={email} onChange={e => setEmail(e.target.value)} disabled={busy} />
+          <input aria-label="كلمة المرور" type="password" required dir="ltr" autoComplete="current-password" placeholder="كلمة المرور" className={field} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
+          {notice && <p role="status" className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-center text-[11.5px] font-bold leading-relaxed text-night-foreground">{notice}</p>}
+          <Button type="button" disabled={busy} onClick={() => void run()} className="h-12 w-full rounded-xl text-[14px] font-bold">{busy ? "جارٍ..." : "دخول"}</Button>
+          <Button type="button" variant="ghost" disabled={busy} onClick={() => { setEmailOpen(false); setPassword(""); setNotice(""); }} className="h-10 w-full text-[12px]">رجوع</Button>
+        </>}
+        {!emailOpen && <Button type="button" variant="outline" disabled={busy} onClick={() => setEmailOpen(true)} className="h-12 w-full rounded-xl border-white/25 bg-white/10 text-night-foreground text-[14px] font-bold hover:bg-white/15">دخول عبر البريد</Button>}
+        {!emailOpen && <Button
           type="button"
           variant="outline"
           disabled={busy}
