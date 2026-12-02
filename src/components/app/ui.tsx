@@ -99,8 +99,11 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: str
     let dead = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let objectUrl: string | undefined;
-    setRenderSrc(src);
-    void fetch(src).then(response => response.arrayBuffer()).then(buffer => {
+    setRenderSrc("");
+    void fetch(src).then(response => {
+      if (!response.ok) throw new Error("GIF asset request failed");
+      return response.arrayBuffer();
+    }).then(buffer => {
       if (dead) return;
       const bytes = new Uint8Array(buffer);
       const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
@@ -115,19 +118,21 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: str
           i += 7;
         }
       }
-      if (totalMs > 0 && !dead) {
+      if (!dead) {
         objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         setRenderSrc(objectUrl);
-        timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs));
-      } else if (!dead) {
-        timer = setTimeout(() => ended.current?.(), 4200);
+        timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs > 0 ? totalMs : 4200));
       }
     }).catch(() => {
-      if (!dead) timer = setTimeout(() => ended.current?.(), 4200);
+      // If cross-origin fetching is unavailable, retain the original image URL.
+      if (!dead) {
+        setRenderSrc(src);
+        timer = setTimeout(() => ended.current?.(), 4200);
+      }
     });
     return () => { dead = true; if (timer) clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [src, playbackRate]);
-  return <img src={renderSrc} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
+  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} /> : <span aria-hidden="true" className={`block ${className}`} />;
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
@@ -138,7 +143,10 @@ function preloadImageOnce(src: string) {
   if (!promise) {
     promise = new Promise<void>((resolve, reject) => {
       const image = new Image();
-      image.onload = () => resolve();
+      image.onload = () => {
+        const decoded = typeof image.decode === "function" ? image.decode() : Promise.resolve();
+        void decoded.then(() => resolve()).catch(() => resolve());
+      };
       image.onerror = () => reject(new Error("asset image failed"));
       image.decoding = "sync";
       image.src = src;
@@ -159,10 +167,12 @@ function preloadVideoOnce(src: string) {
       const done = () => { cleanup(); resolve(); };
       const fail = () => { cleanup(); reject(new Error("asset video failed")); };
       const cleanup = () => {
-        video.removeEventListener("canplaythrough", done);
+        video.removeEventListener("loadeddata", done);
         video.removeEventListener("error", fail);
       };
-      video.addEventListener("canplaythrough", done, { once: true });
+      // Wait only until the first decoded frame is ready; canplaythrough can
+      // stall on long or adaptive videos even though the opening frame is ready.
+      video.addEventListener("loadeddata", done, { once: true });
       video.addEventListener("error", fail, { once: true });
       video.src = src;
       video.load();
