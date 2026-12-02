@@ -170,12 +170,18 @@ function preloadVideoOnce(src: string) {
         video.removeEventListener("loadeddata", done);
         video.removeEventListener("error", fail);
       };
-      // Wait only until the first decoded frame is ready; canplaythrough can
-      // stall on long or adaptive videos even though the opening frame is ready.
-      video.addEventListener("loadeddata", done, { once: true });
-      video.addEventListener("error", fail, { once: true });
-      video.src = src;
-      video.load();
+      // A cached video must be complete before it is attached to the visible
+      // player. The service worker serves the persistent device copy when present
+      // and stores the full response on the first download.
+      void fetch(src).then(async response => {
+        if (!response.ok) throw new Error("asset video download failed");
+        await response.blob();
+        if (video.isConnected || video.src) return;
+        video.addEventListener("loadeddata", done, { once: true });
+        video.addEventListener("error", fail, { once: true });
+        video.src = src;
+        video.load();
+      }).catch(fail);
     });
     loadedAssetCache.set("video:" + src, promise);
   }
