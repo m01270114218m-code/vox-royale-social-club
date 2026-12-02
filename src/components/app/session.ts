@@ -1,9 +1,17 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { Capacitor } from "@capacitor/core";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 
 import { supabase } from '@/integrations/supabase/client';
+
+type NativeGoogleAuthPlugin = {
+  signIn(options: { webClientId: string }): Promise<{ idToken: string; nonce: string }>;
+};
+
+// Implemented in mobile/android as a Capacitor plugin using Android Credential Manager.
+const NativeGoogleAuth = registerPlugin<NativeGoogleAuthPlugin>("NativeGoogleAuth");
+
 
 
 /* ---------- Supabase-backed authentication ---------- */
@@ -49,17 +57,24 @@ export async function signIn(a: NonNullable<Auth>) {
       }
 
       if (nativePlatform) {
-        // Browser-based OAuth is independent of the APK signing certificate.
-        // The Supabase callback returns to this app through the registered deep link.
+        // APK sign-in stays inside Android: Credential Manager displays the
+        // native Google account chooser and returns an ID token directly.
+        // No Chrome tab, browser OAuth redirect, or deep-link callback is used.
         await pendingSignOut;
-        const redirectTo = "com.sadachat.app://login-callback";
-        const { data, error } = await supabase.auth.signInWithOAuth({
+        const webClientId = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID;
+        if (!webClientId) {
+          throw new Error("تسجيل Google غير مُعدّ: أضف VITE_GOOGLE_WEB_CLIENT_ID إلى إعدادات بناء APK.");
+        }
+        const credential = await NativeGoogleAuth.signIn({ webClientId });
+        if (!credential.idToken || !credential.nonce) {
+          throw new Error("لم يتم استلام بيانات حساب Google بشكل صحيح.");
+        }
+        const { error } = await supabase.auth.signInWithIdToken({
           provider: "google",
-          options: { redirectTo, skipBrowserRedirect: true },
+          token: credential.idToken,
+          nonce: credential.nonce,
         });
         if (error) throw error;
-        if (!data.url) throw new Error("Google OAuth URL was not returned");
-        await Browser.open({ url: data.url });
         return;
       }
 
