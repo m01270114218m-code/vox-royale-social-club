@@ -151,6 +151,10 @@ function preloadImageOnce(src: string) {
       image.decoding = "sync";
       image.src = src;
     });
+    promise = promise.catch(error => {
+      loadedAssetCache.delete("image:" + src);
+      throw error;
+    });
     loadedAssetCache.set("image:" + src, promise);
   }
   return promise;
@@ -183,6 +187,10 @@ function preloadVideoOnce(src: string) {
         video.load();
       }).catch(fail);
     });
+    promise = promise.catch(error => {
+      loadedAssetCache.delete("video:" + src);
+      throw error;
+    });
     loadedAssetCache.set("video:" + src, promise);
   }
   return promise;
@@ -192,7 +200,7 @@ function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: 
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
-    void preloadImageOnce(src).then(() => alive && setReady(true)).catch(() => alive && setReady(true));
+    void preloadImageOnce(src).then(() => alive && setReady(true)).catch(() => { /* Keep the asset hidden until its full file is available. */ });
     return () => { alive = false; };
   }, [src]);
   if (!ready) return <span aria-hidden="true" className={`block ${className}`} />;
@@ -203,7 +211,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
-    void preloadVideoOnce(src).then(() => alive && setReady(true)).catch(() => alive && setReady(true));
+    void preloadVideoOnce(src).then(() => alive && setReady(true)).catch(() => { /* Never expose a partially downloaded video. */ });
     return () => { alive = false; };
   }, [src]);
   if (!ready) return <span aria-hidden="true" className={`block ${className}`} />;
