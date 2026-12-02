@@ -147,7 +147,7 @@ export function SplashAd() {
   return (
     <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night text-night-foreground" role="dialog" aria-label="إعلان">
       {showAd ? (
-        <Media src={preparedSrc ?? ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-cover" loop={false} />
+        <Media src={preparedSrc ?? ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-contain" loop={false} />
       ) : (
         <div className="absolute inset-0 bg-night" aria-hidden="true" />
       )}
