@@ -1023,15 +1023,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     <div ref={roomRef} dir="rtl" className={`fixed inset-0 z-50 mx-auto max-w-[440px] overflow-hidden bg-night text-night-foreground ${minimized ? "hidden" : ""}`}>
       <img src={roomBg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
       <div className="absolute inset-0 bg-gradient-to-b from-night/50 via-night/10 to-night/90" />
-      {roomFrameUrl && (
-        <img
-          src={roomFrameUrl}
-          alt=""
-          aria-hidden="true"
-          style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(roomFramePresentation?.frame_size ?? 1)))})` }}
-          className="pointer-events-none absolute inset-0 z-[35] h-full w-full object-contain"
-        />
-      )}
       <div className="relative flex h-full flex-col">
         {cloud?.catalog.filter(c=>c.kind==='welcome'&&c.enabled).map(c=><div key={c.id} className="relative mx-3 mt-2 flex items-center gap-2 rounded-lg bg-night/70 px-3 py-2 text-[11px]">{c.url&&<img src={c.url} alt="" className="h-8 w-10 object-contain"/>}{c.description||c.name}</div>)}
         {/* top bar */}
