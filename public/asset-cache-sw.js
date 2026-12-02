@@ -83,7 +83,7 @@ self.addEventListener("message", event => {
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(3, Math.max(1, urls.length)) }, worker));
+    await Promise.all(Array.from({ length: Math.min(10, Math.max(1, urls.length)) }, worker));
     // Keep previous versions until every new asset is safely stored.
     if (!failed) {
       for (const request of await cache.keys()) {
