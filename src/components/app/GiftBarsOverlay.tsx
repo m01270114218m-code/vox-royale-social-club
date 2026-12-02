@@ -30,6 +30,7 @@ export function GiftBarsOverlay({ activeRoomDbId }: { activeRoomDbId?: string })
             key,
             kind,
             gift: payload.gift,
+            quantity: Math.max(1, Number(payload.quantity) || 1),
             sender: sender?.name || "مستخدم",
             recipient: receiver?.name || "أحد أعضاء الغرفة",
             roomId,
