@@ -2,11 +2,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
-import { registerPlugin } from "@capacitor/core";
 
 import { supabase } from '@/integrations/supabase/client';
 
-const NativeGoogleAuth = registerPlugin<{ signIn(options: { webClientId: string }): Promise<{ idToken: string; nonce: string }> }>("NativeGoogleAuth");
 
 /* ---------- Supabase-backed authentication ---------- */
 export type Auth = { method: "google" | "facebook" | "phone" | "email" | "lovable"; phone?: string; at: string; userId?: string } | null;
@@ -52,21 +50,17 @@ export async function signIn(a: NonNullable<Auth>) {
       }
 
       if (nativePlatform) {
-        // Credential Manager requires the OAuth Web client ID (server client ID).
-        // Supabase's authorize URL does not reliably expose this value; inject it
-        // at build time from the protected GitHub Actions secret instead.
+        // Browser-based OAuth is independent of the APK signing certificate.
+        // The Supabase callback returns to this app through the registered deep link.
         await pendingSignOut;
-        const webClientId = import.meta.env['VITE_GOOGLE_WEB_CLIENT_ID']?.trim();
-        if (!webClientId || !webClientId.endsWith(".apps.googleusercontent.com")) {
-          throw new Error("تسجيل دخول Google غير مهيأ: أضف VITE_GOOGLE_WEB_CLIENT_ID في إعدادات بناء التطبيق.");
-        }
-        const nativeResult = await NativeGoogleAuth.signIn({ webClientId });
-        const { error: tokenError } = await supabase.auth.signInWithIdToken({
+        const redirectTo = "com.sadachat.app://login-callback";
+        const { data, error } = await supabase.auth.signInWithOAuth({
           provider: "google",
-          token: nativeResult.idToken,
-          nonce: nativeResult.nonce,
+          options: { redirectTo, skipBrowserRedirect: true },
         });
-        if (tokenError) throw tokenError;
+        if (error) throw error;
+        if (!data.url) throw new Error("Google OAuth URL was not returned");
+        await Browser.open({ url: data.url });
         return;
       }
 
