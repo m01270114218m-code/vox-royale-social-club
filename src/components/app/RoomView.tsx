@@ -281,8 +281,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!next) { bannerBusy.current = false; setBanner(null); return; }
     bannerBusy.current = true;
     setBanner(next);
-    if (next.kind === "lucky" && giftBarConfig.soundUrl) {
-      const audio = new Audio(giftBarConfig.soundUrl);
+    const barSound = next.kind === "lucky" ? giftBarConfig.soundUrl : giftBarConfig.luxurySoundUrl;
+    if (next.sound && barSound) {
+      const audio = new Audio(barSound);
       audio.volume = 0.85;
       void audio.play().catch(() => undefined);
     }
@@ -749,16 +750,24 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }), [cloudState.catalog, cloudState.assets]);
   const giftBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
-    const v = (row?.value && typeof row.value === "object" && !Array.isArray(row.value)) ? row.value as Record<string, unknown> : {};
-    const source = (value: unknown): GiftTab | null => value === "static" ? "static" : value === "animated" || value === "luxury" ? "animated" : value === "lucky" ? "lucky" : null;
-    const soundKey = typeof v["lucky_bar_sound_asset_key"] === "string" ? v["lucky_bar_sound_asset_key"] : "";
-    const sound = soundKey ? cloud?.assets?.find(a => a.asset_key === soundKey)?.url || "" : "";
+    const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    const asset = (key: string) => {
+      const id = typeof v[key] === "string" ? String(v[key]) : "";
+      const found = id ? cloud?.assets?.find(a => a.id === id) : undefined;
+      return { url: found?.url || "", mime: found?.mime || "" };
+    };
+    const sound = (key: string) => {
+      const assetKey = typeof v[key] === "string" ? String(v[key]) : "";
+      return assetKey ? cloud?.assets?.find(a => a.asset_key === assetKey)?.url || "" : "";
+    };
+    const fields = (key: string, fallback: string[]) => Array.isArray(v[key]) ? (v[key] as unknown[]).filter((x): x is string => typeof x === "string") : fallback;
     return {
-      enabled: v["lucky_enabled"] !== false,
+      enabled: v["lucky_enabled"] !== false && v["lucky_bar_enabled"] !== false,
       rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
-      soundUrl: sound,
-      // Keep the three existing tabs/categories. The fixed gifts never use a banner;
-      // luxury uses the current lucky-banner artwork and lucky uses the current luxury-banner artwork.
+      soundUrl: sound("lucky_bar_sound_asset_key"),
+      luxurySoundUrl: sound("luxury_bar_sound_asset_key"),
+      lucky: { ...asset("lucky_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender", "lucky_percent"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
+      luxury: { ...asset("luxury_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -1207,7 +1216,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
+      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} config={giftBarConfig} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}>
           <div
