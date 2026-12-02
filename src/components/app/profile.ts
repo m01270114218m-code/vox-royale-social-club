@@ -117,7 +117,7 @@ export function meAsUser(p: Profile): User {
 }
 
 /** Resolve the user's current avatar URL (device upload or preset). */
-export function profileAvatar(p: Profile): string {
+export function profileAvatar(_p: Profile): string {
   return readCloud().profile?.avatar_url || readCloud().profile?.avatar || avatarAt(0);
 }
 
