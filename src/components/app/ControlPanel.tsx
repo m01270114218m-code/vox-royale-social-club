@@ -19,8 +19,8 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
-  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -60,6 +60,8 @@ export function ControlPanel() {
     <div className="space-y-3 px-3.5">
       {section === 'overview' && <Overview {...p} />}
       {section === 'assets' && <Assets {...p} />}
+      {section === 'gift_bars' && <GiftBarsSettings {...p} />}
+      {section === 'typography' && <TypographySettings {...p} />}
       {section === 'asset_sounds' && <AssetSounds {...p} />}
       {catalogKinds.includes(section) && <Catalog key={section} kind={section} {...p} />}
       {section === 'users' && <UsersList {...p} />}
@@ -251,6 +253,67 @@ function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: strin
       <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry)} /></label>
     </div>
   </div>;
+}
+
+function TypographySettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('app_typography');
+  const fonts = p.d.assets.filter((a: any) => /^font\//.test(String(a.mime ?? '')) || /\.(ttf|otf|woff2?)($|\?)/i.test(String(a.url ?? a.name ?? '')));
+  const fontId = String(cfg['font_asset_id'] ?? '');
+  const size = Math.max(12, Math.min(18, Number(cfg['font_size'] ?? 13.5)));
+  const weight = Math.max(400, Math.min(900, Number(cfg['font_weight'] ?? 600)));
+  const style = cfg['font_style'] === 'italic' ? 'italic' : 'normal';
+  const decoration = String(cfg['decoration'] ?? 'soft');
+  return <Block title="زخرفة وتنسيق كتابة التطبيق">
+    <p className="text-[11px] leading-relaxed text-muted-foreground">يُطبّق الخط على واجهات التطبيق كلها. ارفع ملف الخط من مكتبة الأصول ثم اختره هنا.</p>
+    <Field label="ملف الخط المرفوع إلى Supabase">
+      <select className={fieldClass} value={fontId} onChange={e => void update('app_typography', { font_asset_id: e.target.value || null })}>
+        <option value="">خط التطبيق الحالي (Cairo)</option>
+        {fonts.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}
+      </select>
+    </Field>
+    <div className="grid grid-cols-2 gap-2">
+      <Field label="حجم الكتابة"><Input type="number" min="12" max="18" step=".5" className={fieldClass} defaultValue={String(size)} onBlur={e => void update('app_typography', { font_size: Math.max(12, Math.min(18, Number(e.target.value) || 13.5)) })}/></Field>
+      <Field label="سُمك الخط"><select className={fieldClass} value={String(weight)} onChange={e => void update('app_typography', { font_weight: Number(e.target.value) })}><option value="400">رفيع</option><option value="500">متوسط</option><option value="600">عريض قليلاً</option><option value="700">عريض</option><option value="800">عريض جداً</option><option value="900">ثقيل</option></select></Field>
+      <Field label="ميل الكتابة"><select className={fieldClass} value={style} onChange={e => void update('app_typography', { font_style: e.target.value })}><option value="normal">عادي</option><option value="italic">مائل</option></select></Field>
+      <Field label="زخرفة الكتابة"><select className={fieldClass} value={decoration} onChange={e => void update('app_typography', { decoration: e.target.value })}><option value="none">بدون</option><option value="soft">ظل خفيف</option><option value="glow">توهج ناعم</option></select></Field>
+    </div>
+    <div className="rounded-xl bg-muted px-3 py-3 text-center text-navy" style={{ fontSize: size, fontWeight: weight, fontStyle: style, textShadow: decoration === 'none' ? 'none' : decoration === 'glow' ? '0 0 7px currentColor' : '0 1px 1px rgba(0,0,0,.16)' }}>معاينة شكل الكتابة في التطبيق</div>
+    <p className="text-[10.5px] text-muted-foreground">لرفع خط جديد: افتح مكتبة الأصول واختر قسم «الخطوط»، ثم ارجع واختر الملف هنا.</p>
+  </Block>;
+}
+
+function GiftBarsSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('room_gift_bars');
+  const media = p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('image/') || String(a.mime ?? '').startsWith('video/') || /svga/i.test(String(a.mime ?? '')));
+  const sounds = p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('audio/'));
+  const selectAsset = (key: string, label: string) => <Field label={label}><select className={fieldClass} value={String(cfg[key] ?? '')} onChange={e => void update('room_gift_bars', { [key]: e.target.value || null })}><option value="">استخدم التصميم الحالي</option>{media.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>;
+  const numberField = (label: string, key: string, min: number, max: number, step = 1) => <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} defaultValue={String(cfg[key] ?? (key.includes('height') ? 104 : key.includes('width') ? 260 : key.includes('speed') ? 1 : 76))} onBlur={e => void update('room_gift_bars', { [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })}/></Field>;
+  const fields = [{k:'gift_image',n:'صورة الهدية'},{k:'sender',n:'اسم المرسل'},{k:'lucky_percent',n:'نسبة الحظ'},{k:'gift_count',n:'عدد الهدايا'}];
+  const toggles = (key: string) => {
+    const current = Array.isArray(cfg[key]) ? (cfg[key] as Json[]).filter((x): x is string => typeof x === 'string') : ['gift_image','sender',...(key.includes('lucky')?['lucky_percent']:['gift_count'])];
+    return <div className="grid grid-cols-2 gap-2">{fields.map(f => <label key={f.k} className="flex items-center gap-2 rounded-lg bg-muted px-2 py-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={current.includes(f.k)} onChange={e => { const next = e.target.checked ? [...current,f.k] : current.filter(x=>x!==f.k); void update('room_gift_bars',{[key]:next}); }}/>{f.n}</label>)}</div>;
+  };
+  return <>
+    <Block title="شريط هدايا الحظ">
+      <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['lucky_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{lucky_bar_enabled:v})}/></div>
+      {selectAsset('lucky_bar_asset_id','أصل الشريط من Supabase')}
+      <Field label="صوت الشريط"><select className={fieldClass} value={String(cfg['lucky_bar_sound_asset_key'] ?? '')} onChange={e => void update('room_gift_bars',{lucky_bar_sound_asset_key:e.target.value || null})}><option value="">بدون صوت</option>{sounds.map((a:any)=><option key={a.id} value={a.asset_key}>{a.name}</option>)}</select></Field>
+      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','lucky_bar_height',36,260)}{numberField('عرض الشريط','lucky_bar_width',120,420)}{numberField('سرعة الحركة','lucky_bar_speed',.25,4,.25)}{numberField('ارتفاع العملات المتطايرة','lucky_coin_height',0,700)}</div>
+      <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['lucky_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{lucky_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
+      <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('lucky_bar_fields')}
+      <label className="flex items-center gap-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={cfg['lucky_coin_rain'] !== false} onChange={e => void update('room_gift_bars',{lucky_coin_rain:e.target.checked})}/>إظهار عملات متطايرة عند الفوز</label>
+    </Block>
+    <Block title="شريط الهدايا الفاخرة">
+      <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['luxury_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{luxury_bar_enabled:v})}/></div>
+      {selectAsset('luxury_bar_asset_id','أصل الشريط من Supabase')}
+      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','luxury_bar_height',36,260)}{numberField('عرض الشريط','luxury_bar_width',120,420)}{numberField('سرعة الحركة','luxury_bar_speed',.25,4,.25)}</div>
+      <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
+      <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
+    </Block>
+    <p className="px-1 text-[10.5px] leading-relaxed text-muted-foreground">يظهر الشريط في واجهات التطبيق كلها، بينما صوت الشريط يُشغّل فقط للمستخدم الموجود في نفس الغرفة التي أُرسلت منها الهدية. يمكن رفع صور وفيديو وصوت الشريط من مكتبة الأصول.</p>
+  </>;
 }
 
 function LuckySettings(p: P) {
