@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, type LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -556,6 +556,9 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
   const [editing, setEditing] = useState<string | null>(null);
   const [newUid, setNewUid] = useState('');
   const [savingUid, setSavingUid] = useState('');
+  const [passwordFor, setPasswordFor] = useState<string | null>(null);
+  const [adminPassword, setAdminPassword] = useState('');
+  const [savingPassword, setSavingPassword] = useState('');
   const term = search.trim();
   const list = d.profiles.filter(u => !term || u.name.includes(term) || String(u.uid).includes(term) || (u.special_id ?? '').includes(term));
   const jump = (uid: number, k: string) => { setUid(String(uid)); go(k); };
@@ -573,6 +576,19 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
     } catch (e) { toast(e instanceof Error ? e.message : 'تعذّر تغيير ID'); }
     finally { setSavingUid(''); }
   };
+  const resetUserPassword = async (u: CloudData['profiles'][number]) => {
+    if (adminPassword.length < 8) { toast('كلمة المرور يجب ألا تقل عن 8 أحرف'); return; }
+    setSavingPassword(u.id);
+    try {
+      const { data, error } = await supabase.functions.invoke('admin-set-password', { body: { userId: u.id, password: adminPassword } });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || 'تعذر تحديث كلمة المرور');
+      toast.success('تم تغيير كلمة مرور المستخدم');
+      setAdminPassword('');
+      setPasswordFor(null);
+    } catch (e) { toast(e instanceof Error ? e.message : 'تعذّر تغيير كلمة المرور'); }
+    finally { setSavingPassword(''); }
+  };
   return <>
     <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input value={search} onChange={e => setSearch(e.target.value)} placeholder="الاسم أو ID" className={`${fieldClass} pr-9`} /></div>
     <p className="px-1 text-[11px] text-muted-foreground">{list.length} مستخدم</p>
@@ -587,11 +603,17 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
         <p className="mt-1 text-[10px] text-muted-foreground">سيصبح هذا هو الـ ID الكتابي الجديد للمستخدم في كل التطبيق.</p>
       </div> : null}
       {roles.length > 0 && <div className="flex flex-wrap gap-1">{roles.map(r => <span key={r.id} className="rounded-full bg-primary/10 px-2 text-[10px] font-bold text-primary">{roleNames[r.role] ?? r.role}</span>)}</div>}
-      <div className="grid grid-cols-5 gap-1.5">
+      {passwordFor === u.id && <div className="space-y-2 rounded-xl border border-border bg-muted/60 p-2.5">
+        <p className="text-[11px] font-bold text-navy">تعيين كلمة مرور جديدة لهذا الحساب</p>
+        <Input type="password" autoComplete="new-password" value={adminPassword} onChange={e => setAdminPassword(e.target.value)} placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" className={fieldClass} disabled={savingPassword === u.id}/>
+        <Button size="sm" className="h-9 w-full text-[11px] font-bold" disabled={savingPassword === u.id || adminPassword.length < 8} onClick={() => void resetUserPassword(u)}>{savingPassword === u.id ? 'جارٍ الحفظ...' : 'حفظ كلمة المرور'}</Button>
+      </div>}
+      <div className="grid grid-cols-3 gap-1.5">
         <Button variant="secondary" size="sm" className="h-8 px-1 text-[10.5px]" onClick={() => jump(u.uid, 'coins')}>شحن</Button>
         <Button variant="secondary" size="sm" className="h-8 px-1 text-[10.5px]" onClick={() => jump(u.uid, 'grants')}>إرسال</Button>
         <Button variant="secondary" size="sm" className="h-8 px-1 text-[10.5px]" onClick={() => jump(u.uid, 'roles')}>صلاحيات</Button>
         <Button variant="outline" size="sm" className="h-8 px-1 text-[10.5px]" onClick={() => editUid(u)}>{editing === u.id ? 'إغلاق' : 'تعديل ID'}</Button>
+        <Button variant="outline" size="sm" className="h-8 px-1 text-[10.5px]" onClick={() => { setPasswordFor(passwordFor === u.id ? null : u.id); setAdminPassword(''); }}><KeyRound className="me-1 h-3 w-3"/>كلمة مرور</Button>
         <Button variant={u.banned ? 'outline' : 'destructive'} size="sm" className="h-8 px-1 text-[10.5px]" disabled={u.id === d.profile?.id} onClick={() => { if (window.confirm(u.banned ? 'إلغاء حظر المستخدم؟' : 'حظر هذا المستخدم؟')) void action('ban', { uid: String(u.uid), enabled: !u.banned }); }}>{u.banned ? 'فك الحظر' : 'حظر'}</Button>
       </div>
     </div>; })}
