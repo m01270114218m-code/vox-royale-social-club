@@ -40,6 +40,16 @@ npx cap sync android
 cd "$MOBILE/android"
 chmod +x gradlew
 
+# Ensure the Android 16 platform and matching build tools required by Google Play
+# are installed on clean CI runners before Gradle configures the Android project.
+SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+if [ -n "$SDK_ROOT" ]; then
+  SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+  if [ -n "$SDKMANAGER" ]; then
+    yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36" "build-tools;36.0.0"
+  fi
+fi
+
 # Maven Central can temporarily return HTTP 429 on GitHub-hosted runners.
 # Retry dependency resolution without changing the app or its dependencies.
 BUILD_OK=0
