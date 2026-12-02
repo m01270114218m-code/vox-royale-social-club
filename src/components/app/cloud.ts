@@ -197,7 +197,8 @@ export function CloudBridge() {
             const registration = await navigator.serviceWorker.register('/asset-cache-sw.js');
             await navigator.serviceWorker.ready;
             const worker = navigator.serviceWorker.controller ?? registration.active ?? registration.waiting;
-            if (worker) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls });
+            if (!worker) throw new Error('Asset cache worker is not active yet');
+            worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: data.assetsSyncReady });
           } catch (error) {
             lastAssetManifest.current = '';
             console.warn('[assets] background cache sync unavailable:', error);
