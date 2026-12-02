@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { IceHeader, SubHeader } from "@/components/app/AppShell";
 import { icons, ui } from "@/components/app/data";
 import { meAsUser, useProfile } from "@/components/app/profile";
+import { useCloud } from "@/components/app/cloud";
 import { Avatar, LevelChip } from "@/components/app/ui";
 
 export const Route = createFileRoute("/level")({
@@ -27,11 +28,15 @@ const TIERS = [
 
 function LevelPage() {
   const p = useProfile();
+  const { data: cloud } = useCloud();
   const u = meAsUser(p);
-  const xp = Math.max(0, u.wealth + u.charm);
-  const nextTarget = (u.level + 1) * 2000;
-  const progress = Math.min(100, Math.round(((xp % nextTarget) / nextTarget) * 100));
-  const remaining = Math.max(0, nextTarget - (xp % nextTarget));
+  const xp = Math.max(0, Number(cloud?.profile?.gift_xp ?? 0));
+  const step = 1_000_000;
+  const currentLevel = Math.max(1, Math.min(100, Number(u.level) || 1));
+  const levelStart = currentLevel <= 1 ? 0 : ((currentLevel - 1) * currentLevel / 2) * step;
+  const nextTarget = currentLevel * (currentLevel + 1) / 2 * step;
+  const progress = currentLevel >= 100 ? 100 : Math.min(100, Math.round(((xp - levelStart) / Math.max(1, nextTarget - levelStart)) * 100));
+  const remaining = currentLevel >= 100 ? 0 : Math.max(0, Math.ceil(nextTarget - xp));
 
   return (
     <div className="min-h-screen pb-8">
@@ -52,15 +57,15 @@ function LevelPage() {
       <div className="space-y-3 px-3.5 pt-2">
         <div className="room-card-pro p-4">
           <div className="flex items-center justify-between text-[12.5px] font-extrabold text-navy">
-            <span>Lv.{u.level}</span>
+            <span>Lv.{currentLevel}</span>
             <span className="text-primary">{progress}%</span>
-            <span>Lv.{u.level + 1}</span>
+            <span>Lv.{Math.min(100, currentLevel + 1)}</span>
           </div>
           <div className="mt-2 h-3 overflow-hidden rounded-full bg-muted">
             <div className="gold-bg h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(8, progress)}%` }} />
           </div>
           <p className="mt-2 text-center text-[11.5px] text-muted-foreground">
-            متبقي <b className="text-navy">{remaining.toLocaleString("en")}</b> نقطة للوصول إلى المستوى {u.level + 1}
+            متبقي <b className="text-navy">{remaining.toLocaleString("en")}</b> نقطة للوصول إلى المستوى {Math.min(100, currentLevel + 1)}
           </p>
         </div>
 
@@ -68,8 +73,8 @@ function LevelPage() {
           <div className="room-card-pro flex items-center gap-2.5 p-3">
             <img src={ui.wealth} alt="" className="h-10 w-10 shrink-0 object-contain drop-shadow-sm" />
             <div className="min-w-0">
-              <p className="text-[11px] text-muted-foreground">نقاط الثروة</p>
-              <p className="truncate text-[15px] font-black text-navy">{u.wealth.toLocaleString("en")}</p>
+              <p className="text-[11px] text-muted-foreground">نقاط الخبرة من الهدايا</p>
+              <p className="truncate text-[15px] font-black text-navy">{xp.toLocaleString("en")}</p>
             </div>
           </div>
           <div className="room-card-pro flex items-center gap-2.5 p-3">
