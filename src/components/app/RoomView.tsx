@@ -144,7 +144,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
   useEffect(() => { try { localStorage.setItem(`vox-room-effects:${id}`, String(roomEffectsVisible)); } catch { /* storage may be unavailable */ } }, [id, roomEffectsVisible]);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 1000 });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -274,7 +274,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftFlyMs: Number(v["gift_fly_ms"] ?? 2500) || 2500,
       giftSpeed: Number(v["gift_speed"] ?? 1) || 1,
       giftShrinkMs: Number(v["gift_shrink_ms"] ?? 2000) || 2000,
-      giftAvatarMs: Number(v["gift_avatar_ms"] ?? 1000) || 1000,
+      giftAvatarMs: Number(v["gift_avatar_ms"] ?? 2000) || 2000,
     } as typeof assetDisplay);
   }, [cloud?.settings]);
 
