@@ -52,22 +52,14 @@ export async function signIn(a: NonNullable<Auth>) {
       }
 
       if (nativePlatform) {
-        // Android uses native Credential Manager. We ask Supabase for the
-        // configured Google client id, but never open the returned browser URL.
-        // This avoids the com.sadachat.app DNS/browser error completely.
+        // Credential Manager requires the OAuth Web client ID (server client ID).
+        // Supabase's authorize URL does not reliably expose this value; inject it
+        // at build time from the protected GitHub Actions secret instead.
         await pendingSignOut;
-        const { data, error } = await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: {
-            redirectTo: "com.sadachat.app://login-callback",
-            skipBrowserRedirect: true,
-          },
-        });
-        if (error) throw error;
-        if (!data.url) throw new Error("تعذر تهيئة تسجيل الدخول عبر Google");
-        const googleUrl = new URL(data.url);
-        const webClientId = googleUrl.searchParams.get("client_id");
-        if (!webClientId) throw new Error("تعذر العثور على Google Client ID");
+        const webClientId = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID?.trim();
+        if (!webClientId || !webClientId.endsWith(".apps.googleusercontent.com")) {
+          throw new Error("تسجيل دخول Google غير مهيأ: أضف VITE_GOOGLE_WEB_CLIENT_ID في إعدادات بناء التطبيق.");
+        }
         const nativeResult = await NativeGoogleAuth.signIn({ webClientId });
         const { error: tokenError } = await supabase.auth.signInWithIdToken({
           provider: "google",
