@@ -291,7 +291,7 @@ function LuckySettings(p: P) {
         {p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('audio/')).map((a: any) => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
       </select>
     </Field>
-    <p className="text-[10.5px] text-muted-foreground">المردود يطبق فعليًا على قيمة الربح: الربح = قيمة الهدية × المضاعف × نسبة المردود ÷ 100.</p>
+    <p className="text-[10.5px] text-muted-foreground">المردود يظهر كاملًا داخل شريط الحظ كنسبة مئوية واضحة، وتُحفظ النسبة مع كل هدية. التعديل من هنا يُقرأ من Supabase ويظهر للمستخدمين تلقائيًا بدون تحديث التطبيق.</p>
   </Block>;
 }
 
