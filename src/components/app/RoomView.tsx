@@ -858,10 +858,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
+          const eventReturnPercent = Number(event.metadata?.["lucky_return_percent"]);
+          const returnPercent = Number.isFinite(eventReturnPercent) ? eventReturnPercent : giftBarConfig.rtp;
           if (win <= 0) return;
-          // Lucky bar is shown only when the database confirms an actual return.
-          // The event itself is global, so the winning bar appears in every active room.
-          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent: giftBarConfig.rtp, win, sound: String(event.room_id) === String(roomDbId) });
+          // Use the percentage saved with the actual gift event, so the bar always
+          // shows the exact return rate used for that gift, even if the admin changes
+          // the setting later. The setting is read from Supabase without an app update.
+          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent, win, sound: String(event.room_id) === String(roomDbId) });
         } else if (gift.animated) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
@@ -1449,12 +1452,15 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
-                <p className="truncate text-[10.5px]">
-                  <b>{b.gift.n} ×{b.qty}</b>
-                  {Number(b.win ?? 0) > 0
-                    ? <> · مردود <b>+{Number(b.win).toLocaleString("en")} عملة</b> · ربح ×{x}</>
-                    : <> · لم يتحقق مردود هذه المرة</>}
-                </p>
+                <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
+                  <p className="truncate"><b>{b.gift.n} ×{b.qty}</b></p>
+                  <p className="flex min-w-0 items-center gap-1 whitespace-nowrap">
+                    <span className="rounded-full bg-white/25 px-1.5 py-0.5 font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span>
+                    {Number(b.win ?? 0) > 0
+                      ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span>· ربح ×{x}</span></>
+                      : <span>· لم يتحقق الربح</span>}
+                  </p>
+                </div>
               ) : (
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
               )}
