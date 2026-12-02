@@ -237,13 +237,30 @@ function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: 
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number }) {
   const [ready, setReady] = useState(false);
+  const [started, setStarted] = useState(false);
   useEffect(() => {
     let alive = true;
+    setReady(false);
+    setStarted(false);
     void preloadVideoOnce(src).then(() => alive && setReady(true)).catch(() => { /* Never expose a partially downloaded video. */ });
     return () => { alive = false; };
   }, [src]);
   if (!ready) return <span aria-hidden="true" className={`block ${className}`} />;
-  return <video src={src} className={`object-contain ${className}`} autoPlay muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onEnded={onEnded} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  const startAfterIntro = (el: HTMLVideoElement) => {
+    const duration = Number.isFinite(el.duration) ? el.duration : 0;
+    const skipTo = Math.min(2, Math.max(0, duration - 0.05));
+    const begin = () => {
+      setStarted(true);
+      void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
+    };
+    if (skipTo > 0.05 && el.currentTime < skipTo) {
+      el.addEventListener('seeked', begin, { once: true });
+      el.currentTime = skipTo;
+    } else {
+      begin();
+    }
+  };
+  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} onError={() => setStarted(true)} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number}){
