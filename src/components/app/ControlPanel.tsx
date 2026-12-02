@@ -679,14 +679,34 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [newUid, setNewUid] = useState('');
+  const [newActivity, setNewActivity] = useState('');
+  const [activityActive, setActivityActive] = useState(false);
   const [savingUid, setSavingUid] = useState('');
+  const [savingActivity, setSavingActivity] = useState('');
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState('');
   const term = search.trim();
   const list = d.profiles.filter(u => !term || u.name.includes(term) || String(u.uid).includes(term) || (u.special_id ?? '').includes(term));
   const jump = (uid: number, k: string) => { setUid(String(uid)); go(k); };
-  const editUid = (u: CloudData['profiles'][number]) => { setEditing(u.id); setNewUid(String(u.uid)); };
+  const editUid = (u: CloudData['profiles'][number]) => {
+    setEditing(u.id);
+    setNewUid(String(u.uid));
+    setNewActivity(String(u.app_seconds ?? 0));
+    setActivityActive(Boolean(u.last_app_at && Date.now() - new Date(u.last_app_at).getTime() < 120000));
+  };
+  const saveActivity = async (u: CloudData['profiles'][number]) => {
+    const value = Number(newActivity);
+    if (!Number.isSafeInteger(value) || value < 0) { toast('اكتب مدة نشاط صحيحة بالثواني'); return; }
+    setSavingActivity(u.id);
+    try {
+      const { error } = await (supabase as any).rpc('admin_set_user_activity', { p_user_id: u.id, p_app_seconds: value, p_active: activityActive });
+      if (error) throw new Error(error.message);
+      toast.success('تم تعديل نشاط المستخدم');
+      await refresh();
+    } catch (e) { toast(e instanceof Error ? e.message : 'تعذّر تعديل النشاط'); }
+    finally { setSavingActivity(''); }
+  };
   const saveUid = async (u: CloudData['profiles'][number]) => {
     const value = Number(newUid);
     if (!Number.isSafeInteger(value) || value < 1) { toast('اكتب ID رقمي صحيح'); return; }
@@ -720,11 +740,22 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
       <div className="flex items-center gap-2.5"><img src={u.avatar || avatarAt(0)} alt="" className="h-11 w-11 rounded-full object-cover" />
         <div className="min-w-0 flex-1"><p className="truncate text-[13.5px] font-black text-navy">{u.name}{u.banned && <span className="ms-1.5 rounded-full bg-destructive/10 px-1.5 text-[9.5px] text-destructive">محظور</span>}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {u.uid} · Lv {u.level} · VIP {u.vip}{u.vip_until ? ` (${remainingLabel(u.vip_until, Date.now())})` : ''}</p></div>
         <Coin n={u.coins} className="text-[12px] text-navy" /></div>
-      {editing === u.id ? <div className="rounded-xl bg-muted p-2.5">
-        <div className="flex items-center gap-2"><Input dir="ltr" inputMode="numeric" type="number" min="1" className={fieldClass} value={newUid} onChange={e => setNewUid(e.target.value.replace(/\D/g, ''))} placeholder="ID جديد" />
-          <Button size="sm" className="h-10 shrink-0 px-3" disabled={savingUid === u.id} onClick={() => void saveUid(u)}>{savingUid === u.id ? 'جارٍ...' : 'حفظ'}</Button>
+      {editing === u.id ? <div className="space-y-2 rounded-xl bg-muted p-2.5">
+        <div className="flex items-center gap-2">
+          <Input dir="ltr" inputMode="numeric" type="number" min="1" className={fieldClass} value={newUid} onChange={e => setNewUid(e.target.value.replace(/\D/g, ''))} placeholder="ID جديد" />
+          <Button size="sm" className="h-10 shrink-0 px-3" disabled={savingUid === u.id} onClick={() => void saveUid(u)}>{savingUid === u.id ? 'جارٍ...' : 'حفظ ID'}</Button>
         </div>
-        <p className="mt-1 text-[10px] text-muted-foreground">سيصبح هذا هو الـ ID الكتابي الجديد للمستخدم في كل التطبيق.</p>
+        <p className="text-[10px] text-muted-foreground">سيصبح هذا هو الـ ID الكتابي الجديد للمستخدم في كل التطبيق.</p>
+        <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+          <Field label="نشاط التطبيق بالثواني" hint="يمكن تعديل إجمالي مدة النشاط يدويًا.">
+            <Input dir="ltr" inputMode="numeric" type="number" min="0" className={fieldClass} value={newActivity} onChange={e => setNewActivity(e.target.value.replace(/\D/g, ''))} placeholder="مثال: 3600" />
+          </Field>
+          <Button size="sm" variant="outline" className="h-10" disabled={savingActivity === u.id} onClick={() => void saveActivity(u)}>{savingActivity === u.id ? 'جارٍ...' : 'حفظ النشاط'}</Button>
+        </div>
+        <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/50 px-2.5 py-2">
+          <span className="text-[11px] font-bold text-navy">يظهر نشطًا الآن</span>
+          <Switch checked={activityActive} onCheckedChange={setActivityActive} />
+        </div>
       </div> : null}
       {roles.length > 0 && <div className="flex flex-wrap gap-1">{roles.map(r => <span key={r.id} className="rounded-full bg-primary/10 px-2 text-[10px] font-bold text-primary">{roleNames[r.role] ?? r.role}</span>)}</div>}
       {passwordFor === u.id && <div className="space-y-2 rounded-xl border border-border bg-muted/60 p-2.5">
