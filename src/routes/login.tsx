@@ -74,9 +74,8 @@ function Login() {
           <Chrome className="me-2 h-4 w-4" />
           الدخول عبر Google
         </Button>}
-        {!emailOpen && <Button type="button" variant="outline" disabled={busy} onClick={() => setEmailOpen(true)} className="h-11 w-full rounded-xl border-white/25 bg-white/10 text-night-foreground text-[13px] font-bold hover:bg-white/15">دخول عبر البريد</Button>
+        {!emailOpen && <Button type="button" variant="outline" disabled={busy} onClick={() => setEmailOpen(true)} className="h-11 w-full rounded-xl border-white/25 bg-white/10 text-night-foreground text-[13px] font-bold hover:bg-white/15">دخول عبر البريد</Button>}
       </div>
-      <p className="mt-3 text-center text-[10.5px] leading-relaxed opacity-60">بمتابعتك أنت توافق على شروط الاستخدام وسياسة الخصوصية</p>
     </div>
   </div>;
 }
