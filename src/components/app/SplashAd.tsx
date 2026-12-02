@@ -44,6 +44,7 @@ export function SplashAd() {
   const [left, setLeft] = useState(SPLASH_SECONDS);
   const [showAd, setShowAd] = useState(false);
   const [assetReady, setAssetReady] = useState(false);
+  const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
   const [preloadWindowEnded, setPreloadWindowEnded] = useState(false);
   const has = !!ad;
 
@@ -78,7 +79,8 @@ export function SplashAd() {
         video.pause();
         video.removeAttribute("src");
         video.load();
-        URL.revokeObjectURL(objectUrl);
+        if (alive) setPreparedSrc(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
       } else {
         const response = await loadOpeningAsset(ad.url);
         if (!response.ok) throw new Error("Splash image download failed");
@@ -89,17 +91,23 @@ export function SplashAd() {
         image.src = objectUrl;
         if (typeof image.decode === "function") await image.decode();
         else await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("Splash image failed")); });
-        URL.revokeObjectURL(objectUrl);
+        if (alive) setPreparedSrc(objectUrl);
+        else URL.revokeObjectURL(objectUrl);
       }
       if (alive) setAssetReady(true);
     };
     setAssetReady(false);
+    setPreparedSrc(null);
     void prepare().catch(error => {
       console.warn("[SplashAd] preload failed; skipping unavailable ad:", error);
       if (alive) setOpen(false);
     });
     return () => { alive = false; };
   }, [open, ad?.url, ad?.mime]);
+
+  useEffect(() => () => {
+    if (preparedSrc) URL.revokeObjectURL(preparedSrc);
+  }, [preparedSrc]);
 
   useEffect(() => {
     if (!open) return;
@@ -132,7 +140,7 @@ export function SplashAd() {
   return (
     <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night text-night-foreground" role="dialog" aria-label="إعلان">
       {showAd ? (
-        <Media src={ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-cover" loop={false} />
+        <Media src={preparedSrc ?? ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-cover" loop={false} />
       ) : (
         <div className="absolute inset-0 bg-night" aria-hidden="true" />
       )}
