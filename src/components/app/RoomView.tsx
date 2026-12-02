@@ -1430,9 +1430,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
+function GiftBanner({ b, leaving, config }: { b: Banner; leaving?: boolean; config: any }) {
   const { data: cloudData } = useCloud();
   const lucky = b.kind === "lucky";
+  const bar = lucky ? config.lucky : config.luxury;
+  const fields: string[] = Array.isArray(bar?.fields) ? bar.fields : ["gift_image", "sender", lucky ? "lucky_percent" : "gift_count"];
+  const showImage = fields.includes("gift_image");
+  const showSender = fields.includes("sender");
+  const showPercent = lucky && fields.includes("lucky_percent");
+  const showCount = fields.includes("gift_count");
+  const position = String(bar?.position ?? "top");
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
@@ -1443,33 +1450,34 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
-      {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
+    <div className="pointer-events-none absolute inset-x-0 z-30" style={{ top: position === "top" ? 76 : position === "center" ? "42%" : undefined, bottom: position === "bottom" ? 76 : undefined, height: bar?.height ?? 104 }}>
+      {lucky && bar?.coinRain !== false && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-5 overflow-hidden" style={{ height: bar?.coinHeight ?? 300 }}>{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 transition-transform ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: bar?.width ?? 260, height: Math.min(160, bar?.height ?? 104), transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})`, transitionDuration: `${Math.round(200 / Math.max(.25, Number(bar?.speed ?? 1)))}ms` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
+        {bar?.url && <Media src={bar.url} mime={bar.mime} className="absolute inset-0 h-full w-full rounded-[20px] object-fill" />}
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
-            <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
+            {showSender && <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />}
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-[12px] font-black">{b.from.name}</p>
+              {showSender && <p className="truncate text-[12px] font-black">{b.from.name}</p>}
               {lucky ? (
                 <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
-                  <p className="truncate"><b>{b.gift.n} ×{b.qty}</b></p>
+                  {showImage && <p className="truncate"><b>{b.gift.n}{showCount ? ` ×${b.qty}` : ""}</b></p>}
                   <p className="flex min-w-0 items-center gap-1 whitespace-nowrap">
-                    <span className="rounded-full bg-white/25 px-1.5 py-0.5 font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span>
+                    {showPercent && <span className="rounded-full bg-white/25 px-1.5 py-0.5 font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span>}
                     {Number(b.win ?? 0) > 0
                       ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span>· ربح ×{x}</span></>
                       : <span>· لم يتحقق الربح</span>}
                   </p>
                 </div>
               ) : (
-                <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
+                <p className="truncate text-[10.5px]">{showImage ? <>أرسل <b>{b.gift.n}</b></> : "هدية فاخرة"}{showCount ? ` ×${b.qty}` : ""} إلى <b>{b.to.name}</b></p>
               )}
             </div>
             <span className="gb-gloss" />
           </div>
         </div>
-        <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
+        {showImage && <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
           <Media
             src={b.gift.img}
