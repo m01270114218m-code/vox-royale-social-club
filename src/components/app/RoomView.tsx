@@ -213,6 +213,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       dy: target.dy,
       durationMs: duration,
       holdMs,
+      playbackRate: Math.max(0.01, Number(assetDisplay.giftSpeed) || 1),
       scale,
       targetSize: Math.max(Number(target.targetSize ?? 88), 88),
       phase: "moving" as const,
