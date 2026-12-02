@@ -130,7 +130,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const cloudState = useCloudState();
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
-  const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
+  const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
@@ -830,8 +830,37 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
             targetSize: seatEl ? Math.max(seatEl.width, seatEl.height) * 1.35 : 96,
           };
-          // Persisted room_gift_events drive the animation for sender and recipients.
-          showBigGift(gift, [target]);
+          // Persisted room_gift_events are the single source of truth for the
+          // animation. Group multi-recipient sends so one large gift fans out to
+          // all selected users together, including users who are not seated.
+          const batchId = String(event.metadata?.["batch_id"] ?? "");
+          const batchTotal = Math.max(1, Number(event.metadata?.["batch_total"] ?? 1) || 1);
+          if (batchId && batchTotal > 1) {
+            let batch = giftBatches.current.get(batchId);
+            if (!batch) {
+              batch = { gift, targets: [], receiverIds: new Set<string>(), total: batchTotal };
+              giftBatches.current.set(batchId, batch);
+            }
+            batch.total = Math.max(batch.total, batchTotal);
+            if (!batch.receiverIds.has(event.receiver_id)) {
+              batch.receiverIds.add(event.receiver_id);
+              batch.targets.push(target);
+            }
+            if (batch.timer) window.clearTimeout(batch.timer);
+            if (batch.receiverIds.size >= batch.total) {
+              giftBatches.current.delete(batchId);
+              showBigGift(batch.gift, batch.targets);
+            } else {
+              batch.timer = window.setTimeout(() => {
+                const pending = giftBatches.current.get(batchId);
+                if (!pending) return;
+                giftBatches.current.delete(batchId);
+                if (pending.targets.length) showBigGift(pending.gift, pending.targets);
+              }, 650);
+            }
+          } else {
+            showBigGift(gift, [target]);
+          }
         }
 
         // Keep the existing banner eligibility, appearance and timed dismissal;
@@ -925,11 +954,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ));
       const targetIds = uniqueTargets.map(uid => uid === "me" ? cloud?.profile?.id : uid).filter((id): id is string => !!id);
       const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
-      await giftLiveChannelRef.current?.send({
-        type: "broadcast",
-        event: "gift_animation",
-        payload: { roomId: roomDbId, gift: g, targetIds, targetSeatIndexes },
-      });
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
