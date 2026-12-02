@@ -3,7 +3,7 @@ import { Media } from "./ui";
 import { useCloud } from "./cloud";
 import { supabase } from "@/integrations/supabase/client";
 
-type BarEvent = { key: number; kind: "lucky" | "luxury"; gift: any; sender: string; recipient: string; roomId: string };
+type BarEvent = { key: number; kind: "lucky" | "luxury"; gift: any; quantity: number; sender: string; recipient: string; roomId: string };
 
 export function GiftBarsOverlay({ activeRoomDbId }: { activeRoomDbId?: string }) {
   const { data } = useCloud();
@@ -15,7 +15,7 @@ export function GiftBarsOverlay({ activeRoomDbId }: { activeRoomDbId?: string })
       const roomId = String(room.dbId);
       return supabase.channel("global-room-gifts:" + roomId)
         .on("broadcast", { event: "gift_animation" }, message => {
-          const payload = (message["payload"] ?? {}) as { roomId?: string; gift?: any; senderId?: string; targetIds?: string[] };
+          const payload = (message["payload"] ?? {}) as { roomId?: string; gift?: any; senderId?: string; quantity?: number; targetIds?: string[] };
           if (String(payload.roomId ?? "") !== roomId || !payload.gift) return;
           const sender = data.profiles.find(profile => profile.id === payload.senderId);
           const receiverId = Array.isArray(payload.targetIds) ? payload.targetIds[0] : "";
@@ -62,7 +62,7 @@ export function GiftBarsOverlay({ activeRoomDbId }: { activeRoomDbId?: string })
           {fields.includes("gift_image") && <Media src={String(current.gift.img ?? "")} mime={String(current.gift.mime ?? "")} className="h-[75%] w-[22%] object-contain" loop={false}/>}
           <div className="min-w-0 leading-tight">
             {fields.includes("sender") && <p className="truncate text-[12px] font-black">{current.sender}</p>}
-            <p className="truncate text-[11px] font-bold">{String(current.gift.n ?? "هدية")}{fields.includes("gift_count") ? " ×" + String(current.gift.quantity ?? 1) : ""}</p>
+            <p className="truncate text-[11px] font-bold">{String(current.gift.n ?? "هدية")}{fields.includes("gift_count") ? " ×" + String(current.quantity) : ""}</p>
             {lucky && fields.includes("lucky_percent") && <p className="text-[10px] font-black">هدية حظ · تابعوا الشريط داخل الغرفة</p>}
             <p className="truncate text-[10px]">إلى {current.recipient}</p>
           </div>
