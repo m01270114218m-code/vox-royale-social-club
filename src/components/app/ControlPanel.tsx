@@ -21,7 +21,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
-  { n: 'النظام', items: [{ k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
+  { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
 const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
@@ -62,6 +62,7 @@ export function ControlPanel() {
       {section === 'assets' && <Assets {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
+      {section === 'policy' && <PolicySettings {...p} />}
       {section === 'asset_sounds' && <AssetSounds {...p} />}
       {catalogKinds.includes(section) && <Catalog key={section} kind={section} {...p} />}
       {section === 'users' && <UsersList {...p} />}
@@ -253,6 +254,18 @@ function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: strin
       <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry)} /></label>
     </div>
   </div>;
+}
+
+function PolicySettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('privacy_policy');
+  const [value, setValue] = useState(String(cfg['text'] ?? ''));
+  useEffect(() => setValue(String(cfg['text'] ?? '')), [cfg['text']]);
+  return <Block title="شروط الاستخدام وسياسة الخصوصية">
+    <p className="text-[11px] leading-relaxed text-muted-foreground">يظهر هذا النص في البطاقة العائمة قبل تسجيل الدخول. لن يسمح التطبيق بتسجيل الدخول حتى يفعّل المستخدم مربع الموافقة.</p>
+    <Field label="نص السياسة والشروط"><textarea rows={12} maxLength={8000} className="w-full rounded-xl border border-border bg-secondary px-3 py-2.5 text-[12px] leading-6 text-navy outline-none focus:border-primary" value={value} onChange={e => setValue(e.target.value)} /></Field>
+    <Button className="w-full" disabled={p.busy} onClick={() => void update('privacy_policy', { text: value.trim() })}>حفظ ونشر السياسة</Button>
+  </Block>;
 }
 
 function TypographySettings(p: P) {
