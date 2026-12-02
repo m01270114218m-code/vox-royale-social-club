@@ -1,13 +1,8 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { Capacitor, registerPlugin } from "@capacitor/core";
+import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 
-interface NativeGoogleAuthPlugin {
-  signIn(options: { webClientId: string }): Promise<{ idToken: string; nonce: string }>;
-}
-
-const NativeGoogleAuth = registerPlugin<NativeGoogleAuthPlugin>("NativeGoogleAuth");
 import { supabase } from '@/integrations/supabase/client';
 
 /* ---------- Supabase-backed authentication ---------- */
@@ -104,18 +99,6 @@ export function signOut(): Promise<void> {
       throw error;
     }
   }).then(async () => {
-    // Clear Credential Manager state so the next Google login starts from
-    // the account chooser instead of reusing a provider session.
-    if (Capacitor.isNativePlatform() || Capacitor.getPlatform() === "android") {
-      try {
-        const native = NativeGoogleAuth as NativeGoogleAuthPlugin & {
-          clearCredentialState?: () => Promise<void>;
-        };
-        await native.clearCredentialState?.();
-      } catch (error) {
-        console.warn("[Auth] Native Google credential state clear failed", error);
-      }
-    }
   }).catch((error) => {
     console.error("[Auth] Supabase sign-out failed", error);
   });
