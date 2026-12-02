@@ -46,7 +46,7 @@ self.addEventListener("fetch", event => {
     const hit = await cachedResponse(event.request, cache);
     if (hit) return hit;
     const response = await fetch(event.request);
-    if (response.ok && response.type !== "opaque") {
+    if (response.status === 200 && response.type !== "opaque") {
       const info = assetInfo(event.request);
       if (info) await cache.put(info.key, response.clone());
     }
@@ -66,7 +66,7 @@ self.addEventListener("message", event => {
       while (cursor < urls.length) {
         const url = urls[cursor++];
         const info = assetInfo(url);
-        if (!info) continue;
+        if (!info) { failed = true; continue; }
         wanted.add(info.key);
         if (await cache.match(info.key)) continue;
         try {
