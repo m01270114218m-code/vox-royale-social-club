@@ -40,6 +40,25 @@ export async function signedAsset(path: string) {
   return (await signMany([path]))(path);
 }
 const none = Promise.resolve({ data: [], error: null });
+
+// Supabase's default PostgREST row cap is commonly 1,000. Fetch every asset
+// page so every active upload is included in the per-device background manifest.
+async function fetchAllAssets() {
+  const rows: Database['public']['Tables']['app_assets']['Row'][] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase
+      .from('app_assets')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .range(offset, offset + pageSize - 1);
+    if (error) return { data: null, error };
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) break;
+  }
+  return { data: rows, error: null };
+}
 export async function fetchCloud() {
   // Cloud data is loaded in parallel. A transient auth/network issue must not
   // reject the entire app shell and turn every screen into the generic error page.
@@ -53,7 +72,7 @@ export async function fetchCloud() {
   }
   const [catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
-    id ? supabase.from('app_assets').select('*').order('created_at', { ascending: false }) : none,
+    id ? fetchAllAssets() : none,
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
     id ? supabase.from('user_roles').select('*') : none,
     supabase.from('app_settings').select('*'),
