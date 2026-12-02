@@ -26,12 +26,19 @@ function openingAssetCacheKey(url: string): URL | null {
 async function loadOpeningAsset(url: string): Promise<Response> {
   const key = openingAssetCacheKey(url);
   if (typeof caches !== "undefined" && key) {
-    const cache = await caches.open("vox-royale-assets-v1");
-    const cached = await cache.match(key);
-    if (cached) return cached;
-    const response = await fetch(url);
-    if (response.ok) await cache.put(key, response.clone());
-    return response;
+    try {
+      const cache = await caches.open("vox-royale-assets-v1");
+      const cached = await cache.match(key);
+      if (cached) return cached;
+      const response = await fetch(url);
+      if (response.ok) {
+        try { await cache.put(key, response.clone()); }
+        catch (error) { console.warn("[SplashAd] cache write unavailable:", error); }
+      }
+      return response;
+    } catch (error) {
+      console.warn("[SplashAd] cache read unavailable; using network:", error);
+    }
   }
   return fetch(url);
 }
