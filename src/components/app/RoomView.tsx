@@ -938,7 +938,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       await giftLiveChannelRef.current?.send({
         type: "broadcast",
         event: "gift_animation",
-        payload: { roomId: roomDbId, gift: g, targetIds, targetSeatIndexes },
+        payload: { roomId: roomDbId, gift: g, senderId: cloud?.profile?.id, quantity, targetIds, targetSeatIndexes },
       });
       finishGiftQuick(g, targetId, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
