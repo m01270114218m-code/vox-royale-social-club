@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useCloud } from "./cloud";
 import { Media, mediaKind } from "./ui";
 import { pushBack } from "./back";
-import { SPLASH_SECONDS, SPLASH_PRELOAD_SECONDS, splashAd } from "./splash";
+import { SPLASH_SECONDS, SPLASH_PRELOAD_SECONDS, SPLASH_DISPLAY_SECONDS, splashAd } from "./splash";
 
 let shownThisLaunch = false;
 
