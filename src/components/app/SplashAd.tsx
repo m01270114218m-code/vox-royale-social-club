@@ -143,14 +143,10 @@ export function SplashAd() {
   }, [open, preloadWindowEnded, assetReady]);
 
   if (!data) return <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night" aria-hidden="true" />;
-  if (!open || !ad) return null;
+  if (!open || !ad || !showAd) return null;
   return (
     <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night text-night-foreground" role="dialog" aria-label="إعلان">
-      {showAd ? (
-        <Media src={preparedSrc ?? ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-contain" loop={false} />
-      ) : (
-        <div className="absolute inset-0 bg-night" aria-hidden="true" />
-      )}
+      <Media src={preparedSrc ?? ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-contain" loop={false} introSkipSeconds={3} />
       <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-[max(12px,env(safe-area-inset-top))]">
         <button type="button" onClick={() => setOpen(false)} className="press night-glass inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-black ring-1 ring-night-foreground/25">تخطي<span className="grid h-5 w-5 place-items-center rounded-full gold-bg text-[11px] text-navy" dir="ltr">{left}</span></button>
         <span className="night-glass rounded-full px-2.5 py-1 text-[10.5px] font-bold opacity-85">إعلان</span>
