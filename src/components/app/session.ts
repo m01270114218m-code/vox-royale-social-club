@@ -61,7 +61,7 @@ export async function signIn(a: NonNullable<Auth>) {
         // native Google account chooser and returns an ID token directly.
         // No Chrome tab, browser OAuth redirect, or deep-link callback is used.
         await pendingSignOut;
-        const webClientId = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID;
+        const webClientId = import.meta.env["VITE_GOOGLE_WEB_CLIENT_ID"];
         if (!webClientId) {
           throw new Error("تسجيل Google غير مُعدّ: أضف VITE_GOOGLE_WEB_CLIENT_ID إلى إعدادات بناء APK.");
         }

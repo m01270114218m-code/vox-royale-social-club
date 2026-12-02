@@ -790,34 +790,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   useEffect(() => {
     if (!live || !roomDbId || !membershipReady) return;
     const channel = supabase.channel(`global-room-gifts:${roomDbId}`)
-      .on("broadcast", { event: "gift_animation" }, (message) => {
-        const payload = (message['payload'] ?? {}) as {
-          roomId?: string;
-          gift?: ShopGift;
-          targetIds?: string[];
-          targetSeatIndexes?: number[];
-        };
-        if (String(payload.roomId ?? "") !== String(roomDbId) || !payload.gift) return;
-        const ids = Array.isArray(payload.targetIds) ? payload.targetIds : [];
-        const seatIndexes = Array.isArray(payload.targetSeatIndexes) ? payload.targetSeatIndexes : [];
-        const root = roomRef.current?.getBoundingClientRect();
-        if (!root) return;
-        const targets = ids.map((rawUid, index) => {
-          const uid = rawUid === cloud?.profile?.id ? "me" : rawUid;
-          const seatIndex = Number.isInteger(seatIndexes[index]) ? Number(seatIndexes[index]) : -1;
-          const seatEl = seatIndex >= 0
-            ? roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-seat="${seatIndex}"]`)
-            : roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-avatar="${uid}"]`);
-          const rect = seatEl?.getBoundingClientRect();
-          if (!rect) return null;
-          return {
-            dx: rect.left + rect.width / 2 - (root.left + root.width / 2),
-            dy: rect.top + rect.height / 2 - (root.top + root.height * 0.42),
-            targetSize: Math.max(rect.width, rect.height) * 1.35,
-          };
-        }).filter((x): x is { dx: number; dy: number; targetSize: number } => !!x);
-        if (targets.length) showBigGift(payload.gift, targets);
-      })
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
@@ -858,9 +830,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
             targetSize: seatEl ? Math.max(seatEl.width, seatEl.height) * 1.35 : 96,
           };
-          // The fullscreen gift animation is delivered by Realtime Broadcast so every
-          // active client in the room starts the same sequence together. The database
-          // event remains responsible for chat/hearts/banners and persistence.
+          // Persisted room_gift_events drive the animation for sender and recipients.
+          showBigGift(gift, [target]);
         }
 
         // Keep the existing banner eligibility, appearance and timed dismissal;
@@ -886,7 +857,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (giftLiveChannelRef.current === channel) giftLiveChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats, assetDisplay]);
 
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
@@ -932,11 +903,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       await sendGiftRpc(g, targetId, quantity);
       const targetIds = [targetId === "me" ? cloud?.profile?.id : targetId].filter((id): id is string => !!id);
       const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
-      await giftLiveChannelRef.current?.send({
-        type: "broadcast",
-        event: "gift_animation",
-        payload: { roomId: roomDbId, gift: g, senderId: cloud?.profile?.id, quantity, targetIds, targetSeatIndexes },
-      });
       finishGiftQuick(g, targetId, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
@@ -1217,7 +1183,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGifts.map((bigGift) => (
-        <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}>
+        <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
           <div
             className="grid h-full w-full place-items-center"
             style={{

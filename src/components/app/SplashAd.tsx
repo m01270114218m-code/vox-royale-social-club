@@ -43,7 +43,7 @@ async function loadOpeningAsset(url: string): Promise<Response> {
   return fetch(url);
 }
 
-/** Preload the opening ad silently for three seconds, then show the ready asset for five seconds. */
+/** Preload the opening ad silently for five seconds, then show the ready asset for five seconds. */
 export function SplashAd() {
   const { data } = useCloud();
   const ad = data ? splashAd(data.settings, data.assets) : null;
@@ -142,11 +142,14 @@ export function SplashAd() {
     };
   }, [open, preloadWindowEnded, assetReady]);
 
-  if (!data) return <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night" aria-hidden="true" />;
-  if (!open || !ad || !showAd) return null;
+  if (!data) return <div className="fixed inset-0 z-[100] h-[100dvh] w-screen bg-night" aria-hidden="true" />;
+  // Block login and rooms while the selected opening asset is being prepared.
+  if (ad && !shownThisLaunch && !open) return <div className="fixed inset-0 z-[100] h-[100dvh] w-screen bg-night" aria-hidden="true" />;
+  if (!open || !ad) return null;
+  if (!showAd) return <div className="fixed inset-0 z-[100] h-[100dvh] w-screen bg-night" aria-hidden="true" />;
   return (
     <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night text-night-foreground" role="dialog" aria-label="إعلان">
-      <Media src={preparedSrc ?? ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-contain" loop={false} introSkipSeconds={3} />
+      <Media src={preparedSrc ?? ad.url} mime={ad.mime} alt="إعلان" className="absolute inset-0 h-full w-full !object-cover" loop={false} introSkipSeconds={2} />
       <div className="absolute inset-x-0 top-0 flex items-center justify-between px-3 pt-[max(12px,env(safe-area-inset-top))]">
         <button type="button" onClick={() => setOpen(false)} className="press night-glass inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-black ring-1 ring-night-foreground/25">تخطي<span className="grid h-5 w-5 place-items-center rounded-full gold-bg text-[11px] text-navy" dir="ltr">{left}</span></button>
         <span className="night-glass rounded-full px-2.5 py-1 text-[10.5px] font-bold opacity-85">إعلان</span>

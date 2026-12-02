@@ -138,62 +138,32 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: str
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
 const loadedAssetCache = new Map<string, Promise<void>>();
 
-function preloadImageOnce(src: string) {
-  let promise = loadedAssetCache.get("image:" + src);
-  if (!promise) {
-    promise = new Promise<void>((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => {
-        const decoded = typeof image.decode === "function" ? image.decode() : Promise.resolve();
-        void decoded.then(() => resolve()).catch(() => resolve());
-      };
-      image.onerror = () => reject(new Error("asset image failed"));
-      image.decoding = "sync";
-      image.src = src;
-    });
-    promise = promise.catch(error => {
-      loadedAssetCache.delete("image:" + src);
-      throw error;
-    });
-    loadedAssetCache.set("image:" + src, promise);
+// Download and decode complete media before it is attached to a visible element.
+// The service worker keeps the fetched response in the device's private cache.
+async function preloadImageOnce(src: string): Promise<Blob> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error("asset image download failed");
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("asset image is empty");
+  const probeUrl = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = probeUrl;
+    if (typeof image.decode === "function") await image.decode();
+    else await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("asset image decode failed")); });
+  } finally {
+    URL.revokeObjectURL(probeUrl);
   }
-  return promise;
+  return blob;
 }
 
-function preloadVideoOnce(src: string) {
-  let promise = loadedAssetCache.get("video:" + src);
-  if (!promise) {
-    promise = new Promise<void>((resolve, reject) => {
-      const video = document.createElement("video");
-      video.preload = "auto";
-      video.muted = true;
-      video.playsInline = true;
-      const done = () => { cleanup(); resolve(); };
-      const fail = () => { cleanup(); reject(new Error("asset video failed")); };
-      const cleanup = () => {
-        video.removeEventListener("loadeddata", done);
-        video.removeEventListener("error", fail);
-      };
-      // A cached video must be complete before it is attached to the visible
-      // player. The service worker serves the persistent device copy when present
-      // and stores the full response on the first download.
-      void fetch(src).then(async response => {
-        if (!response.ok) throw new Error("asset video download failed");
-        await response.blob();
-        if (video.isConnected || video.src) return;
-        video.addEventListener("loadeddata", done, { once: true });
-        video.addEventListener("error", fail, { once: true });
-        video.src = src;
-        video.load();
-      }).catch(fail);
-    });
-    promise = promise.catch(error => {
-      loadedAssetCache.delete("video:" + src);
-      throw error;
-    });
-    loadedAssetCache.set("video:" + src, promise);
-  }
-  return promise;
+async function preloadVideoOnce(src: string): Promise<Blob> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error("asset video download failed");
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("asset video is empty");
+  return blob;
 }
 
 function preloadFullAssetOnce(src: string, kind: "audio") {
@@ -225,22 +195,61 @@ function LoadedAssetAudio({ src, className, onEnded }: { src: string; className:
 }
 
 function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement> }) {
-  // Preserve the original instant image/GIF rendering path. Full-file preloading
-  // is reserved for video assets only; image failures must never hide gifts.
-  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onError={onError} />;
+  const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | undefined;
+    setPreparedSrc(null);
+    void preloadImageOnce(src).then(blob => {
+      objectUrl = URL.createObjectURL(blob);
+      if (alive) setPreparedSrc(objectUrl);
+      else URL.revokeObjectURL(objectUrl);
+    }).catch(error => {
+      console.warn("[media] complete image preload failed:", error);
+      if (alive) setPreparedSrc(images.mascot);
+    });
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [src]);
+  if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
+  return <img src={preparedSrc} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onError={onError} />;
 }
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number }) {
-  const [ready, setReady] = useState(false);
+  const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
   useEffect(() => {
     let alive = true;
-    setReady(false);
+    let objectUrl: string | undefined;
+    let probe: HTMLVideoElement | undefined;
+    setPreparedSrc(null);
     setStarted(false);
-    void preloadVideoOnce(src).then(() => alive && setReady(true)).catch(() => { /* Never expose a partially downloaded video. */ });
-    return () => { alive = false; };
+    void preloadVideoOnce(src).then(blob => new Promise<void>((resolve, reject) => {
+      if (!alive) { resolve(); return; }
+      objectUrl = URL.createObjectURL(blob);
+      probe = document.createElement("video");
+      probe.preload = "auto";
+      probe.muted = true;
+      probe.playsInline = true;
+      const ready = () => {
+        probe?.removeEventListener("loadeddata", ready);
+        if (!alive) { if (objectUrl) URL.revokeObjectURL(objectUrl); resolve(); return; }
+        setPreparedSrc(objectUrl!);
+        resolve();
+      };
+      const fail = () => reject(new Error("asset video decode failed"));
+      probe.addEventListener("loadeddata", ready, { once: true });
+      probe.addEventListener("error", fail, { once: true });
+      probe.src = objectUrl;
+      probe.load();
+      if (probe.readyState >= 2) ready();
+    })).catch(error => console.warn("[media] complete video preload failed:", error));
+    return () => {
+      alive = false;
+      if (probe) { probe.removeAttribute("src"); probe.load(); }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [src]);
-  if (!ready) return <span aria-hidden="true" className={`block ${className}`} />;
+  if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
   const startAfterIntro = (el: HTMLVideoElement) => {
     const duration = Number.isFinite(el.duration) ? el.duration : 0;
     const skipTo = Math.min(Math.max(0, introSkipSeconds), Math.max(0, duration - 0.05));
@@ -255,7 +264,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       begin();
     }
   };
-  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} onError={() => setStarted(true)} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number}){
