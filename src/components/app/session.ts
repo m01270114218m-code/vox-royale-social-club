@@ -42,9 +42,8 @@ export async function signIn(a: NonNullable<Auth>) {
       const nativePlatform = Capacitor.isNativePlatform() || Capacitor.getPlatform() === "android";
       const androidDevice = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent);
 
-      // Android must never fall back to browser OAuth: the installed APK uses
-      // Google Play Services to pick an on-device account and exchange its ID
-      // token directly with Supabase. A browser on Android is not the native app.
+      // The installed Capacitor app uses the registered deep-link callback.
+      // A standalone Android browser is not the installed app and must open it.
       if (androidDevice && !nativePlatform) {
         throw new Error("افتح تطبيق صدى شات المثبّت على الهاتف لتسجيل الدخول بحساب Google مباشرة.");
       }
