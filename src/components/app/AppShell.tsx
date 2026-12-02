@@ -60,7 +60,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     let active = true;
     void CapacitorApp.getInfo()
       .then(info => { if (active && info.version) setInstalledAppVersion(info.version); })
-      .catch(() => { if (active) setInstalledAppVersion(null); });
+      .catch(() => { if (active) setInstalledAppVersion('0'); });
     return () => { active = false; };
   }, []);
   const nav = useNavigate();
