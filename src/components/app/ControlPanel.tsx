@@ -467,8 +467,11 @@ function VipProtectionSettings(p: P) {
           <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '#FFD54A')} onChange={e => saveTier({ vip_id_color: e.target.value })} placeholder="#FFD54A" />
         </Field>
       </div>
+      <Field label={`رقم بداية ID الخاص بـ VIP ${selectedTier}`} hint="هذا العداد مستقل عن باقي مستويات VIP. مثال: VIP 1 يبدأ 10002، وVIP 2 يبدأ 20002.">
+        <Input dir="ltr" inputMode="numeric" type="text" className={fieldClass} value={String(tierCfg['vip_id_start'] ?? (selectedTier * 10000 + 1))} onChange={e => saveTier({ vip_id_start: e.target.value.replace(/[^0-9]/g, '').slice(0, 18) })} />
+      </Field>
       <Block title={`تنسيق ID وتسلسله لـ VIP ${selectedTier}`}>
-        <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد متسلسل مشترك عند تفعيل VIP، مع تنسيق مستقل لكل مستوى. استخدم {'{level}'} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
+        <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد مستقل لهذا المستوى عند شراء VIP. كل مستوى له رقم بداية خاص به. استخدم {'{level}'} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="بادئة ID">
             <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-')} onChange={e => saveTier({ vip_id_prefix: e.target.value.slice(0, 18) })} placeholder="VIP{level}-" />
@@ -483,9 +486,9 @@ function VipProtectionSettings(p: P) {
           </Field>
         </div>
         <div className="rounded-lg bg-muted px-3 py-2 text-center text-[11px] font-black text-navy" dir="ltr">
-          {String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-').replaceAll('{level}', String(selectedTier))}{'0'.repeat(Math.max(0, Number(tierCfg['vip_id_digits'] ?? 6) - 1))}1{String(tierCfg['vip_id_suffix'] ?? '')}
+          {String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-').replaceAll('{level}', String(selectedTier))}{String(tierCfg['vip_id_start'] ?? (selectedTier * 10000 + 1)).padStart(Number(tierCfg['vip_id_digits'] ?? 6), '0')}{String(tierCfg['vip_id_suffix'] ?? '')}
         </div>
-        <p className="text-[10px] text-muted-foreground">مثال: VIP{selectedTier}-000001 · كل مستخدم يحصل على رقم مختلف ولا يتكرر بين مستويات VIP.</p>
+        <p className="text-[10px] text-muted-foreground">الرقم المعروض هو أول رقم لهذا المستوى؛ كل عملية شراء لاحقة تزيده واحداً دون التأثير على بقية المستويات.</p>
       </Block>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {([
