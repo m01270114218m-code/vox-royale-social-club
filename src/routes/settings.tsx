@@ -70,6 +70,7 @@ function Settings() {
     try {
       const native = Capacitor.isNativePlatform();
       const redirectTo = native ? "com.sadachat.app://login-callback" : window.location.origin;
+      localStorage.setItem("vox-google-link-email-v1", accountEmail.trim().toLowerCase());
       const { data, error } = await supabase.auth.linkIdentity({
         provider: "google",
         options: { redirectTo, skipBrowserRedirect: true },
@@ -79,6 +80,7 @@ function Settings() {
       if (native) await Browser.open({ url: data.url });
       else window.location.assign(data.url);
     } catch (error) {
+      localStorage.removeItem("vox-google-link-email-v1");
       console.error("[Settings] Google identity linking failed", error);
       toast(error instanceof Error ? error.message : "تعذر ربط حساب Google");
     } finally { setLinkingGoogle(false); }
