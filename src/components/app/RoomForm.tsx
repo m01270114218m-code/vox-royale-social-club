@@ -52,7 +52,7 @@ export function RoomForm({ initial, uid, onDone, onClose }: { initial?: { name: 
       // Creation and editing are separate operations: save_room_settings only
       // updates a room that already exists, so create the room first.
       if (!initial) {
-        const { data: createdId, error: createError } = await supabase.rpc("create_room", {
+        const { data: createdId, error: createError } = await (supabase as any).rpc("create_room", {
           _name: trimmed,
           _description: notice.trim(),
           _category: "general",
