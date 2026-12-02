@@ -98,7 +98,7 @@ export function useProfile(): Profile {
     read,
     () => defaultProfile,
   );
-  if(!cloud.profile)return local;
+  if(!cloud.profile)return { ...defaultProfile, name: "جارٍ التحقق من بيانات الحساب" };
   const own=cloud.items.filter(i=>i.user_id===cloud.profile?.id&&i.equipped);
   const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&own.some(i=>i.catalog_id===c.id));
   return {...local,following:cloud.follows.filter(f=>f.follower_id===cloud.profile?.id).map(f=>f.following_id),name:cloud.profile.name??local.name,bio:cloud.profile.bio??local.bio,avatar:0,customAvatar:null,owned:[],roomMedia:{},dms:{},coins:cloud.profile.coins??local.coins,diamonds:cloud.profile.diamonds??local.diamonds,sid:cloud.profile.special_id,agentEnabled:cloud.roles.includes('host_agent'),bdEnabled:cloud.roles.includes('bd'),frame:worn('frame')?`cloud-${worn('frame')?.id}` as FrameKey:null,entry:worn('entry')?`cloud-${worn('entry')?.id}` as EntryKey:null,bubble:worn('bubble')?`cloud-${worn('bubble')?.id}` as BubbleKey:'none'};
@@ -118,7 +118,7 @@ export function meAsUser(p: Profile): User {
 
 /** Resolve the user's current avatar URL (device upload or preset). */
 export function profileAvatar(p: Profile): string {
-  return readCloud().profile?.avatar_url || readCloud().profile?.avatar || p.customAvatar || avatarAt(p.avatar);
+  return readCloud().profile?.avatar_url || readCloud().profile?.avatar || avatarAt(0);
 }
 
 /** Save custom room name, notice, cover photo, or background photo. */
