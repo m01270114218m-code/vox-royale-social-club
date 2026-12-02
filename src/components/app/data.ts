@@ -230,10 +230,10 @@ export function installCatalog(list: readonly {id:string;kind:string;name:string
       animated:type==='animated'||type==='video'||type==='svga',
       lucky:type==='lucky',
       full:meta['full']===true||meta['full_screen']===true,
-      mime:c.mime || (typeof meta['mime']==='string' ? meta['mime'] : undefined),
-      soundUrl:typeof meta['sound_url']==='string' ? meta['sound_url'] : undefined,
+      mime:c.mime || (typeof meta['mime']==='string' ? meta['mime'] : ''),
+      soundUrl:typeof meta['sound_url']==='string' ? meta['sound_url'] : '',
       animation_speed:numberSetting('animation_speed',1),
-      duration_ms:numberSetting('duration_ms',0) || undefined,
+      duration_ms:numberSetting('duration_ms',0),
       display_scale:numberSetting('display_scale',1),
       bannerStyle: (meta["banner_style"]==="luxury"||meta["banner_style"]==="minimal"||meta["banner_style"]==="neon"||meta["banner_style"]==="glass") ? meta["banner_style"] as "luxury"|"minimal"|"neon"|"glass" : "luxury"
     };
