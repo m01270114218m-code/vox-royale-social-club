@@ -154,7 +154,7 @@ const LIVE_APP_TABLES = [
   "profiles", "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "follows",
   "rooms", "room_controls", "asset_presentation_controls", "agencies", "agency_hosts", "agency_members",
   "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
-  "gift_transactions", "room_members", "room_seats",
+  "gift_transactions", "room_members", "room_seats", "user_vip_asset_entitlements",
 ] as const;
 
 export function CloudBridge() {
@@ -230,12 +230,25 @@ export function CloudBridge() {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     }
     channel.subscribe((status) => {
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+      if (status === "SUBSCRIBED") {
+        // Reconcile a fresh snapshot after every successful connection/reconnection;
+        // this also catches changes made while this device was offline.
+        refresh();
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.warn("[cloud] live data subscription:", status);
+        refresh();
       }
     });
+    const onForeground = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const onOnline = () => refresh();
+    document.addEventListener("visibilitychange", onForeground);
+    window.addEventListener("online", onOnline);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
+      document.removeEventListener("visibilitychange", onForeground);
+      window.removeEventListener("online", onOnline);
       void supabase.removeChannel(channel);
     };
   }, [queryClient]);
