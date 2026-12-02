@@ -38,6 +38,7 @@ function Login() {
   useEffect(() => { if (auth?.userId) void nav({ to: "/", replace: true }); }, [auth, nav]);
 
   const run = async () => {
+    if (!requirePolicy()) return;
     setBusy(true);
     setNotice("");
     try {
@@ -74,6 +75,7 @@ function Login() {
           variant="outline"
           disabled={busy}
           onClick={() => {
+            if (!requirePolicy()) return;
             setBusy(true);
             void signIn({ method: "google", at: new Date().toISOString() })
               .catch((error) => {
