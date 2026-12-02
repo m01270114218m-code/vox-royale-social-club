@@ -51,7 +51,7 @@ export function SplashAd() {
     setOpen(true);
   }, [has]);
 
-  // Download and decode the complete asset invisibly during the first five seconds.
+  // Download and decode the complete asset invisibly during the first three seconds.
   // Images and videos are both prepared off-screen; nothing is displayed while loading.
   useEffect(() => {
     if (!open || !ad) return;
@@ -78,7 +78,7 @@ export function SplashAd() {
         video.load();
         URL.revokeObjectURL(objectUrl);
       } else {
-        const response = await fetch(ad.url);
+        const response = await loadOpeningAsset(ad.url);
         if (!response.ok) throw new Error("Splash image download failed");
         const blob = await response.blob();
         const objectUrl = URL.createObjectURL(blob);
