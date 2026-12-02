@@ -31,10 +31,12 @@ function LevelPage() {
   const { data: cloud } = useCloud();
   const u = meAsUser(p);
   const xp = Math.max(0, Number(cloud?.profile?.gift_xp ?? 0));
-  const step = 1_000_000;
+  const step = 100_000;
   const currentLevel = Math.max(1, Math.min(100, Number(u.level) || 1));
-  const levelStart = currentLevel <= 1 ? 0 : ((currentLevel - 1) * currentLevel / 2) * step;
-  const nextTarget = currentLevel * (currentLevel + 1) / 2 * step;
+  // Each next level requires double the previous level requirement: 100k, 200k, 400k...
+  // Total XP thresholds are therefore 100k, 300k, 700k, 1.5m...
+  const levelStart = currentLevel <= 1 ? 0 : (2 ** (currentLevel - 1) - 1) * step;
+  const nextTarget = currentLevel >= 100 ? levelStart : (2 ** currentLevel - 1) * step;
   const progress = currentLevel >= 100 ? 100 : Math.min(100, Math.round(((xp - levelStart) / Math.max(1, nextTarget - levelStart)) * 100));
   const remaining = currentLevel >= 100 ? 0 : Math.max(0, Math.ceil(nextTarget - xp));
 
