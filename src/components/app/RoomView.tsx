@@ -60,10 +60,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     id: "", uid: "", name: "", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
   };
-  const user = (uid: string): User => findUser(uid, profile) ?? meU ?? {
-    id: uid, uid, name: "مستخدم", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
+  const user = (uid: string): User => findUser(uid, profile) ?? (uid === "me" ? meU : {
+    id: uid, uid, name: "جارٍ التحقق", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
-  };
+  });
 
   const myRole: Role = room.ownerId === cloud?.profile?.id || room.hostId === "me" ? "owner" : cloud?.roles.includes("admin") ? "admin" : "member";
   // rooms owned by real users have no simulated guests
