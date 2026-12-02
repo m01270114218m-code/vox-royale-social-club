@@ -190,8 +190,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const m=maintenance&&typeof maintenance==='object'&&!Array.isArray(maintenance)?maintenance:{};
   const u=update&&typeof update==='object'&&!Array.isArray(update)?update:{};
   const updateRequired = installedAppVersion !== null && requiresUpdate(installedAppVersion, String(u['minimum'] ?? '1'), u['forced'] === true);
+  const isAdmin = cloud?.roles.includes('admin') === true;
   const blocked=cloud?.profile?.banned||m['enabled']===true||updateRequired;
-  if(blocked&&!isPublic&&!cloud?.roles.includes('admin'))return <div dir="rtl" className="mx-auto flex min-h-screen max-w-[440px] flex-col items-center justify-center gap-4 bg-background px-6 text-center"><img src={ui.castle} alt={appName} className="h-24 w-24 object-contain"/><h1 className="text-xl font-black text-navy">{cloud?.profile?.banned?'الحساب محظور':m['enabled']===true?'التطبيق تحت الصيانة':'تحديث مطلوب'}</h1><p className="text-sm text-muted-foreground">{m['enabled']===true?String(m['message']??'نعود إليك قريبًا'):''}</p>{typeof u['url']==='string'&&/^https:\/\//.test(u['url'])&&m['enabled']!==true&&<Button asChild><a href={u['url']} rel="noopener noreferrer">تحديث التطبيق</a></Button>}</div>;
+  // Forced updates must also cover the login route. Previously `!isPublic`
+  // let outdated installs bypass the gate by staying on /login.
+  const mustUpdate = updateRequired && !isAdmin;
+  if(mustUpdate || (blocked&&!isPublic&&!isAdmin))return <div dir="rtl" className="mx-auto flex min-h-screen max-w-[440px] flex-col items-center justify-center gap-4 bg-background px-6 text-center"><img src={ui.castle} alt={appName} className="h-24 w-24 object-contain"/><h1 className="text-xl font-black text-navy">{cloud?.profile?.banned?'الحساب محظور':m['enabled']===true?'التطبيق تحت الصيانة':'تحديث مطلوب'}</h1><p className="text-sm text-muted-foreground">{m['enabled']===true?String(m['message']??'نعود إليك قريبًا'):''}</p>{typeof u['url']==='string'&&/^https:\/\//.test(u['url'])&&m['enabled']!==true&&<Button asChild><a href={u['url']} rel="noopener noreferrer">تحديث التطبيق</a></Button>}</div>;
   if ((auth === null || auth === undefined) && !isPublic) return <div className="mx-auto min-h-screen max-w-[440px] bg-night" />;
   const showNav = MAIN.includes(path);
   const party = path === "/" || path === "/mine" || path === "/events";
