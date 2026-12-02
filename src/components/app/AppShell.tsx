@@ -14,6 +14,7 @@ import { backStep, hasBack, popBack } from './back';
 import { unreadByKind, useInboxRead } from './inbox';
 import { toast } from './toast';
 import { Capacitor } from '@capacitor/core';
+import { GiftBarsOverlay } from './GiftBarsOverlay';
 import { App as CapacitorApp } from '@capacitor/app';
 
 export function IceHeader({ children, tall = false }: { children: ReactNode; tall?: boolean }) {
