@@ -11,6 +11,10 @@ import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(NativeGoogleAuth.class);
+        super.onCreate(savedInstanceState);
     private static final int AUDIO_PERMISSION_REQUEST = 4101;
 
     @Override
