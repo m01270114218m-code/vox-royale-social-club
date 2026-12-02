@@ -84,7 +84,10 @@ function Settings() {
     } catch (error) {
       localStorage.removeItem("vox-google-link-email-v1");
       console.error("[Settings] Google identity linking failed", error);
-      toast(error instanceof Error ? error.message : "تعذر ربط حساب Google");
+      const detail = error instanceof Error ? error.message : "";
+      toast(/manual linking is disabled/i.test(detail)
+        ? "ربط Google بحساب موجود غير مفعّل في Supabase. يلزم تفعيل Allow manual linking من Authentication ثم General Configuration."
+        : detail || "تعذر ربط حساب Google");
     } finally { setLinkingGoogle(false); }
   };
   const saveEmailPassword = async () => {
