@@ -87,7 +87,20 @@ export async function fetchCloud() {
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
-  const art = (assets.data ?? []).map(a => ({ ...a, url: url(a.path) })).filter(a => !!a.url);
+  // Attach the asset row version to every Storage URL. The silent Android/WebView
+  // service worker uses it as a durable cache key and refreshes only changed files.
+  const art = (assets.data ?? []).filter(a => a.is_active !== false).map(a => {
+    const base = url(a.path);
+    let versionedUrl = base;
+    if (base) {
+      try {
+        const parsed = new URL(base);
+        parsed.searchParams.set('voxv', a.updated_at || a.id);
+        versionedUrl = parsed.toString();
+      } catch { versionedUrl = base; }
+    }
+    return { ...a, url: versionedUrl };
+  }).filter(a => !!a.url);
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
@@ -126,7 +139,28 @@ const LIVE_APP_TABLES = [
 export function CloudBridge() {
   const { data } = useCloud();
   const queryClient = useQueryClient();
-  useEffect(() => { if (data) { installCatalog(data.catalog); installRooms(data.roomList); publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime_type })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows }); } }, [data]);
+  useEffect(() => {
+    if (!data) return;
+    installCatalog(data.catalog);
+    installRooms(data.roomList);
+    publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime_type })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
+    // Background-only synchronization: no UI, toast, or loading state. Files are
+    // retained on-device and versioned so replacing an upload downloads only its
+    // new bytes; removed/disabled assets are pruned after a complete successful sync.
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      void (async () => {
+        try {
+          if (navigator.storage?.persist) await navigator.storage.persist();
+          const registration = await navigator.serviceWorker.register('/asset-cache-sw.js');
+          await navigator.serviceWorker.ready;
+          const worker = navigator.serviceWorker.controller ?? registration.active ?? registration.waiting;
+          if (worker) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: data.assets.map(a => a.url).filter(Boolean) });
+        } catch (error) {
+          console.warn('[assets] background cache sync unavailable:', error);
+        }
+      })();
+    }
+  }, [data]);
   // Keep a real server timestamp for app-wide online status, including users
   // who are not currently inside a voice room.
   useEffect(() => {
