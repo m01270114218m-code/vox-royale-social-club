@@ -129,7 +129,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
   const qc = useQueryClient();
-  const [flys, setFlys] = useState<Array<{ k: number; img: string; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
+  const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
@@ -142,7 +142,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [bannerLeaving, setBannerLeaving] = useState(false);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 1000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -198,15 +198,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
   const showGiftFly = (
     img: string,
+    mime: string | null | undefined,
+    playbackRate: number,
     targets: Array<{ dx: number; dy: number; targetSize?: number }>,
     durationMs = assetDisplay.giftFlyMs,
     scale = 1,
   ) => {
     const duration = Number(durationMs) || 1;
-    const holdMs = Number((assetDisplay as any).giftAvatarMs ?? 2000) || 2000;
+    const holdMs = Number((assetDisplay as any).giftAvatarMs ?? 1000) || 1000;
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
+      mime,
+      playbackRate,
       dx: target.dx,
       dy: target.dy,
       durationMs: duration,
@@ -249,7 +253,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale);
+        showGiftFly(gift.img, gift.mime, Number(gift.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1), targets, assetDisplay.giftFlyMs, displayScale);
       }, shrinkMs);
     };
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, phase: "original", onEnd: finish }]);
@@ -268,7 +272,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftFlyMs: Number(v["gift_fly_ms"] ?? 2500) || 2500,
       giftSpeed: Number(v["gift_speed"] ?? 1) || 1,
       giftShrinkMs: Number(v["gift_shrink_ms"] ?? 2000) || 2000,
-      giftAvatarMs: Number(v["gift_avatar_ms"] ?? 2000) || 2000,
+      giftAvatarMs: Number(v["gift_avatar_ms"] ?? 1000) || 1000,
     } as typeof assetDisplay);
   }, [cloud?.settings]);
 
@@ -1238,14 +1242,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             }}
           >
             <span className="gift-fx-glow absolute inset-0" />
-            <img
+            <Media
               src={fly.img}
+              mime={fly.mime}
               alt=""
-              style={{
-                width: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
-                height: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale
-              }}
-              className="relative object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+              loop={false}
+              playbackRate={fly.playbackRate}
+              className="relative h-full w-full object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
             />
           </div>
         </div>
