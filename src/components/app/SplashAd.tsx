@@ -59,7 +59,10 @@ export function SplashAd() {
       if (alive) setAssetReady(true);
     };
     setAssetReady(false);
-    void prepare().catch(error => console.warn("[SplashAd] preload failed", error));
+    void prepare().catch(error => {
+      console.warn("[SplashAd] preload failed; skipping unavailable ad:", error);
+      if (alive) setOpen(false);
+    });
     return () => { alive = false; };
   }, [open, ad?.url, ad?.mime]);
 
@@ -69,19 +72,24 @@ export function SplashAd() {
     setPreloadWindowEnded(false);
     setLeft(SPLASH_SECONDS);
     const off = pushBack(() => setOpen(false));
+    setLeft(SPLASH_PRELOAD_SECONDS);
     const preloadTimer = window.setTimeout(() => setPreloadWindowEnded(true), SPLASH_PRELOAD_SECONDS * 1000);
-    const tick = window.setInterval(() => setLeft(n => Math.max(0, n - 1)), 1000);
-    const closeTimer = window.setTimeout(() => setOpen(false), SPLASH_SECONDS * 1000);
     return () => {
       window.clearTimeout(preloadTimer);
-      window.clearTimeout(closeTimer);
-      window.clearInterval(tick);
       off();
     };
   }, [open]);
 
   useEffect(() => {
-    if (open && preloadWindowEnded && assetReady) setShowAd(true);
+    if (!open || !preloadWindowEnded || !assetReady) return;
+    setShowAd(true);
+    setLeft(SPLASH_DISPLAY_SECONDS);
+    const tick = window.setInterval(() => setLeft(n => Math.max(0, n - 1)), 1000);
+    const closeTimer = window.setTimeout(() => setOpen(false), SPLASH_DISPLAY_SECONDS * 1000);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(closeTimer);
+    };
   }, [open, preloadWindowEnded, assetReady]);
 
   if (!open || !ad) return null;
