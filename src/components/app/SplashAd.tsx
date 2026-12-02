@@ -92,6 +92,7 @@ export function SplashAd() {
     };
   }, [open, preloadWindowEnded, assetReady]);
 
+  if (!data) return <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night" aria-hidden="true" />;
   if (!open || !ad) return null;
   return (
     <div className="fixed inset-0 z-[80] mx-auto max-w-[440px] bg-night text-night-foreground" role="dialog" aria-label="إعلان">
