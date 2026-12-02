@@ -141,7 +141,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [emo, setEmo] = useState<Record<string, { k: number; img: string }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
+  const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
+  useEffect(() => { try { localStorage.setItem(`vox-room-effects:${id}`, String(roomEffectsVisible)); } catch { /* storage may be unavailable */ } }, [id, roomEffectsVisible]);
   const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 1000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
@@ -1216,8 +1218,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} config={giftBarConfig} />}
-      {bigGifts.map((bigGift) => (
+      {banner && roomEffectsVisible && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} config={giftBarConfig} />}
+      {roomEffectsVisible && bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center ${bigGift.g.full ? "bg-black" : ""}`}>
           <div
             className="grid h-full w-full place-items-center"
@@ -1239,7 +1241,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ))}
 
 
-      {flys.map((fly) => (
+      {roomEffectsVisible && flys.map((fly) => (
         <div key={fly.k} className="pointer-events-none absolute inset-x-0 top-[42%] z-40 flex h-0 justify-center">
           <div
             className="relative flex items-center justify-center"
@@ -1332,6 +1334,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
 
       <Sheet open={sheet?.kind === "edit"} onClose={() => setSheet(null)} title="تعديل الغرفة">
+        <div className="mx-4 mb-3 flex items-center justify-between rounded-xl bg-secondary px-3 py-2.5"><span className="text-[12px] font-bold text-navy">تأثيرات الشاشة داخل الغرفة</span><Button size="sm" variant={roomEffectsVisible ? "default" : "outline"} onClick={() => setRoomEffectsVisible(v => !v)}>{roomEffectsVisible ? "إخفاء التأثيرات" : "إظهار التأثيرات"}</Button></div>
         <EditRoom
           name={roomName}
           notice={msgs.find((m) => m.kind === "notice")?.t ?? room.notice}
