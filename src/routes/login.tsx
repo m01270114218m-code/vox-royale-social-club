@@ -6,24 +6,12 @@ import { signIn } from "@/components/app/session";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/app/session";
 import { toast } from "@/components/app/toast";
-import { loginMedia, ui, brandLogo, appName } from "@/components/app/data";
+import { loginMedia, brandLogo, appName } from "@/components/app/data";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "تسجيل الدخول | الوحدة العربية" }, { name: "description", content: "سجّل دخولك إلى الوحدة العربية وانضم لغرف الدردشة الصوتية" }, { property: "og:title", content: "تسجيل الدخول | الوحدة العربية" }, { property: "og:description", content: "سجّل دخولك إلى الوحدة العربية وانضم لغرف الدردشة الصوتية" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Login,
 });
-
-function deviceIdentity() {
-  const key = "sada-chat-device-v1";
-  let value = localStorage.getItem(key);
-  if (!value) {
-    value = typeof crypto !== "undefined" && "randomUUID" in crypto
-      ? crypto.randomUUID()
-      : `sada-${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
-    localStorage.setItem(key, value);
-  }
-  return value;
-}
 
 function Login() {
   const nav = useNavigate();
