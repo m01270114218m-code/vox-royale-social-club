@@ -124,7 +124,22 @@ export function AuthBridge() {
       const code = parsed.searchParams.get("code");
       if (!code) return;
       const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) console.error("[auth] Facebook callback exchange failed", error);
+      if (error) {
+        localStorage.removeItem("vox-google-link-email-v1");
+        console.error("[auth] OAuth callback exchange failed", error);
+        return;
+      }
+      const expectedEmail = localStorage.getItem("vox-google-link-email-v1");
+      if (expectedEmail) {
+        localStorage.removeItem("vox-google-link-email-v1");
+        const { data: userData } = await supabase.auth.getUser();
+        const googleIdentity = userData.user?.identities?.find(identity => identity.provider === "google");
+        const identityEmail = String((googleIdentity?.identity_data as Record<string, unknown> | undefined)?.["email"] ?? "").trim().toLowerCase();
+        if (googleIdentity && identityEmail && identityEmail !== expectedEmail) {
+          const { error: unlinkError } = await supabase.auth.unlinkIdentity(googleIdentity);
+          console.warn("[auth] Google identity email did not match the signed-in account; link reverted", unlinkError);
+        }
+      }
       return;
     };
 
