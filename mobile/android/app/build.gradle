@@ -51,6 +51,7 @@ dependencies {
     // Credential Manager is the supported Android path; legacy Google Sign-In APIs were removed from Play services in 2026.
     implementation "androidx.credentials:credentials:1.6.0"
     implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
+    implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
 }
 
 apply from: 'capacitor.build.gradle'
