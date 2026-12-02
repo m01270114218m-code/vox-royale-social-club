@@ -49,7 +49,6 @@ function Login() {
     <div className="relative flex h-full flex-col items-center px-5 pb-5 pt-12">
       <div className="flex-1" />
       <div className="auth-option w-full space-y-2.5 rounded-3xl login-glass p-3">
-        <p className="text-center text-[13px] font-bold opacity-85">تسجيل الدخول</p>
         {emailOpen && <>
           <input aria-label="البريد الإلكتروني" type="email" required dir="ltr" autoComplete="email" placeholder="البريد الإلكتروني" className={field} value={email} onChange={e => setEmail(e.target.value)} disabled={busy} />
           <input aria-label="كلمة المرور" type="password" required dir="ltr" autoComplete="current-password" placeholder="كلمة المرور" className={field} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
@@ -57,7 +56,6 @@ function Login() {
           <Button type="button" disabled={busy} onClick={() => void run()} className="h-11 w-full rounded-xl text-[13px] font-bold">{busy ? "جارٍ..." : "دخول بالبريد"}</Button>
           <Button type="button" variant="ghost" disabled={busy} onClick={() => { setEmailOpen(false); setPassword(""); setNotice(""); }} className="h-10 w-full text-[12px]">رجوع</Button>
         </>}
-        {!emailOpen && <Button type="button" variant="outline" disabled={busy} onClick={() => setEmailOpen(true)} className="h-11 w-full rounded-xl border-white/25 bg-white/10 text-night-foreground text-[13px] font-bold hover:bg-white/15">دخول عبر البريد</Button>}
         {!emailOpen && <Button
           type="button"
           variant="outline"
@@ -76,6 +74,7 @@ function Login() {
           <Chrome className="me-2 h-4 w-4" />
           الدخول عبر Google
         </Button>}
+        {!emailOpen && <Button type="button" variant="outline" disabled={busy} onClick={() => setEmailOpen(true)} className="h-11 w-full rounded-xl border-white/25 bg-white/10 text-night-foreground text-[13px] font-bold hover:bg-white/15">دخول عبر البريد</Button>
       </div>
       <p className="mt-3 text-center text-[10.5px] leading-relaxed opacity-60">بمتابعتك أنت توافق على شروط الاستخدام وسياسة الخصوصية</p>
     </div>
