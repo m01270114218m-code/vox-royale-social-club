@@ -9,7 +9,7 @@ This folder contains the app's bundled fallback assets. Uploaded/admin-managed a
 | `entries/` | Entry-effect fallback artwork |
 | `frames/` | Profile-avatar frame fallback artwork |
 | `gifts/` | Static gift fallback artwork |
-| `gifts/*.mp4` | Video gift effects; the video renderer preloads the full file and skips its first two seconds |
+| `gifts/*.mp4.asset.json` | Metadata references for video gift effects; video bytes are served from the asset store |
 | `emoji/` | Room-chat reaction stickers |
 | `roles/levels/` | Numbered user-level badges |
 | `roles/vip/` | Numbered VIP badges |
@@ -17,10 +17,10 @@ This folder contains the app's bundled fallback assets. Uploaded/admin-managed a
 | `store/` | Store item previews, including bubbles and vehicle/seat effects |
 | `icons/` | Profile, wallet, host, recharge, task and badge icons |
 | `ui/` | Shared interface artwork: coin, gem, room, seat, mail, wealth and charm |
-| `media/ice_palace_login.mp4` | Login-screen background video |
+| `media/ice_palace_login.mp4.asset.json` | Metadata reference for the login-screen background video |
 | `media/login-poster.jpg` | Login-video poster / fallback |
 | `mascot.jpg` | Generic safe image fallback when a remote image cannot be decoded |
 | `ice-bg.jpg`, `room-bg.jpg` | Shared ice and room background fallbacks |
 | `bell.png`, `gift.png`, `megaphone.png` | Shared notification, gift and announcement artwork |
 
-Asset sidecar files ending in `.asset.json` describe the corresponding bundled asset for the asset catalog; keep each sidecar beside its matching file.
+Asset sidecar files ending in `.asset.json` describe the corresponding asset in the external asset store; they are metadata references, not the media bytes. Keep each sidecar beside its matching asset category.
