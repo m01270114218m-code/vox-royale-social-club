@@ -67,6 +67,37 @@ export function AppShell({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const profile = useProfile();
   const {data:cloud}=useCloud();
+  useEffect(() => {
+    const row = cloud?.settings?.find((item: { key?: string }) => item.key === 'app_typography');
+    const cfg = row?.value && typeof row.value === 'object' && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    const fontId = typeof cfg['font_asset_id'] === 'string' ? cfg['font_asset_id'] : '';
+    const fontAsset = fontId ? cloud?.assets?.find((asset: { id: string; url?: string; mime?: string | null }) => asset.id === fontId) : undefined;
+    const root = document.documentElement;
+    const body = document.body;
+    const size = Math.max(12, Math.min(18, Number(cfg['font_size'] ?? 13.5) || 13.5));
+    const weight = Math.max(400, Math.min(900, Number(cfg['font_weight'] ?? 600) || 600));
+    const style = cfg['font_style'] === 'italic' ? 'italic' : 'normal';
+    const decoration = String(cfg['decoration'] ?? 'soft');
+    root.style.setProperty('--font-sans', fontAsset?.url ? '"VoxAdminFont", "Cairo", system-ui, sans-serif' : '"Cairo", system-ui, sans-serif');
+    body.style.fontSize = size + 'px';
+    body.style.fontWeight = String(weight);
+    body.style.fontStyle = style;
+    body.style.textShadow = decoration === 'glow' ? '0 0 3px currentColor' : decoration === 'soft' ? '0 1px 0 rgba(0,0,0,.08)' : 'none';
+    let styleTag = document.getElementById('vox-admin-font') as HTMLStyleElement | null;
+    if (fontAsset?.url) {
+      if (!styleTag) { styleTag = document.createElement('style'); styleTag.id = 'vox-admin-font'; document.head.appendChild(styleTag); }
+      const mime = String(fontAsset.mime ?? '');
+      const format = mime.includes('woff2') ? 'woff2' : mime.includes('woff') ? 'woff' : mime.includes('opentype') || mime.includes('otf') ? 'opentype' : 'truetype';
+      styleTag.textContent = "@font-face{font-family:'VoxAdminFont';src:url('" + fontAsset.url.replace(/'/g, '%27') + "') format('" + format + "');font-display:swap}";
+    } else if (styleTag) styleTag.remove();
+    return () => {
+      root.style.setProperty('--font-sans', '"Cairo", system-ui, sans-serif');
+      body.style.fontSize = '';
+      body.style.fontWeight = '';
+      body.style.fontStyle = '';
+      body.style.textShadow = '';
+    };
+  }, [cloud?.settings, cloud?.assets]);
   const isLogin = path === "/login";
   const isPublic=isLogin;
   const router = useRouter();
