@@ -81,7 +81,7 @@ export async function fetchCloud() {
   }
   const [catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
-    id ? fetchAllAssets() : none,
+    fetchAllAssets(),
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
     id ? supabase.from('user_roles').select('*') : none,
     supabase.from('app_settings').select('*'),
@@ -110,14 +110,21 @@ export async function fetchCloud() {
   }
   const now = Date.now();
   let url = (path: string) => signed.get(path)?.url ?? '';
+  const activeAssetRows = (assets.data ?? []).filter(a => a.is_active !== false);
+  const splashValue = (settings.data ?? []).find(s => s.key === 'splash')?.value;
+  const splashAssetId = splashValue && typeof splashValue === 'object' && !Array.isArray(splashValue)
+    ? String((splashValue as Record<string, unknown>)['asset_id'] ?? '')
+    : '';
+  // Before login, sign only the explicitly selected splash asset. Other private
+  // application assets remain available only after the user authenticates.
+  const signableRows = id ? activeAssetRows : activeAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
   try {
-    url = await signMany((assets.data ?? []).map(a => a.path));
+    url = await signMany(signableRows.map(a => a.path));
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
   // Attach the asset row version to every Storage URL. The silent Android/WebView
   // service worker uses it as a durable cache key and refreshes only changed files.
-  const activeAssetRows = (assets.data ?? []).filter(a => a.is_active !== false);
   const art = activeAssetRows.map(a => {
     const base = url(a.path);
     let versionedUrl = base;
