@@ -468,7 +468,7 @@ function VipProtectionSettings(p: P) {
         </Field>
       </div>
       <Block title={`تنسيق ID وتسلسله لـ VIP ${selectedTier}`}>
-        <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد متسلسل مشترك عند تفعيل VIP، مع تنسيق مستقل لكل مستوى. استخدم {level} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
+        <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد متسلسل مشترك عند تفعيل VIP، مع تنسيق مستقل لكل مستوى. استخدم {'{level}'} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="بادئة ID">
             <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-')} onChange={e => saveTier({ vip_id_prefix: e.target.value.slice(0, 18) })} placeholder="VIP{level}-" />
