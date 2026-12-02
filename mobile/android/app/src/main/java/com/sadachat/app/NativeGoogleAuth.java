@@ -98,7 +98,11 @@ public class NativeGoogleAuth extends Plugin {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
                     .digest(value.getBytes(StandardCharsets.UTF_8));
-            return Base64.encodeToString(digest, Base64.NO_WRAP | Base64.URL_SAFE | Base64.NO_PADDING);
+            StringBuilder hex = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+            }
+            return hex.toString();
         } catch (Exception e) {
             throw new IllegalStateException("Unable to hash Google nonce", e);
         }
