@@ -1,5 +1,7 @@
 /** Opening ad shown once per app launch; the admin picks it in the control panel. */
-export const SPLASH_SECONDS = 5;
+export const SPLASH_PRELOAD_SECONDS = 5;
+export const SPLASH_DISPLAY_SECONDS = 5;
+export const SPLASH_SECONDS = SPLASH_PRELOAD_SECONDS + SPLASH_DISPLAY_SECONDS;
 
 type Setting = { key: string; value: unknown };
 type Asset = { id: string; url: string; mime: string | null };
