@@ -200,8 +200,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
   const showGiftFly = (
     img: string,
-    mime: string | null | undefined,
-    playbackRate: number,
     targets: Array<{ dx: number; dy: number; targetSize?: number }>,
     durationMs = assetDisplay.giftFlyMs,
     scale = 1,
@@ -211,8 +209,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
-      mime,
-      playbackRate,
       dx: target.dx,
       dy: target.dy,
       durationMs: duration,
@@ -255,7 +251,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, gift.mime, Number(gift.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1), targets, assetDisplay.giftFlyMs, displayScale);
+        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale);
       }, shrinkMs);
     };
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, phase: "original", onEnd: finish }]);
@@ -1253,15 +1249,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             }}
           >
             <span className="gift-fx-glow absolute inset-0" />
-            <Media
+            <img
               src={fly.img}
-              mime={fly.mime}
               alt=""
-              loop={false}
-              playbackRate={fly.playbackRate}
-              className="relative h-full w-full object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
-            />
-          </div>
+              style={{
+                width: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
+                height: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale
+              }}
+              className="relative object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+            />          </div>
         </div>
       ))}
 
