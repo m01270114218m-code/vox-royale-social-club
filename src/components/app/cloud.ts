@@ -19,20 +19,29 @@ const SIGN_SECONDS = 6 * 3600;
 export async function signMany(paths: string[]) {
   const now = Date.now();
   const need = [...new Set(paths)].filter(p => p && (signed.get(p)?.until ?? 0) < now);
-  if (need.length) {
-    const { data, error } = await supabase.storage.from('app-assets').createSignedUrls(need, SIGN_SECONDS);
-    if (error) {
-      console.warn('[cloud] signed asset URLs unavailable; using public asset URLs where available:', error.message);
-    } else {
-      for (const row of data ?? []) if (row.path && row.signedUrl) signed.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
+  const store = (row: { path?: string | null; signedUrl?: string | null }) => {
+    if (row.path && row.signedUrl) signed.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
+  };
+  // app-assets is a private bucket: never fall back to a public URL that cannot
+  // authorize a private object. Retry failed batches individually to isolate one bad path.
+  for (let offset = 0; offset < need.length; offset += 40) {
+    const batch = need.slice(offset, offset + 40);
+    const { data, error } = await supabase.storage.from('app-assets').createSignedUrls(batch, SIGN_SECONDS);
+    if (!error) for (const row of data ?? []) store(row);
+    const missing = batch.filter(path => !signed.get(path)?.url);
+    if (error || missing.length) {
+      if (error) console.warn('[cloud] signed asset batch failed; retrying individually:', error.message);
+      for (const path of missing) {
+        const { data: one, error: oneError } = await supabase.storage.from('app-assets').createSignedUrl(path, SIGN_SECONDS);
+        if (!oneError && one?.signedUrl) store({ path, signedUrl: one.signedUrl });
+        else console.warn('[cloud] private asset signing failed:', path, oneError?.message ?? 'signed URL missing');
+      }
     }
   }
   return (path: string) => {
     if (!path) return '';
     if (bundledAssets[path]) return bundledAssets[path];
-    const cached = signed.get(path)?.url;
-    if (cached) return cached;
-    return supabase.storage.from('app-assets').getPublicUrl(path).data.publicUrl || '';
+    return signed.get(path)?.url ?? '';
   };
 }
 export async function signedAsset(path: string) {
