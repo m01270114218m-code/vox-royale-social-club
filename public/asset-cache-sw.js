@@ -2,15 +2,19 @@ const CACHE_NAME = "vox-royale-assets-v1";
 const STORAGE_PREFIX = "/__vox_asset_cache__/";
 
 function assetInfo(input) {
-  const url = new URL(typeof input === "string" ? input : input.url);
-  const marker = "/storage/v1/object/";
-  const at = url.pathname.indexOf(marker);
-  if (at < 0) return null;
-  const tail = url.pathname.slice(at + marker.length);
-  const match = tail.match(/^(?:sign|public|authenticated)\/app-assets\/(.+)$/);
-  if (!match) return null;
-  const version = url.searchParams.get("voxv") || "1";
-  return { key: new URL(STORAGE_PREFIX + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), self.location.origin).href };
+  try {
+    const url = new URL(typeof input === "string" ? input : input.url);
+    const marker = "/storage/v1/object/";
+    const at = url.pathname.indexOf(marker);
+    if (at < 0) return null;
+    const tail = url.pathname.slice(at + marker.length);
+    const match = tail.match(/^(?:sign|public|authenticated)\/app-assets\/(.+)$/);
+    if (!match) return null;
+    const version = url.searchParams.get("voxv") || "1";
+    return { key: new URL(STORAGE_PREFIX + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), self.location.origin).href };
+  } catch (_) {
+    return null;
+  }
 }
 
 async function cachedResponse(request, cache) {
@@ -57,25 +61,29 @@ self.addEventListener("fetch", event => {
 
 self.addEventListener("message", event => {
   if (event.data?.type !== "VOX_SYNC_ASSETS") return;
-  const urls = Array.isArray(event.data.urls) ? event.data.urls.filter(x => typeof x === "string") : [];
+  const urls = Array.isArray(event.data.urls) ? [...new Set(event.data.urls.filter(x => typeof x === "string"))] : [];
+  const authoritative = event.data.authoritative !== false;
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const wanted = new Set();
     let failed = false;
     let cursor = 0;
+    let downloaded = 0;
+    let reused = 0;
     const worker = async () => {
       while (cursor < urls.length) {
         const url = urls[cursor++];
         const info = assetInfo(url);
         if (!info) { failed = true; continue; }
         wanted.add(info.key);
-        if (await cache.match(info.key)) continue;
+        if (await cache.match(info.key)) { reused++; continue; }
         let stored = false;
         for (let attempt = 0; attempt < 3 && !stored; attempt++) {
           try {
             const response = await fetch(url, { credentials: "omit", cache: "no-store" });
             if (response.status !== 200 || response.type === "opaque") throw new Error("Asset download failed");
             await cache.put(info.key, response);
+            downloaded++;
             stored = true;
           } catch (_) {
             if (attempt === 2) failed = true;
@@ -83,14 +91,20 @@ self.addEventListener("message", event => {
         }
       }
     };
-    await Promise.all(Array.from({ length: Math.min(10, Math.max(1, urls.length)) }, worker));
-    // Keep previous versions until every new asset is safely stored.
-    if (!failed) {
+    // Limit parallel downloads for mobile devices; cache.put stores complete
+    // responses atomically, leaving the previous version available until ready.
+    await Promise.all(Array.from({ length: Math.min(6, Math.max(1, urls.length)) }, worker));
+    const complete = authoritative && !failed;
+    if (complete) {
       for (const request of await cache.keys()) {
-        if (!wanted.has(request.url)) await cache.delete(request);
+        if (request.url.startsWith(self.location.origin + STORAGE_PREFIX) && !wanted.has(request.url)) {
+          await cache.delete(request);
+        }
       }
     }
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const client of clients) client.postMessage({ type: "VOX_ASSETS_SYNCED", total: wanted.size, failed });
+    for (const client of clients) {
+      client.postMessage({ type: "VOX_ASSETS_SYNCED", total: wanted.size, downloaded, reused, failed: failed || !authoritative, complete });
+    }
   })());
 });
