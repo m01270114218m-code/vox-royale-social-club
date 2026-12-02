@@ -14,6 +14,7 @@ export function SplashAd() {
   const [left, setLeft] = useState(SPLASH_SECONDS);
   const [showAd, setShowAd] = useState(false);
   const [assetReady, setAssetReady] = useState(false);
+  const [preloadWindowEnded, setPreloadWindowEnded] = useState(false);
   const has = !!ad;
 
   useEffect(() => {
@@ -36,7 +37,8 @@ export function SplashAd() {
         const video = document.createElement("video");
         video.muted = true;
         video.preload = "auto";
-        video.src = URL.createObjectURL(blob);
+        const objectUrl = URL.createObjectURL(blob);
+        video.src = objectUrl;
         await new Promise<void>((resolve, reject) => {
           if (video.readyState >= 2) return resolve();
           video.addEventListener("loadeddata", () => resolve(), { once: true });
@@ -46,7 +48,7 @@ export function SplashAd() {
         video.pause();
         video.removeAttribute("src");
         video.load();
-        URL.revokeObjectURL(video.src);
+        URL.revokeObjectURL(objectUrl);
       } else {
         const image = new Image();
         image.decoding = "async";
@@ -64,11 +66,10 @@ export function SplashAd() {
   useEffect(() => {
     if (!open) return;
     setShowAd(false);
+    setPreloadWindowEnded(false);
     setLeft(SPLASH_SECONDS);
     const off = pushBack(() => setOpen(false));
-    const preloadTimer = window.setTimeout(() => {
-      if (assetReady) setShowAd(true);
-    }, SPLASH_PRELOAD_SECONDS * 1000);
+    const preloadTimer = window.setTimeout(() => setPreloadWindowEnded(true), SPLASH_PRELOAD_SECONDS * 1000);
     const tick = window.setInterval(() => setLeft(n => Math.max(0, n - 1)), 1000);
     const closeTimer = window.setTimeout(() => setOpen(false), SPLASH_SECONDS * 1000);
     return () => {
@@ -77,7 +78,11 @@ export function SplashAd() {
       window.clearInterval(tick);
       off();
     };
-  }, [open, assetReady]);
+  }, [open]);
+
+  useEffect(() => {
+    if (open && preloadWindowEnded && assetReady) setShowAd(true);
+  }, [open, preloadWindowEnded, assetReady]);
 
   if (!open || !ad) return null;
   return (
