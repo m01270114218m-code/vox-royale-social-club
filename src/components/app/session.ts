@@ -129,15 +129,23 @@ export function AuthBridge() {
         console.error("[auth] OAuth callback exchange failed", error);
         return;
       }
-      const expectedEmail = localStorage.getItem("vox-google-link-email-v1");
-      if (expectedEmail) {
+      const linkMarker = localStorage.getItem("vox-google-link-email-v1");
+      if (linkMarker) {
         localStorage.removeItem("vox-google-link-email-v1");
-        const { data: userData } = await supabase.auth.getUser();
-        const googleIdentity = userData.user?.identities?.find(identity => identity.provider === "google");
-        const identityEmail = String((googleIdentity?.identity_data as Record<string, unknown> | undefined)?.["email"] ?? "").trim().toLowerCase();
-        if (googleIdentity && identityEmail && identityEmail !== expectedEmail) {
-          const { error: unlinkError } = await supabase.auth.unlinkIdentity(googleIdentity);
-          console.warn("[auth] Google identity email did not match the signed-in account; link reverted", unlinkError);
+        try {
+          const marker = JSON.parse(linkMarker) as { email?: string; at?: number };
+          const expectedEmail = String(marker.email ?? "").trim().toLowerCase();
+          if (expectedEmail && Date.now() - Number(marker.at ?? 0) < 10 * 60 * 1000) {
+            const { data: userData } = await supabase.auth.getUser();
+            const googleIdentity = userData.user?.identities?.find(identity => identity.provider === "google");
+            const identityEmail = String((googleIdentity?.identity_data as Record<string, unknown> | undefined)?.["email"] ?? "").trim().toLowerCase();
+            if (googleIdentity && identityEmail && identityEmail !== expectedEmail) {
+              const { error: unlinkError } = await supabase.auth.unlinkIdentity(googleIdentity);
+              console.warn("[auth] Google identity email did not match the signed-in account; link reverted", unlinkError);
+            }
+          }
+        } catch (linkCheckError) {
+          console.warn("[auth] Google account email verification could not complete", linkCheckError);
         }
       }
       return;
