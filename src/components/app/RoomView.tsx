@@ -1227,7 +1227,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <Media
               src={bigGift.g.img}
               mime={bigGift.g.mime}
-              introSkipSeconds={3}
+              introSkipSeconds={2}
               className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
               onEnded={bigGift.onEnd}
@@ -1477,7 +1477,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
             alt=""
             className="banner-gift relative h-[44px] w-[44px] object-contain"
             loop={false}
-            introSkipSeconds={3}
+            introSkipSeconds={2}
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
           />
