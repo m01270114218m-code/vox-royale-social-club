@@ -64,7 +64,7 @@ function Mine() {
           {!lists[t]!.length && <p className="py-10 text-center text-[13px] text-muted-foreground">{empty[t]}</p>}
         </div>
       </div>
-      {form && <RoomForm uid={uid} initial={my ? { name: my.name, notice: my.notice, cover: my.img, country: my.flag || "🇪🇬" } : undefined} onClose={() => setForm(false)} onDone={() => { setForm(false); if (!my && uid) void nav({ to: "/room/$id", params: { id: uid } }); }} />}
+      {form && <RoomForm uid={uid} initial={my ? { name: my.name, notice: my.notice, cover: my.img, country: my.flag || "🇪🇬" } : undefined} onClose={() => setForm(false)} onDone={(createdRoomUid) => { setForm(false); if (!my && createdRoomUid) void nav({ to: "/room/$id", params: { id: createdRoomUid } }); }} />}
     </div>
   );
 }
