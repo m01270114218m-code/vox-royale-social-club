@@ -56,7 +56,7 @@ export async function signIn(a: NonNullable<Auth>) {
         // Supabase's authorize URL does not reliably expose this value; inject it
         // at build time from the protected GitHub Actions secret instead.
         await pendingSignOut;
-        const webClientId = import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID?.trim();
+        const webClientId = import.meta.env['VITE_GOOGLE_WEB_CLIENT_ID']?.trim();
         if (!webClientId || !webClientId.endsWith(".apps.googleusercontent.com")) {
           throw new Error("تسجيل دخول Google غير مهيأ: أضف VITE_GOOGLE_WEB_CLIENT_ID في إعدادات بناء التطبيق.");
         }
