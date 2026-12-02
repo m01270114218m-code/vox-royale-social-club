@@ -2,8 +2,11 @@ import { useEffect, useSyncExternalStore } from "react";
 import { Capacitor } from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
+import { registerPlugin } from "@capacitor/core";
 
 import { supabase } from '@/integrations/supabase/client';
+
+const NativeGoogleAuth = registerPlugin<{ signIn(options: { webClientId: string }): Promise<{ idToken: string; nonce: string }> }>("NativeGoogleAuth");
 
 /* ---------- Supabase-backed authentication ---------- */
 export type Auth = { method: "google" | "facebook" | "phone" | "email" | "lovable"; phone?: string; at: string; userId?: string } | null;
@@ -49,9 +52,9 @@ export async function signIn(a: NonNullable<Auth>) {
       }
 
       if (nativePlatform) {
-        // Android uses the real Supabase Google OAuth flow in the system browser.
-        // The callback returns to the APK through the com.sadachat.app scheme,
-        // then AuthBridge exchanges the authorization code for a Supabase session.
+        // Android uses native Credential Manager. We ask Supabase for the
+        // configured Google client id, but never open the returned browser URL.
+        // This avoids the com.sadachat.app DNS/browser error completely.
         await pendingSignOut;
         const { data, error } = await supabase.auth.signInWithOAuth({
           provider: "google",
@@ -61,8 +64,17 @@ export async function signIn(a: NonNullable<Auth>) {
           },
         });
         if (error) throw error;
-        if (!data.url) throw new Error("تعذر فتح تسجيل الدخول عبر Google");
-        await Browser.open({ url: data.url });
+        if (!data.url) throw new Error("تعذر تهيئة تسجيل الدخول عبر Google");
+        const googleUrl = new URL(data.url);
+        const webClientId = googleUrl.searchParams.get("client_id");
+        if (!webClientId) throw new Error("تعذر العثور على Google Client ID");
+        const nativeResult = await NativeGoogleAuth.signIn({ webClientId });
+        const { error: tokenError } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: nativeResult.idToken,
+          nonce: nativeResult.nonce,
+        });
+        if (tokenError) throw tokenError;
         return;
       }
 
