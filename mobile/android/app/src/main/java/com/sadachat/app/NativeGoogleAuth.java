@@ -17,7 +17,6 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -76,8 +75,6 @@ public class NativeGoogleAuth extends Plugin {
                             out.put("idToken", google.getIdToken());
                             out.put("nonce", rawNonce);
                             call.resolve(out);
-                        } catch (GoogleIdTokenParsingException e) {
-                            call.reject("تعذر قراءة بيانات حساب Google", e);
                         } catch (Exception e) {
                             call.reject("فشل تسجيل الدخول بحساب Google", e);
                         }
