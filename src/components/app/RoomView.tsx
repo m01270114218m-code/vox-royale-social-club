@@ -129,7 +129,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
   const qc = useQueryClient();
-  const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
+  const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
