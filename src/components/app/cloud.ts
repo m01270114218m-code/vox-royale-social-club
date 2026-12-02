@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import type { Database, Json } from '@/integrations/supabase/types';
@@ -89,7 +89,8 @@ export async function fetchCloud() {
   }
   // Attach the asset row version to every Storage URL. The silent Android/WebView
   // service worker uses it as a durable cache key and refreshes only changed files.
-  const art = (assets.data ?? []).filter(a => a.is_active !== false).map(a => {
+  const activeAssetRows = (assets.data ?? []).filter(a => a.is_active !== false);
+  const art = activeAssetRows.map(a => {
     const base = url(a.path);
     let versionedUrl = base;
     if (base) {
@@ -101,6 +102,7 @@ export async function fetchCloud() {
     }
     return { ...a, url: versionedUrl };
   }).filter(a => !!a.url);
+  const assetsSyncReady = !!id && !assets.error && art.length === activeAssetRows.length;
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
@@ -122,7 +124,7 @@ export async function fetchCloud() {
   const myRoom = roomList.find(r => r.ownerId === id) ?? null;
   // install before returning so the first render with this data already resolves rooms and art
   installCatalog(list); installRooms(roomList);
-  return { profile, roles: ownRoles, catalog: list, assets: art.map(a => ({ ...a, presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
+  return { profile, roles: ownRoles, catalog: list, assetsSyncReady, assets: art.map(a => ({ ...a, presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
@@ -139,6 +141,7 @@ const LIVE_APP_TABLES = [
 export function CloudBridge() {
   const { data } = useCloud();
   const queryClient = useQueryClient();
+  const lastAssetManifest = useRef('');
   useEffect(() => {
     if (!data) return;
     installCatalog(data.catalog);
@@ -146,19 +149,25 @@ export function CloudBridge() {
     publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime_type })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
     // Background-only synchronization: no UI, toast, or loading state. Files are
     // retained on-device and versioned so replacing an upload downloads only its
-    // new bytes; removed/disabled assets are pruned after a complete successful sync.
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      void (async () => {
-        try {
-          if (navigator.storage?.persist) await navigator.storage.persist();
-          const registration = await navigator.serviceWorker.register('/asset-cache-sw.js');
-          await navigator.serviceWorker.ready;
-          const worker = navigator.serviceWorker.controller ?? registration.active ?? registration.waiting;
-          if (worker) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: data.assets.map(a => a.url).filter(Boolean) });
-        } catch (error) {
-          console.warn('[assets] background cache sync unavailable:', error);
-        }
-      })();
+    // new bytes; removed/disabled assets are pruned only from an authoritative manifest.
+    if (data.assetsSyncReady && data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const urls = data.assets.map(a => a.url).filter(Boolean);
+      const manifest = urls.join('\n');
+      if (manifest !== lastAssetManifest.current) {
+        lastAssetManifest.current = manifest;
+        void (async () => {
+          try {
+            if (navigator.storage?.persist) await navigator.storage.persist();
+            const registration = await navigator.serviceWorker.register('/asset-cache-sw.js');
+            await navigator.serviceWorker.ready;
+            const worker = navigator.serviceWorker.controller ?? registration.active ?? registration.waiting;
+            if (worker) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls });
+          } catch (error) {
+            lastAssetManifest.current = '';
+            console.warn('[assets] background cache sync unavailable:', error);
+          }
+        })();
+      }
     }
   }, [data]);
   // Keep a real server timestamp for app-wide online status, including users
