@@ -1,5 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { Capacitor } from "@capacitor/core";
+import { Browser } from "@capacitor/browser";
+import { Chrome, ShieldCheck, KeyRound, Link2 } from "lucide-react";
 import { ChevronLeft } from "lucide-react";
 import { toast } from "@/components/app/toast";
 import { SubHeader } from "@/components/app/AppShell";
@@ -38,20 +41,67 @@ function Settings() {
   const [confirm, setConfirm] = useState("");
   const [hideOnline, setHideOnline] = useState(false);
   const [accountEmail, setAccountEmail] = useState("");
+  const [googleLinked, setGoogleLinked] = useState(false);
+  const [passwordReady, setPasswordReady] = useState(false);
+  const [oldPassword, setOldPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [savingPassword, setSavingPassword] = useState(false);
-  useEffect(() => { void supabase.auth.getUser().then(({ data }) => setAccountEmail(data.user?.email ?? "")); }, []);
+  const [linkingGoogle, setLinkingGoogle] = useState(false);
+  const refreshAccount = async () => {
+    const { data, error } = await supabase.auth.getUser();
+    if (error || !data.user) return;
+    const identities = data.user.identities ?? [];
+    const providers = (data.user.app_metadata?.providers ?? []) as string[];
+    setAccountEmail(data.user.email ?? "");
+    setGoogleLinked(identities.some(identity => identity.provider === "google"));
+    setPasswordReady(identities.some(identity => identity.provider === "email") || providers.includes("email"));
+  };
+  useEffect(() => {
+    void refreshAccount();
+    const { data } = supabase.auth.onAuthStateChange(() => { window.setTimeout(() => void refreshAccount(), 0); });
+    const onVisible = () => { if (document.visibilityState === "visible") void refreshAccount(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", refreshAccount);
+    return () => { data.subscription.unsubscribe(); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("focus", refreshAccount); };
+  }, []);
+  const linkGoogle = async () => {
+    if (googleLinked || linkingGoogle) return;
+    setLinkingGoogle(true);
+    try {
+      const native = Capacitor.isNativePlatform();
+      const redirectTo = native ? "com.sadachat.app://login-callback" : window.location.origin;
+      const { data, error } = await supabase.auth.linkIdentity({
+        provider: "google",
+        options: { redirectTo, skipBrowserRedirect: true },
+      });
+      if (error) throw error;
+      if (!data.url) throw new Error("لم يتم إنشاء رابط ربط Google");
+      if (native) await Browser.open({ url: data.url });
+      else window.location.assign(data.url);
+    } catch (error) {
+      console.error("[Settings] Google identity linking failed", error);
+      toast(error instanceof Error ? error.message : "تعذر ربط حساب Google");
+    } finally { setLinkingGoogle(false); }
+  };
   const saveEmailPassword = async () => {
+    if (!googleLinked) { toast("اربط حساب Google أولاً"); return; }
     if (newPassword.length < 8) { toast("كلمة المرور يجب ألا تقل عن 8 أحرف"); return; }
+    if (passwordReady && !oldPassword) { toast("أدخل كلمة المرور القديمة أولاً"); return; }
     setSavingPassword(true);
     try {
+      if (passwordReady) {
+        const { error: verifyError } = await supabase.auth.signInWithPassword({ email: accountEmail, password: oldPassword });
+        if (verifyError) throw new Error("كلمة المرور القديمة غير صحيحة");
+      }
       const { error } = await supabase.auth.updateUser({ password: newPassword });
       if (error) throw error;
+      setOldPassword("");
       setNewPassword("");
-      toast("تم تعيين كلمة المرور. يمكنك الآن الدخول بنفس البريد وكلمة المرور.");
+      setPasswordReady(true);
+      toast(passwordReady ? "تم تغيير كلمة المرور بنجاح" : "تم تعيين كلمة المرور لنفس حساب Google والبريد");
     } catch (error) {
-      console.error("[Settings] password setup failed", error);
-      toast(error instanceof Error ? error.message : "تعذر تعيين كلمة المرور");
+      console.error("[Settings] password update failed", error);
+      toast(error instanceof Error ? error.message : "تعذر حفظ كلمة المرور");
     } finally { setSavingPassword(false); }
   };
   const logout = () => { setActiveRoom(null); signOut(); void nav({ to: "/login", replace: true }); };
@@ -61,12 +111,23 @@ function Settings() {
       <SubHeader title="الإعدادات" />
       <div className="space-y-3 px-3.5">
         <Link to="/me/edit" className="flex items-center gap-4 border-b border-border py-4"><Avatar img={user.avatar} frame={p.frame} size={54} className="m-2"/><div className="min-w-0 flex-1"><h1 className="user-name text-[17px] font-black text-navy">{user.name}</h1><SpecialId uid={user.uid} sid={user.sid}/></div><ChevronLeft className="h-4 w-4 shrink-0"/></Link>
-        <div className="rounded-2xl border border-border bg-card p-3">
-          <h2 className="text-[14px] font-black text-navy">ربط البريد وكلمة المرور</h2>
-          <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">استخدم بريد حسابك الحالي نفسه، وضع كلمة مرور من اختيارك لتتمكن من الدخول لاحقًا عبر زر «دخول عبر البريد» إلى الحساب ذاته.</p>
-          <div className="mt-3 rounded-xl bg-secondary px-3 py-3 text-[13px] font-semibold text-navy" dir="ltr">{accountEmail || "لا يوجد بريد مرتبط بالحساب"}</div>
-          <input aria-label="كلمة مرور الدخول بالبريد" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="ضع كلمة مرور من اختيارك (8 أحرف على الأقل)" className="mt-2 h-11 w-full rounded-xl border border-border bg-background px-3 text-[13px] text-navy" disabled={savingPassword} />
-          <Button type="button" onClick={() => void saveEmailPassword()} disabled={savingPassword || !accountEmail || newPassword.length < 8} className="mt-2 h-11 w-full rounded-xl text-[13px] font-bold">{savingPassword ? "جارٍ الحفظ..." : "حفظ كلمة المرور وربط الدخول بالبريد"}</Button>
+        <div className="rounded-2xl border border-border bg-card p-3.5">
+          <h2 className="flex items-center gap-2 text-[14px] font-black text-navy"><ShieldCheck className="h-4 w-4 text-emerald-600"/> أمان وربط الحساب</h2>
+          <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">اربط حساب Google بنفس الحساب الحالي أولاً. بعد الربط يمكنك استخدام البريد نفسه وكلمة المرور للدخول إلى الحساب ذاته.</p>
+          <div className="mt-3 rounded-xl bg-secondary px-3 py-2.5 text-[12px] font-semibold text-navy" dir="ltr">{accountEmail || "جارٍ التحقق من البريد..."}</div>
+          {!googleLinked ? (
+            <Button type="button" onClick={() => void linkGoogle()} disabled={linkingGoogle || !accountEmail} className="mt-3 h-11 w-full rounded-xl bg-white text-[#202124] hover:bg-white/90">
+              <Chrome className="me-2 h-4 w-4"/> {linkingGoogle ? "جارٍ ربط Google..." : "ربط حساب Google"}
+            </Button>
+          ) : (
+            <div className="mt-3 flex items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-[12px] font-bold text-emerald-700"><Link2 className="h-4 w-4"/> حساب Google مرتبط بنجاح</div>
+          )}
+          {googleLinked && <div className="mt-3 space-y-2.5">
+            <div className="flex items-center gap-2 text-[12px] font-bold text-navy"><KeyRound className="h-4 w-4"/> {passwordReady ? "تغيير كلمة المرور" : "تعيين كلمة مرور للحساب"}</div>
+            {passwordReady && <input aria-label="كلمة المرور القديمة" type="password" autoComplete="current-password" value={oldPassword} onChange={e => setOldPassword(e.target.value)} placeholder="كلمة المرور القديمة" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[13px] text-navy" disabled={savingPassword}/>}
+            <input aria-label="كلمة المرور الجديدة" type="password" autoComplete="new-password" value={newPassword} onChange={e => setNewPassword(e.target.value)} placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-[13px] text-navy" disabled={savingPassword}/>
+            <Button type="button" onClick={() => void saveEmailPassword()} disabled={savingPassword || !accountEmail || newPassword.length < 8 || (passwordReady && !oldPassword)} className="h-11 w-full rounded-xl text-[13px] font-bold">{savingPassword ? "جارٍ الحفظ..." : passwordReady ? "تأكيد تغيير كلمة المرور" : "حفظ كلمة المرور"}</Button>
+          </div>}
         </div>
         <div className="divide-y divide-border border-b border-border pb-3">
           <Row icon={icons.badge} label="الخصوصية" onClick={() => setSheet("privacy")} />
