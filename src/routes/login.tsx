@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Chrome } from "lucide-react";
+import { signIn } from "@/components/app/session";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/app/session";
 import { toast } from "@/components/app/toast";
@@ -99,6 +101,24 @@ function Login() {
         <input aria-label="كلمة المرور" type="password" required minLength={8} dir="ltr" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="كلمة المرور" className={field} value={password} onChange={e => setPassword(e.target.value)} disabled={busy} />
         {notice && <p role="status" className="rounded-xl border border-gold/30 bg-gold/10 px-3 py-2 text-center text-[11.5px] font-bold leading-relaxed text-night-foreground">{notice}</p>}
         <Button type="button" disabled={busy} onClick={() => void run()} className="h-12 w-full rounded-xl text-[14px] font-bold">{busy ? "جارٍ..." : mode === "login" ? "دخول" : "إنشاء الحساب"}</Button>
+        {mode === "login" && <Button
+          type="button"
+          variant="outline"
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            void signIn({ method: "google", at: new Date().toISOString() })
+              .catch((error) => {
+                console.error("[Login] Google authentication failed", error);
+                toast(error instanceof Error ? error.message : "تعذر تسجيل الدخول عبر Google");
+              })
+              .finally(() => setBusy(false));
+          }}
+          className="h-12 w-full rounded-xl border-white/20 bg-white/95 text-[#202124] text-[14px] font-bold hover:bg-white"
+        >
+          <Chrome className="me-2 h-5 w-5" />
+          تسجيل الدخول عبر Google
+        </Button>
       </div>
       <p className="mt-3 text-center text-[10.5px] leading-relaxed opacity-60">بمتابعتك أنت توافق على شروط الاستخدام وسياسة الخصوصية</p>
     </div>
