@@ -54,29 +54,24 @@ export async function signIn(a: NonNullable<Auth>) {
       }
 
       if (nativePlatform) {
-        // Finish a previous logout before exchanging the next selected account.
+        // Android uses the real Supabase Google OAuth flow in the system browser.
+        // The callback returns to the APK through the com.sadachat.app scheme,
+        // then AuthBridge exchanges the authorization code for a Supabase session.
         await pendingSignOut;
-
-        // Native Android account picker -> Google ID token -> Supabase Auth.
-        const webClientId = String(import.meta.env["VITE_GOOGLE_WEB_CLIENT_ID"] ?? "").trim();
-        if (!webClientId) throw new Error("Missing VITE_GOOGLE_WEB_CLIENT_ID");
-
-        const result = await NativeGoogleAuth.signIn({ webClientId });
-        const { data, error } = await supabase.auth.signInWithIdToken({
+        const { data, error } = await supabase.auth.signInWithOAuth({
           provider: "google",
-          token: result.idToken,
-          nonce: result.nonce,
+          options: {
+            redirectTo: "com.sadachat.app://login-callback",
+            skipBrowserRedirect: true,
+          },
         });
         if (error) throw error;
-        if (!data.user?.id) throw new Error("Supabase did not return a Google user");
-
-        authLoaded = true;
-        auth = { method: "google", at: new Date().toISOString(), userId: data.user.id };
-        aSubs.forEach((s) => s());
+        if (!data.url) throw new Error("تعذر فتح تسجيل الدخول عبر Google");
+        await Browser.open({ url: data.url });
         return;
       }
 
-      // Browser sign-in also uses the real Supabase Google provider (never a local mock).
+      // Browser sign-in uses the real Supabase Google provider (never a local mock).
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: window.location.origin },
