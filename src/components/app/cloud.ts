@@ -161,6 +161,7 @@ export function CloudBridge() {
   const { data } = useCloud();
   const queryClient = useQueryClient();
   const lastAssetManifest = useRef('');
+  const assetRetryTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!data) return;
     installCatalog(data.catalog);
@@ -189,6 +190,26 @@ export function CloudBridge() {
       }
     }
   }, [data]);
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onAssetSyncMessage = (event: MessageEvent) => {
+      if (event.data?.type !== 'VOX_ASSETS_SYNCED' || !event.data.failed) return;
+      lastAssetManifest.current = '';
+      if (assetRetryTimer.current !== undefined) window.clearTimeout(assetRetryTimer.current);
+      // Retry silently after a short pause; do not loop rapidly on a bad URL or
+      // a temporary Storage outage.
+      assetRetryTimer.current = window.setTimeout(() => {
+        assetRetryTimer.current = undefined;
+        void queryClient.invalidateQueries({ queryKey: ['cloud'] });
+      }, 15000);
+    };
+    navigator.serviceWorker.addEventListener('message', onAssetSyncMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', onAssetSyncMessage);
+      if (assetRetryTimer.current !== undefined) window.clearTimeout(assetRetryTimer.current);
+    };
+  }, [queryClient]);
+
   // Keep a real server timestamp for app-wide online status, including users
   // who are not currently inside a voice room.
   useEffect(() => {
