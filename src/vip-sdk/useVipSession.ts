@@ -23,7 +23,7 @@ export function useVipSession() {
       setTiers(tierValue);
       const expiresAt = p.vip_until;
       const vip = Number(p.vip) > 0 && expiresAt && Date.parse(expiresAt) > Date.now()
-        ? { level: Number(p.vip), expiresAt }
+        ? { level: Math.min(6, Number(p.vip)), expiresAt }
         : null;
       setSession({
         user: {
