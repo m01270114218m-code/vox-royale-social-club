@@ -118,6 +118,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [sheet, setSheet] = useState<Sheets>(null);
   const [exitMenu, setExitMenu] = useState(false);
   const [gTab, setGTab] = useState<GiftTab>("static");
+  const [showGiftBag, setShowGiftBag] = useState(false);
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
@@ -822,6 +823,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return out;
   }, [baseGiftLists, giftBarConfig.mapping]);
   const list = giftLists[gTab] ?? [];
+  const giftBag = cloudState.items.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudState.catalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => ({id:catalog!.id,img:catalog!.url,n:catalog!.name,p:0,mime:catalog!.mime??"",lucky:false,animated:false,full:false,ownedItemId:item.id}));
+  const activeGiftList = showGiftBag ? giftBag : list;
 
   // Gift banners are global: a gift sent in any room is announced in every
   // active room. Room-local chat, sound, seat effects and full-screen animation
@@ -1430,35 +1433,36 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="flex items-center justify-between px-3">
           <div className="gift-tabs my-1.5 flex gap-1 rounded-full p-1">
             {giftTabs.map((t) => (
-              <button key={t.k} onClick={() => { setGTab(t.k); setGSel(0); }} className={`flex h-7 items-center gap-1 rounded-full px-3 text-[12.5px] transition ${gTab === t.k ? "gold-bg font-black text-navy shadow-md" : "opacity-70"}`}>
+              <button key={t.k} onClick={() => { setShowGiftBag(false); setGTab(t.k); setGSel(0); }} className={`flex h-7 items-center gap-1 rounded-full px-3 text-[12.5px] transition ${!showGiftBag && gTab === t.k ? "gold-bg font-black text-navy shadow-md" : "opacity-70"}`}>
                 {t.n}
               </button>
             ))}
+            <button type="button" onClick={() => { setShowGiftBag(true); setGSel(0); }} className={`flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] transition ${showGiftBag ? "gold-bg font-black text-navy shadow-md" : "opacity-70"}`}>حقيبتي ({giftBag.length})</button>
           </div>
           <Link to="/wallet" onClick={() => setSheet(null)} className="flex items-center gap-1 text-[11.5px]"><Coin n={profile.coins} /><span className="text-gold">›</span></Link>
         </div>
         <div dir="rtl" className="no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
-          {Array.from({ length: Math.ceil(list.length / 8) }, (_, page) => (
+          {Array.from({ length: Math.ceil(activeGiftList.length / 8) }, (_, page) => (
             <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
-              {list.slice(page * 8, page * 8 + 8).map((g, offset) => {
+              {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
                 return <button key={g.id ?? g.n} onClick={() => setGSel(i)} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
                   <Media src={g.img} mime={g.mime} alt={g.n} className={`h-11 w-11 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
-                  <span className="text-[10px] text-gold"><Coin n={g.p} /></span>
+                  <span className="text-[10px] text-gold">{showGiftBag ? "مستلمة" : <Coin n={g.p} />}</span>
                 </button>;
               })}
             </div>
           ))}
-          {!list.length && <p className="w-full py-8 text-center text-[12px] text-night-foreground/70">لا توجد هدايا منشورة حاليًا</p>}
+          {!activeGiftList.length && <p className="w-full py-8 text-center text-[12px] text-night-foreground/70">{showGiftBag ? "لا توجد هدايا مستلمة في حقيبتك بعد" : "لا توجد هدايا منشورة حاليًا"}</p>}
         </div>
         <div className="mt-3 flex items-center gap-2 px-3">
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
-          <button disabled={giftSending || !giftTargets.length || !list[gSel]} onClick={() => { if (!list[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } void sendGiftToTargets(list[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
-            <span>{giftSending ? "جارٍ..." : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
-            {list[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(list[gSel]!.p * qty).toLocaleString("en")}</span>}
+          <button disabled={showGiftBag || giftSending || !giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (showGiftBag) return; if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
+            <span>{showGiftBag ? "هدايا مستلمة" : giftSending ? "جارٍ..." : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
+            {!showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(activeGiftList[gSel]!.p * qty).toLocaleString("en")}</span>}
           </button>
         </div>
         </div>
