@@ -855,6 +855,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
         if (String(event.room_id) === String(roomDbId)) {
           const seatIndex = seats.findIndex((seat) => seat.uid === receiverId);
+          if (seatIndex >= 0) setHearts((values) => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
           // Room totals are refreshed from persisted gift events above.
           push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
           if (gift.soundUrl) {
