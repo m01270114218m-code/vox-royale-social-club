@@ -421,7 +421,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
   const [publishDays, setPublishDays] = useState(-1);
   const name = allSections.find(s => s.k === kind)?.n ?? kind;
-  const list = d.catalog.filter(c => c.kind === kind);
+  const list = d.catalog.filter(c => { const meta = c.metadata && typeof c.metadata === 'object' && !Array.isArray(c.metadata) ? c.metadata as Record<string, unknown> : {}; return c.kind === kind && meta['vip_managed'] !== true && meta['vip_managed'] !== 'true'; });
   const ranked = kind === 'level';
   const own = isOwnable(kind);
   const meta = obj(editor?.metadata);
