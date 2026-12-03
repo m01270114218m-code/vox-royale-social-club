@@ -62,18 +62,7 @@ jobs:
           "$JDK_HOME/bin/javac" -version
           test -n "${ANDROID_HOME:-}" || test -n "${ANDROID_SDK_ROOT:-}"
 
-      - name: Prepare CI Android signing key
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.android"
-          if [ ! -s "$HOME/.android/debug.keystore" ]; then
-            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
-          test -s "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
-
-      - name: Decode permanent release signing key
+      - name: Decode permanent release signing key when configured
         shell: bash
         env:
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
@@ -82,18 +71,23 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$RELEASE_KEYSTORE_BASE64"
-          test -n "$RELEASE_KEYSTORE_PASSWORD"
-          test -n "$RELEASE_KEY_ALIAS"
-          test -n "$RELEASE_KEY_PASSWORD"
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vox-royale-upload.jks"
-          keytool -list -keystore "$RUNNER_TEMP/vox-royale-upload.jks" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
-          {
-            echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/vox-royale-upload.jks"
-            echo "RELEASE_KEYSTORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD"
-            echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS"
-            echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
-          } >> "$GITHUB_ENV"
+          if [ -n "$RELEASE_KEYSTORE_BASE64" ] && [ -n "$RELEASE_KEYSTORE_PASSWORD" ] && [ -n "$RELEASE_KEY_ALIAS" ] && [ -n "$RELEASE_KEY_PASSWORD" ]; then
+            echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vox-royale-upload.jks"
+            keytool -list -keystore "$RUNNER_TEMP/vox-royale-upload.jks" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
+            {
+              echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/vox-royale-upload.jks"
+              echo "RELEASE_KEYSTORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD"
+              echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS"
+              echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
+              echo "HAS_RELEASE_KEY=true"
+            } >> "$GITHUB_ENV"
+          elif [ -z "$RELEASE_KEYSTORE_BASE64$RELEASE_KEYSTORE_PASSWORD$RELEASE_KEY_ALIAS$RELEASE_KEY_PASSWORD" ]; then
+            echo "HAS_RELEASE_KEY=false" >> "$GITHUB_ENV"
+            echo "::warning::Permanent release signing secrets are not configured; CI will create a debug-signed test APK."
+          else
+            echo "Release signing secrets are only partially configured. Configure all four secrets or remove all four." >&2
+            exit 1
+          fi
 
       - name: Build Android APK
         shell: bash
@@ -117,10 +111,8 @@ jobs:
           } > .env
           bash mobile/build-android.sh
 
-      - name: Verify and publish APK
+      - name: Verify APK and AAB
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
@@ -128,13 +120,29 @@ jobs:
           test -s "$APK"
           test -s "$AAB"
           ls -lh "$APK" "$AAB"
-          echo "=== Android APK signing certificate (register this SHA-1 in Google Cloud Android OAuth client) ==="
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
           APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
-          if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #|SHA-1|SHA-256"
-          else
-            echo "::warning::apksigner was not found; could not print the APK SHA-1."
-          fi
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -E "Signer #|SHA-1|SHA-256"
+
+      - name: Upload APK and AAB artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vox-royale-android-${{ github.sha }}
+          path: |
+            mobile/android/app/build/outputs/apk/release/app-release.apk
+            mobile/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish permanent-key GitHub release
+        if: env.HAS_RELEASE_KEY == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          APK="mobile/android/app/build/outputs/apk/release/app-release.apk"
+          AAB="mobile/android/app/build/outputs/bundle/release/app-release.aab"
           TAG="sada-chat-apk-${GITHUB_SHA::7}"
-          gh release create "$TAG" "$APK" "$AAB" --repo "$GITHUB_REPOSITORY" --title "VOX ROYALE Android ${GITHUB_SHA::7}" --notes "Signed release APK and Play Store AAB built from branch $GITHUB_REF_NAME at commit $GITHUB_SHA."
+          gh release create "$TAG" "$APK" "$AAB" --repo "$GITHUB_REPOSITORY" --title "VOX ROYALE Android ${GITHUB_SHA::7}" --notes "Permanently signed release APK and Play Store AAB built from branch $GITHUB_REF_NAME at commit $GITHUB_SHA."
