@@ -5,7 +5,6 @@ import { ArrowLeft, ChevronLeft, ChevronRight, Check, Crown, Lock, Sparkles, Shi
 import { toast } from "@/components/app/toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Coin } from "@/components/app/AppShell";
-import { Media } from "@/components/app/ui";
 import { useCloud } from "@/components/app/cloud";
 import {
   VIP_LEVELS,
@@ -57,7 +56,7 @@ function Vip() {
   }, [cloud]);
 
   const tiers = useMemo(() => {
-    const raw = settings.tiers;
+    const raw = settings["tiers"];
     return raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
   }, [settings]);
 
@@ -90,7 +89,7 @@ function Vip() {
   };
 
   const privilegeAsset = (key: PrivilegeKey) => {
-    const root = settings.privilege_assets;
+    const root = settings["privilege_assets"];
     const map = root && typeof root === "object" && !Array.isArray(root) ? root as Record<string, unknown> : {};
     const id = String(map[key] ?? "");
     return id ? cloud?.assets.find((a) => a.id === id || a.asset_key === id)?.url || vipPrivilegeIcons[key] : vipPrivilegeIcons[key];
@@ -98,7 +97,7 @@ function Vip() {
 
   const unlocked = (key: PrivilegeKey) => level >= VIP_PRIVILEGES[key];
   const enabledVisual = (key: string, fallback = true) => tier[key] === undefined ? fallback : tier[key] !== false;
-  const gradients = VIP_NAME_GRADIENTS[level] || VIP_NAME_GRADIENTS[1];
+  const gradients = VIP_NAME_GRADIENTS[level] ?? VIP_NAME_GRADIENTS[1]!;
   const price = VIP_PRICES[level as 1 | 2 | 3 | 4 | 5 | 6];
 
   const selectLevel = (next: number) => {
