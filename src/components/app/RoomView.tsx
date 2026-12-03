@@ -73,10 +73,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomOwnerId = room.ownerId || room.hostId;
   const equippedSeat = cloud?.equippedItems.find((i: { user_id: string; catalog_id: string }) =>
     i.user_id === roomOwnerId &&
-    cloud.catalog.some(c => c.id === i.catalog_id && c.kind === 'seat' && c.enabled && c.url)
+    cloud.catalog.some(c => c.id === i.catalog_id && c.kind === 'seat' && c.enabled && c.url && (c.metadata as Record<string, unknown> | null)?.['vip_managed'] !== true && (c.metadata as Record<string, unknown> | null)?.['vip_managed'] !== 'true')
   );
-  const seatArt = cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.enabled && c.url)?.url
-    || cloud?.catalog.find(c => c.kind === 'seat' && c.enabled && c.url)?.url
+  const seatArt = cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.enabled && c.url && (c.metadata as Record<string, unknown> | null)?.['vip_managed'] !== true && (c.metadata as Record<string, unknown> | null)?.['vip_managed'] !== 'true')?.url
+    || cloud?.catalog.find(c => c.kind === 'seat' && c.enabled && c.url && (c.metadata as Record<string, unknown> | null)?.['vip_managed'] !== true && (c.metadata as Record<string, unknown> | null)?.['vip_managed'] !== 'true')?.url
     || "";
 
   const [roomName, setRoomName] = useState(live ? room.name : roomOv?.name || room.name);
