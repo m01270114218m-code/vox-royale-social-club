@@ -234,7 +234,7 @@ export function VipScreen() {
                 </div>
               </Item>
               <Item label="بطاقة مميزة" level={level}>
-                <div className="vip-card shine">
+                <div className="vip-card">
                   <img src={tierCard} alt="" className="vip-card-bg" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"card");}} />
                   {tierIdFrame && <img src={tierIdFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" loading="lazy" />}
                   <img src={tierBadge} alt="" className="vip-card-crest" loading="lazy" />
