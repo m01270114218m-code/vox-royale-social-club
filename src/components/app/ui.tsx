@@ -341,7 +341,7 @@ export function LevelChip({ level }: { level: number }) {
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
   const {catalog,items}=useCloudState();
   const owned=new Set(items.filter(i=>i.user_id===userId).map(i=>i.catalog_id));
-  const list=catalog.filter(c=>c.kind==='badge'&&c.enabled&&c.url&&owned.has(c.id));
+  const list=catalog.filter(c=>{const meta=c.metadata&&typeof c.metadata==='object'&&!Array.isArray(c.metadata)?c.metadata as Record<string,unknown>:{};return c.kind==='badge'&&c.enabled&&c.url&&meta['vip_managed']!==true&&meta['vip_managed']!=='true'&&owned.has(c.id);});
   if(!userId||!list.length)return null;
   return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden" style={{height:size,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px]"/></span>)}</div>;
 }
