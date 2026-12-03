@@ -12,7 +12,7 @@ export const fieldClass = 'h-10 w-full rounded-xl border border-border bg-second
 
 /** Sections an uploaded asset can belong to; they match the store/catalog kinds. */
 export const ASSET_SECTIONS: readonly { k: string; n: string }[] = [
-  { k: 'gift', n: 'الهدايا' }, { k: 'entry', n: 'الدخوليات' }, { k: 'frame', n: 'الإطارات' }, { k: 'bubble', n: 'الفقاعات' },
+  { k: 'emoji', n: 'الإيموجي المتحرك' }, { k: 'gift', n: 'الهدايا' }, { k: 'entry', n: 'الدخوليات' }, { k: 'frame', n: 'الإطارات' }, { k: 'bubble', n: 'الفقاعات' },
   { k: 'seat', n: 'المايكات' }, { k: 'badge', n: 'الشارات' }, { k: 'sid', n: 'الأرقام المميزة' }, { k: 'vip', n: 'VIP' },
   { k: 'level', n: 'المستويات' }, { k: 'banner', n: 'البنرات' }, { k: 'event', n: 'الفعاليات' }, { k: 'welcome', n: 'الترحيب' },
   { k: 'room_frame', n: 'إطارات الغرف' }, { k: 'music', n: 'الأغاني' }, { k: 'splash', n: 'إعلان الفتح' }, { k: 'font', n: 'الخطوط' }, { k: 'bar_lucky', n: 'شريط الحظ' }, { k: 'bar_luxury', n: 'شريط الهدايا الفاخرة' }, { k: 'general', n: 'عام' },
@@ -21,11 +21,11 @@ export const sectionName = (k: string) => ASSET_SECTIONS.find(s => s.k === k)?.n
 /** Kinds a user can own (buy, receive, wear). */
 export const OWNABLE = ['frame', 'entry', 'bubble', 'sid', 'seat', 'badge', 'vip'] as const;
 export const isOwnable = (kind: string) => (OWNABLE as readonly string[]).includes(kind);
-export const ACCEPT = 'image/*,video/*,audio/*,.svga,.gif,.webp,.svg,.apng,.avif,.mp4,.webm,.mov,.mp3,.wav,.ogg,.m4a,.aac,.flac,.opus,.json,.pag,.ttf,.otf,.woff,.woff2';
+export const ACCEPT = '*/*';
 export const MAX_UPLOAD_MB = 50;
 
 const EXT_MIME: Record<string, string> = {
-  svga: 'application/x-svga', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', opus: 'audio/opus',
+  svga: 'application/x-svga', tgs: 'application/x-tgsticker', lottie: 'application/zip', glb: 'model/gltf-binary', gltf: 'model/gltf+json', zip: 'application/zip', bin: 'application/octet-stream', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', opus: 'audio/opus',
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', gif: 'image/gif', webp: 'image/webp', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg',
   svg: 'image/svg+xml', avif: 'image/avif', apng: 'image/apng', json: 'application/json', ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2',
 };
