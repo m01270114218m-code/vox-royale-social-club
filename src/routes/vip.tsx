@@ -131,6 +131,10 @@ export function VipScreen() {
   const tierIdFrameId = String(tierCfg["vip_id_frame_asset_id"] ?? "");
   const tierIdFrame = cloud?.assets.find(asset => asset.id === tierIdFrameId)?.url || "";
   const tierNameColor = typeof tierCfg["vip_name_color"] === "string" ? String(tierCfg["vip_name_color"]) : "";
+  const tierPrivilegesRaw = tierCfg["privileges"];
+  const tierPrivileges = tierPrivilegesRaw && typeof tierPrivilegesRaw === "object" && !Array.isArray(tierPrivilegesRaw) ? tierPrivilegesRaw as Record<string, unknown> : {};
+  const privilegeGiftIds = Array.isArray(tierCfg["privilege_gift_catalog_ids"]) ? tierCfg["privilege_gift_catalog_ids"].filter((id): id is string => typeof id === "string") : [];
+  const privilegeGifts = cloud?.catalog.filter(item => privilegeGiftIds.includes(item.id) && item.kind === "gift" && item.enabled && !!item.url) ?? [];
   const serverVipLevel = Number(cloud?.profile?.vip ?? 0);
   const serverVipUntil = cloud?.profile?.vip_until ?? null;
   const serverVip = serverVipLevel > 0 && serverVipUntil ? { level: serverVipLevel, expiresAt: serverVipUntil } : null;
