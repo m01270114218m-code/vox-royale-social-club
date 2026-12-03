@@ -823,7 +823,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return out;
   }, [baseGiftLists, giftBarConfig.mapping]);
   const list = giftLists[gTab] ?? [];
-  const giftBag = cloudState.items.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudState.catalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => ({id:catalog!.id,img:catalog!.url,n:catalog!.name,p:0,mime:catalog!.mime??"",lucky:false,animated:false,full:false,ownedItemId:item.id}));
+  const giftBag = cloudState.items.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudState.catalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => ({id:catalog!.id,img:catalog!.url,n:catalog!.name,p:0,mime:catalog!.mime??"",lucky:false,animated:false,full:false,ownedItemId:item.id,quantity:Math.max(1,Number((item as any).quantity??1))}));
   const activeGiftList = showGiftBag ? giftBag : list;
 
   // Gift banners are global: a gift sent in any room is announced in every
@@ -1004,6 +1004,30 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     } finally {
       setGiftSending(false);
     }
+  };
+
+  const sendGiftFromBag = async (gift: ShopGift & { id?: string; quantity?: number }, targets: string[], requestedQuantity: number) => {
+    if (!gift.id || !roomDbId || giftSending) return;
+    const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
+    if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
+    const eachQuantity = Math.min(Math.max(1, requestedQuantity), Math.floor(Number(gift.quantity ?? 1) / uniqueTargets.length));
+    if (eachQuantity < 1) { toast("عدد الهدايا في حقيبتك لا يكفي لكل المستلمين المحددين"); return; }
+    setGiftSending(true);
+    let sent = 0;
+    try {
+      for (const uid of uniqueTargets) {
+        const recipient = user(uid);
+        const { error } = await (supabase as any).rpc("send_owned_catalog_gift", { p_catalog_id: gift.id, p_receiver_id: recipient.id, p_room_id: roomDbId, p_quantity: eachQuantity });
+        if (error) throw new Error(error.message);
+        sent++;
+      }
+      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      setSheet(null);
+      toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
+    } catch (error) {
+      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
+    } finally { setGiftSending(false); }
   };
 
   const mod = {
@@ -1437,7 +1461,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 {t.n}
               </button>
             ))}
-            <button type="button" onClick={() => { setShowGiftBag(true); setGSel(0); }} className={`flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] transition ${showGiftBag ? "gold-bg font-black text-navy shadow-md" : "opacity-70"}`}>حقيبتي ({giftBag.length})</button>
+            <button type="button" onClick={() => { setShowGiftBag(true); setGSel(0); }} className={`flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[12.5px] transition ${showGiftBag ? "gold-bg font-black text-navy shadow-md" : "opacity-70"}`}>حقيبتي ({giftBag.reduce((sum,g)=>sum+g.quantity,0)})</button>
           </div>
           <Link to="/wallet" onClick={() => setSheet(null)} className="flex items-center gap-1 text-[11.5px]"><Coin n={profile.coins} /><span className="text-gold">›</span></Link>
         </div>
