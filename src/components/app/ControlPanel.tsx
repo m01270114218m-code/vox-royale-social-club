@@ -566,7 +566,8 @@ function AnimatedEmojiSettings({ d, save, refresh }: P) {
       const added: string[] = [];
       for (const file of files) added.push(await uploadAsset(file, 'emoji', d.profile?.id ?? ''));
       await refresh();
-      await update('animated_emoji', { asset_ids: [...new Set([...selectedIds, ...added])] });
+      const saved = await update('animated_emoji', { asset_ids: [...new Set([...selectedIds, ...added])] });
+      if (!saved) throw new Error('تم رفع الملفات لكن تعذّر ربطها بقائمة الإيموجي');
       toast.success(`تم رفع وإضافة ${added.length} أصل إلى الإيموجي`);
     } catch (error) { toast(error instanceof Error ? error.message : 'تعذّر رفع أصل الإيموجي'); }
     finally { setUploading(false); }
