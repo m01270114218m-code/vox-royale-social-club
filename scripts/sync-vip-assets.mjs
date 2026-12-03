@@ -49,6 +49,35 @@ if (!upsert.ok) throw new Error(`Asset registry upsert failed: ${upsert.status} 
 const rows = await upsert.json();
 const ids = new Map(rows.map(row => [row.path, row.id]));
 
+
+const equipCatalog = [
+  ["frame", "frame", "إطار VIP"],
+  ["entrance", "entry", "دخولية VIP"],
+  ["chat_bubble", "bubble", "فقاعة VIP"],
+];
+for (let level = 1; level <= 6; level++) {
+  for (const [fileName, kind, label] of equipCatalog) {
+    const assetId = ids.get(`vip-package/vip${level}/${fileName}.webp`);
+    if (!assetId) continue;
+    const lookup = await fetch(`${url}/rest/v1/app_catalog?asset_id=eq.${assetId}&kind=eq.${kind}&select=id&limit=1`, { headers });
+    if (!lookup.ok) throw new Error(`Could not check VIP catalog item: ${lookup.status} ${await lookup.text()}`);
+    const existing = await lookup.json();
+    if (existing.length) continue;
+    const created = await fetch(`${url}/rest/v1/app_catalog`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        kind, name: `${label} VIP${level}`, asset_id: assetId,
+        price: 0, rank: level, description: `امتياز تلقائي مع VIP${level}`,
+        link: "", enabled: true, home: false, position: level,
+        duration_days: 30, in_store: false,
+        metadata: { vip_level: level, vip_managed: true, auto_equip: true },
+      }),
+    });
+    if (!created.ok) throw new Error(`Could not register VIP${level} ${kind}: ${created.status} ${await created.text()}`);
+  }
+}
+
 const settingsRes = await fetch(`${url}/rest/v1/app_settings?key=eq.vip_tiers&select=value`, { headers });
 if (!settingsRes.ok) throw new Error(`Could not read vip_tiers: ${settingsRes.status} ${await settingsRes.text()}`);
 const settingsRows = await settingsRes.json();
