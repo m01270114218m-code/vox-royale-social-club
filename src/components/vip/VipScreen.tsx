@@ -35,7 +35,7 @@ const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = {
   store_discount: pDiscount, stealth: pStealth, kick_guard: pKick, gif_background: pGifBg,
   gif_avatar: pGifAvatar, rename: pRename, server_megaphone: pMegaphone, anti_ban: pAntiBan,
 };
-const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ key: p.key, icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
+const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ key: p.key, icon: EXTRA_ICONS[p.key] ?? pBirthday, label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 
 const BUY_LABEL = { buy: "شراء", renew: "تجديد", upgrade: "ترقية", blocked: "شراء" } as const;
 
