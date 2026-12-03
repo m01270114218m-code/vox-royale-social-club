@@ -1685,7 +1685,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
+        <div className="entry-strip-track relative flex h-full w-max items-center gap-2 px-3">
+          {u.entryBar && <img src={u.entryBar} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-fill" />}
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
           
