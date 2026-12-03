@@ -108,9 +108,9 @@ export function VipScreen() {
   const tierCfgRaw = tiers[String(level)];
   const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
   const catalogVip = cloud?.catalog.find((item) => item.kind === "vip" && item.rank === level);
-  const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? catalogVip?.price ?? baseTier?.price ?? 0) || 0);
+  // purchase_vip currently charges p_level * 30,000 on the server; show that exact amount to prevent a misleading price and failed checkout.\n  const vipPrice = level * 30000;
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
-  const vipDurationDays = Math.max(1, Math.min(3650, Number(tierCfg["duration_days"] ?? catalogVip?.duration_days ?? 30) || 30));
+  // The deployed purchase_vip RPC extends membership by exactly 30 days per successful purchase.\n  const vipDurationDays = 30;
   const tierAsset = (field: string, kind: string, fallback: string) => {
     const id = String(tierCfg[field] ?? "");
     return cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled && item.url)?.url || fallback;
@@ -150,7 +150,7 @@ export function VipScreen() {
       const { data, error } = await supabase.rpc("purchase_vip", { p_level: targetLevel });
       if (error) {
         const message = error.message.toLowerCase();
-        if (message.includes("insufficient") || message.includes("balance")) return { ok: false, reason: "insufficient_balance" };
+        if (message.includes("insufficient") || message.includes("balance") || message.includes("رصيد غير كاف")) return { ok: false, reason: "insufficient_balance" };
         if (message.includes("lower") || message.includes("higher")) return { ok: false, reason: "lower_level" };
         throw error;
       }
