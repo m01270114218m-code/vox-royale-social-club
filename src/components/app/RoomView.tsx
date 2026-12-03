@@ -172,7 +172,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const event = payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string };
         const state = readCloud();
         const sender = event.sender_id === state.profile?.id ? state.profile : state.profiles.find(row => row.id === event.sender_id);
-        setServerMegaphone({ id: event.id, message: event.message, senderName: sender?.name || sender?.display_name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
+        setServerMegaphone({ id: event.id, message: event.message, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
