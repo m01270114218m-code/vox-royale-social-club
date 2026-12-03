@@ -39,10 +39,10 @@ function Me() {
           <Link to="/settings" aria-label="الإعدادات" className="press grid h-8 w-8 place-items-center rounded-full bg-secondary/70 text-navy backdrop-blur"><Settings className="h-4 w-4" /></Link>
         </div>
         <div className="relative flex items-center gap-3 px-4 pt-5">
-          <Link to="/user/$id" params={{ id: "me" }} aria-label="ملفي الشخصي"><Avatar img={u.avatar} frame={p.frame} size={78} className="m-3" ring="border-2 border-secondary shadow-lg" /></Link>
+          <Link to="/user/$id" params={{ id: "me" }} aria-label="ملفي الشخصي"><Avatar img={u.avatar} frame={u.frame} size={78} className="m-3" ring="border-2 border-secondary shadow-lg" /></Link>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
-              <h1 className="user-name text-[18px] font-black text-navy"><UserName uid={u.uid} name={u.name}/></h1>
+              <h1 className="user-name text-[18px] font-black text-navy"><UserName uid={u.uid} name={u.name} vip={u.vip}/></h1>
               <GenderChip g={p.gender} />
             </div>
             <div className="mt-0.5 flex items-center gap-1"><LevelChip level={u.level} /><VipChip vip={u.vip} /><span className="text-[12px]">{p.flag}</span></div>
@@ -61,8 +61,8 @@ function Me() {
           ))}
         </div>
         <Link to="/vip" className="vip-card press relative flex items-center justify-between overflow-hidden rounded-2xl border border-ice px-4 py-3 shadow-lg">
-          <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
-          <img src={badgeArt.gift} alt="" className="h-14 w-14 drop-shadow-lg" />
+          <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP ROYALE</p><p className="mt-1 text-[11px] text-primary-foreground/80">عضوية VIP الجديدة بستة مستويات وامتيازات حصرية</p></div>
+          <img src={`/vip-assets/vip${u.vip > 0 ? Math.min(6, u.vip) : 6}/badge.webp`} alt="" className="h-16 w-16 object-contain drop-shadow-lg" />
         </Link>
         <div className="surface grid grid-cols-4 py-3">
           {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={g.i} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
