@@ -267,6 +267,10 @@ export function VipScreen() {
                   <span>الدخولية</span>
                 </Button>
             </div>
+            {privilegeGifts.length > 0 && <div className="mt-4 rounded-2xl border border-gold/30 bg-night/50 p-3">
+              <div className="mb-2 flex items-center justify-between gap-2"><b className="text-[12px] font-black text-gold">هدايا الامتياز · VIP{level}</b><span className="rounded-full bg-gold/15 px-2 py-0.5 text-[10px] text-gold">{privilegeGifts.length} هدية</span></div>
+              <div className="flex items-center gap-2 overflow-x-auto">{privilegeGifts.map(gift => <div key={gift.id} className="flex w-[68px] shrink-0 flex-col items-center gap-1 rounded-xl bg-white/5 p-2"><img src={gift.url} alt={gift.name} className="h-10 w-10 object-contain" /><span className="w-full truncate text-center text-[9.5px] font-bold text-vip-ivory">{gift.name}</span></div>)}</div>
+            </div>}
           </div>
         </section>
 
