@@ -147,18 +147,20 @@ export function VipScreen() {
   const closeDialogs = () => { setBought(false); setHelp(false); setFailure(null); };
   const purchase = async (targetLevel: number): Promise<PurchaseResponse> => {
     try {
-      const { error } = await supabase.rpc("purchase_vip", { p_level: targetLevel });
+      const { data, error } = await supabase.rpc("purchase_vip", { p_level: targetLevel });
       if (error) {
         const message = error.message.toLowerCase();
         if (message.includes("insufficient") || message.includes("balance")) return { ok: false, reason: "insufficient_balance" };
         if (message.includes("lower") || message.includes("higher")) return { ok: false, reason: "lower_level" };
         throw error;
       }
-      const nextVip = { level: targetLevel, expiresAt: new Date(Date.now() + vipDurationDays * 86400000).toISOString() };
+      const purchaseData = data as { ok?: boolean; vip?: number; vip_until?: string; coins?: number } | null;
+      if (!purchaseData?.ok || !purchaseData.vip_until) throw new Error("لم يؤكد الخادم تفعيل عضوية VIP");
+      const nextVip = { level: Number(purchaseData.vip ?? targetLevel), expiresAt: purchaseData.vip_until };
       setLocalVip(nextVip);
       await qc.invalidateQueries({ queryKey: ["cloud"] });
       toast.success(`تم تفعيل VIP${targetLevel}`);
-      return { ok: true, kind: kind === "renew" || kind === "upgrade" ? kind : "buy", balance: Math.max(0, Number(session?.balance ?? 0) - vipPrice), vip: nextVip };
+      return { ok: true, kind: kind === "renew" || kind === "upgrade" ? kind : "buy", balance: Math.max(0, Number(purchaseData.coins ?? 0)), vip: nextVip };
     } catch {
       return { ok: false, reason: "error" };
     }

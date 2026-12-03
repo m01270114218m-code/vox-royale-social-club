@@ -1641,13 +1641,22 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 }
 
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
-  const {catalog, assets}=useCloudState();
+  const {catalog, assets, settings, profiles}=useCloudState();
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
   const presentation = (cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined) as any;
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=cloudData?.assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
+  const vipProfile=profiles.find(profile=>String(profile.uid)===String(u.uid));
+  const vipActive=Number(u.vip)>0&&(!vipProfile?.vip_until||Date.parse(vipProfile.vip_until)>Date.now());
+  const vipRootRaw=settings.find(item=>item.key==="vip_tiers")?.value;
+  const vipRoot=vipRootRaw&&typeof vipRootRaw==="object"&&!Array.isArray(vipRootRaw)?vipRootRaw as Record<string,unknown>:{};
+  const vipTiers=vipRoot["tiers"]&&typeof vipRoot["tiers"]==="object"&&!Array.isArray(vipRoot["tiers"])?vipRoot["tiers"] as Record<string,unknown>:{};
+  const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
+  const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
+  const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
+  const entryBar=assets.find(asset=>asset.id===entryBarId&&asset.is_active!==false)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
   useEffect(() => {
     if (!sound) return;
@@ -1677,9 +1686,12 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
+        {entryBar && <img src={entryBar} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+        <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
-          <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
+          <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm">
+            <UserName className="max-w-[180px] truncate text-white" uid={u.uid} name={u.name}/>
+          </span>
           <VipChip vip={u.vip} />
         </div>
       </div>
