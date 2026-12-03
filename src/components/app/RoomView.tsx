@@ -1020,7 +1020,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const mod = {
     mute: (uid: string) => { const i = seats.findIndex((s) => s.uid === uid); if (i < 0) return; const on = !seats[i]!.muted; setSeat(i, { muted: on }); sys(on ? `تم كتم مايك ${user(uid).name}` : `تم إلغاء كتم ${user(uid).name}`); },
     down: (uid: string) => { leaveMic(uid); sys(`تم إنزال ${user(uid).name} من المايك`); },
-    kick: (uid: string) => { if (!live || !roomDbId || !uid || uid === "me") return; void (supabase as any).rpc("moderate_room_ban", { p_room_id: roomDbId, p_user_id: uid, p_banned: true }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message || "تعذّر طرد المستخدم"); return; } leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); setRoomMemberIds((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} ومنعه من العودة حتى فك الطرد`); }); },
+    kick: (uid: string) => { if (!live || !roomDbId || !uid || uid === "me") return; void (supabase as any).rpc("kick_room_member", { p_room_id: roomDbId, p_user_id: uid }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message || "تعذّر طرد المستخدم"); return; } leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); setRoomMemberIds((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} من الغرفة`); }); },
     admin: (uid: string) => { const on = roleOf(uid) !== "admin"; setRoles((r) => ({ ...r, [uid]: on ? "admin" : "member" })); sys(on ? `تم تعيين ${user(uid).name} مشرفاً` : `تمت إزالة ${user(uid).name} من الإشراف`); },
   };
 
@@ -1552,7 +1552,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
-  const protectedKick = tierProtect('protect_kick') || tierProtect('protect_ban');
+  const protectedKick = tierProtect('protect_kick');
   const acts: { k: "mute" | "down" | "kick" | "admin"; n: string; ok: boolean; danger?: boolean }[] = self ? [] : [
     { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedMute && myRole !== "admin") },
     { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) && !(protectedDown && myRole !== "admin") },
