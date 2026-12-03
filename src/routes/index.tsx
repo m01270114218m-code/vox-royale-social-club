@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { IceHeader, PartyTabs, RoomCard } from "@/components/app/AppShell";
-import { ui } from "@/components/app/data";
+import { avatarAt, images, ui } from "@/components/app/data";
 import { LiveCatalog } from "@/components/app/LiveCatalog";
 import { useCloud } from "@/components/app/cloud";
 import { meAsUser, useProfile } from "@/components/app/profile";
@@ -70,7 +70,7 @@ function Home() {
               </div>
               <div className="mt-2 flex -space-x-2 space-x-reverse">
                 {r.imgs.map((src, idx) => (
-                  <img key={idx} src={src} alt="" className="h-7 w-7 rounded-full border-2 border-secondary object-cover shadow-sm" />
+                  <img key={idx} src={src} alt="" className="h-7 w-7 rounded-full border-2 border-secondary object-cover shadow-sm" onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback'] !== "1"){el.dataset['fallback']="1";el.src=r.k === "room" ? images.room : avatarAt(0);} }} />
                 ))}
               </div>
             </Link>
