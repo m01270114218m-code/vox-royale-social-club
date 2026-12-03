@@ -1,107 +1,138 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/components/app/toast";
 import { supabase } from "@/integrations/supabase/client";
 import { SubHeader, Coin } from "@/components/app/AppShell";
-import { icons, frames, entries, bubbles, storeItems } from "@/components/app/data";
-import { VipChip, Media } from '@/components/app/ui';
-import { useCloud } from '@/components/app/cloud';
+import { Media } from "@/components/app/ui";
+import { useCloud } from "@/components/app/cloud";
 
 export const Route = createFileRoute("/vip")({
-  head: () => ({ meta: [{ title: "VIP | صدى شات" }, { name: "description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }, { property: "og:title", content: "VIP | صدى شات" }, { property: "og:description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "VIP | صدى شات" }, { name: "description", content: "عضوية VIP الملكية بستة مستويات وامتيازاتها" }] }),
   component: Vip,
 });
 
-const perks = [
-  { l: "شارة VIP", i: icons.badge }, { l: "إطار حصري", i: frames.wings.img }, { l: "مركبة دخول", i: entries.lion.img }, { l: "فقاعة ذهبية", i: bubbles.gold.img },
-  { l: "حماية الطرد", i: icons.level }, { l: "حماية الكتم", i: icons.level }, { l: "مقعد مميز", i: storeItems.find((s) => s.key === "seat:throne")!.img }, { l: "هدايا حصرية", i: icons.shop }, { l: "ID مميز", i: icons.id },
-];
+const LEVELS = [
+  { level: 1, price: 800000, extras: 3 },
+  { level: 2, price: 2000000, extras: 4 },
+  { level: 3, price: 5000000, extras: 6 },
+  { level: 4, price: 10000000, extras: 8 },
+  { level: 5, price: 18000000, extras: 10 },
+  { level: 6, price: 30000000, extras: 12 },
+] as const;
+
+const PRIVILEGES = [
+  ["birthday_gift", "هدية عيد ميلاد"],
+  ["room_priority", "أولوية الغرفة"],
+  ["privilege_gift", "هدية امتياز"],
+  ["block_stranger_calls", "رفض اتصالات الغرباء"],
+  ["store_discount", "خصم المتجر"],
+  ["stealth", "وضع التخفي"],
+  ["kick_guard", "الحماية من الطرد"],
+  ["gif_background", "خلفية GIF"],
+  ["gif_avatar", "صورة GIF متحركة"],
+  ["rename", "تغيير الاسم"],
+  ["server_megaphone", "بوق الخادم"],
+  ["anti_ban", "حماية إضافية"],
+] as const;
 
 function Vip() {
   const { data: cloud } = useCloud();
-  const [lv, setLv] = useState(1);
-  const vipSettingsRaw = cloud?.settings.find(s => s.key === 'vip_tiers')?.value;
-  const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === 'object' && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
-  const tierMap = vipSettings['tiers'] && typeof vipSettings['tiers'] === 'object' && !Array.isArray(vipSettings['tiers']) ? vipSettings['tiers'] as Record<string, unknown> : {};
-  const tierRaw = tierMap[String(lv)];
-  const tierCfg = tierRaw && typeof tierRaw === 'object' && !Array.isArray(tierRaw) ? tierRaw as Record<string, unknown> : {};
-  const vipGlobalRaw = cloud?.settings.find(s => s.key === 'vip_protection')?.value;
-  const vipGlobal = vipGlobalRaw && typeof vipGlobalRaw === 'object' && !Array.isArray(vipGlobalRaw) ? vipGlobalRaw as Record<string, unknown> : {};
-  const minVip = Math.max(1, Number(vipGlobal['min_vip'] ?? 10) || 10);
-  const vipPackage = cloud?.catalog.find(item => item.kind === 'vip' && item.rank === lv);
-  const vipPrice = Math.max(0, Number(tierCfg['price_coins'] ?? vipPackage?.price ?? lv * 30000) || 0);
-  const vipDuration = Math.max(1, Math.min(3650, Number(tierCfg['duration_days'] ?? vipPackage?.duration_days ?? 30) || 30));
-  const catalogAsset = (key: string, kind: string) => {
-    const id = String(tierCfg[key] ?? '');
-    return id ? cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled) : undefined;
-  };
-  const libraryAsset = (key: string) => {
-    const id = String(tierCfg[key] ?? '');
-    return id ? cloud?.assets.find(asset => asset.id === id || asset.asset_key === id) : undefined;
-  };
-  const tierPerks: Array<{ l: string; i: string; asset?: { url?: string | null; mime?: string | null } | undefined; enabled?: boolean }> = [
-    { ...perks[0]!, asset: catalogAsset('badge_catalog_id', 'vip') },
-    { ...perks[1]!, asset: catalogAsset('frame_catalog_id', 'frame'), enabled: tierCfg['force_frame'] === undefined ? vipGlobal['force_frame'] !== false : tierCfg['force_frame'] !== false },
-    { ...perks[2]!, asset: catalogAsset('entry_catalog_id', 'entry'), enabled: tierCfg['force_entry'] === undefined ? vipGlobal['force_entry'] !== false : tierCfg['force_entry'] !== false },
-    { ...perks[3]!, asset: catalogAsset('bubble_catalog_id', 'bubble'), enabled: tierCfg['force_bubble'] === undefined ? vipGlobal['force_bubble'] !== false : tierCfg['force_bubble'] !== false },
-    { ...perks[4]!, enabled: tierCfg['protect_kick'] === undefined ? lv >= minVip && vipGlobal['protect_kick'] !== false : tierCfg['protect_kick'] !== false },
-    { ...perks[5]!, enabled: tierCfg['protect_mute'] === undefined ? lv >= minVip && vipGlobal['protect_mute'] !== false : tierCfg['protect_mute'] !== false },
-    { ...perks[6]!, asset: catalogAsset('seat_catalog_id', 'seat'), enabled: tierCfg['special_seat'] === undefined ? vipGlobal['special_seat'] !== false : tierCfg['special_seat'] !== false },
-    { ...perks[7]!, asset: (() => { const ids = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? tierCfg['vip_gift_catalog_ids'] as unknown[] : []; const id = ids.find(x => typeof x === 'string'); return typeof id === 'string' ? cloud?.catalog.find(item => item.id === id && item.kind === 'gift' && item.enabled) : undefined; })(), enabled: tierCfg['exclusive_gifts'] === undefined ? vipGlobal['exclusive_gifts'] !== false : tierCfg['exclusive_gifts'] !== false },
-    { ...perks[8]!, asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] === undefined ? vipGlobal['force_special_id'] !== false : tierCfg['force_special_id'] !== false },
-  ];
+  const [level, setLevel] = useState(6);
   const [buying, setBuying] = useState(false);
   const qc = useQueryClient();
+  const db = (cloud ?? {}) as any;
+  const profile = db.profile ?? {};
+  const settings = db.settings?.find((s: any) => s.key === "vip_tiers")?.value ?? {};
+  const tierMap = settings.tiers && typeof settings.tiers === "object" ? settings.tiers : {};
+  const tier = tierMap[String(level)] ?? {};
+  const selected = LEVELS[level - 1]!;
+  const price = Math.max(0, Number(tier.price_coins ?? selected.price) || 0);
+  const duration = Math.max(1, Number(tier.duration_days ?? 30) || 30);
+  const assets = db.assets ?? [];
+  const asset = (key: string) => assets.find((a: any) => a.asset_key === key || a.storage_path === key);
+  const image = (kind: string) => asset(`vip-package/vip${level}/${kind}.webp`);
+  const privilegeAssets = useMemo(() => PRIVILEGES.map(([key, label]) => ({
+    key, label, item: asset(`vip-package/privileges/${key}.webp`),
+  })), [assets]);
+  const activeVip = Number(profile.vip ?? 0);
+  const balance = Number(profile.coins ?? profile.coin_balance ?? 0);
+
   const buyVip = async () => {
     if (buying) return;
     setBuying(true);
     try {
-      const { data, error } = await supabase.rpc("purchase_vip", { p_level: lv });
+      const { error } = await supabase.rpc("purchase_vip", { p_level: level });
       if (error) throw error;
       await qc.invalidateQueries({ queryKey: ["cloud"] });
-      toast.success(`تم تفعيل VIP${lv} لمدة ${vipDuration} يومًا`);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "تعذر شراء VIP");
+      toast.success(`تم تفعيل VIP${level} لمدة ${duration} يومًا`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "تعذر شراء VIP");
     } finally {
       setBuying(false);
     }
   };
+
   return (
-    <div className="min-h-screen bg-night text-night-foreground">
-      <SubHeader title="VIP" dark />
-      <div className="px-3.5 pb-6">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
-            <button key={n} onClick={() => setLv(n)} className={`press h-8 shrink-0 rounded-full px-3.5 text-[12.5px] font-black ${lv === n ? "gold-bg text-navy" : "night-glass"}`}>VIP{n}</button>
-          ))}
+    <main className={`vip-stage tier-${level} min-h-screen overflow-hidden text-white`} dir="rtl">
+      <SubHeader title="VIP ROYALE" dark />
+      <div className="relative mx-auto max-w-[460px] px-3 pb-28 pt-2">
+        <div className="vip-beam pointer-events-none absolute inset-x-0 top-0 h-64" />
+        <div className="relative z-10 flex items-center justify-between rounded-2xl border border-amber-300/30 bg-black/35 px-3 py-2 backdrop-blur">
+          <div><p className="text-[10px] text-amber-100/70">عضويتك الحالية</p><strong className="text-lg text-amber-300">VIP {activeVip}</strong></div>
+          <div className="text-left"><p className="text-[10px] text-amber-100/70">رصيد العملات</p><strong className="text-base"><Coin n={balance} /></strong></div>
         </div>
-        <div className="vip-card relative mt-3 overflow-hidden rounded-3xl border border-gold/60 p-5 shadow-2xl">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <span className="inline-block rounded-full bg-gold/20 px-2.5 py-0.5 text-[10.5px] font-black text-gold">عضوية ملكية</span>
-              <p className="text-gold-grad mt-1.5 text-[34px] font-black leading-none">VIP {lv}</p>
-              <p className="mt-1.5 text-[12px] opacity-85">{tierPerks.filter(x => x.enabled !== false).length} من {perks.length} امتيازات مفعّلة لهذا المستوى</p>
-              <p className="mt-1 text-[10.5px] text-gold">امتيازات وأصول VIP{lv} المحددة من لوحة التحكم</p>
-            </div>
-            <span className="grid h-24 w-24 place-items-center"><span className="scale-[3]"><VipChip vip={lv}/></span></span>
+
+        <nav className="relative z-10 my-4 grid grid-cols-6 gap-1.5" aria-label="مستويات VIP">
+          {LEVELS.map((item) => <button key={item.level} type="button" onClick={() => setLevel(item.level)}
+            className={`rounded-xl border px-1 py-2 text-xs font-black transition ${level === item.level ? "border-amber-200 bg-amber-300 text-black shadow-lg shadow-amber-500/30" : "border-white/15 bg-black/35 text-white/80"}`}>
+            VIP{item.level}
+          </button>)}
+        </nav>
+
+        <section className="relative z-10 overflow-hidden rounded-[28px] border border-amber-200/40 bg-gradient-to-b from-amber-200/15 via-black/65 to-black/90 p-4 shadow-2xl">
+          <div className="absolute inset-0 opacity-40" style={{ background: "radial-gradient(ellipse at 50% 0%, var(--tier), transparent 65%)" }} />
+          <div className="relative flex min-h-36 items-center justify-center">
+            {image("badge")?.url ? <Media src={image("badge").url} mime={image("badge").mime} alt={`شارة VIP ${level}`} className="h-36 w-full object-contain drop-shadow-[0_0_22px_rgba(255,210,100,.35)]" /> : <span className="text-6xl font-black text-amber-300">VIP {level}</span>}
           </div>
-          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-night/45">
-            <div className="gold-bg h-full rounded-full transition-all duration-300" style={{ width: `${Math.round((Math.min(lv + 1, perks.length) / perks.length) * 100)}%` }} />
+          <div className="relative mt-2 text-center">
+            <p className="text-[10px] font-bold tracking-[.35em] text-amber-100/65">ROYAL MEMBERSHIP</p>
+            <h1 className="mt-1 text-3xl font-black text-amber-200">VIP {level}</h1>
+            <p className="mt-1 text-xs text-white/65">امتيازات ملكية حصرية لمدة {duration} يومًا</p>
           </div>
+          <div className="relative mt-4 grid grid-cols-3 gap-2">
+            {(["title", "frame", "card", "entry_bar", "chat_bubble", "entrance"] as const).map((kind) => {
+              const item = image(kind);
+              return <div key={kind} className="flex min-h-24 flex-col items-center justify-center rounded-2xl border border-amber-100/15 bg-white/[.045] p-2">
+                {item?.url ? <Media src={item.url} mime={item.mime} alt="" className="h-16 w-full object-contain" /> : <span className="text-xs text-white/30">—</span>}
+                <span className="mt-1 text-[10px] text-amber-100/80">{({ title: "لقب VIP", frame: "الإطار", card: "البطاقة", entry_bar: "شريط الدخول", chat_bubble: "فقاعة الدردشة", entrance: "الدخولية" } as Record<string,string>)[kind]}</span>
+              </div>;
+            })}
+          </div>
+        </section>
+
+        <section className="relative z-10 mt-5 rounded-3xl border border-amber-100/15 bg-black/45 p-3">
+          <div className="mb-3 flex items-center justify-center gap-3"><span className="h-px flex-1 bg-amber-200/30"/><h2 className="text-sm font-black text-amber-200">المزيد من الامتيازات</h2><span className="h-px flex-1 bg-amber-200/30"/></div>
+          <div className="grid grid-cols-3 gap-3">
+            {privilegeAssets.map((perk, index) => {
+              const unlocked = index < selected.extras;
+              return <div key={perk.key} className={`flex flex-col items-center gap-1 text-center ${unlocked ? "" : "opacity-30 grayscale"}`}>
+                <div className="grid h-14 w-14 place-items-center rounded-2xl border border-amber-100/20 bg-white/5">
+                  {perk.item?.url ? <Media src={perk.item.url} mime={perk.item.mime} alt="" className="h-11 w-11 object-contain" /> : <span className="text-xl text-amber-200">✦</span>}
+                </div>
+                <span className="text-[10px] text-white/85">{perk.label}</span>
+              </div>;
+            })}
+          </div>
+        </section>
+
+        <div className="vip-purchase-bar">
+          <button type="button" disabled={buying || (activeVip > level)} onClick={() => void buyVip()} className="vip-buy-button btn-tier">
+            {buying ? "جارٍ التفعيل..." : activeVip === level ? "تجديد العضوية" : activeVip > level ? "لديك مستوى أعلى" : "تفعيل العضوية"}
+          </button>
+          <div className="vip-price"><span className="text-xs text-amber-100/65">السعر · {duration} يوم</span><strong className="vip-price-value">{price.toLocaleString("en-US")}</strong><span className="text-[10px] text-amber-100/65">عملة</span></div>
         </div>
-        <p className="mt-4 mb-2 text-[14px] font-extrabold">الامتيازات</p>
-        <div className="grid grid-cols-4 gap-y-3">
-          {tierPerks.map((p, i) => (
-            <div key={p.l} className={`flex flex-col items-center gap-1 text-center text-[11px] transition ${p.enabled === false ? "opacity-30 grayscale" : ""}`}>
-              <span className="grid h-[52px] w-[52px] place-items-center rounded-2xl night-glass ring-1 ring-ice/40">
-                {p.asset?.url ? <Media src={p.asset.url} mime={p.asset.mime} alt="" className="h-9 w-9" /> : <img src={p.i} alt="" className="h-9 w-9 object-contain" onError={(e) => { e.currentTarget.parentElement?.remove(); }} />}
-              </span>{p.l}
-            </div>
-          ))}
-        </div>
-        <button disabled={buying} onClick={() => void buyVip()} className="press mt-6 flex w-full items-center justify-center gap-2 rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-lg disabled:opacity-60">{buying ? "جارٍ التفعيل..." : `شراء VIP${lv} · ${vipDuration} يوم`} <Coin n={vipPrice} /></button>
       </div>
-    </div>
+    </main>
   );
 }
