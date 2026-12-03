@@ -165,11 +165,17 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   const allowed = (flag: string, asset: string, globalFlag: string) =>
     tierCfg[flag] === undefined ? (tier >= min || !!tierCfg[asset]) && cfg[globalFlag] !== false : tierCfg[flag] !== false;
   const local = vipAssets(tier);
+  const library = (key: string) => {
+    const id = String(tierCfg[key] ?? '');
+    if (!id) return null;
+    const asset = cloud.assets.find(a => a.id === id || a.asset_key === id);
+    return asset?.url || null;
+  };
   return {
     active,
-    frame: local.frame || (allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null),
-    entry: local.entrance || (allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null),
-    bubble: local.chatBubble || (allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null),
+    frame: library('vip_frame_asset_id') || (allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null) || local.frame,
+    entry: library('vip_entrance_asset_id') || (allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null) || local.entrance,
+    bubble: library('vip_chat_bubble_asset_id') || (allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null) || local.chatBubble,
   };
 }
 
