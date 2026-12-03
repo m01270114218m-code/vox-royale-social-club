@@ -75,8 +75,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     i.user_id === roomOwnerId &&
     cloud.catalog.some(c => c.id === i.catalog_id && c.kind === 'seat' && c.enabled && c.url)
   );
-  const seatArt = vipSeat?.url
-    || cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.enabled && c.url)?.url
+  const seatArt = cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.enabled && c.url)?.url
     || cloud?.catalog.find(c => c.kind === 'seat' && c.enabled && c.url)?.url
     || "";
 
@@ -1158,7 +1157,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     <span className="user-name max-w-[140px] font-bold text-ice">{u!.name}</span>
                     <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} />
                   </div>
-                  <ChatText bubble={u!.bubble} text={m.t} vipAsset={u!.vip > 0 ? `/vip-assets/vip${Math.min(6, Math.max(1, u!.vip))}/chat_bubble.webp` : undefined} />
+                  <ChatText bubble={u!.bubble} text={m.t} vipAsset={u!.vip > 0 ? `/vip-assets/vip${Math.min(6, Math.max(1, u!.vip))}/chat_bubble.webp` : null} />
                 </div>
               </div>
             );
