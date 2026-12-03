@@ -1,163 +1,333 @@
-import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { toast } from "@/components/app/toast";
-import { supabase } from "@/integrations/supabase/client";
-import { SubHeader, Coin } from "@/components/app/AppShell";
-import { Media } from "@/components/app/ui";
+import { ChevronRight, HelpCircle, Lock, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { EntryArtwork } from "@/components/vip/EntryArtwork";
+import { FullScreenEntry } from "@/components/vip/FullScreenEntry";
+import { useEntryPreview } from "@/components/vip/useEntryPreview";
 import { useCloud } from "@/components/app/cloud";
+import { useProfile, profileAvatar } from "@/components/app/profile";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "@/components/app/toast";
 
-export const Route = createFileRoute("/vip")({
-  head: () => ({ meta: [{ title: "VIP | صدى شات" }, { name: "description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }, { property: "og:title", content: "VIP | صدى شات" }, { property: "og:description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
-  component: Vip,
-});
+type ExtraPrivilegeKey = "birthday_gift" | "room_priority" | "privilege_gift" | "block_stranger_calls" | "store_discount" | "stealth" | "kick_guard" | "gif_background" | "gif_avatar" | "rename" | "server_megaphone" | "anti_ban";
+type PurchaseResponse = { ok: true; kind: "buy" | "renew" | "upgrade"; balance: number; vip: { level: number; expiresAt: string } } | { ok: false; reason: "insufficient_balance" | "lower_level" | "unknown_level" | "error"; missing?: number };
+const VIP_LEVELS = [
+  { level: 1, price: 800000, privilegeCount: 3 }, { level: 2, price: 2000000, privilegeCount: 4 },
+  { level: 3, price: 5000000, privilegeCount: 6 }, { level: 4, price: 10000000, privilegeCount: 8 },
+  { level: 5, price: 18000000, privilegeCount: 10 }, { level: 6, price: 30000000, privilegeCount: 12 },
+];
+const EXTRA_PRIVILEGES: { key: ExtraPrivilegeKey; label: string }[] = [
+  { key: "birthday_gift", label: "هدية عيد الميلاد" }, { key: "room_priority", label: "أولوية الغرفة" },
+  { key: "privilege_gift", label: "هدية الامتياز" }, { key: "block_stranger_calls", label: "حظر اتصالات الغرباء" },
+  { key: "store_discount", label: "خصم المتجر" }, { key: "stealth", label: "الدخول الخفي" },
+  { key: "kick_guard", label: "الحماية من الطرد" }, { key: "gif_background", label: "خلفية GIF" },
+  { key: "gif_avatar", label: "صورة GIF متحركة" }, { key: "rename", label: "تغيير الاسم" },
+  { key: "server_megaphone", label: "ميكروفون الخادم" }, { key: "anti_ban", label: "الحماية من الحظر" },
+];
+function privilegeMinLevel(key: ExtraPrivilegeKey) { const i = EXTRA_PRIVILEGES.findIndex(p => p.key === key); return VIP_LEVELS.find(v => v.privilegeCount > i)?.level ?? 6; }
+function activeVip(vip: { level: number; expiresAt: string } | null, now: Date) { return vip && Date.parse(vip.expiresAt) > now.getTime() ? vip : null; }
+function daysLeft(vip: { expiresAt: string }, now: Date) { return Math.max(0, Math.ceil((Date.parse(vip.expiresAt) - now.getTime()) / 86400000)); }
+function purchaseKind(vip: { level: number; expiresAt: string } | null, level: number, now: Date): "buy" | "renew" | "upgrade" | "blocked" {
+  const current = activeVip(vip, now); if (!current) return "buy"; if (current.level > level) return "blocked"; return current.level === level ? "renew" : "upgrade";
+}
+const art = (level: number, kind: string) => `/vip-new/vip${level}/${kind === "bar" ? "entry_bar" : kind === "bubble" ? "chat_bubble" : kind}.webp`;
+const EMBLEMS: Record<number, string> = Object.fromEntries(VIP_LEVELS.map(v => [v.level, art(v.level, "badge")]));
+const MOUNTS: Record<number, string> = Object.fromEntries(VIP_LEVELS.map(v => [v.level, art(v.level, "mount")]));
+const TIERS = [...VIP_LEVELS].reverse().map(l => ({ level: l.level, price: l.price, extras: l.privilegeCount, emblem: EMBLEMS[l.level] ?? "", mount: MOUNTS[l.level] ?? "" }));
+const goldCoin = "/vip-new/coin.webp";
+const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = Object.fromEntries(EXTRA_PRIVILEGES.map(p => [p.key, `/vip-new/privileges/${p.key}.webp`])) as Record<ExtraPrivilegeKey, string>;
+const EXTRAS = EXTRA_PRIVILEGES.map(p => ({ icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 
-const CORE = [
-  { key: "badge", label: "شارة VIP" },
-  { key: "title", label: "لقب VIP" },
-  { key: "frame", label: "الإطار الحصري" },
-  { key: "card", label: "البطاقة المميزة" },
-  { key: "entry_bar", label: "شريط الدخول" },
-  { key: "chat_bubble", label: "فقاعة الدردشة" },
-  { key: "entrance", label: "الدخولية" },
-  { key: "mount", label: "المركبة" },
-] as const;
+const BUY_LABEL = { buy: "شراء", renew: "تجديد", upgrade: "ترقية", blocked: "شراء" } as const;
 
-const EXTRAS = [
-  { key: "birthday_gift", label: "هدية عيد الميلاد", unlockAt: 1 },
-  { key: "room_priority", label: "أولوية الغرفة", unlockAt: 1 },
-  { key: "privilege_gift", label: "هدية الامتياز", unlockAt: 1 },
-  { key: "block_stranger_calls", label: "حظر اتصالات الغرباء", unlockAt: 2 },
-  { key: "store_discount", label: "خصم المتجر", unlockAt: 3 },
-  { key: "stealth", label: "الدخول الخفي", unlockAt: 3 },
-  { key: "kick_guard", label: "الحماية من الطرد", unlockAt: 4 },
-  { key: "gif_background", label: "خلفية GIF", unlockAt: 4 },
-  { key: "gif_avatar", label: "صورة GIF متحركة", unlockAt: 5 },
-  { key: "rename", label: "تغيير الاسم", unlockAt: 5 },
-  { key: "server_megaphone", label: "ميكروفون الخادم", unlockAt: 6 },
-  { key: "anti_ban", label: "الحماية من الحظر", unlockAt: 6 },
-] as const;
+const CONFETTI = Array.from({ length: 22 }, (_, i) => ({
+  x: Math.round(Math.cos((i / 22) * Math.PI * 2) * (70 + (i % 4) * 22)),
+  y: Math.round(Math.sin((i / 22) * Math.PI * 2) * (60 + (i % 3) * 24)),
+  r: (i * 47) % 360, dl: (i % 5) * 0.04, w: 4 + (i % 3) * 2,
+}));
 
-function vipArt(level: number, key: string) {
-  return `/vip-new/vip${level}/${key}.webp`;
+const STARS = Array.from({ length: 34 }, (_, i) => ({
+  left: (i * 37) % 100, top: (i * 53) % 100, size: 1 + (i % 2), d: 2 + (i % 5) * 0.7, dl: (i % 7) * 0.4,
+}));
+
+function Ornament({ children }: { children: string }) {
+  return (
+    <div className="section-ornament" aria-label={children}>
+      <span aria-hidden="true" />
+      <h2>{children}</h2>
+      <span aria-hidden="true" />
+    </div>
+  );
 }
 
-function Vip() {
+function Item({ label, children, level }: { label: string; children: React.ReactNode; level: number }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="ghost" type="button" aria-label={label} className="privilege-item vip-item-button">
+          <div className="vip-item-art">{children}</div>
+          <span>{label}</span>
+        </Button>
+      </DialogTrigger>
+      <DialogContent className={`tier-${level} vip-perk-dialog`} aria-describedby={undefined}>
+        <DialogTitle className="vip-dialog-title">{label}</DialogTitle>
+        <div className="vip-perk-enlarged">{children}</div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function VipScreen() {
   const { data: cloud } = useCloud();
-  const [lv, setLv] = useState(1);
-  const [buying, setBuying] = useState(false);
+  const profile = useProfile();
   const qc = useQueryClient();
-
-  const vipSettingsRaw = cloud?.settings.find(s => s.key === "vip_tiers")?.value;
-  const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === "object" && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
-  const tierMap = vipSettings["tiers"] && typeof vipSettings["tiers"] === "object" && !Array.isArray(vipSettings["tiers"]) ? vipSettings["tiers"] as Record<string, unknown> : {};
-  const tierRaw = tierMap[String(lv)];
-  const tierCfg = tierRaw && typeof tierRaw === "object" && !Array.isArray(tierRaw) ? tierRaw as Record<string, unknown> : {};
-  const vipGlobalRaw = cloud?.settings.find(s => s.key === "vip_protection")?.value;
-  const vipGlobal = vipGlobalRaw && typeof vipGlobalRaw === "object" && !Array.isArray(vipGlobalRaw) ? vipGlobalRaw as Record<string, unknown> : {};
-  const vipPackage = cloud?.catalog.find(item => item.kind === "vip" && item.rank === lv);
-  const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? vipPackage?.price ?? lv * 30000) || 0);
-  const vipDuration = Math.max(1, Math.min(3650, Number(tierCfg["duration_days"] ?? vipPackage?.duration_days ?? 30) || 30));
-
-  const catalogAsset = (key: string, kind: string) => {
-    const id = String(tierCfg[key] ?? "");
-    return id ? cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled) : undefined;
-  };
-  const coreAssets: Array<{ key: string; label: string; asset?: { url?: string | null; mime?: string | null }; enabled?: boolean }> = [
-    { ...CORE[0], asset: catalogAsset("badge_catalog_id", "vip"), enabled: true },
-    { ...CORE[1], enabled: true },
-    { ...CORE[2], asset: catalogAsset("frame_catalog_id", "frame"), enabled: tierCfg["force_frame"] === undefined ? vipGlobal["force_frame"] !== false : tierCfg["force_frame"] !== false },
-    { ...CORE[3], enabled: true },
-    { ...CORE[4], asset: catalogAsset("entry_catalog_id", "entry"), enabled: tierCfg["force_entry"] === undefined ? vipGlobal["force_entry"] !== false : tierCfg["force_entry"] !== false },
-    { ...CORE[5], asset: catalogAsset("bubble_catalog_id", "bubble"), enabled: tierCfg["force_bubble"] === undefined ? vipGlobal["force_bubble"] !== false : tierCfg["force_bubble"] !== false },
-    { ...CORE[6], enabled: true },
-    { ...CORE[7], enabled: true },
-  ];
-  const unlockedExtras = EXTRAS.filter(item => lv >= item.unlockAt).length;
-
-  const buyVip = async () => {
-    if (buying) return;
-    setBuying(true);
+  const [level, setLevel] = useState(6);
+  const { entry, playEntry, clearEntry } = useEntryPreview();
+  const [bought, setBought] = useState(false);
+  const [buying, setBuying] = useState(false);
+  const [failure, setFailure] = useState<Extract<PurchaseResponse, { ok: false }> | null>(null);
+  const [help, setHelp] = useState(false);
+  const [hint, setHint] = useState<{ i: number; n: number } | null>(null);
+  const [extraPreview, setExtraPreview] = useState<number | null>(null);
+  const now = new Date();
+  const vipUntil = cloud?.profile?.vip_until ?? null;
+  const vipLevel = Number(cloud?.profile?.vip ?? 0);
+  const vipMembership = vipLevel > 0 && vipUntil ? { level: vipLevel, expiresAt: vipUntil } : null;
+  const session = cloud?.profile ? {
+    user: { name: cloud.profile.name || profile.name || "مستخدم", displayId: String(cloud.profile.uid ?? cloud.profile.special_id ?? ""), avatarUrl: cloud.profile.avatar_url || cloud.profile.avatar || profileAvatar(profile) },
+    balance: Number(cloud.profile.coins ?? 0), vip: vipMembership
+  } : null;
+  const user = session?.user ?? { name: profile.name || "مستخدم", displayId: String(cloud?.profile?.uid ?? ""), avatarUrl: profileAvatar(profile) };
+  const displayId = user.displayId || "888888";
+  const avatar = user.avatarUrl || "/vip-new/privileges/gif_avatar.webp";
+  const membership = session ? activeVip(session.vip, now) : null;
+  const kind = purchaseKind(session?.vip ?? null, level, now);
+  const tier = TIERS.find(t => t.level === level) ?? TIERS[0];
+  const settingsRaw = cloud?.settings.find(s => s.key === "vip_tiers")?.value;
+  const settings = settingsRaw && typeof settingsRaw === "object" && !Array.isArray(settingsRaw) ? settingsRaw as Record<string, unknown> : {};
+  const tiers = settings["tiers"] && typeof settings["tiers"] === "object" && !Array.isArray(settings["tiers"]) ? settings["tiers"] as Record<string, unknown> : {};
+  const tierCfgRaw = tiers[String(level)];
+  const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
+  const catalogVip = cloud?.catalog.find(item => item.kind === "vip" && item.rank === level);
+  const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? catalogVip?.price ?? tier?.price ?? 0) || 0);
+  const liveTier = tier ? { ...tier, price: vipPrice } : null;
+  const close = () => false;
+  const openRecharge = () => false;
+  const mode = "supabase";
+  const closeDialogs = () => { setBought(false); setHelp(false); setFailure(null); };
+  const purchase = async (targetLevel: number): Promise<PurchaseResponse> => {
     try {
-      const { error } = await supabase.rpc("purchase_vip", { p_level: lv });
-      if (error) throw error;
+      const { error } = await supabase.rpc("purchase_vip", { p_level: targetLevel });
+      if (error) {
+        const message = error.message.toLowerCase();
+        if (message.includes("insufficient") || message.includes("balance")) return { ok: false, reason: "insufficient_balance" };
+        if (message.includes("lower") || message.includes("higher")) return { ok: false, reason: "lower_level" };
+        throw error;
+      }
       await qc.invalidateQueries({ queryKey: ["cloud"] });
-      toast.success(`تم تفعيل VIP${lv} لمدة ${vipDuration} يومًا`);
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "تعذر شراء VIP");
-    } finally {
-      setBuying(false);
+      const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
+      toast.success(`تم تفعيل VIP${targetLevel}`);
+      return { ok: true, kind: kind === "renew" || kind === "upgrade" ? kind : "buy", balance: Math.max(0, Number(session?.balance ?? 0) - vipPrice), vip: { level: targetLevel, expiresAt } };
+    } catch {
+      return { ok: false, reason: "error" };
     }
   };
-
+  const buy = async () => {
+    if (buying || kind === "blocked") return;
+    setBuying(true);
+    const result = await purchase(level);
+    setBuying(false);
+    if (result.ok) setBought(true); else setFailure(result);
+  };
+  if (!liveTier) return null;
   return (
-    <div className="min-h-screen bg-night text-night-foreground">
-      <SubHeader title="VIP" dark />
-      <div className="px-3.5 pb-6">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {Array.from({ length: 6 }, (_, i) => i + 1).map(n => (
-            <button key={n} onClick={() => setLv(n)} aria-pressed={lv === n}
-              className={`press h-8 shrink-0 rounded-full px-3.5 text-[12.5px] font-black ${lv === n ? "gold-bg text-navy" : "night-glass"}`}>
-              VIP{n}
+    <main className={`vip-screen-root tier-${level} min-h-screen bg-night font-display text-vip-ivory`} dir="rtl">
+        <div className="vip-stage relative mx-auto min-h-screen max-w-[430px] overflow-hidden pb-28">
+        <div className="vip-beam pointer-events-none absolute inset-x-0 top-0 h-[390px]" />
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          {STARS.map((s, i) => (
+            <span key={i} className="star" style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, ["--d" as string]: `${s.d}s`, ["--dl" as string]: `${s.dl}s` }} />
+          ))}
+        </div>
+
+        <div className="hidden" aria-hidden="true">{TIERS.map((t) => <img key={t.level} src={t.emblem} alt="" />)}</div>
+
+        <header className="relative z-10 grid h-11 grid-cols-[72px_1fr_72px] items-center px-3">
+          <div className="flex items-center">
+            <button type="button" aria-label="مساعدة" onClick={() => setHelp(true)} className="vip-icon-button">
+              <HelpCircle className="size-[18px]" />
+            </button>
+          </div>
+          <h1 className="vip-title">VIP</h1>
+          <button type="button" aria-label="رجوع" onClick={() => { if (!close()) window.history.back(); }} className="vip-icon-button justify-self-end">
+            <ChevronRight className="size-6" />
+          </button>
+        </header>
+
+        <nav dir="ltr" aria-label="مستويات VIP" className="vip-level-selector relative z-10">
+          {TIERS.map((t) => (
+            <button key={t.level} type="button" onClick={() => { clearEntry(); setLevel(t.level); closeDialogs(); setHint(null); }} aria-pressed={t.level === level}
+              className={`vip-tab ${t.level === level ? "vip-tab-active" : ""}`}>
+              VIP{t.level}
             </button>
           ))}
-        </div>
+        </nav>
 
-        <div className="vip-card relative mt-3 overflow-hidden rounded-3xl border border-gold/60 p-5 shadow-2xl">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className="inline-block rounded-full bg-gold/20 px-2.5 py-0.5 text-[10.5px] font-black text-gold">عضوية ملكية</span>
-              <p className="text-gold-grad mt-1.5 text-[34px] font-black leading-none">VIP {lv}</p>
-              <p className="mt-1.5 text-[12px] opacity-85">{8 + unlockedExtras} من 20 امتيازًا متاحًا لهذا المستوى</p>
-              <p className="mt-1 text-[10.5px] text-gold">الأصول الجديدة الخاصة بمستوى VIP{lv}</p>
-            </div>
-            <span className="grid h-24 w-24 shrink-0 place-items-center">
-              {coreAssets[0].asset?.url
-                ? <Media src={coreAssets[0].asset.url} mime={coreAssets[0].asset.mime} alt="" className="h-[72px] w-[72px] object-contain" />
-                : <img src={vipArt(lv, "badge")} alt={`شارة VIP${lv}`} className="h-[72px] w-[72px] object-contain" />}
-            </span>
+        {session && (
+          <div className="vip-status relative z-10" role="status">
+            <span className="vip-status-balance"><img src={goldCoin} alt="" /><bdi>{session.balance.toLocaleString("en-US")}</bdi></span>
+            <span>{membership ? <>مستواك <bdi className="font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
           </div>
-          <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-night/45">
-            <div className="gold-bg h-full rounded-full transition-all duration-300" style={{ width: `${Math.round(((8 + unlockedExtras) / 20) * 100)}%` }} />
+        )}
+
+        <section className="relative z-10 mt-1" aria-labelledby="privileges-title">
+          <div className="wing-showcase relative mx-auto h-[128px] w-full overflow-visible">
+            <span key={`f${level}`} className="tier-flash" aria-hidden="true" />
+            <img key={`m${level}`} src={tier.emblem} alt={`شارة VIP${level}`} className="winged-emblem entrance glow-pulse" fetchPriority="high" />
           </div>
-        </div>
+          <div id="privileges-title"><Ornament>تأثير الامتياز</Ornament></div>
 
-        <p className="mb-2 mt-4 text-[14px] font-extrabold">الامتيازات الأساسية</p>
-        <div className="grid grid-cols-4 gap-y-3">
-          {coreAssets.map(item => (
-            <div key={item.key} className={`flex flex-col items-center gap-1 text-center text-[11px] transition ${item.enabled === false ? "opacity-30 grayscale" : ""}`}>
-              <span className="grid h-[52px] w-[52px] place-items-center overflow-hidden rounded-2xl night-glass ring-1 ring-ice/40">
-                {item.asset?.url
-                  ? <Media src={item.asset.url} mime={item.asset.mime} alt="" className="h-9 w-9 object-contain" />
-                  : <img src={vipArt(lv, item.key)} alt="" loading="lazy" decoding="async" className="h-9 w-9 object-contain" />}
-              </span>
-              {item.label}
-            </div>
-          ))}
-        </div>
-
-        <p className="mb-2 mt-4 text-[14px] font-extrabold">الامتيازات الإضافية</p>
-        <div className="grid grid-cols-4 gap-y-3">
-          {EXTRAS.map(item => {
-            const unlocked = lv >= item.unlockAt;
-            return (
-              <div key={item.key} className={`relative flex flex-col items-center gap-1 text-center text-[11px] transition ${unlocked ? "" : "opacity-35 grayscale"}`}>
-                <span className="relative grid h-[52px] w-[52px] place-items-center overflow-hidden rounded-2xl night-glass ring-1 ring-ice/40">
-                  <img src={`/vip-new/privileges/${item.key}.webp`} alt="" loading="lazy" decoding="async" className="h-9 w-9 object-contain" />
-                  {!unlocked && <span className="absolute bottom-0 right-0 rounded-full bg-night px-1 text-[9px] text-gold">🔒</span>}
-                </span>
-                {item.label}
-                {!unlocked && <span className="-mt-1 text-[9px] font-bold text-gold">VIP{item.unlockAt}+</span>}
+          <div key={`p${level}`} className="vip-privileges-panel stagger px-3 pb-5 pt-1">
+            <div className="vip-privilege-grid">
+              <Item label="لقب VIP" level={level}>
+                <img src={art(level, "title")} alt={`لقب VIP${level}`} className="vip-title-art" />
+              </Item>
+              <Item label="الإطار الحصري" level={level}>
+                <div className="vip-frame" aria-label={`إطار VIP${level}`}>
+                  <span className={`vip-frame-inner ${user.avatarUrl ? "vip-frame-photo" : ""}`}><img src={avatar} alt="" loading="lazy" /></span>
+                  <img src={art(level, "frame")} alt="" className="vip-frame-art glow-pulse" loading="lazy" />
+                </div>
+              </Item>
+              <Item label="بطاقة مميزة" level={level}>
+                <div className="vip-card shine">
+                  <img src={art(level, "card")} alt="" className="vip-card-bg" loading="lazy" />
+                  <img src={tier.emblem} alt="" className="vip-card-crest" loading="lazy" />
+                  <span className="vip-card-name vip-name">{user.name}</span><span className="vip-card-id">ID {displayId}</span>
+                </div>
+              </Item>
+              <div className="col-span-3">
+                <Button variant="ghost" type="button" onClick={() => playEntry("bar")} className="privilege-item vip-entry-trigger w-full" aria-label={`تشغيل دخول VIP${level} إلى الغرفة`}>
+                  <div className="vip-entry-track">
+                    <EntryArtwork image={art(level, "bar")} level={level} name={user.name} />
+                  </div>
+                  <span>شريط الدخول</span>
+                </Button>
               </div>
-            );
-          })}
+              <Item label="فقاعة الدردشة" level={level}>
+                <div className="vip-bubble bubble-bob">
+                  <img src={art(level, "bubble")} alt={`فقاعة VIP${level}`} className="vip-bubble-art" loading="lazy" />
+                  <span className="vip-bubble-text">مرحباً 👋</span>
+                </div>
+              </Item>
+                <Item label="الاسم الملون" level={level}><span className="vip-name vip-name-lg">{user.name}</span></Item>
+                <Button variant="ghost" type="button" onClick={() => playEntry("mount")} className="privilege-item vip-item-button" aria-label="تشغيل تأثير الدخولية">
+                  <div className="vip-item-art">
+                    <img key={`r${level}`} src={art(level, "entrance") || tier.mount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" />
+                  </div>
+                  <span>الدخولية</span>
+                </Button>
+            </div>
+          </div>
+        </section>
+
+        <section className="relative z-10 mx-3 mt-5" aria-labelledby="more-title">
+          <div className="gold-divider" />
+          <div className="more-panel px-3 pb-5">
+            <div id="more-title"><Ornament>المزيد من الامتيازات</Ornament></div>
+            <div key={`x${level}`} className="stagger grid grid-cols-3 gap-x-2 gap-y-4">
+              {EXTRAS.map(({ icon, label }, i) => {
+                const on = i < tier.extras;
+                return (
+                  <button key={label} type="button" style={{ ["--i" as string]: i }}
+                    className={`extra-item ${on ? "" : "extra-item-locked"}`}
+                    aria-label={on ? label : `${label} — يفتح في VIP${EXTRAS[i]?.unlockAt}`}
+                    onClick={() => { if (on) { setExtraPreview(i); return; } setHint((h) => ({ i, n: (h?.n ?? 0) + 1 })); }}>
+                    <div className="extra-icon">
+                      <img src={icon} alt="" width={40} height={40} loading="lazy" />
+                      {!on && <span className="extra-lock" aria-hidden="true"><Lock className="size-2.5" /></span>}
+                    </div>
+                    <span>{label}</span>
+                    {!on && <bdi className="extra-unlock">VIP{EXTRAS[i]?.unlockAt}+</bdi>}
+                    {hint?.i === i && (
+                      <span key={hint.n} className="extra-hint" role="status" onAnimationEnd={() => setHint(null)}>يفتح في VIP{EXTRAS[i]?.unlockAt}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <div className="vip-purchase-bar" aria-label={`شراء VIP${level}`}>
+          <button type="button" onClick={() => { void buy(); }} disabled={buying || kind === "blocked"} aria-busy={buying} className="btn-tier shine vip-buy-button">
+            <span className="vip-buy-label">{BUY_LABEL[kind]}</span>
+            <span className="vip-buy-tier">VIP{level}</span>
+          </button>
+          <div className="vip-price" aria-label={`${tier.price} كوينز لمدة 30 يوماً`}>
+            <span className="vip-coin-wrap"><img src={goldCoin} alt="" className="vip-coin-icon" /></span>
+            <bdi className="vip-price-value">{tier.price.toLocaleString("en-US")}</bdi>
+            <span className="vip-price-period">كوينز / 30 يوماً</span>
+          </div>
         </div>
 
-        <button disabled={buying} onClick={() => void buyVip()} className="press mt-6 flex w-full items-center justify-center gap-2 rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-lg disabled:opacity-60">
-          {buying ? "جارٍ التفعيل..." : `شراء VIP${lv} · ${vipDuration} يوم`}
-          <Coin n={vipPrice} />
-        </button>
+        {entry && (
+          <FullScreenEntry key={entry.id} level={level} kind={entry.kind}
+            image={entry.kind === "mount" ? art(level, "entrance") || tier.mount : tier.emblem}
+            bar={art(level, "bar")} name={user.name}
+            onClose={clearEntry} onReplay={() => playEntry(entry.kind)} />
+        )}
+
+        <Dialog open={extraPreview !== null} onOpenChange={(open) => { if (!open) setExtraPreview(null); }}>
+          <DialogContent className={`tier-${level} vip-perk-dialog`} aria-describedby={undefined}>
+            <DialogTitle className="vip-dialog-title">{extraPreview === null ? "" : EXTRAS[extraPreview]?.label}</DialogTitle>
+            <div className="vip-perk-enlarged">
+              {extraPreview !== null && <img src={EXTRAS[extraPreview]?.icon} alt={EXTRAS[extraPreview]?.label ?? ""} className="vip-extra-preview-art float" />}
+            </div>
+          </DialogContent>
+        </Dialog>
+
+        {(bought || help || failure) && (
+          <div className="vip-dialog-backdrop" role="presentation" onClick={closeDialogs}>
+            <div className="gold-border vip-dialog dialog-pop" role="dialog" aria-modal="true" aria-label={help ? "مساعدة VIP" : failure ? "تعذّر الشراء" : `تفعيل VIP${level}`} onClick={(event) => event.stopPropagation()}>
+              <button type="button" aria-label="إغلاق" onClick={closeDialogs} className="vip-icon-button absolute left-3 top-3"><X className="size-4" /></button>
+              {help ? (
+                <>
+                  <HelpCircle className="mx-auto size-10 text-gold" />
+                  <h2 className="vip-dialog-title mt-3">امتيازات VIP</h2>
+                  <p className="mt-2 text-xs leading-6 text-vip-ivory/85">اختر المستوى لاستعراض شارته وركوبته وإطاره ودخوليته. اضغط على الركوبة أو تأثير الدخول لمشاهدة الحركة.</p>
+                </>
+              ) : failure ? (
+                <>
+                  <img src={goldCoin} alt="" className="mx-auto size-12 object-contain" />
+                  <h2 className="vip-dialog-title mt-3">{failure.reason === "insufficient_balance" ? "رصيدك غير كافٍ" : failure.reason === "lower_level" ? "لديك مستوى أعلى فعّال" : "تعذّر إتمام الشراء"}</h2>
+                  <p className="mt-2 text-xs leading-6 text-vip-ivory/85">
+                    {failure.reason === "insufficient_balance"
+                      ? <>ينقصك <bdi className="font-latin text-gold">{(failure.missing ?? Math.max(0, tier.price - (session?.balance ?? 0))).toLocaleString("en-US")}</bdi> كوينز لشراء VIP{level}.</>
+                      : failure.reason === "lower_level" ? "يمكنك تجديد مستواك الحالي أو الترقية إلى مستوى أعلى." : "لم يُخصم شيء من رصيدك. حاول مرة أخرى."}
+                  </p>
+                  {failure.reason === "insufficient_balance" && mode === "bridge" && (
+                    <button type="button" onClick={() => { openRecharge(); closeDialogs(); }} className="btn-tier vip-recharge-button">شحن الرصيد</button>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="relative mx-auto size-28">
+                    <span className="buy-burst" aria-hidden="true" />
+                    {CONFETTI.map((c, i) => (
+                      <span key={i} className="confetti" aria-hidden="true" style={{ ["--x" as string]: `${c.x}px`, ["--y" as string]: `${c.y}px`, ["--r" as string]: `${c.r}deg`, ["--dl" as string]: `${c.dl}s`, width: c.w, height: c.w * 1.8 }} />
+                    ))}
+                    <img src={tier.emblem} alt="" className="entrance glow-pulse relative size-28 object-contain" />
+                  </div>
+                  <h2 className="vip-dialog-title mt-2">تم تفعيل VIP{level}</h2>
+                  <p className="mt-1 text-[11px] text-gold/80">{mode === "demo" ? "عرض تجريبي لمدة 30 يوماً" : `ساري لمدة ${daysLeft(membership, now)} يوماً`}</p>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </div>
-    </div>
+    </main>
   );
 }
