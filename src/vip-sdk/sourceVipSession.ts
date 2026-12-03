@@ -1,0 +1,26 @@
+import { useMemo } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCloud } from "@/components/app/cloud";
+import { supabase } from "@/integrations/supabase/client";
+import { VIP_PRICES, VIP_DAYS } from "@/vip-sdk/catalog";
+import type { PurchaseResponse } from "@/vip-sdk/sourceCatalog";
+export function useVipSession(){
+ const {data:cloud}=useCloud(); const qc=useQueryClient(); const navigate=useNavigate(); const profile=cloud?.profile??null;
+ const session=useMemo(()=>{
+  if(!profile)return null;
+  const until=profile.vip_until?String(profile.vip_until):null; const level=Number(profile.vip??0);
+  const vip=level>0&&level<=6&&(!until||Date.parse(until)>Date.now())?{level,expiresAt:until??new Date(Date.now()+VIP_DAYS*86400000).toISOString()}:null;
+  return {user:{id:String(profile.id),name:String(profile.name??"عضو"),displayId:profile.special_id==null?String(profile.uid??""):String(profile.special_id),avatarUrl:profile.avatar_url??profile.avatar??null},balance:Math.max(0,Number(profile.coins??0)),vip};
+ },[profile]);
+ const purchase=async(level:number):Promise<PurchaseResponse>=>{
+  if(!profile?.id)return{ok:false,reason:"error"};
+  const {error}=await supabase.rpc("purchase_vip",{p_level:level});
+  if(error){const m=error.message.toLowerCase();if(m.includes("insufficient")||m.includes("balance")||m.includes("coins"))return{ok:false,reason:"insufficient_balance",missing:Math.max(0,(VIP_PRICES[level as keyof typeof VIP_PRICES]??0)-Number(profile.coins??0))};if(m.includes("lower")||m.includes("higher"))return{ok:false,reason:"lower_level"};return{ok:false,reason:"error"};}
+  const old=session?.vip?.level??0; const kind=old===level?"renew":old>0&&level>old?"upgrade":"buy";
+  const balance=Math.max(0,Number(profile.coins??0)-(VIP_PRICES[level as keyof typeof VIP_PRICES]??0));
+  const vip={level,expiresAt:new Date(Date.now()+VIP_DAYS*86400000).toISOString()};
+  await qc.invalidateQueries({queryKey:["cloud"]}); return{ok:true,kind,balance,vip};
+ };
+ return{session,mode:"bridge" as const,purchase,close:()=>false,openRecharge:()=>{void navigate({to:"/wallet"});return true;}};
+}
