@@ -355,7 +355,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           .range(giftOffset, giftOffset + 499);
         if (error) { giftError = error; break; }
         const page = data ?? [];
-        giftTotal += page.reduce((sum, row) => sum + Math.max(0, Number(row.total_price) || 0), 0);
+        giftTotal += page.reduce((sum: number, row: { total_price?: number | string | null }) => sum + Math.max(0, Number(row.total_price) || 0), 0);
         if (page.length < 500) break;
         giftOffset += 500;
       }
