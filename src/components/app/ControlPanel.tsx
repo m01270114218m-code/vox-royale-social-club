@@ -520,14 +520,31 @@ function VipProtectionSettings(p: P) {
   </>;
 }
 
-function AnimatedEmojiSettings({ d, save }: P) {
+function AnimatedEmojiSettings({ d, save, refresh }: P) {
   const { read, update } = useSetting({ d, save });
+  const uploadInput = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
   const cfg = read('animated_emoji');
   const selectedIds = Array.isArray(cfg['asset_ids']) ? cfg['asset_ids'].filter((x): x is string => typeof x === 'string') : [];
   const backgroundId = typeof cfg['background_asset_id'] === 'string' ? cfg['background_asset_id'] : '';
   const assets = d.assets.filter(asset => asset.is_active !== false);
+  const uploadEmojiAssets = async (files: File[]) => {
+    if (!files.length || uploading) return;
+    setUploading(true);
+    try {
+      const added: string[] = [];
+      for (const file of files) added.push(await uploadAsset(file, 'emoji', d.profile?.id ?? ''));
+      await refresh();
+      await update('animated_emoji', { asset_ids: [...new Set([...selectedIds, ...added])] });
+      toast.success(`تم رفع وإضافة ${added.length} أصل إلى الإيموجي`);
+    } catch (error) { toast(error instanceof Error ? error.message : 'تعذّر رفع أصل الإيموجي'); }
+    finally { setUploading(false); }
+  };
   return <Block title="إعدادات الإيموجي">
     <p className="mb-2 text-[11px] text-muted-foreground">اختر الأصول التي تظهر في لوحة الإيموجي، وحدد أصلًا مستقلًا كخلفية للوحة. تُحفظ الاختيارات وتظهر للمستخدمين بعد مزامنة إعدادات التطبيق.</p>
+    <input ref={uploadInput} type="file" className="sr-only" multiple accept={ACCEPT} onChange={e => { void uploadEmojiAssets(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+    <button type="button" disabled={uploading} onClick={() => uploadInput.current?.click()} className="press flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 px-3 py-3 text-[12px] font-black text-primary"><Upload className="h-4 w-4" />{uploading ? 'جارٍ رفع الأصول…' : 'رفع أصول الإيموجي مباشرة'}</button>
+    <p className="text-[10px] text-muted-foreground">يدعم الرفع أي نوع ملف، بما فيه GIF وSVGA وWebP وAPNG والفيديو والصوت وملفات الحركة الأخرى. التشغيل يعتمد على صيغة الأصل ودعم مشغلها.</p>
     <Field label="الأصول المتاحة للإيموجي — يمكن اختيار أكثر من أصل">
       <select multiple size={7} className={fieldClass} value={selectedIds} onChange={e => void update('animated_emoji', { asset_ids: Array.from(e.target.selectedOptions).map(option => option.value) })}>
         {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.title || asset.asset_key}</option>)}
