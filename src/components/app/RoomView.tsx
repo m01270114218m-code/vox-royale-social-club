@@ -505,6 +505,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setTypingUids(current => { const next = new Set(current); next.delete(userId); return next; });
         typingTimers.current.delete(userId);
       }
+    }).on("broadcast", { event: "emoji" }, ({ payload }) => {
+      const data = payload as { user_id?: unknown; emoji_key?: unknown };
+      const userId = String(data?.user_id ?? "");
+      const emojiKey = String(data?.emoji_key ?? "");
+      if (!userId || userId === cloud.profile?.id || !roomMemberIds.includes(userId) || !emojiKey) return;
+      const asset = cloudState.assets.find(item => item.id === emojiKey);
+      if (asset?.url) { showEmoji(userId, asset.url, asset.mime); return; }
+      const bundled = emojis.find(item => item.k === emojiKey);
+      if (bundled) showEmoji(userId, bundled.img);
     });
     void supabase.realtime.setAuth().then(() => {
       if (!cancelled) channel.subscribe();
@@ -607,7 +616,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     void loadSeats();
     const channel = supabase.channel(`room-seats:${roomDbId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "room_seats", filter: `room_id=eq.${roomDbId}` }, () => { void loadSeats(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "room_seats", filter: `room_id=eq.${roomDbId}` }, () => { setRoomActivity(value => value + 1); void loadSeats(); })
       .subscribe();
     return () => { cancelled = true; setRoomSeatsLoaded(false); void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, cloud?.profile?.id, room.ownerId, roomMicCount]);
@@ -742,6 +751,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setSheet(null);
     if (mySeat < 0) { toast("اصعد على المايك لإرسال الإيموجي"); return; }
     showEmoji("me", img, mime);
+    const selectedEmoji = roomEmojis.find(item => item.img === img);
+    if (live && cloud?.profile?.id && selectedEmoji && typingChannelRef.current) {
+      void typingChannelRef.current.send({
+        type: "broadcast",
+        event: "emoji",
+        payload: { user_id: cloud.profile.id, emoji_key: selectedEmoji.k },
+      });
+    }
   };
 
   const emojiConfigRaw = cloudState.settings.find(setting => setting.key === "animated_emoji")?.value;
@@ -1151,7 +1168,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 </span>
                 <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
-                  {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
+                  {u ? <><UserName className="user-name truncate" uid={u.uid} name={u.name} /><VipChip vip={u.vip} /></> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1 py-[1px] text-[8.5px] leading-3"><Heart className="h-2 w-2 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
               </button>
