@@ -329,7 +329,9 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
       ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
   const frameAsset = assets.find(a => a.id === frameAssetId || a.asset_key === frameAssetId);
   const vipSidId = vipActive && vipIdEnabled ? String(tierCfg['sid_catalog_id'] ?? '') : '';
-  const vipSidAsset = vipSidId ? catalog.find(item => item.id === vipSidId && item.kind === 'sid' && item.enabled && item.url) : undefined;
+  const vipBadgeAssetId = String(tierCfg['vip_badge_asset_id'] ?? '');
+  const vipSidAsset = (vipSidId ? catalog.find(item => item.id === vipSidId && item.kind === 'sid' && item.enabled && item.url) : undefined)
+    || (vipBadgeAssetId ? catalog.find(item => item.asset_id === vipBadgeAssetId && item.kind === 'vip' && item.enabled && item.url) : undefined);
   const globalBadgeSetting = settings.find(s => s.key === 'special_id_badge')?.value;
   const globalBadgeObj = globalBadgeSetting && typeof globalBadgeSetting === 'object' && !Array.isArray(globalBadgeSetting)
     ? globalBadgeSetting as Record<string, unknown> : {};
