@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronLeft, Copy, Settings, Pencil } from "lucide-react";
 import { toast } from "@/components/app/toast";
 import { Coin } from "@/components/app/AppShell";
-import { images, icons, badgeArt } from "@/components/app/data";
+import { images, icons } from "@/components/app/data";
 import { MY_UID, meAsUser, useProfile } from "@/components/app/profile";
 import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName } from "@/components/app/ui";
 import { useCloud } from '@/components/app/cloud';
