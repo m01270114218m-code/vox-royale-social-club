@@ -19,12 +19,12 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'نظام VIP الجديد', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
-const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
+const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'room_frame', 'event', 'music'];
 const roleNames: Record<string, string> = { admin: 'مسؤول التطبيق', moderator: 'مشرف', bd: 'BD', recharge_agent: 'وكيل شحن', host_agent: 'وكيل مضيفين', host: 'مضيف' };
 const giftTypes = [{ k: 'static', n: 'عادية' }, { k: 'animated', n: 'فاخرة' }, { k: 'lucky', n: 'حظ' }] as const;
 const kindNames = [{ k: 'notification', n: 'إشعار' }, { k: 'official', n: 'رسمي' }, { k: 'reward', n: 'مكافأة' }] as const;
@@ -373,144 +373,57 @@ function LuckySettings(p: P) {
 
 function VipProtectionSettings(p: P) {
   const { read, update } = useSetting(p);
-  const cfg = read('vip_protection');
-  const tierSettings = read('vip_tiers');
-  const tiers = obj(tierSettings['tiers']);
+  const config = read('vip_tiers');
+  const tiers = obj(config['tiers']);
   const [selectedTier, setSelectedTier] = useState(1);
-  const [minVip, setMinVip] = useState(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10)));
-  useEffect(() => setMinVip(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10))), [cfg['min_vip']]);
-  const saveNum = () => void update('vip_protection', { min_vip: Math.max(1, Math.min(100, Number(minVip) || 10)) });
-  const vipCatalog = (kind: string) => p.d.catalog.filter(c => c.kind === kind && c.enabled);
-  const sel = (key: string) => String(cfg[key] ?? '');
-  const tierCfg = obj(tiers[String(selectedTier)]);
-  const tierCatalog = p.d.catalog.find(item => item.kind === 'vip' && item.rank === selectedTier);
-  const saveTier = (patch: Record<string, Json>) => void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...patch } } as Json });
-  const tierValue = (key: string) => String(tierCfg[key] ?? '');
-  const [priceText, setPriceText] = useState(String(tierCfg['price_coins'] ?? tierCatalog?.price ?? selectedTier * 30000));
-  const [durationText, setDurationText] = useState(String(tierCfg['duration_days'] ?? tierCatalog?.duration_days ?? 30));
+  const tier = obj(tiers[String(selectedTier)]);
+  const [price, setPrice] = useState(String(tier['price_coins'] ?? [800000,2000000,5000000,10000000,18000000,30000000][selectedTier-1]));
+  const [duration, setDuration] = useState(String(tier['duration_days'] ?? 30));
   useEffect(() => {
-    setPriceText(String(tierCfg['price_coins'] ?? tierCatalog?.price ?? selectedTier * 30000));
-    setDurationText(String(tierCfg['duration_days'] ?? tierCatalog?.duration_days ?? 30));
-  }, [selectedTier, p.d.settings, p.d.catalog]);
-  const tierBool = (key: string) => {
-    if (tierCfg[key] !== undefined) return tierCfg[key] !== false;
-    const protection = ['protect_kick','protect_ban','protect_mute','protect_down'].includes(key);
-    return (!protection || selectedTier >= Math.max(1, Number(minVip) || 10)) && cfg[key] !== false;
-  };
-  const tierGiftIds = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? (tierCfg['vip_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
-  const assetList = p.d.assets.filter(a => a.is_active !== false);
-  return <>
-    <Block title="صلاحيات VIP العامة">
-      <Field label="أقل مستوى VIP للحماية">
-        <Input type="number" min="1" max="100" className={fieldClass} value={minVip} onChange={e => setMinVip(e.target.value)} onBlur={saveNum} />
+    const current = obj(tiers[String(selectedTier)]);
+    setPrice(String(current['price_coins'] ?? [800000,2000000,5000000,10000000,18000000,30000000][selectedTier-1]));
+    setDuration(String(current['duration_days'] ?? 30));
+  }, [selectedTier, p.d.settings]);
+  const save = (patch: Record<string, Json>) => void update('vip_tiers', {
+    tiers: { ...tiers, [String(selectedTier)]: { ...tier, ...patch } } as Json
+  });
+  const savePrice = () => save({ price_coins: Math.max(1, Math.floor(Number(price) || 1)) });
+  const saveDuration = () => save({ duration_days: Math.max(1, Math.min(3650, Math.floor(Number(duration) || 30))) });
+  const labels = ['VIP 1','VIP 2','VIP 3','VIP 4','VIP 5','VIP 6'];
+  return <Block title="إدارة VIP الجديدة — ستة مستويات">
+    <p className="text-[11px] leading-6 text-muted-foreground">هذه إعدادات النظام الجديد فقط. الأشكال والشارات والإطارات والفقاعات والدخوليات مأخوذة من حزمة VIP المرجعية، ولا توجد هنا إعدادات VIP القديمة أو مستوياتها الاثنا عشر.</p>
+    <div className="grid grid-cols-3 gap-2">
+      {labels.map((label,i) => <button type="button" key={label} onClick={() => setSelectedTier(i+1)} className={`chip press flex flex-col items-center justify-center gap-1 ${selectedTier===i+1?'chip-active':''}`}>
+        <img src={`/vip-assets/vip${i+1}/badge.webp`} alt="" className="h-12 w-12 object-contain" />
+        <span>{label}</span>
+      </button>)}
+    </div>
+    <div className="grid grid-cols-2 gap-2">
+      <Field label={`سعر ${labels[selectedTier-1]} بالعملات`}>
+        <Input type="text" inputMode="numeric" dir="ltr" className={fieldClass} value={price} onChange={e=>setPrice(e.target.value.replace(/[^0-9]/g,''))} onBlur={savePrice}/>
       </Field>
-      <div className="grid grid-cols-2 gap-2">
-        {([
-          ['protect_kick','منع الطرد'],
-          ['protect_ban','منع الحظر'],
-          ['protect_mute','منع الكتم'],
-          ['protect_down','منع الإنزال من المايك'],
-          ['force_frame','إطار VIP تلقائي'],
-          ['force_entry','دخولية VIP تلقائية'],
-          ['force_bubble','فقاعة VIP تلقائية'],
-          ['force_special_id','ID VIP تلقائي'],
-          ['special_seat','مقعد VIP مميز'],
-          ['exclusive_gifts','هدايا VIP حصرية'],
-        ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={cfg[key] !== false} onCheckedChange={v => void update('vip_protection', { [key]: v })} /></label>)}
-      </div>
-      <p className="mt-2 text-[10px] font-bold text-muted-foreground">هذه إعدادات افتراضية عامة، ويمكن تخصيص كل مستوى VIP بشكل مستقل أدناه.</p>
-    </Block>
-    <Block title="تخصيص كل مستوى VIP وأصوله">
-      <Field label="اختر مستوى VIP">
-        <div className="grid grid-cols-4 gap-1.5">
-          {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
-        </div>
+      <Field label="مدة الاشتراك بالأيام">
+        <Input type="number" min="1" max="3650" dir="ltr" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={saveDuration}/>
       </Field>
-      <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات وسعر ومدة منفصلة. إذا تركت أصلًا فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="سعر VIP بالعملات">
-          <Input type="number" min="0" className={fieldClass} value={priceText} onChange={e => setPriceText(e.target.value)} onBlur={() => saveTier({ price_coins: Math.max(0, Math.floor(Number(priceText) || 0)) })} />
-        </Field>
-        <Field label="مدة الاشتراك بالأيام">
-          <Input type="number" min="1" max="3650" className={fieldClass} value={durationText} onChange={e => setDurationText(e.target.value)} onBlur={() => saveTier({ duration_days: Math.max(1, Math.min(3650, Math.floor(Number(durationText) || 30))) })} />
-        </Field>
-      </div>
-      <div className="mt-2 space-y-2">
-        <Field label={`شارة VIP ${selectedTier}`}>
-          <select className={fieldClass} value={tierValue('badge_catalog_id')} onChange={e => saveTier({ badge_catalog_id: e.target.value || null })}>
-            <option value="">استخدم شارة VIP الافتراضية</option>
-            {vipCatalog('vip').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </Field>
-        <Field label="إطار الصورة">
-          <select className={fieldClass} value={tierValue('frame_catalog_id')} onChange={e => saveTier({ frame_catalog_id: e.target.value || null })}><option value="">استخدم الإطار العام</option>{vipCatalog('frame').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </Field>
-        <Field label="دخولية المستخدم">
-          <select className={fieldClass} value={tierValue('entry_catalog_id')} onChange={e => saveTier({ entry_catalog_id: e.target.value || null })}><option value="">استخدم الدخولية العامة</option>{vipCatalog('entry').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </Field>
-        <Field label="فقاعة الدردشة">
-          <select className={fieldClass} value={tierValue('bubble_catalog_id')} onChange={e => saveTier({ bubble_catalog_id: e.target.value || null })}><option value="">استخدم الفقاعة العامة</option>{vipCatalog('bubble').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </Field>
-        <Field label="شكل الميك / المقعد الخاص">
-          <select className={fieldClass} value={tierValue('seat_catalog_id')} onChange={e => saveTier({ seat_catalog_id: e.target.value || null })}><option value="">استخدم شكل الميك العام</option>{vipCatalog('seat').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </Field>
-        <Field label="رقم ID المميز لهذا المستوى">
-          <select className={fieldClass} value={tierValue('sid_catalog_id')} onChange={e => saveTier({ sid_catalog_id: e.target.value || null })}><option value="">بدون رقم مميز خاص</option>{vipCatalog('sid').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </Field>
-        <Field label="هدايا VIP الحصرية (يمكن اختيار أكثر من هدية)">
-          <select multiple size={4} className={fieldClass} value={tierGiftIds} onChange={e => saveTier({ vip_gift_catalog_ids: Array.from(e.target.selectedOptions).map(o => o.value) })}>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        </Field>
-        <Field label="إطار ID">
-          <select className={fieldClass} value={tierValue('vip_id_frame_asset_id')} onChange={e => saveTier({ vip_id_frame_asset_id: e.target.value || null })}><option value="">استخدم إطار ID العام</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title}</option>)}</select>
-        </Field>
-        <Field label="لون ID">
-          <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '#FFD54A')} onChange={e => saveTier({ vip_id_color: e.target.value })} placeholder="#FFD54A" />
-        </Field>
-      </div>
-      <Field label={`رقم بداية ID الخاص بـ VIP ${selectedTier}`} hint="هذا العداد مستقل عن باقي مستويات VIP. مثال: VIP 1 يبدأ 10002، وVIP 2 يبدأ 20002.">
-        <Input dir="ltr" inputMode="numeric" type="text" className={fieldClass} value={String(tierCfg['vip_id_start'] ?? (selectedTier * 10000 + 1))} onChange={e => saveTier({ vip_id_start: e.target.value.replace(/[^0-9]/g, '').slice(0, 18) })} />
-      </Field>
-      <Block title={`تنسيق ID وتسلسله لـ VIP ${selectedTier}`}>
-        <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد مستقل لهذا المستوى عند شراء VIP. كل مستوى له رقم بداية خاص به. استخدم {'{level}'} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="بادئة ID">
-            <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-')} onChange={e => saveTier({ vip_id_prefix: e.target.value.slice(0, 18) })} placeholder="VIP{level}-" />
-          </Field>
-          <Field label="لاحقة ID (اختياري)">
-            <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_suffix'] ?? '')} onChange={e => saveTier({ vip_id_suffix: e.target.value.slice(0, 12) })} placeholder="-ROYAL" />
-          </Field>
-          <Field label="عدد خانات التسلسل">
-            <select className={fieldClass} value={String(tierCfg['vip_id_digits'] ?? 6)} onChange={e => saveTier({ vip_id_digits: Number(e.target.value) })}>
-              {[4,5,6,7,8,9,10,11,12].map(n => <option key={n} value={n}>{n} خانات</option>)}
-            </select>
-          </Field>
-        </div>
-        <div className="rounded-lg bg-muted px-3 py-2 text-center text-[11px] font-black text-navy" dir="ltr">
-          {String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-').replaceAll('{level}', String(selectedTier))}{String(tierCfg['vip_id_start'] ?? (selectedTier * 10000 + 1)).padStart(Number(tierCfg['vip_id_digits'] ?? 6), '0')}{String(tierCfg['vip_id_suffix'] ?? '')}
-        </div>
-        <p className="text-[10px] text-muted-foreground">الرقم المعروض هو أول رقم لهذا المستوى؛ كل عملية شراء لاحقة تزيده واحداً دون التأثير على بقية المستويات.</p>
-      </Block>
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {([
-          ['protect_kick','حماية من الطرد'], ['protect_ban','حماية من الحظر'],
-          ['protect_mute','حماية من الكتم'], ['protect_down','حماية من إنزال الميك'],
-          ['force_frame','تفعيل إطار المستوى'], ['force_entry','تفعيل دخولية المستوى'],
-          ['force_bubble','تفعيل فقاعة المستوى'], ['force_special_id','تفعيل ID المستوى'],
-          ['special_seat','تفعيل شكل الميك الخاص'], ['exclusive_gifts','تفعيل هدايا VIP الحصرية'],
-        ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={tierBool(key)} onCheckedChange={v => saveTier({ [key]: v })} /></label>)}
-      </div>
-      <p className="mt-2 text-[10px] font-bold text-muted-foreground">كل مفتاح يحفظ داخل إعداد VIP المحدد فقط. صلاحيات الحماية تُطبّق من قاعدة البيانات، والأصول تظهر حسب المستوى الفعلي للمستخدم.</p>
-    </Block>
-  </>;
+    </div>
+    <div className="grid grid-cols-2 gap-2">
+      {(['title','frame','card','entry_bar','chat_bubble','entrance','mount'] as const).map(kind=><div key={kind} className="rounded-xl bg-secondary p-2 text-center">
+        <img src={`/vip-assets/vip${selectedTier}/${kind}.webp`} alt="" className="mx-auto h-16 w-full object-contain"/>
+        <span className="text-[10px] font-bold text-navy">{({title:'اللقب',frame:'الإطار',card:'البطاقة',entry_bar:'شريط الدخول',chat_bubble:'فقاعة الدردشة',entrance:'الدخولية',mount:'المركبة'} as Record<string,string>)[kind]}</span>
+      </div>)}
+    </div>
+    <p className="text-[10px] text-muted-foreground">شراء العضوية يتم عبر دالة Supabase purchase_vip، وتُجهّز الملحقات المرتبطة بالمستوى بعد نجاح العملية.</p>
+  </Block>;
 }
 
 function Catalog({ kind, ...p }: P & { kind: string }) {
+  if (kind === 'vip') return <VipProtectionSettings {...p} />;
   const { d, busy, save, refresh } = p;
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
   const [publishDays, setPublishDays] = useState(-1);
   const name = allSections.find(s => s.k === kind)?.n ?? kind;
   const list = d.catalog.filter(c => c.kind === kind);
-  const ranked = kind === 'vip' || kind === 'level';
+  const ranked = kind === 'level';
   const own = isOwnable(kind);
   const meta = obj(editor?.metadata);
   const open = (value: CatalogInsert) => { setPublishDays(-1); setEditor(value); };
@@ -519,7 +432,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury', duration_ms: 0, display_scale: 1, animation_speed: 1 } : {} })}>إضافة إلى {name}</Button>
     {kind === 'gift' && <LuckySettings {...p} />}
-    {kind === 'vip' && <VipProtectionSettings {...p} />}
+
     <div className="space-y-2">{list.map(c => { const expired = !!c.publish_until && Date.parse(c.publish_until) <= now; return <div key={c.id} className="surface flex items-center gap-3 p-2.5">
       <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted">{c.url ? <Media src={c.url} mime={c.mime} className="h-14 w-14" /> : <Hash className="h-5 w-5 text-muted-foreground" />}</div>
       <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-black text-navy">{c.name}</p>
@@ -644,14 +557,11 @@ function Levels({ d, action, uid, setUid }: P) {
   const [xpStep, setXpStep] = useState(String(levelCfg['xp_per_level'] ?? '10000'));
   useEffect(() => setXpStep(String(levelCfg['xp_per_level'] ?? '10000')), [levelCfg['xp_per_level']]);
   const [level, setLevel] = useState('1');
-  const [vip, setVip] = useState('0');
   const [days, setDays] = useState(0);
-  useEffect(() => { if (user) { setLevel(String(user.level)); setVip(String(user.vip)); } }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <Block title="المستوى و VIP">
+  useEffect(() => { if (user) { setLevel(String(user.level)); } }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Block title="مستوى المستخدم">
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
-    {user?.vip_until && <p className="text-[11px] font-bold text-primary">VIP الحالي ينتهي بعد {remainingLabel(user.vip_until, Date.now())}</p>}
-    <div className="grid grid-cols-2 gap-2"><Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field><Field label="VIP"><Input type="number" min="0" max="6" className={fieldClass} value={vip} onChange={e => setVip(e.target.value)} /></Field></div>
-    <DurationPicker label="مدة VIP" value={days} onChange={setDays} />
+    <Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field>
     <Field label="XP المطلوب لكل مستوى من الهدايا" hint="الإرسال والاستلام يضيفان XP حقيقيًا. يقبل أي عدد صحيح مهما كان عدد الخانات، ويُنقل المستخدم للمستوى التالي تلقائيًا عند بلوغ الحد.">
       <Input
         type="text"
@@ -671,7 +581,7 @@ function Levels({ d, action, uid, setUid }: P) {
         }}
       />
     </Field>
-    <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Number(vip), days })}>حفظ</Button>
+    <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level) })}>حفظ</Button>
   </Block>;
 }
 
