@@ -340,3 +340,10 @@
 .vip-frame-photo img { width: 100%; height: 100%; margin: 0; object-fit: cover; }
 .vip-buy-button:disabled { opacity: 0.55; filter: grayscale(0.4); cursor: not-allowed; }
 .vip-recharge-button { margin-top: 14px; width: 100%; border-radius: 9999px; padding: 9px 16px; font-family: var(--font-heading); font-size: 14px; font-weight: 700; color: var(--vip-ivory); }
+
+
+.vip-colored-name { animation: nameFlow 3s linear infinite; }
+.vip-entry-reference { height: auto; aspect-ratio: 512 / 240; border-radius: 0; background: transparent; box-shadow: none; }
+.vip-entry-overlay { position: absolute; left: 54%; right: 8%; top: 48%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: 5px; overflow: hidden; white-space: nowrap; color: var(--vip-ivory); font-size: 13px; font-weight: 800; text-shadow: 0 1px 3px var(--night); }
+.vip-entry-room-animation { animation: vipRoomEntrance 3.8s cubic-bezier(.2,.75,.3,1) both; }
+@keyframes vipRoomEntrance { 0% { opacity: 0; transform: translateX(-80vw) scale(.82); } 18% { opacity: 1; } 72% { opacity: 1; transform: translateX(0) scale(1); } 100% { opacity: 0; transform: translateX(80vw) scale(.9); } }
