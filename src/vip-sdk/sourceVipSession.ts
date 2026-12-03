@@ -4,8 +4,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCloud } from "@/components/app/cloud";
 import { supabase } from "@/integrations/supabase/client";
 import { VIP_LEVELS, VIP_PERIOD_DAYS } from "@/vip-sdk/source/catalog";
-import type { PurchaseResponse, VipBackendMode } from "@/vip-sdk/source/types";
-export function useVipSession(){
+import type { PurchaseResponse, VipBackendMode, VipSession } from "@/vip-sdk/source/types";
+type VipSessionState = { session: VipSession | null; mode: VipBackendMode | null; purchase: (level: number) => Promise<PurchaseResponse>; close: () => boolean; openRecharge: () => boolean; };\nexport function useVipSession(): VipSessionState {
  const {data:cloud}=useCloud(); const qc=useQueryClient(); const navigate=useNavigate(); const profile=cloud?.profile??null;
  const session=useMemo(()=>{
   if(!profile)return null;
