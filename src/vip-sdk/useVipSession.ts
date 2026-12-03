@@ -6,6 +6,7 @@ import type { PurchaseResponse, VipSession } from "./types";
 export function useVipSession() {
   const [session, setSession] = useState<VipSession | null>(null);
   const [failed, setFailed] = useState(false);
+  const [tiers, setTiers] = useState<Record<string, Record<string, unknown>>>({});
   const navigate = useNavigate();
 
   const load = useCallback(async () => {
@@ -16,6 +17,10 @@ export function useVipSession() {
       const { data: row, error } = await supabase.from("profiles").select("*").eq("id", auth.user.id).single();
       if (error || !row) throw error ?? new Error("profile_not_found");
       const p = row as typeof row & { display_name?: string | null; username?: string | null; avatar?: string | null };
+      const { data: setting } = await supabase.from("app_settings").select("value").eq("key", "vip_tiers").maybeSingle();
+      const settingValue = setting?.value && typeof setting.value === "object" && !Array.isArray(setting.value) ? setting.value as Record<string, unknown> : {};
+      const tierValue = settingValue["tiers"] && typeof settingValue["tiers"] === "object" && !Array.isArray(settingValue["tiers"]) ? settingValue["tiers"] as Record<string, Record<string, unknown>> : {};
+      setTiers(tierValue);
       const expiresAt = p.vip_until;
       const vip = Number(p.vip) > 0 && expiresAt && Date.parse(expiresAt) > Date.now()
         ? { level: Number(p.vip), expiresAt }
@@ -59,5 +64,5 @@ export function useVipSession() {
 
   const close = useCallback(() => { window.history.back(); return true; }, []);
   const openRecharge = useCallback(() => { void navigate({ to: "/wallet" }); return true; }, [navigate]);
-  return { session, mode: "supabase" as const, failed, purchase, close, openRecharge };
+  return { session, mode: "supabase" as const, failed, purchase, close, openRecharge, tiers };
 }
