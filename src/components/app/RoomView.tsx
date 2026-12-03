@@ -1168,7 +1168,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 </span>
                 <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
-                  {u ? <><UserName className="user-name truncate" uid={u.uid} name={u.name} /><VipChip vip={u.vip} /></> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
+                  {u ? <><UserName className="user-name truncate" uid={u.uid} name={u.name} /><VipChip vip={u.vip} uid={u.uid} /></> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1 py-[1px] text-[8.5px] leading-3"><Heart className="h-2 w-2 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
               </button>
@@ -1193,7 +1193,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   <button onClick={() => setSheet({ kind: "user", uid: room.ownerId || room.hostId })} className="mt-0.5 shrink-0"><Avatar img={user(room.ownerId || room.hostId).avatar} frame={user(room.ownerId || room.hostId).frame} size={30} /></button>
   <div className="min-w-0">
     <div className="flex items-center gap-1 text-[10.5px]"><span className="font-black text-gold">إعلان الغرفة</span><RoleBadge role="owner" className="h-3.5 w-3.5" /></div>
-    <ChatText bubble={user(room.ownerId || room.hostId).bubble} text={m.t} />
+    <ChatText bubble="none" text={m.t} />
   </div>
 </div>;
             const u = m.uid ? user(m.uid) : null;
@@ -1212,7 +1212,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 text-[10.5px]">
                     <UserName uid={u!.uid} name={u!.name} className="user-name max-w-[140px] font-bold text-ice" />
-                    <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} />
+                    <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} uid={u!.uid} />
                   </div>
                   <ChatText bubble={u!.bubble} text={m.t}/>
                 </div>
@@ -1355,7 +1355,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               <Avatar img={u.avatar} frame={u.frame} size={42} className="m-1.5" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1 text-[13px] font-bold text-navy"><span className="user-name">{uid === "me" ? `${u.name} (أنا)` : u.name}</span><RoleBadge role={roleOf(uid)} /></p>
-                <div className="flex items-center gap-1"><LevelChip level={u.level} /><VipChip vip={u.vip} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
+                <div className="flex items-center gap-1"><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
               </div>
               {roleOf(uid) !== "member" && <span className="text-[10.5px] text-muted-foreground">{roleLabel[roleOf(uid)]}</span>}
             </button>
@@ -1437,7 +1437,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <Link to="/wallet" onClick={() => setSheet(null)} className="flex items-center gap-1 text-[11.5px]"><Coin n={profile.coins} /><span className="text-gold">›</span></Link>
         </div>
-        <div dir="ltr" className="no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
+        <div dir="rtl" className="no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
           {Array.from({ length: Math.ceil(list.length / 8) }, (_, page) => (
             <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
               {list.slice(page * 8, page * 8 + 8).map((g, offset) => {
@@ -1561,7 +1561,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
           <p className="flex items-center gap-1 text-[16px] font-black text-navy"><UserName className="user-name" uid={u.uid} name={u.name}/><span className="text-[13px]">{u.flag}</span></p>
           <div className="mt-0.5"><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
           <UserBadges userId={self ? readCloud().profile?.id ?? "" : u.id} align="start" size={22} />
-          <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
         </div>
       </div>
       <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{u.bio}</p>
@@ -1648,7 +1648,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=cloudData?.assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
-  const vipProfile=profiles.find(profile=>String(profile.uid)===String(u.uid));
+  const vipProfile=profiles.find(profile=>String(profile.uid)===String(u.uid) || profile.id===u.id || profile.special_id===String(u.uid));
   const vipActive=Number(u.vip)>0&&(!vipProfile?.vip_until||Date.parse(vipProfile.vip_until)>Date.now());
   const vipRootRaw=settings.find(item=>item.key==="vip_tiers")?.value;
   const vipRoot=vipRootRaw&&typeof vipRootRaw==="object"&&!Array.isArray(vipRootRaw)?vipRootRaw as Record<string,unknown>:{};
@@ -1656,7 +1656,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
-  const entryBar=assets.find(asset=>asset.id===entryBarId)?.url;
+  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
   useEffect(() => {
     if (!sound) return;
