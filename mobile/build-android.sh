@@ -19,8 +19,8 @@ fi
 # runner status as recoverable only when the required build output is actually present.
 if ! CAPACITOR=1 VITE_LOGIN_VIDEO=/media/ice_palace_login.mp4 npx vite build; then
   echo "Vite returned a non-zero status; validating the generated Capacitor shell before failing."
-  test -s "$ROOT/.output/public/_shell.html" || test -s "$ROOT/.output/public/index.html"
-  test -d "$ROOT/.output/public/assets"
+  test -s "$ROOT/dist/client/_shell.html" || test -s "$ROOT/dist/client/index.html"
+  test -d "$ROOT/dist/client/assets"
 fi
 
 test -s "$ROOT/mobile/android/app/src/main/java/com/sadachat/app/NativeGoogleAuth.java"
@@ -28,6 +28,9 @@ grep -q 'registerPlugin<NativeGoogleAuthPlugin>("NativeGoogleAuth")' "$ROOT/src/
 grep -q 'signInWithIdToken' "$ROOT/src/components/app/session.ts"
 
 WEB_DIR="$ROOT/.output/public"
+if [ ! -d "$WEB_DIR/assets" ] && [ -d "$ROOT/dist/client/assets" ]; then
+  WEB_DIR="$ROOT/dist/client"
+fi
 test -d "$WEB_DIR/assets"
 SHELL_HTML=""
 for candidate in "$WEB_DIR/_shell.html" "$WEB_DIR/index.html"; do
