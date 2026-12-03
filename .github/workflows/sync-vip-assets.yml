@@ -1,6 +1,12 @@
 name: Sync original VIP assets to Supabase
 
 on:
+  push:
+    branches:
+      - vip-merged-1203
+    paths:
+      - 'src/assets/vip-package/**'
+      - '.github/workflows/sync-vip-assets.yml'
   workflow_dispatch:
 
 permissions:
