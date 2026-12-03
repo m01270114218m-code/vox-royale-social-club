@@ -1656,7 +1656,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
-  const entryBar=assets.find(asset=>asset.id===entryBarId&&asset.is_active!==false)?.url;
+  const entryBar=assets.find(asset=>asset.id===entryBarId)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
   useEffect(() => {
     if (!sound) return;
