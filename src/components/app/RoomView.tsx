@@ -346,24 +346,35 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
     let cancelled = false;
     const refreshRoomStats = async () => {
-      const [giftsResult, reactionsResult, visitorsResult] = await Promise.all([
-        supabase.from("room_gift_events").select("total_price").eq("room_id", roomDbId),
+      let giftTotal = 0;
+      let giftOffset = 0;
+      let giftError: { message: string } | null = null;
+      for (;;) {
+        const { data, error } = await supabase.from("room_gift_events")
+          .select("total_price").eq("room_id", roomDbId)
+          .range(giftOffset, giftOffset + 499);
+        if (error) { giftError = error; break; }
+        const page = data ?? [];
+        giftTotal += page.reduce((sum, row) => sum + Math.max(0, Number(row.total_price) || 0), 0);
+        if (page.length < 500) break;
+        giftOffset += 500;
+      }
+      const [reactionsResult, visitorsResult] = await Promise.all([
         (supabase as any).from("chat_message_reactions")
-          .select("reaction, chat_messages!inner(room_id)")
-          .eq("chat_messages.room_id", roomDbId),
-        supabase.from("room_members").select("user_id").eq("room_id", roomDbId),
+          .select("message_id, chat_messages!inner(room_id)", { count: "exact", head: true })
+          .eq("chat_messages.room_id", roomDbId)
+          .in("reaction", ["❤️", "♥️", "heart", "love"]),
+        supabase.from("room_members").select("user_id", { count: "exact", head: true }).eq("room_id", roomDbId),
       ]);
       if (cancelled) return;
-      if (giftsResult.error) console.warn("[room] gift total unavailable:", giftsResult.error.message);
-      else setRoomTotalCoins((giftsResult.data ?? []).reduce((sum, row) => sum + Math.max(0, Number(row.total_price) || 0), 0));
-      if (reactionsResult.error) {
-        console.warn("[room] heart reactions unavailable:", reactionsResult.error.message);
+      if (giftError) console.warn("[room] gift total unavailable:", giftError.message);
+      else setRoomTotalCoins(giftTotal);
+      if (reactionsResult.error || visitorsResult.error) {
+        console.warn("[room] interaction percentage unavailable:", reactionsResult.error?.message || visitorsResult.error?.message);
         setRoomInteractionPercent(0);
       } else {
-        const heartsCount = (reactionsResult.data ?? []).filter((row: { reaction?: string }) =>
-          ["❤️", "♥️", "heart", "love"].includes(String(row.reaction ?? "").trim().toLowerCase())
-        ).length;
-        const visitors = new Set((visitorsResult.data ?? []).map((row: { user_id: string }) => row.user_id)).size;
+        const heartsCount = Number(reactionsResult.count ?? 0);
+        const visitors = Number(visitorsResult.count ?? 0);
         setRoomInteractionPercent(visitors > 0 ? Math.round((heartsCount / visitors) * 100) : 0);
       }
     };
