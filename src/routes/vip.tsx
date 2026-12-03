@@ -24,6 +24,7 @@ const VIP_LEVELS = [
   { level: 3, price: 5000000, privilegeCount: 6 }, { level: 4, price: 10000000, privilegeCount: 8 },
   { level: 5, price: 18000000, privilegeCount: 10 }, { level: 6, price: 30000000, privilegeCount: 12 },
 ] as const;
+const TIERS = [...VIP_LEVELS].reverse().map((l) => ({ level: l.level, price: l.price, extras: l.privilegeCount, emblem: EMBLEMS[l.level] ?? "", mount: MOUNTS[l.level] ?? "" }));
 const EXTRA_PRIVILEGES: { key: ExtraPrivilegeKey; label: string }[] = [
   { key: "birthday_gift", label: "هدية عيد الميلاد" }, { key: "room_priority", label: "الأولوية في الغرفة" },
   { key: "privilege_gift", label: "هدية الامتياز" }, { key: "block_stranger_calls", label: "رفض اتصال الغرباء" },
@@ -100,7 +101,7 @@ export function VipScreen() {
   const [extraPreview, setExtraPreview] = useState<number | null>(null);
   const [localVip, setLocalVip] = useState<VipMembership | null>(null);
   const now = new Date();
-  const baseTier = [...VIP_LEVELS].reverse().map((l) => ({ level: l.level, price: l.price, extras: l.privilegeCount, emblem: EMBLEMS[l.level] ?? "", mount: MOUNTS[l.level] ?? "" })).find((t) => t.level === level);
+  const baseTier = TIERS.find((t) => t.level === level);
   const settingsRaw = cloud?.settings.find((s) => s.key === "vip_tiers")?.value;
   const settings = settingsRaw && typeof settingsRaw === "object" && !Array.isArray(settingsRaw) ? settingsRaw as Record<string, unknown> : {};
   const tiers = settings["tiers"] && typeof settings["tiers"] === "object" && !Array.isArray(settings["tiers"]) ? settings["tiers"] as Record<string, unknown> : {};
@@ -135,8 +136,7 @@ export function VipScreen() {
         if (message.includes("lower") || message.includes("higher")) return { ok: false, reason: "lower_level" };
         throw error;
       }
-      const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
-      const nextVip = { level: targetLevel, expiresAt };
+      const nextVip = { level: targetLevel, expiresAt: new Date(Date.now() + 30 * 86400000).toISOString() };
       setLocalVip(nextVip);
       await qc.invalidateQueries({ queryKey: ["cloud"] });
       toast.success(`تم تفعيل VIP${targetLevel}`);
