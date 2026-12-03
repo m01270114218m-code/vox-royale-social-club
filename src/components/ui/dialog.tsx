@@ -32,8 +32,12 @@ DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <DialogPortal>
+>(({ className, children, ...props }, ref) => {
+  const vipPortalContainer = className?.split(/\s+/).includes("vip-perk-dialog") && typeof document !== "undefined"
+    ? document.getElementById("vip-screen-root") ?? undefined
+    : undefined;
+  return (
+  <DialogPortal container={vipPortalContainer}>
     <DialogOverlay />
     <DialogPrimitive.Content
       ref={ref}
@@ -50,7 +54,8 @@ const DialogContent = React.forwardRef<
       </DialogPrimitive.Close>
     </DialogPrimitive.Content>
   </DialogPortal>
-));
+  );
+});
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 const DialogHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
