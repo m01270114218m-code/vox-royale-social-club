@@ -400,6 +400,7 @@ function VipProtectionSettings(p: P) {
   };
   const tierGiftIds = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? (tierCfg['vip_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const privilegeFlags = obj(tierCfg['privileges']);
+  const privilegeGiftIds = Array.isArray(tierCfg['privilege_gift_catalog_ids']) ? (tierCfg['privilege_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const privilegeOptions = [['birthday_gift','هدية عيد الميلاد'],['room_priority','الأولوية في قائمة الغرفة'],['privilege_gift','هدايا الامتياز'],['block_stranger_calls','رفض اتصالات ورسائل الغرباء'],['store_discount','خصم المتجر لمرة واحدة'],['stealth','الجلسة الغامضة'],['kick_guard','الوقاية من الطرد'],['gif_background','خلفية غرفة GIF'],['gif_avatar','صورة حساب GIF'],['rename','تعديل الاسم والـ ID'],['server_megaphone','بوق الخادم'],['anti_ban','مضاد الكتم'] ] as const;
   const assetList = p.d.assets.filter(a => a.is_active !== false);
   return <>
@@ -527,7 +528,7 @@ function VipProtectionSettings(p: P) {
           <Field label="رسائل بوق الخادم يوميًا"><Input type="number" min="0" max="1000" className={fieldClass} value={String(tierCfg['megaphone_daily_limit'] ?? 0)} onChange={e => saveTier({ megaphone_daily_limit: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })} /></Field>
           <Field label="مدة الجلسة الغامضة بالدقائق"><Input type="number" min="1" max="1440" className={fieldClass} value={String(tierCfg['stealth_duration_minutes'] ?? 60)} onChange={e => saveTier({ stealth_duration_minutes: Math.max(1, Math.min(1440, Number(e.target.value) || 60)) })} /></Field>
         </div>
-        <Field label="هدايا الامتياز الخاصة بالمستوى"><select multiple size={4} className={fieldClass} value={tierGiftIds} onChange={e => saveTier({ vip_gift_catalog_ids: Array.from(e.target.selectedOptions).map(o => o.value) })}>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+        <Field label="هدايا الامتياز الخاصة بالمستوى"><select multiple size={4} className={fieldClass} value={privilegeGiftIds} onChange={e => saveTier({ privilege_gift_catalog_ids: Array.from(e.target.selectedOptions).map(o => o.value) })}>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
       </Block>
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">إعدادات الامتيازات محفوظة لكل VIP على حدة. الوظائف التي تحتاج قواعد بيانات أو صلاحيات خادم لن تُعد مفعّلة فعليًا قبل ربطها واختبارها.</p>
     </Block>
