@@ -306,15 +306,15 @@ export function VipScreen() {
               <button type="button" aria-label="إغلاق" onClick={closeDialogs} className="vip-icon-button absolute left-3 top-3"><X className="size-4" /></button>
               {help ? (
                 <>
-                  <HelpCircle className="mx-auto size-10 text-gold" />
+                  <HelpCircle className="mx-auto size-10 vip-text-gold" />
                   <h2 className="vip-dialog-title mt-3">امتيازات VIP</h2>
-                  <p className="mt-2 text-xs leading-6 text-vip-ivory/85">اختر المستوى لاستعراض شارته وركوبته وإطاره ودخوليته. اضغط على الركوبة أو تأثير الدخول لمشاهدة الحركة.</p>
+                  <p className="mt-2 text-xs leading-6 vip-text-muted">اختر المستوى لاستعراض شارته وركوبته وإطاره ودخوليته. اضغط على الركوبة أو تأثير الدخول لمشاهدة الحركة.</p>
                 </>
               ) : failure ? (
                 <>
                   <img src={goldCoin} alt="" className="mx-auto size-12 object-contain" />
                   <h2 className="vip-dialog-title mt-3">{failure.reason === "insufficient_balance" ? "رصيدك غير كافٍ" : failure.reason === "lower_level" ? "لديك مستوى أعلى فعّال" : "تعذّر إتمام الشراء"}</h2>
-                  <p className="mt-2 text-xs leading-6 text-vip-ivory/85">
+                  <p className="mt-2 text-xs leading-6 vip-text-muted">
                     {failure.reason === "insufficient_balance"
                       ? <>ينقصك <bdi className="vip-font-latin vip-text-gold">{(failure.missing ?? Math.max(0, tier.price - (session?.balance ?? 0))).toLocaleString("en-US")}</bdi> كوينز لشراء VIP{level}.</>
                       : failure.reason === "lower_level" ? "يمكنك تجديد مستواك الحالي أو الترقية إلى مستوى أعلى." : "لم يُخصم شيء من رصيدك. حاول مرة أخرى."}
@@ -333,7 +333,7 @@ export function VipScreen() {
                     <img src={tier.emblem} alt="" className="entrance glow-pulse relative size-28 object-contain" />
                   </div>
                   <h2 className="vip-dialog-title mt-2">تم تفعيل VIP{level}</h2>
-                  <p className="mt-1 text-[11px] text-gold/80">{mode === "demo" ? "عرض تجريبي لمدة 30 يوماً" : `ساري لمدة ${daysLeft(membership, now)} يوماً`}</p>
+                  <p className="mt-1 text-[11px] vip-text-gold-soft">{mode === "demo" ? "عرض تجريبي لمدة 30 يوماً" : `ساري لمدة ${daysLeft(membership, now)} يوماً`}</p>
                 </>
               )}
             </div>
