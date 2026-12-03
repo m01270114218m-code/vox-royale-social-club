@@ -31,7 +31,11 @@ jobs:
         with:
           ref: ${{ github.ref }}
           fetch-depth: 1
-          cd source
+
+      - name: Verify Android source files
+        shell: bash
+        run: |
+          set -euo pipefail
           test -f package.json
           test -f mobile/build-android.sh
           test -f mobile/android/gradlew
