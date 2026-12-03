@@ -54,6 +54,8 @@ const equipCatalog = [
   ["frame", "frame", "إطار VIP"],
   ["entrance", "entry", "دخولية VIP"],
   ["chat_bubble", "bubble", "فقاعة VIP"],
+  ["badge", "vip", "شارة VIP"],
+  ["entry_bar", "entry_bar", "شريط دخول VIP"],
 ];
 for (let level = 1; level <= 6; level++) {
   for (const [fileName, kind, label] of equipCatalog) {
