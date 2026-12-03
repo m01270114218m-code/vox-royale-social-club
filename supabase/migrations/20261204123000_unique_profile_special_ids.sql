@@ -1,0 +1,1 @@
+create unique index if not exists profiles_special_id_unique_idx on public.profiles (lower(btrim(special_id))) where special_id is not null and btrim(special_id) <> '';
