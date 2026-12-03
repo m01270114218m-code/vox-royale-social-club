@@ -100,7 +100,7 @@ export function useProfile(): Profile {
   );
   if(!cloud.profile)return { ...defaultProfile, name: "جارٍ التحقق من بيانات الحساب" };
   const own=cloud.items.filter(i=>i.user_id===cloud.profile?.id&&i.equipped);
-  const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&own.some(i=>i.catalog_id===c.id));
+  const worn=(kind:string)=>cloud.catalog.find(c=>{const meta=c.metadata&&typeof c.metadata==='object'&&!Array.isArray(c.metadata)?c.metadata as Record<string,unknown>:{};return c.kind===kind&&meta['vip_managed']!==true&&meta['vip_managed']!=='true'&&own.some(i=>i.catalog_id===c.id);});
   return {...local,following:cloud.follows.filter(f=>f.follower_id===cloud.profile?.id).map(f=>f.following_id),name:cloud.profile.name??local.name,bio:cloud.profile.bio??local.bio,avatar:0,customAvatar:null,owned:[],roomMedia:{},dms:{},coins:cloud.profile.coins??local.coins,diamonds:cloud.profile.diamonds??local.diamonds,sid:cloud.profile.special_id,agentEnabled:cloud.roles.includes('host_agent'),bdEnabled:cloud.roles.includes('bd'),frame:worn('frame')?`cloud-${worn('frame')?.id}` as FrameKey:null,entry:worn('entry')?`cloud-${worn('entry')?.id}` as EntryKey:null,bubble:worn('bubble')?`cloud-${worn('bubble')?.id}` as BubbleKey:'none'};
 }
 
@@ -109,9 +109,13 @@ export const MY_UID = "1031437";
 /** The signed-in user expressed in the same shape as other members. */
 export function meAsUser(p: Profile): User {
   const giftsIn = Object.values(p.stats.days).reduce((s, d) => s + d.gifts, 0);
-  const cloud = readCloud().profile as (NonNullable<ReturnType<typeof readCloud>["profile"]> & { country?: string | null }) | null;
+  const cloud = readCloud().profile as (NonNullable<ReturnType<typeof readCloud>["profile"]> & { country?: string | null; vip_until?: string | null }) | null;
+  const vipActive = !!cloud && Number(cloud.vip ?? 0) > 0 && (!cloud.vip_until || Date.parse(cloud.vip_until) > Date.now());
+  const vipLevel = vipActive ? Math.max(1, Math.min(6, Number(cloud?.vip) || 1)) : 0;
+  const ownItems = readCloud().equippedItems.filter(i => i.user_id === cloud?.id);
+  const ordinaryWorn = (kind: string) => readCloud().catalog.find(c => { const meta = c.metadata && typeof c.metadata === "object" && !Array.isArray(c.metadata) ? c.metadata as Record<string, unknown> : {}; return c.kind === kind && c.enabled && meta["vip_managed"] !== true && meta["vip_managed"] !== "true" && ownItems.some(i => i.catalog_id === c.id); });
   return {
-    id: "me", uid: cloud ? String(cloud.uid) : MY_UID, name: cloud?.name ?? p.name, avatar: cloud?.avatar_url || cloud?.avatar || p.customAvatar || avatarAt(p.avatar), frame: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="frame"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as FrameKey : p.frame; })(), bubble: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="bubble"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as BubbleKey : p.bubble; })(), entry: (() => { const item=readCloud().equippedItems.find(i=>i.user_id===cloud?.id&&readCloud().catalog.some(c=>c.id===i.catalog_id&&c.kind==="entry"&&c.enabled)); return item ? ("cloud-"+item.catalog_id) as EntryKey : p.entry; })(), sid: cloud?.special_id ?? p.sid,
+    id: "me", uid: cloud ? String(cloud.uid) : MY_UID, name: cloud?.name ?? p.name, avatar: cloud?.avatar_url || cloud?.avatar || p.customAvatar || avatarAt(p.avatar), frame: vipLevel ? (`vip-local-${vipLevel}` as FrameKey) : ordinaryWorn("frame") ? (`cloud-${ordinaryWorn("frame")?.id}` as FrameKey) : p.frame, bubble: ordinaryWorn("bubble") ? (`cloud-${ordinaryWorn("bubble")?.id}` as BubbleKey) : p.bubble, entry: vipLevel ? (`vip-local-${vipLevel}` as EntryKey) : ordinaryWorn("entry") ? (`cloud-${ordinaryWorn("entry")?.id}` as EntryKey) : p.entry, sid: cloud?.special_id ?? p.sid,
     level: cloud?.level ?? 1, vip: cloud?.vip ?? 0, gender: p.gender, flag: cloud?.country ?? p.flag, bio: cloud?.bio ?? p.bio, fans: readCloud().follows.filter(f=>f.following_id===cloud?.id).length, following: readCloud().follows.filter(f=>f.follower_id===cloud?.id).length, charm: cloud?.gift_value ?? giftsIn, wealth: cloud?.coins ?? p.coins, gifts: [],
   };
 }
