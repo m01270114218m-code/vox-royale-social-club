@@ -139,7 +139,7 @@ export const sidTone = (id: string | null): SidTone | null => specialIds.find((s
 export const roleImg = { owner: rOwner, admin: rAdmin, member: rMember, fan: rFan };
 
 export type User = {
-  id: string; uid: string; name: string; avatar: string; frame: FrameKey | null; bubble: BubbleKey; entry: EntryKey | null; sid: string | null;
+  id: string; uid: string; name: string; avatar: string; frame: FrameKey | null; bubble: BubbleKey; entry: EntryKey | null; entryBar?: string | null; sid: string | null;
   level: number; vip: number; gender: "m" | "f"; flag: string; bio: string; fans: number; following: number; charm: number; wealth: number; gifts: [number, number][];
 };
 export const users: User[] = [];

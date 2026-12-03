@@ -1,0 +1,372 @@
+{
+  "version": 1,
+  "note": "All positions are fractions of the image canvas (0-1). Draw the member's content inside the stated box.",
+  "levels": [
+    {
+      "level": 1,
+      "files": {
+        "title": "vip1/title.webp",
+        "frame": "vip1/frame.webp",
+        "card": "vip1/card.webp",
+        "entry_bar": "vip1/entry_bar.webp",
+        "chat_bubble": "vip1/chat_bubble.webp",
+        "entrance": "vip1/entrance.webp",
+        "badge": "vip1/badge.webp",
+        "mount": "vip1/mount.webp"
+      },
+      "sizes": {
+        "title": [
+          744,
+          406
+        ],
+        "frame": [
+          512,
+          512
+        ],
+        "card": [
+          384,
+          588
+        ],
+        "entry_bar": [
+          512,
+          240
+        ],
+        "chat_bubble": [
+          512,
+          300
+        ],
+        "entrance": [
+          1024,
+          1024
+        ],
+        "badge": [
+          640,
+          640
+        ],
+        "mount": [
+          896,
+          504
+        ]
+      },
+      "nameGradient": [
+        "#F8C384",
+        "#D37040",
+        "#F8C384"
+      ],
+      "themeColor": "#B66B31"
+    },
+    {
+      "level": 2,
+      "files": {
+        "title": "vip2/title.webp",
+        "frame": "vip2/frame.webp",
+        "card": "vip2/card.webp",
+        "entry_bar": "vip2/entry_bar.webp",
+        "chat_bubble": "vip2/chat_bubble.webp",
+        "entrance": "vip2/entrance.webp",
+        "badge": "vip2/badge.webp",
+        "mount": "vip2/mount.webp"
+      },
+      "sizes": {
+        "title": [
+          744,
+          379
+        ],
+        "frame": [
+          512,
+          512
+        ],
+        "card": [
+          384,
+          586
+        ],
+        "entry_bar": [
+          512,
+          240
+        ],
+        "chat_bubble": [
+          512,
+          300
+        ],
+        "entrance": [
+          1024,
+          1024
+        ],
+        "badge": [
+          640,
+          640
+        ],
+        "mount": [
+          896,
+          504
+        ]
+      },
+      "nameGradient": [
+        "#EFF6FB",
+        "#8CB4D1",
+        "#EFF6FB"
+      ],
+      "themeColor": "#83A3BB"
+    },
+    {
+      "level": 3,
+      "files": {
+        "title": "vip3/title.webp",
+        "frame": "vip3/frame.webp",
+        "card": "vip3/card.webp",
+        "entry_bar": "vip3/entry_bar.webp",
+        "chat_bubble": "vip3/chat_bubble.webp",
+        "entrance": "vip3/entrance.webp",
+        "badge": "vip3/badge.webp",
+        "mount": "vip3/mount.webp"
+      },
+      "sizes": {
+        "title": [
+          744,
+          417
+        ],
+        "frame": [
+          512,
+          512
+        ],
+        "card": [
+          384,
+          577
+        ],
+        "entry_bar": [
+          512,
+          240
+        ],
+        "chat_bubble": [
+          512,
+          300
+        ],
+        "entrance": [
+          1024,
+          1024
+        ],
+        "badge": [
+          640,
+          640
+        ],
+        "mount": [
+          896,
+          504
+        ]
+      },
+      "nameGradient": [
+        "#90FAA8",
+        "#00AF44",
+        "#F0E07F"
+      ],
+      "themeColor": "#009B44"
+    },
+    {
+      "level": 4,
+      "files": {
+        "title": "vip4/title.webp",
+        "frame": "vip4/frame.webp",
+        "card": "vip4/card.webp",
+        "entry_bar": "vip4/entry_bar.webp",
+        "chat_bubble": "vip4/chat_bubble.webp",
+        "entrance": "vip4/entrance.webp",
+        "badge": "vip4/badge.webp",
+        "mount": "vip4/mount.webp"
+      },
+      "sizes": {
+        "title": [
+          744,
+          414
+        ],
+        "frame": [
+          512,
+          512
+        ],
+        "card": [
+          384,
+          578
+        ],
+        "entry_bar": [
+          512,
+          240
+        ],
+        "chat_bubble": [
+          512,
+          300
+        ],
+        "entrance": [
+          1024,
+          1024
+        ],
+        "badge": [
+          640,
+          640
+        ],
+        "mount": [
+          896,
+          504
+        ]
+      },
+      "nameGradient": [
+        "#8EFAF9",
+        "#00B7CA",
+        "#84F8D2"
+      ],
+      "themeColor": "#00B1BA"
+    },
+    {
+      "level": 5,
+      "files": {
+        "title": "vip5/title.webp",
+        "frame": "vip5/frame.webp",
+        "card": "vip5/card.webp",
+        "entry_bar": "vip5/entry_bar.webp",
+        "chat_bubble": "vip5/chat_bubble.webp",
+        "entrance": "vip5/entrance.webp",
+        "badge": "vip5/badge.webp",
+        "mount": "vip5/mount.webp"
+      },
+      "sizes": {
+        "title": [
+          744,
+          451
+        ],
+        "frame": [
+          512,
+          512
+        ],
+        "card": [
+          384,
+          607
+        ],
+        "entry_bar": [
+          512,
+          240
+        ],
+        "chat_bubble": [
+          512,
+          300
+        ],
+        "entrance": [
+          1024,
+          1024
+        ],
+        "badge": [
+          640,
+          640
+        ],
+        "mount": [
+          896,
+          504
+        ]
+      },
+      "nameGradient": [
+        "#90D4FF",
+        "#4475F6",
+        "#DDB6FF"
+      ],
+      "themeColor": "#0092D2"
+    },
+    {
+      "level": 6,
+      "files": {
+        "title": "vip6/title.webp",
+        "frame": "vip6/frame.webp",
+        "card": "vip6/card.webp",
+        "entry_bar": "vip6/entry_bar.webp",
+        "chat_bubble": "vip6/chat_bubble.webp",
+        "entrance": "vip6/entrance.webp",
+        "badge": "vip6/badge.webp",
+        "mount": "vip6/mount.webp"
+      },
+      "sizes": {
+        "title": [
+          744,
+          377
+        ],
+        "frame": [
+          512,
+          512
+        ],
+        "card": [
+          384,
+          584
+        ],
+        "entry_bar": [
+          512,
+          240
+        ],
+        "chat_bubble": [
+          512,
+          300
+        ],
+        "entrance": [
+          1024,
+          1024
+        ],
+        "badge": [
+          640,
+          640
+        ],
+        "mount": [
+          896,
+          504
+        ]
+      },
+      "nameGradient": [
+        "#FFDF53",
+        "#FF5D00",
+        "#F51D31",
+        "#FFDF53"
+      ],
+      "themeColor": "#F76400"
+    }
+  ],
+  "privilegeIcons": {
+    "birthday_gift": "privileges/birthday_gift.webp",
+    "room_priority": "privileges/room_priority.webp",
+    "privilege_gift": "privileges/privilege_gift.webp",
+    "block_stranger_calls": "privileges/block_stranger_calls.webp",
+    "store_discount": "privileges/store_discount.webp",
+    "stealth": "privileges/stealth.webp",
+    "kick_guard": "privileges/kick_guard.webp",
+    "gif_background": "privileges/gif_background.webp",
+    "gif_avatar": "privileges/gif_avatar.webp",
+    "rename": "privileges/rename.webp",
+    "server_megaphone": "privileges/server_megaphone.webp",
+    "anti_ban": "privileges/anti_ban.webp"
+  },
+  "coin": "coin.webp",
+  "anchors": {
+    "frame": {
+      "avatarBox": {
+        "left": 0.24,
+        "top": 0.21,
+        "right": 0.24,
+        "bottom": 0.27
+      },
+      "note": "Draw the round avatar in this box, then the frame image on top."
+    },
+    "entry_bar": {
+      "textBox": {
+        "left": 0.54,
+        "right": 0.08,
+        "centerY": 0.48
+      },
+      "note": "'<name> دخل الغرفة' in white, single line."
+    },
+    "chat_bubble": {
+      "textBox": {
+        "left": 0.27,
+        "right": 0.15,
+        "centerY": 0.51
+      },
+      "note": "Message text, centred."
+    },
+    "card": {
+      "nameCenterY": 0.5,
+      "idCenterY": 0.61,
+      "note": "Name (colored gradient) and 'ID 12345' centred horizontally."
+    }
+  }
+}
