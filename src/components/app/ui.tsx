@@ -387,7 +387,7 @@ export function VipChip({ vip }: { vip: number }) {
   const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
   const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
   const titleAssetId = String(tierCfg['title_asset_id'] ?? '');
-  const titleAsset = assets.find(asset => asset.id === titleAssetId && asset.is_active !== false && asset.url);
+  const titleAsset = assets.find(asset => asset.id === titleAssetId && asset.url);
   const original=`/vip-new/vip${n}/badge.webp`;
   const tier=n<=3?0:1;
   if (titleAsset?.url) return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className="inline-flex h-[20px] max-w-[88px] shrink-0 items-center"><img src={titleAsset.url} loading="lazy" decoding="async" alt={`VIP ${n}`} className="h-[20px] max-w-[88px] object-contain" /></span>;
