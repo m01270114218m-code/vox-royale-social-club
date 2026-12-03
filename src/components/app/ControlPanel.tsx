@@ -488,19 +488,19 @@ function VipProtectionSettings(p: P) {
         </Field>
       </div>
       <Field label={`رقم بداية ID الخاص بـ VIP ${selectedTier}`} hint="هذا العداد مستقل عن باقي مستويات VIP. مثال: VIP 1 يبدأ 10002، وVIP 2 يبدأ 20002.">
-        <Input dir="ltr" inputMode="numeric" type="text" className={fieldClass} value={String(tierCfg['vip_id_start'] ?? (selectedTier * 10000 + 1))} onChange={e => saveTier({ vip_id_start: e.target.value.replace(/[^0-9]/g, '').slice(0, 18) })} />
+        <Input dir="ltr" inputMode="numeric" type="text" className={fieldClass} value={String(tierCfg['vip_id_start'] ?? ([0, 1000, 2000, 3000, 4000, 5000, 6000][selectedTier] ?? 1000))} onChange={e => saveTier({ vip_id_start: e.target.value.replace(/[^0-9]/g, '').slice(0, 18) })} />
       </Field>
       <Block title={`تنسيق ID وتسلسله لـ VIP ${selectedTier}`}>
         <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد مستقل لهذا المستوى عند شراء VIP. كل مستوى له رقم بداية خاص به. استخدم {'{level}'} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="بادئة ID">
-            <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-')} onChange={e => saveTier({ vip_id_prefix: e.target.value.slice(0, 18) })} placeholder="VIP{level}-" />
+            <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_prefix'] ?? '')} onChange={e => saveTier({ vip_id_prefix: e.target.value.slice(0, 18) })} placeholder="اختياري" />
           </Field>
           <Field label="لاحقة ID (اختياري)">
             <Input dir="ltr" className={fieldClass} value={String(tierCfg['vip_id_suffix'] ?? '')} onChange={e => saveTier({ vip_id_suffix: e.target.value.slice(0, 12) })} placeholder="-ROYAL" />
           </Field>
           <Field label="عدد خانات التسلسل">
-            <select className={fieldClass} value={String(tierCfg['vip_id_digits'] ?? 6)} onChange={e => saveTier({ vip_id_digits: Number(e.target.value) })}>
+            <select className={fieldClass} value={String(tierCfg['vip_id_digits'] ?? 4)} onChange={e => saveTier({ vip_id_digits: Number(e.target.value) })}>
               {[4,5,6,7,8,9,10,11,12].map(n => <option key={n} value={n}>{n} خانات</option>)}
             </select>
           </Field>
