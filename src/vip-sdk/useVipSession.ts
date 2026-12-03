@@ -55,12 +55,12 @@ export function useVipSession() {
       const result = data as { ok?: boolean; kind?: "buy" | "renew" | "upgrade"; balance?: number; vip?: { level: number; expiresAt: string } };
       if (!result?.ok || !result.vip || typeof result.balance !== "number") return { ok: false, reason: "error" };
       const success = { ok: true as const, kind: result.kind ?? "buy", balance: result.balance, vip: result.vip };
-      setSession(current => current ? { ...current, balance: success.balance, vip: success.vip } : current);
+      await load();
       return success;
     } catch {
       return { ok: false, reason: "error" };
     }
-  }, []);
+  }, [load]);
 
   const close = useCallback(() => { window.history.back(); return true; }, []);
   const openRecharge = useCallback(() => { void navigate({ to: "/wallet" }); return true; }, [navigate]);
