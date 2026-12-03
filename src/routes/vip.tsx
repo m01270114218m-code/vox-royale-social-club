@@ -63,7 +63,7 @@ function Vip() {
     const id = String(tierCfg[key] ?? "");
     return id ? cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled) : undefined;
   };
-  const coreAssets = [
+  const coreAssets: Array<{ key: string; label: string; asset?: { url?: string | null; mime?: string | null }; enabled?: boolean }> = [
     { ...CORE[0], asset: catalogAsset("badge_catalog_id", "vip"), enabled: true },
     { ...CORE[1], enabled: true },
     { ...CORE[2], asset: catalogAsset("frame_catalog_id", "frame"), enabled: tierCfg["force_frame"] === undefined ? vipGlobal["force_frame"] !== false : tierCfg["force_frame"] !== false },
