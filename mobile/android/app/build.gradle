@@ -22,6 +22,10 @@ android {
                 storePassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("RELEASE_KEY_ALIAS")
                 keyPassword System.getenv("RELEASE_KEY_PASSWORD")
+                // Keep all APK signature schemes for legacy and modern Android installers.
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
             }
         }
     }
