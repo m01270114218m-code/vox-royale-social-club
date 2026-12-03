@@ -146,35 +146,18 @@ export function sendDm(uid: string, text: string) {
 }
 
 
-function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud: ReturnType<typeof readCloud>) {
-  const s = cloud.settings.find((x: { key?: string }) => x.key === "vip_protection");
-  const cfg = s?.value && typeof s.value === "object" && !Array.isArray(s.value) ? s.value as Record<string, unknown> : {};
-  const tiersSetting = cloud.settings.find((x: { key?: string }) => x.key === "vip_tiers")?.value;
-  const tiersRoot = tiersSetting && typeof tiersSetting === "object" && !Array.isArray(tiersSetting) ? tiersSetting as Record<string, unknown> : {};
-  const tiers = tiersRoot['tiers'] && typeof tiersRoot['tiers'] === "object" && !Array.isArray(tiersRoot['tiers']) ? tiersRoot['tiers'] as Record<string, unknown> : {};
-  const tier = Math.max(0, Number(row.vip ?? 0));
-  const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === "object" && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
-  const min = Math.max(1, Number(cfg['min_vip'] ?? 10) || 10);
-  const active = tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
+function vipPresentation(row: { vip?: number; vip_until?: string | null }) {
+  const raw = Number(row.vip ?? 0);
+  const active = raw > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
   if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null };
-  const pick = (key: string, kind: string) => {
-    const id = String(tierCfg[key] ?? cfg[key] ?? "");
-    return id && cloud.catalog.some(c => c.id === id && c.kind === kind && c.enabled) ? id : null;
-  };
-  const allowed = (flag: string, asset: string, globalFlag: string) =>
-    tierCfg[flag] === undefined ? (tier >= min || !!tierCfg[asset]) && cfg[globalFlag] !== false : tierCfg[flag] !== false;
-  return {
-    active,
-    frame: allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null,
-    entry: allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null,
-    bubble: allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null,
-  };
+  const level = Math.max(1, Math.min(6, raw));
+  return { active: true, frame: `vip-local-${level}`, entry: `vip-local-${level}`, bubble: null as string | null };
 }
 
 export function findUser(id: string, p: Profile): User | undefined {
   const cloud=readCloud();
   const row=cloud.profiles.find(u=>u.id===id||String(u.uid)===id) ?? (id === "me" ? cloud.profile : null);
-  if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null;country?:string|null};const own=cloud.equippedItems.filter(i=>i.user_id===row.id);const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&c.enabled&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row,cloud);const vipFrame=vip.frame ? `cloud-${vip.frame}` : null;const vipEntry=vip.entry ? `cloud-${vip.entry}` : null;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:nameFields.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
+  if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null;country?:string|null};const own=cloud.equippedItems.filter(i=>i.user_id===row.id);const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&c.enabled&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row);const vipFrame=vip.frame;const vipEntry=vip.entry;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:nameFields.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
   return undefined;
 }
 
