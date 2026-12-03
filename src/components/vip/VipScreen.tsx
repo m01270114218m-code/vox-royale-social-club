@@ -7,22 +7,12 @@ import { FullScreenEntry } from "./FullScreenEntry";
 import { useEntryPreview } from "./useEntryPreview";
 import { DEMO_SESSION, EXTRA_PRIVILEGES, VIP_LEVELS, activeVip, daysLeft, privilegeMinLevel, purchaseKind, type ExtraPrivilegeKey, type PurchaseResponse } from "@/vip-sdk/source";
 import { useVipSession } from "@/vip-sdk/sourceVipSession";
+import { vipAssets } from "@/vip-sdk/assets";
 import goldCoin from "@/assets/vip-coin.webp";
-import pBirthday from "@/assets/perk-birthday.webp";
-import pPriority from "@/assets/perk-priority.webp";
-import pAward from "@/assets/perk-award.webp";
-import pBlock from "@/assets/perk-block-calls.webp";
-import pDiscount from "@/assets/perk-discount.webp";
-import pStealth from "@/assets/perk-stealth.webp";
-import pKick from "@/assets/perk-kick-guard.webp";
-import pGifBg from "@/assets/perk-gif-bg.webp";
-import pGifAvatar from "@/assets/perk-gif-avatar.webp";
-import pRename from "@/assets/perk-rename.webp";
-import pMegaphone from "@/assets/perk-megaphone.webp";
-import pAntiBan from "@/assets/perk-anti-ban.webp";
+import { vipPrivilegeIcons } from "@/vip-sdk/assets";
 
-const VIP_PACKAGE_ART = import.meta.glob("../../assets/vip-package/vip*/*.webp", { eager: true, import: "default" }) as Record<string, string>;
-const vipAsset = (level: number, file: string) => VIP_PACKAGE_ART[`../../assets/vip-package/vip${level}/${file}.webp`] ?? "";
+const VIP_PACKAGE_ART = import.meta.glob("../../../vip-package/assets/vip*/*.webp", { eager: true, import: "default" }) as Record<string, string>;
+const vipAsset = (level: number, file: string) => VIP_PACKAGE_ART[`../../../vip-package/assets/vip${level}/${file}.webp`] ?? "";
 const ART_FILES: Record<string, string> = { bar: "entry_bar", bubble: "chat_bubble", title: "title", frame: "frame", card: "card", entrance: "entrance" };
 const art = (level: number, kind: string) => vipAsset(level, ART_FILES[kind] ?? kind);
 const EMBLEMS: Record<number, string> = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [i + 1, vipAsset(i + 1, "badge")]));
@@ -31,9 +21,9 @@ const MOUNTS: Record<number, string> = Object.fromEntries(Array.from({ length: 6
 const TIERS = [...VIP_LEVELS].filter((l) => l.level >= 1 && l.level <= 6).reverse().map((l) => ({ level: l.level, price: l.price, extras: l.privilegeCount, emblem: EMBLEMS[l.level] ?? "", mount: MOUNTS[l.level] ?? "" }));
 
 const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = {
-  birthday_gift: pBirthday, room_priority: pPriority, privilege_gift: pAward, block_stranger_calls: pBlock,
-  store_discount: pDiscount, stealth: pStealth, kick_guard: pKick, gif_background: pGifBg,
-  gif_avatar: pGifAvatar, rename: pRename, server_megaphone: pMegaphone, anti_ban: pAntiBan,
+  birthday_gift: vipPrivilegeIcons.birthday_gift, room_priority: vipPrivilegeIcons.room_priority, privilege_gift: vipPrivilegeIcons.privilege_gift, block_stranger_calls: vipPrivilegeIcons.block_stranger_calls,
+  store_discount: vipPrivilegeIcons.store_discount, stealth: vipPrivilegeIcons.stealth, kick_guard: vipPrivilegeIcons.kick_guard, gif_background: vipPrivilegeIcons.gif_background,
+  gif_avatar: vipPrivilegeIcons.gif_avatar, rename: vipPrivilegeIcons.rename, server_megaphone: vipPrivilegeIcons.server_megaphone, anti_ban: vipPrivilegeIcons.anti_ban,
 };
 const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ key: p.key, icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 
