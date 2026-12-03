@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameKey } from "./data";
+import { VIP_NAME_GRADIENTS, activeVip } from "@/vip-sdk/catalog";
 import { useCloudState } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
@@ -9,7 +10,7 @@ import { pushBack } from './back';
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
   const { catalog, settings } = useCloudState();
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
-  const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
+  const frameImage = cloudFrame?.url || (typeof frame === "string" && (frame.startsWith("/") || frame.startsWith("http")) ? frame : (frame ? frames[frame]?.img : null));
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
@@ -291,6 +292,11 @@ export function useUserColors(uid:string){
 /** User name painted with the admin-selected color. */
 export function UserName({uid,name,className=''}:{uid:string;name:string;className?:string}){
   const c=useUserColors(uid);
+  const {profiles}=useCloudState();
+  const row=profiles.find(p=>String(p.uid)===uid||p.id===uid);
+  const vip=activeVip(Number(row?.vip??0),row?.vip_until);
+  const gradient=VIP_NAME_GRADIENTS[vip];
+  if(gradient) return <span className={className} style={{backgroundImage:`linear-gradient(90deg,${gradient.join(",")})`,WebkitBackgroundClip:"text",backgroundClip:"text",WebkitTextFillColor:"transparent"}}>{name}</span>;
   return <span className={`${c.name?'name-tinted':''} ${className}`} style={c.name?{['--nc' as string]:c.name}:undefined}>{name}</span>;
 }
 

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { avatarAt, type BubbleKey, type EntryKey, type FrameKey, type StoreItem, type User } from "./data";
+import { vipAssets } from "@/vip-sdk/assets";
 import { readCloud, useCloudState } from './cloud-state';
 
 export type Profile = {
@@ -163,11 +164,12 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   };
   const allowed = (flag: string, asset: string, globalFlag: string) =>
     tierCfg[flag] === undefined ? (tier >= min || !!tierCfg[asset]) && cfg[globalFlag] !== false : tierCfg[flag] !== false;
+  const local = vipAssets(tier);
   return {
     active,
-    frame: allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null,
-    entry: allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null,
-    bubble: allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null,
+    frame: local.frame || (allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null),
+    entry: local.entrance || (allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null),
+    bubble: local.chatBubble || (allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null),
   };
 }
 

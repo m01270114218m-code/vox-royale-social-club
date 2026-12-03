@@ -1648,6 +1648,7 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 }
 
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
+  const localVipEntry = typeof u.entry === "string" && (u.entry.startsWith("/") || u.entry.startsWith("http")) ? u.entry : null;
   const {catalog, assets}=useCloudState();
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
@@ -1665,7 +1666,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   }, [sound]);
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-black" role="status" aria-label="دخول الغرفة">
-      {cloud?.url ? <span
+      {localVipEntry ? <span className="absolute inset-0 block h-full w-full"><Media src={localVipEntry} alt="" controls={false} loop={false} className="h-full w-full object-contain" /></span> : cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
