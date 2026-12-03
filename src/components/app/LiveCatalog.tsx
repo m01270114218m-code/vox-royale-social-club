@@ -1,4 +1,7 @@
 import { Button } from '@/components/ui/button';
+import { useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { toast } from './toast';
 import { useState, type ReactNode } from 'react';
 import { useCloud, useCloudActions } from './cloud';
 import { Coin } from './AppShell';
@@ -12,6 +15,7 @@ const OWN = ['frame', 'entry', 'bubble', 'sid', 'seat', 'badge', 'vip'];
 export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home?: boolean; empty?: ReactNode }) {
   const { data } = useCloud();
   const act = useCloudActions();
+  const qc = useQueryClient();
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const me = data?.profile?.id;
@@ -21,7 +25,24 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
   const sel = data?.catalog.find(c => c.id === selected);
   const ownedItem = sel ? ownedOf(sel.id) : undefined;
   if (!list.length) return <>{empty ?? null}</>;
-  const purchase = async () => { if (!sel) return; setBusy(true); try { if (await act(ownedItem ? 'equip' : 'buy', { id: sel.id }, ownedItem ? 'تم الارتداء' : 'تم الشراء')) setSelected(null); } finally { setBusy(false); } };
+  const purchase = async () => {
+    if (!sel) return;
+    setBusy(true);
+    try {
+      if (ownedItem || sel.kind === "vip") {
+        if (await act(ownedItem ? "equip" : "buy", { id: sel.id }, ownedItem ? "تم الارتداء" : "تم الشراء")) setSelected(null);
+        return;
+      }
+      const { data: result, error } = await (supabase as any).rpc("purchase_catalog_item_with_vip_discount", { p_catalog_id: sel.id });
+      if (error) throw new Error(error.message);
+      if (!result?.ok) throw new Error("لم يؤكد الخادم إتمام الشراء");
+      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      const discount = Number(result.discount_percent ?? 0);
+      toast.success(discount > 0 ? "تم الشراء بخصم VIP " + discount + "%" : "تم الشراء بنجاح");
+      setSelected(null);
+    } catch (error) { toast(error instanceof Error ? error.message : "تعذّر إتمام الشراء"); }
+    finally { setBusy(false); }
+  };
   if (home || kind === 'banner') return <BannerCarousel slides={list} />;
   const wide = kind === 'event';
   return <><div className={wide ? 'space-y-3' : 'grid grid-cols-3 gap-2'}>{list.map(c => {
