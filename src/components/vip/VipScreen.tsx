@@ -5,17 +5,52 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { EntryArtwork } from "./EntryArtwork";
 import { FullScreenEntry } from "./FullScreenEntry";
 import { useEntryPreview } from "./useEntryPreview";
-import { DEMO_SESSION, EXTRA_PRIVILEGES, VIP_LEVELS, activeVip, daysLeft, privilegeMinLevel, purchaseKind, type ExtraPrivilegeKey, type PurchaseResponse } from "@/vip-sdk/sourceCatalog";
-import { vipAssets, vipPrivilegeIcons } from "@/vip-sdk/assets";
-import goldCoin from "@/assets/vip-package/coin.webp";
+import { DEMO_SESSION, EXTRA_PRIVILEGES, VIP_LEVELS, activeVip, daysLeft, privilegeMinLevel, purchaseKind, type ExtraPrivilegeKey, type PurchaseResponse } from "@/vip-sdk/source";
 import { useVipSession } from "@/vip-sdk/sourceVipSession";
-const ART_BY_LEVEL=Object.fromEntries([1,2,3,4,5,6].map((level)=>[level,vipAssets(level)])) as Record<number,ReturnType<typeof vipAssets>>;
-const art=(level:number,kind:string)=>{const x=ART_BY_LEVEL[level]??ART_BY_LEVEL[1]!;const m:Record<string,string>={title:x.title,frame:x.frame,card:x.card,bar:x.entryBar,bubble:x.chatBubble,entrance:x.entrance};return m[kind]??"";};
-const EMBLEMS:Record<number,string>=Object.fromEntries([1,2,3,4,5,6].map((level)=>[level,ART_BY_LEVEL[level]!.badge]));
-const MOUNTS:Record<number,string>=Object.fromEntries([1,2,3,4,5,6].map((level)=>[level,ART_BY_LEVEL[level]!.mount]));
-const TIERS=[...VIP_LEVELS].reverse().map((l)=>({level:l.level,price:l.price,extras:l.privilegeCount,emblem:EMBLEMS[l.level]??"",mount:MOUNTS[l.level]??""}));
-const EXTRA_ICONS:Record<ExtraPrivilegeKey,string>=Object.fromEntries(EXTRA_PRIVILEGES.map((p)=>[p.key,vipPrivilegeIcons[p.key]])) as Record<ExtraPrivilegeKey,string>;
-const EXTRAS=EXTRA_PRIVILEGES.map((p)=>({icon:EXTRA_ICONS[p.key],label:p.label,unlockAt:privilegeMinLevel(p.key)}));
+import e1 from "@/assets/vip1_emblem.webp.asset.json";
+import e2 from "@/assets/vip2_emblem.webp.asset.json";
+import e3 from "@/assets/vip3_emblem.webp.asset.json";
+import e4 from "@/assets/vip4_emblem_premium.webp.asset.json";
+import e5 from "@/assets/vip5_emblem.webp.asset.json";
+import e6 from "@/assets/vip6_emblem.webp.asset.json";
+import m1 from "@/assets/vip1_mount.webp.asset.json";
+import m2 from "@/assets/vip2_mount.webp.asset.json";
+import m3 from "@/assets/vip3_mount.webp.asset.json";
+import m4 from "@/assets/vip4_mount.webp.asset.json";
+import m5 from "@/assets/vip5_mount.webp.asset.json";
+import m6 from "@/assets/vip6_mount.webp.asset.json";
+import goldCoin from "@/assets/vip-coin.webp";
+import pBirthday from "@/assets/perk-birthday.webp";
+import pPriority from "@/assets/perk-priority.webp";
+import pAward from "@/assets/perk-award.webp";
+import pBlock from "@/assets/perk-block-calls.webp";
+import pDiscount from "@/assets/perk-discount.webp";
+import pStealth from "@/assets/perk-stealth.webp";
+import pKick from "@/assets/perk-kick-guard.webp";
+import pGifBg from "@/assets/perk-gif-bg.webp";
+import pGifAvatar from "@/assets/perk-gif-avatar.webp";
+import pRename from "@/assets/perk-rename.webp";
+import pMegaphone from "@/assets/perk-megaphone.webp";
+import pAntiBan from "@/assets/perk-anti-ban.webp";
+
+const ART = import.meta.glob("../../assets/tiers/*.webp", { eager: true, import: "default" }) as Record<string, string>;
+const BADGED_ART = import.meta.glob("../../assets/tiers/*.webp.asset.json", { eager: true, import: "default" }) as Record<string, { url: string }>;
+const ENGRAVED_ART = import.meta.glob("../../assets/engraved/*.webp.asset.json", { eager: true, import: "default" }) as Record<string, { url: string }>;
+const REFINED_ART = import.meta.glob("../../assets/refined/*.webp.asset.json", { eager: true, import: "default" }) as Record<string, { url: string }>;
+const PERSONALIZED_ART = import.meta.glob("../../assets/personalized/*.webp.asset.json", { eager: true, import: "default" }) as Record<string, { url: string }>;
+const art = (level: number, kind: string) => PERSONALIZED_ART[`../../assets/personalized/vip${level}_${kind}.webp.asset.json`]?.url ?? REFINED_ART[`../../assets/refined/vip${level}_${kind}.webp.asset.json`]?.url ?? ENGRAVED_ART[`../../assets/engraved/vip${level}_${kind}.webp.asset.json`]?.url ?? BADGED_ART[`../../assets/tiers/vip${level}_${kind}.webp.asset.json`]?.url ?? ART[`../../assets/tiers/vip${level}_${kind}.webp`] ?? "";
+
+const EMBLEMS: Record<number, string> = { 1: e1.url, 2: e2.url, 3: e3.url, 4: e4.url, 5: e5.url, 6: e6.url };
+const MOUNTS: Record<number, string> = { 1: m1.url, 2: m2.url, 3: m3.url, 4: m4.url, 5: m5.url, 6: m6.url };
+// Levels, prices and privilege rules come from the shared catalog; this file only adds artwork.
+const TIERS = [...VIP_LEVELS].reverse().map((l) => ({ level: l.level, price: l.price, extras: l.privilegeCount, emblem: EMBLEMS[l.level] ?? "", mount: MOUNTS[l.level] ?? "" }));
+
+const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = {
+  birthday_gift: pBirthday, room_priority: pPriority, privilege_gift: pAward, block_stranger_calls: pBlock,
+  store_discount: pDiscount, stealth: pStealth, kick_guard: pKick, gif_background: pGifBg,
+  gif_avatar: pGifAvatar, rename: pRename, server_megaphone: pMegaphone, anti_ban: pAntiBan,
+};
+const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 
 const BUY_LABEL = { buy: "شراء", renew: "تجديد", upgrade: "ترقية", blocked: "شراء" } as const;
 
