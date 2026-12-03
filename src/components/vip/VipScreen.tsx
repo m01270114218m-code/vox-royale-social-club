@@ -7,7 +7,6 @@ import { FullScreenEntry } from "./FullScreenEntry";
 import { useEntryPreview } from "./useEntryPreview";
 import { DEMO_SESSION, EXTRA_PRIVILEGES, VIP_LEVELS, activeVip, daysLeft, privilegeMinLevel, purchaseKind, type ExtraPrivilegeKey, type PurchaseResponse } from "@/vip-sdk/source";
 import { useVipSession } from "@/vip-sdk/sourceVipSession";
-import { vipAssets } from "@/vip-sdk/assets";
 import goldCoin from "@/assets/vip-coin.webp";
 import { vipPrivilegeIcons } from "@/vip-sdk/assets";
 
