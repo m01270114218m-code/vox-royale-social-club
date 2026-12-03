@@ -108,9 +108,11 @@ export function VipScreen() {
   const tierCfgRaw = tiers[String(level)];
   const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
   const catalogVip = cloud?.catalog.find((item) => item.kind === "vip" && item.rank === level);
-  // purchase_vip currently charges p_level * 30,000 on the server; show that exact amount to prevent a misleading price and failed checkout.\n  const vipPrice = level * 30000;
+  // purchase_vip currently charges p_level * 30,000 on the server; show that exact amount to prevent a misleading price and failed checkout.
+  const vipPrice = level * 30000;
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
-  // The deployed purchase_vip RPC extends membership by exactly 30 days per successful purchase.\n  const vipDurationDays = 30;
+  // The deployed purchase_vip RPC extends membership by exactly 30 days per successful purchase.
+  const vipDurationDays = 30;
   const tierAsset = (field: string, kind: string, fallback: string) => {
     const id = String(tierCfg[field] ?? "");
     return cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled && item.url)?.url || fallback;
@@ -223,17 +225,17 @@ export function VipScreen() {
           <div key={`p${level}`} className="vip-privileges-panel stagger px-3 pb-5 pt-1">
             <div className="vip-privilege-grid">
               <Item label="لقب VIP" level={level}>
-                <img src={tierTitle} alt={`لقب VIP${level}`} className="vip-title-art" />
+                <img src={tierTitle} alt={`لقب VIP${level}`} className="vip-title-art" onError={e=>{e.currentTarget.src=art(level,"title");}} />
               </Item>
               <Item label="الإطار الحصري" level={level}>
                 <div className="vip-frame" aria-label={`إطار VIP${level}`}>
                   <span className={`vip-frame-inner ${user.avatarUrl ? "vip-frame-photo" : ""}`}><img src={avatar} alt="" loading="lazy" /></span>
-                  <img src={tierFrame} alt="" className="vip-frame-art glow-pulse" loading="lazy" />
+                  <img src={tierFrame} alt="" className="vip-frame-art glow-pulse" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"frame");}} />
                 </div>
               </Item>
               <Item label="بطاقة مميزة" level={level}>
                 <div className="vip-card shine">
-                  <img src={tierCard} alt="" className="vip-card-bg" loading="lazy" />
+                  <img src={tierCard} alt="" className="vip-card-bg" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"card");}} />
                   {tierIdFrame && <img src={tierIdFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" loading="lazy" />}
                   <img src={tierBadge} alt="" className="vip-card-crest" loading="lazy" />
                   <span className="vip-card-name vip-name" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span><span className="vip-card-id">ID {displayId}</span>
@@ -249,14 +251,14 @@ export function VipScreen() {
               </div>
               <Item label="فقاعة الدردشة" level={level}>
                 <div className="vip-bubble bubble-bob">
-                  <img src={tierBubble} alt={`فقاعة VIP${level}`} className="vip-bubble-art" loading="lazy" />
+                  <img src={tierBubble} alt={`فقاعة VIP${level}`} className="vip-bubble-art" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"bubble");}} />
                   <span className="vip-bubble-text">مرحباً 👋</span>
                 </div>
               </Item>
                 <Item label="الاسم الملون" level={level}><span className="vip-name vip-name-lg" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span></Item>
                 <Button variant="ghost" type="button" onClick={() => playEntry("mount")} className="privilege-item vip-item-button" aria-label="تشغيل تأثير الدخولية">
                   <div className="vip-item-art">
-                    <img key={`r${level}`} src={tierMount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" />
+                    <img key={`r${level}`} src={tierMount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"mount");}} />
                   </div>
                   <span>الدخولية</span>
                 </Button>
