@@ -91,7 +91,9 @@ set value = jsonb_set(
 )
 where s.key='vip_tiers';
 
-do $$
+delete from public.app_settings where key='vip_protection';
+
+do $
 declare fn text := pg_get_functiondef('public.vip_has_privilege(uuid,text)'::regprocedure);
 begin
   if position('coalesce(p.vip,0) between 1 and 6' in fn)>0 then
