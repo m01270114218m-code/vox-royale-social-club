@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { avatarAt } from "@/components/app/data";
 import { ChevronRight, HelpCircle, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -80,7 +81,7 @@ export function VipScreen() {
   if (!session) return <main className="vip-stage min-h-screen p-8 text-center text-vip-ivory" dir="rtl">{failed ? "تعذّر تحميل بيانات VIP. تحقق من تسجيل الدخول." : "جارٍ تحميل VIP..."}</main>;
   const user = session.user;
   const displayId = user.displayId ?? "";
-  const avatar = user.avatarUrl ?? "";
+  const avatar = user.avatarUrl ?? avatarAt(0);
   const now = new Date();
   const membership = session ? activeVip(session.vip, now) : null;
   const kind = purchaseKind(session?.vip ?? null, level, now);
