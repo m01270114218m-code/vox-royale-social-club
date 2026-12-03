@@ -35,7 +35,7 @@ const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = {
   store_discount: pDiscount, stealth: pStealth, kick_guard: pKick, gif_background: pGifBg,
   gif_avatar: pGifAvatar, rename: pRename, server_megaphone: pMegaphone, anti_ban: pAntiBan,
 };
-const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
+const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ key: p.key, icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 
 const BUY_LABEL = { buy: "شراء", renew: "تجديد", upgrade: "ترقية", blocked: "شراء" } as const;
 
@@ -79,7 +79,7 @@ function Item({ label, children, level }: { label: string; children: React.React
 export function VipScreen() {
   const [level, setLevel] = useState(6);
   const { entry, playEntry, clearEntry } = useEntryPreview();
-  const { session, mode, purchase, close, openRecharge } = useVipSession();
+  const { session, mode, purchase, close, openRecharge, tierConfig } = useVipSession();
   const [bought, setBought] = useState(false);
   const [buying, setBuying] = useState(false);
   const [failure, setFailure] = useState<Extract<PurchaseResponse, { ok: false }> | null>(null);
@@ -137,13 +137,6 @@ export function VipScreen() {
           ))}
         </nav>
 
-        {session && (
-          <div className="vip-status relative z-10" role="status">
-            <span className="vip-status-balance"><img src={goldCoin} alt="" /><bdi>{session.balance.toLocaleString("en-US")}</bdi></span>
-            <span>{membership ? <>مستواك <bdi className="font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
-          </div>
-        )}
-
         <section className="relative z-10 mt-1" aria-labelledby="privileges-title">
           <div className="wing-showcase relative mx-auto h-[128px] w-full overflow-visible">
             <span key={`f${level}`} className="tier-flash" aria-hidden="true" />
@@ -200,7 +193,7 @@ export function VipScreen() {
             <div id="more-title"><Ornament>المزيد من الامتيازات</Ornament></div>
             <div key={`x${level}`} className="stagger grid grid-cols-3 gap-x-2 gap-y-4">
               {EXTRAS.map(({ icon, label }, i) => {
-                const on = i < tier.extras;
+                const configKey = EXTRAS[i]?.key ?? "";\n                const configuredOn = tierConfig[configKey] === true || (configKey === "kick_guard" && (tierConfig["protect_kick"] === true || tierConfig["protect_down"] === true));\n                const on = configuredOn;
                 return (
                   <button key={label} type="button" style={{ ["--i" as string]: i }}
                     className={`extra-item ${on ? "" : "extra-item-locked"}`}
