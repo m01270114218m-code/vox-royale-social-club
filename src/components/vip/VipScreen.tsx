@@ -193,7 +193,10 @@ export function VipScreen() {
             <div id="more-title"><Ornament>المزيد من الامتيازات</Ornament></div>
             <div key={`x${level}`} className="stagger grid grid-cols-3 gap-x-2 gap-y-4">
               {EXTRAS.map(({ icon, label }, i) => {
-                const configKey = EXTRAS[i]?.key ?? "";\n                const tierConfig = tierConfigs[String(level)] ?? {};\n                const configuredOn = tierConfig[configKey] === true || (configKey === "kick_guard" && (tierConfig["kick_guard"] === true || tierConfig["protect_kick"] === true));\n                const on = configuredOn;
+                const configKey = EXTRAS[i]?.key ?? "";
+                const tierConfig = tierConfigs[String(level)] ?? {};
+                const configuredOn = tierConfig[configKey] === true || (configKey === "kick_guard" && (tierConfig["kick_guard"] === true || tierConfig["protect_kick"] === true));
+                const on = configuredOn;
                 return (
                   <button key={label} type="button" style={{ ["--i" as string]: i }}
                     className={`extra-item ${on ? "" : "extra-item-locked"}`}
