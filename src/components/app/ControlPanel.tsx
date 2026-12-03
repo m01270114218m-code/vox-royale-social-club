@@ -423,7 +423,7 @@ function VipProtectionSettings(p: P) {
     <Block title="تخصيص كل مستوى VIP وأصوله">
       <Field label="اختر مستوى VIP">
         <div className="grid grid-cols-4 gap-1.5">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
+          {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
         </div>
       </Field>
       <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات وسعر ومدة منفصلة. إذا تركت أصلًا فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
@@ -650,7 +650,7 @@ function Levels({ d, action, uid, setUid }: P) {
   return <Block title="المستوى و VIP">
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     {user?.vip_until && <p className="text-[11px] font-bold text-primary">VIP الحالي ينتهي بعد {remainingLabel(user.vip_until, Date.now())}</p>}
-    <div className="grid grid-cols-2 gap-2"><Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field><Field label="VIP"><Input type="number" min="0" max="12" className={fieldClass} value={vip} onChange={e => setVip(e.target.value)} /></Field></div>
+    <div className="grid grid-cols-2 gap-2"><Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field><Field label="VIP"><Input type="number" min="0" max="6" className={fieldClass} value={vip} onChange={e => setVip(e.target.value)} /></Field></div>
     <DurationPicker label="مدة VIP" value={days} onChange={setDays} />
     <Field label="XP المطلوب لكل مستوى من الهدايا" hint="الإرسال والاستلام يضيفان XP حقيقيًا. يقبل أي عدد صحيح مهما كان عدد الخانات، ويُنقل المستخدم للمستوى التالي تلقائيًا عند بلوغ الحد.">
       <Input
