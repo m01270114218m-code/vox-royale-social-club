@@ -72,7 +72,7 @@ function Vip() {
       <SubHeader title="VIP" dark />
       <div className="px-3.5 pb-6">
         <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+          {Array.from({ length: 6 }, (_, i) => i + 1).map((n) => (
             <button key={n} onClick={() => setLv(n)} className={`press h-8 shrink-0 rounded-full px-3.5 text-[12.5px] font-black ${lv === n ? "gold-bg text-navy" : "night-glass"}`}>VIP{n}</button>
           ))}
         </div>

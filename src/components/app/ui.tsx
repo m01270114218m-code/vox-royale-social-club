@@ -368,7 +368,7 @@ export function LevelChip({ level }: { level: number }) {
 export function VipChip({ vip }: { vip: number }) {
   const {catalog,assets,settings} = useCloudState();
   if (!vip) return null;
-  const n=Math.min(12,Math.max(1,vip));
+  const n=Math.min(6,Math.max(1,vip));
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
   const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
   const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
