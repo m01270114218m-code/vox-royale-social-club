@@ -204,8 +204,9 @@ function Assets({ d, busy, save, refresh }: P) {
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined && v !== ''));
     await save(() => supabase.from('asset_presentation_controls').upsert({ asset_id: assetId, ...clean, updated_by: d.profile?.id ?? null }), 'تم حفظ إعدادات العرض');
   };
-  const shown = d.assets.filter(a => (filter === 'all' || a.section === filter) && (type === 'all' || assetType(a.mime ?? '') === type));
-  const count = (k: string) => d.assets.filter(a => k === 'all' || a.section === k).length;
+  const visibleAssets = d.assets.filter(a => !String(a.asset_key ?? '').startsWith('upload/vip/'));
+  const shown = visibleAssets.filter(a => (filter === 'all' || a.section === filter) && (type === 'all' || assetType(a.mime ?? '') === type));
+  const count = (k: string) => visibleAssets.filter(a => k === 'all' || a.section === k).length;
   return <>
     <Block title="رفع ملفات جديدة">
       <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => setTarget(e.target.value)}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
@@ -390,11 +391,12 @@ function VipProtectionSettings(p: P) {
   const savePrice = () => save({ price_coins: Math.max(1, Math.floor(Number(price) || 1)) });
   const saveDuration = () => save({ duration_days: Math.max(1, Math.min(3650, Math.floor(Number(duration) || 30))) });
   const labels = ['VIP 1','VIP 2','VIP 3','VIP 4','VIP 5','VIP 6'];
+  const vipAssetUrl = (key: string, fallback: string) => p.d.assets.find(a => a.asset_key === key && a.is_active !== false)?.url || fallback;
   return <Block title="إدارة VIP الجديدة — ستة مستويات">
     <p className="text-[11px] leading-6 text-muted-foreground">هذه إعدادات النظام الجديد فقط. الأشكال والشارات والإطارات والفقاعات والدخوليات مأخوذة من حزمة VIP المرجعية، ولا توجد هنا إعدادات VIP القديمة أو مستوياتها الاثنا عشر.</p>
     <div className="grid grid-cols-3 gap-2">
       {labels.map((label,i) => <button type="button" key={label} onClick={() => setSelectedTier(i+1)} className={`chip press flex flex-col items-center justify-center gap-1 ${selectedTier===i+1?'chip-active':''}`}>
-        <img src={`/vip-assets/vip${i+1}/badge.webp`} alt="" className="h-12 w-12 object-contain" />
+        <img src={vipAssetUrl(`vip-package/vip${i+1}/badge.webp`, `/vip-assets/vip${i+1}/badge.webp`)} alt="" className="h-12 w-12 object-contain" />
         <span>{label}</span>
       </button>)}
     </div>
@@ -408,7 +410,7 @@ function VipProtectionSettings(p: P) {
     </div>
     <div className="grid grid-cols-2 gap-2">
       {(['title','frame','card','entry_bar','chat_bubble','entrance','mount'] as const).map(kind=><div key={kind} className="rounded-xl bg-secondary p-2 text-center">
-        <img src={`/vip-assets/vip${selectedTier}/${kind}.webp`} alt="" className="mx-auto h-16 w-full object-contain"/>
+        <img src={vipAssetUrl(`vip-package/vip${selectedTier}/${kind}.webp`, `/vip-assets/vip${selectedTier}/${kind}.webp`)} alt="" className="mx-auto h-16 w-full object-contain"/>
         <span className="text-[10px] font-bold text-navy">{({title:'اللقب',frame:'الإطار',card:'البطاقة',entry_bar:'شريط الدخول',chat_bubble:'فقاعة الدردشة',entrance:'الدخولية',mount:'المركبة'} as Record<string,string>)[kind]}</span>
       </div>)}
     </div>
