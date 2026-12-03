@@ -153,7 +153,7 @@ export function VipScreen() {
   if (!tier) return null;
 
   return (
-    <div id="vip-screen-root" className="vip-screen-root"><main className={`tier-${level} min-h-screen`} dir="rtl">
+    <div id="vip-screen-root" className="vip-screen-root"><main className={`tier-${level} min-h-screen bg-night font-display text-vip-ivory`} dir="rtl">
         <div className="vip-stage relative mx-auto min-h-screen max-w-[430px] overflow-hidden pb-28">
         <div className="vip-beam pointer-events-none absolute inset-x-0 top-0 h-[390px]" />
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
