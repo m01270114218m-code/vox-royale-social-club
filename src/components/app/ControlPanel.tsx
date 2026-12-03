@@ -17,7 +17,7 @@ import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Emp
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
-  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
+  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
@@ -70,6 +70,7 @@ export function ControlPanel() {
       {section === 'account_requests' && <AccountRequests />}
       {section === 'grants' && <><DirectSend {...p} /><SpecialIdSend {...p} /><Levels {...p} /></>}
       {section === 'coins' && <CoinsSec {...p} />}
+      {section === 'daily_gifts' && <DailyGiftSettings {...p} />}
       {section === 'recharge_requests' && <Recharge {...p} />}
       {section === 'recharge' && <RoleToggle role="recharge_agent" title="تفعيل وكالة شحن للمستخدم" {...p} />}
       {section === 'roles' && <Roles {...p} />}
@@ -535,6 +536,19 @@ function VipProtectionSettings(p: P) {
   </>;
 }
 
+function DailyGiftSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read("daily_reward_gift");
+  const giftId = typeof cfg["catalog_id"] === "string" ? String(cfg["catalog_id"]) : "";
+  const quantity = Math.max(1, Math.min(100, Number(cfg["quantity"] ?? 1) || 1));
+  const gifts = p.d.catalog.filter(item => item.kind === "gift" && item.enabled && !!item.url);
+  return <Block title="هدية مكافأة الدخول اليومية">
+    <p className="mb-2 text-[11px] text-muted-foreground">تُضاف الهدية تلقائيًا إلى حقيبة المستخدم عند نجاح مكافأة الدخول اليومية، وتُجمع الكمية في الحقيبة إذا تكرر الاستلام.</p>
+    <div className="flex items-center justify-between py-2 text-[12px] font-bold text-navy"><span>تفعيل هدية الدخول</span><Switch checked={cfg["enabled"] === true} onCheckedChange={enabled => void update("daily_reward_gift", { enabled })} /></div>
+    <Field label="الهدية التي يحصل عليها المستخدم"><select className={fieldClass} value={giftId} onChange={e => void update("daily_reward_gift", { catalog_id: e.target.value || null })}><option value="">اختر هدية</option>{gifts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+    <Field label="عدد نسخ الهدية لكل دخول"><Input type="number" min="1" max="100" className={fieldClass} value={String(quantity)} onBlur={e => void update("daily_reward_gift", { quantity: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} /></Field>
+  </Block>;
+}
 function AnimatedEmojiSettings({ d, save, refresh }: P) {
   const { read, update } = useSetting({ d, save });
   const uploadInput = useRef<HTMLInputElement>(null);
