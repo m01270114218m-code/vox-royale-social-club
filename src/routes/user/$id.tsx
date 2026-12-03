@@ -6,7 +6,6 @@ import { SubHeader } from "@/components/app/AppShell";
 import { images, gifts, frames, entries, bubbles } from "@/components/app/data";
 import { findUser, useProfile } from "@/components/app/profile";
 import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName } from "@/components/app/ui";
-import { vipAssets } from "@/vip-sdk/assets";
 import { useCloud } from '@/components/app/cloud';
 import { supabase } from '@/integrations/supabase/client';
 
