@@ -148,7 +148,7 @@ function Overview({ d, go }: P) {
     { n: 'الأصول', v: d.assets.length }, { n: 'محظورون', v: d.profiles.filter(x => x.banned).length }, { n: 'عملات الأعضاء', v: d.profiles.reduce((s, x) => s + x.coins, 0) },
   ];
   return <>
-    <div className="vip-card relative overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-lg">
+    <div className="vip-card admin-top-card relative z-10 mt-2 min-h-[128px] overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-lg">
       <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />
       <div className="relative flex items-center gap-3">
         <img src={d.profile?.avatar || avatarAt(0)} alt="" className="h-12 w-12 rounded-full border-2 border-gold object-cover" />
