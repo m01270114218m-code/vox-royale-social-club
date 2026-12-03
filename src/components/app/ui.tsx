@@ -291,9 +291,12 @@ export function useUserColors(uid:string){
   return {name:row?.name_color??null,id:row?.id_color??null};
 }
 /** User name painted with the admin-selected color. */
-export function UserName({uid,name,className=''}:{uid:string;name:string;className?:string}){
+export function UserName({uid,name,className='',vip=0}:{uid:string;name:string;className?:string;vip?:number}){
   const c=useUserColors(uid);
-  return <span className={`${c.name?'name-tinted':''} ${className}`} style={c.name?{['--nc' as string]:c.name}:undefined}>{name}</span>;
+  const level = Math.max(0, Math.min(6, Number(vip) || 0));
+  const gradients = ["", "linear-gradient(90deg,#F8C384,#D37040,#F8C384)", "linear-gradient(90deg,#EFF6FB,#8CB4D1,#EFF6FB)", "linear-gradient(90deg,#90FAA8,#00AF44,#F0E07F)", "linear-gradient(90deg,#8EFAF9,#00B7CA,#84F8D2)", "linear-gradient(90deg,#90D4FF,#4475F6,#DDB6FF)", "linear-gradient(90deg,#FFDF53,#FF5D00,#F51D31,#FFDF53)"];
+  const style = level ? { backgroundImage: gradients[level], backgroundSize: "200% 100%", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 0 4px rgba(255,190,80,.35))" } as React.CSSProperties : c.name ? { ['--nc' as string]: c.name } : undefined;
+  return <span className={`${level ? "vip-colored-name" : c.name ? "name-tinted" : ""} ${className}`} style={style}>{name}</span>;
 }
 
 /** User ID; transparent glass chip tinted with the admin color, special IDs animated. */
