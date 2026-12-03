@@ -377,7 +377,7 @@ export function LevelChip({ level }: { level: number }) {
 }
 /** VIP badge — restore the original numbered VIP artwork and color tiers. */
 export function VipChip({ vip }: { vip: number }) {
-  const {catalog,settings} = useCloudState();
+  const {catalog,settings,assets} = useCloudState();
   if (!vip) return null;
   const n=Math.min(6,Math.max(1,vip));
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
@@ -386,8 +386,11 @@ export function VipChip({ vip }: { vip: number }) {
   const tierCfg = tiers[String(n)] && typeof tiers[String(n)] === 'object' && !Array.isArray(tiers[String(n)]) ? tiers[String(n)] as Record<string, unknown> : {};
   const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
   const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
+  const titleAssetId = String(tierCfg['title_asset_id'] ?? '');
+  const titleAsset = assets.find(asset => asset.id === titleAssetId && asset.is_active !== false && asset.url);
   const original=`/vip-new/vip${n}/badge.webp`;
   const tier=n<=3?0:1;
+  if (titleAsset?.url) return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className="inline-flex h-[20px] max-w-[88px] shrink-0 items-center"><img src={titleAsset.url} loading="lazy" decoding="async" alt={`VIP ${n}`} className="h-[20px] max-w-[88px] object-contain" /></span>;
   return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
