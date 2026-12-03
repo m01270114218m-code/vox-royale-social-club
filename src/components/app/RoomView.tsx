@@ -140,6 +140,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const myVipTier = myVipTierRaw && typeof myVipTierRaw === "object" && !Array.isArray(myVipTierRaw) ? myVipTierRaw as Record<string, unknown> : {};
   const myVipPrivileges = myVipTier["privileges"] && typeof myVipTier["privileges"] === "object" && !Array.isArray(myVipTier["privileges"]) ? myVipTier["privileges"] as Record<string, unknown> : {};
   const canSendServerMegaphone = myVipLevel > 0 && !!myVipUntil && Date.parse(myVipUntil) > Date.now() && myVipPrivileges["server_megaphone"] === true;
+  const roomPriority = (uid: string) => {
+    const member = cloudState.profiles.find(row => row.id === uid || String(row.uid) === uid || row.special_id === uid);
+    const level = Number(member?.vip ?? 0);
+    if (!member || level < 1 || !member.vip_until || Date.parse(member.vip_until) <= Date.now()) return 0;
+    const raw = vipTiersForMegaphone[String(level)];
+    const cfg = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+    const privileges = cfg["privileges"] && typeof cfg["privileges"] === "object" && !Array.isArray(cfg["privileges"]) ? cfg["privileges"] as Record<string, unknown> : {};
+    return privileges["room_priority"] === true ? level : 0;
+  };
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
@@ -1423,7 +1432,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
       <Sheet open={sheet?.kind === "members"} onClose={() => setSheet(null)} title={`المتواجدون (${present.length})`}>
         <div className="divide-y divide-border/60 px-3">
-          {[...present].sort((a, b) => Number(user(b).vip ?? 0) - Number(user(a).vip ?? 0) || ["owner", "admin", "member"].indexOf(roleOf(a)) - ["owner", "admin", "member"].indexOf(roleOf(b))).map((uid) => { const u = user(uid); return (
+          {[...present].sort((a, b) => roomPriority(b) - roomPriority(a) || ["owner", "admin", "member"].indexOf(roleOf(a)) - ["owner", "admin", "member"].indexOf(roleOf(b))).map((uid) => { const u = user(uid); return (
             <button key={uid} onClick={() => setSheet({ kind: "user", uid })} className="flex w-full items-center gap-2.5 py-2 text-start">
               <Avatar img={u.avatar} frame={u.frame} size={42} className="m-1.5" />
               <div className="min-w-0 flex-1">
