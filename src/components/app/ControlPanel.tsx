@@ -541,12 +541,14 @@ function DailyGiftSettings(p: P) {
   const cfg = read("daily_reward_gift");
   const giftId = typeof cfg["catalog_id"] === "string" ? String(cfg["catalog_id"]) : "";
   const quantity = Math.max(1, Math.min(100, Number(cfg["quantity"] ?? 1) || 1));
+  const [quantityText, setQuantityText] = useState(String(quantity));
+  useEffect(() => setQuantityText(String(quantity)), [quantity]);
   const gifts = p.d.catalog.filter(item => item.kind === "gift" && item.enabled && !!item.url);
   return <Block title="هدية مكافأة الدخول اليومية">
     <p className="mb-2 text-[11px] text-muted-foreground">تُضاف الهدية تلقائيًا إلى حقيبة المستخدم عند نجاح مكافأة الدخول اليومية، وتُجمع الكمية في الحقيبة إذا تكرر الاستلام.</p>
     <div className="flex items-center justify-between py-2 text-[12px] font-bold text-navy"><span>تفعيل هدية الدخول</span><Switch checked={cfg["enabled"] === true} onCheckedChange={enabled => void update("daily_reward_gift", { enabled })} /></div>
     <Field label="الهدية التي يحصل عليها المستخدم"><select className={fieldClass} value={giftId} onChange={e => void update("daily_reward_gift", { catalog_id: e.target.value || null })}><option value="">اختر هدية</option>{gifts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-    <Field label="عدد نسخ الهدية لكل دخول"><Input type="number" min="1" max="100" className={fieldClass} value={String(quantity)} onBlur={e => void update("daily_reward_gift", { quantity: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} /></Field>
+    <Field label="عدد نسخ الهدية لكل دخول"><Input type="number" min="1" max="100" className={fieldClass} value={quantityText} onChange={e => setQuantityText(e.target.value)} onBlur={() => void update("daily_reward_gift", { quantity: Math.max(1, Math.min(100, Number(quantityText) || 1)) })} /></Field>
   </Block>;
 }
 function AnimatedEmojiSettings({ d, save, refresh }: P) {
