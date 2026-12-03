@@ -17,7 +17,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
   const me = data?.profile?.id;
   const now = Date.now();
   const ownedOf = (id: string) => data?.items.find(i => i.user_id === me && i.catalog_id === id);
-  const list = data?.catalog.filter(c => c.enabled && stillValid(c.publish_until, now) && (kind ? c.kind === kind : home ? c.home : OWN.includes(c.kind) && c.kind !== 'vip') && (home || !OWN.includes(c.kind) || c.in_store)) ?? [];
+  const list = data?.catalog.filter(c => { const meta = c.metadata && typeof c.metadata === 'object' && !Array.isArray(c.metadata) ? c.metadata as Record<string, unknown> : {}; const legacyVip = meta['vip_managed'] === true || meta['vip_managed'] === 'true'; return !legacyVip && c.enabled && stillValid(c.publish_until, now) && (kind ? c.kind === kind : home ? c.home : OWN.includes(c.kind) && c.kind !== 'vip') && (home || !OWN.includes(c.kind) || c.in_store); }) ?? [];
   const sel = data?.catalog.find(c => c.id === selected);
   const ownedItem = sel ? ownedOf(sel.id) : undefined;
   if (!list.length) return <>{empty ?? null}</>;
