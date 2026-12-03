@@ -379,9 +379,9 @@ export function LevelChip({ level }: { level: number }) {
 /** Active VIP membership badge using the newly isolated VIP artwork and admin-selected tier asset. */
 export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
   const {catalog,settings,assets,profiles} = useCloudState();
-  if (!vip) return null;
   const profile = uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : undefined;
-  const level = Math.min(6,Math.max(1,Number(profile?.vip ?? vip)));
+  const level = Math.min(6,Math.max(0,Number(profile ? profile.vip : vip)));
+  if (level <= 0) return null;
   const active = !profile || !profile.vip_until || Date.parse(profile.vip_until) > Date.now();
   if (!active) return null;
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
