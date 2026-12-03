@@ -66,14 +66,16 @@ function Item({ label, children, level }: { label: string; children: React.React
 export function VipScreen() {
   const [level, setLevel] = useState(6);
   const { entry, playEntry, clearEntry } = useEntryPreview();
-  const { session, mode, purchase, close, openRecharge, failed } = useVipSession();
+  const { session, mode, purchase, close, openRecharge, failed, tiers } = useVipSession();
   const [bought, setBought] = useState(false);
   const [buying, setBuying] = useState(false);
   const [failure, setFailure] = useState<Extract<PurchaseResponse, { ok: false }> | null>(null);
   const [help, setHelp] = useState(false);
   const [hint, setHint] = useState<{ i: number; n: number } | null>(null);
   const [extraPreview, setExtraPreview] = useState<number | null>(null);
-  const tier = TIERS.find((t) => t.level === level) ?? TIERS[0];
+  const baseTier = TIERS.find((t) => t.level === level) ?? TIERS[0];
+  const tierCfg = tiers[String(level)] ?? {};
+  const tier = baseTier ? { ...baseTier, price: Math.max(1, Number(tierCfg["price_coins"] ?? baseTier.price) || baseTier.price), duration: Math.max(1, Number(tierCfg["duration_days"] ?? 30) || 30) } : null;
   if (!tier) return null;
   if (!session) return <main className="vip-stage min-h-screen p-8 text-center text-vip-ivory" dir="rtl">{failed ? "تعذّر تحميل بيانات VIP. تحقق من تسجيل الدخول." : "جارٍ تحميل VIP..."}</main>;
   const user = session.user;
@@ -214,10 +216,10 @@ export function VipScreen() {
             <span className="vip-buy-label">{BUY_LABEL[kind]}</span>
             <span className="vip-buy-tier">VIP{level}</span>
           </button>
-          <div className="vip-price" aria-label={`${tier.price} كوينز لمدة 30 يوماً`}>
+          <div className="vip-price" aria-label={`${tier.price} كوينز لمدة ${tier.duration} يوماً`}>
             <span className="vip-coin-wrap"><img src={goldCoin} alt="" className="vip-coin-icon" /></span>
             <bdi className="vip-price-value">{tier.price.toLocaleString("en-US")}</bdi>
-            <span className="vip-price-period">كوينز / 30 يوماً</span>
+            <span className="vip-price-period">كوينز / {tier.duration} يوماً</span>
           </div>
         </div>
 
