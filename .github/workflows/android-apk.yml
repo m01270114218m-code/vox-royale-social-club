@@ -137,3 +137,25 @@ jobs:
           fi
           TAG="sada-chat-apk-${GITHUB_SHA::7}"
           gh release create "$TAG" "$APK" "$AAB" --repo "$GITHUB_REPOSITORY" --title "VOX ROYALE Android ${GITHUB_SHA::7}" --notes "Signed release APK and Play Store AAB built from branch $GITHUB_REF_NAME at commit $GITHUB_SHA."
+
+  sync-vip-assets:
+    runs-on: ubuntu-latest
+    if: github.ref_name == 'vip-merged-1203'
+    steps:
+      - name: Checkout selected branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" source
+      - name: Upload VIP originals to private Supabase Storage
+        working-directory: source
+        env:
+          SUPABASE_URL: https://pkqcxcfuelubonlkjgoq.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        run: node scripts/sync-vip-assets.mjs
+      - name: Report missing upload credential
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY == '' }}
+        run: echo "::warning::VIP assets were not uploaded. Add SUPABASE_SERVICE_ROLE_KEY to repository Actions secrets."
