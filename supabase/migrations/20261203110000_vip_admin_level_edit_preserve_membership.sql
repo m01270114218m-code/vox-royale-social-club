@@ -26,3 +26,16 @@ begin
   fn := replace(fn, old_expiry, new_expiry);
   execute fn;
 end $$;
+
+-- Legacy accounts with VIP values above six are treated as VIP6 in the new
+-- six-tier catalog. The profile row is not rewritten until the member renews.
+do $$
+declare
+  fn text := pg_get_functiondef('public.purchase_vip(integer)'::regprocedure);
+  old_select text := $old$select coalesce(vip,0),vip_until into current_level,current_expiry$old$;
+  new_select text := $new$select least(6,coalesce(vip,0)),vip_until into current_level,current_expiry$new$;
+begin
+  if position(old_select in fn)=0 then raise exception 'VIP purchase current-level query pattern did not match'; end if;
+  fn := replace(fn, old_select, new_select);
+  execute fn;
+end $$;
