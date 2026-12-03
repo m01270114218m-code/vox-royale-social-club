@@ -110,6 +110,18 @@ export function VipScreen() {
   const catalogVip = cloud?.catalog.find((item) => item.kind === "vip" && item.rank === level);
   const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? catalogVip?.price ?? baseTier?.price ?? 0) || 0);
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
+  const vipDurationDays = Math.max(1, Math.min(3650, Number(tierCfg["duration_days"] ?? catalogVip?.duration_days ?? 30) || 30));
+  const tierAsset = (field: string, kind: string, fallback: string) => {
+    const id = String(tierCfg[field] ?? "");
+    return cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled && item.url)?.url || fallback;
+  };
+  const tierBadge = tierAsset("badge_catalog_id", "vip", tier?.emblem ?? "");
+  const tierFrame = tierAsset("frame_catalog_id", "frame", art(level, "frame"));
+  const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
+  const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
+  const tierIdFrameId = String(tierCfg["vip_id_frame_asset_id"] ?? "");
+  const tierIdFrame = cloud?.assets.find(asset => asset.id === tierIdFrameId)?.url || "";
+  const tierNameColor = typeof tierCfg["vip_name_color"] === "string" ? String(tierCfg["vip_name_color"]) : "";
   const serverVipLevel = Number(cloud?.profile?.vip ?? 0);
   const serverVipUntil = cloud?.profile?.vip_until ?? null;
   const serverVip = serverVipLevel > 0 && serverVipUntil ? { level: serverVipLevel, expiresAt: serverVipUntil } : null;
@@ -134,7 +146,7 @@ export function VipScreen() {
         if (message.includes("lower") || message.includes("higher")) return { ok: false, reason: "lower_level" };
         throw error;
       }
-      const nextVip = { level: targetLevel, expiresAt: new Date(Date.now() + 30 * 86400000).toISOString() };
+      const nextVip = { level: targetLevel, expiresAt: new Date(Date.now() + vipDurationDays * 86400000).toISOString() };
       setLocalVip(nextVip);
       await qc.invalidateQueries({ queryKey: ["cloud"] });
       toast.success(`تم تفعيل VIP${targetLevel}`);
@@ -187,15 +199,14 @@ export function VipScreen() {
 
         {session && (
           <div className="vip-status relative z-10" role="status">
-            <span className="vip-status-balance"><img src={goldCoin} alt="" /><bdi>{session.balance.toLocaleString("en-US")}</bdi></span>
-            <span>{membership ? <>مستواك <bdi className="vip-font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
+<span>{membership ? <>مستواك <bdi className="vip-font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
           </div>
         )}
 
         <section className="relative z-10 mt-1" aria-labelledby="privileges-title">
           <div className="wing-showcase relative mx-auto h-[128px] w-full overflow-visible">
             <span key={`f${level}`} className="tier-flash" aria-hidden="true" />
-            <img key={`m${level}`} src={tier.emblem} alt={`شارة VIP${level}`} className="winged-emblem entrance glow-pulse" fetchPriority="high" />
+            <img key={`m${level}`} src={tierBadge} alt={`شارة VIP${level}`} className="winged-emblem entrance glow-pulse" fetchPriority="high" />
           </div>
           <div id="privileges-title"><Ornament>تأثير الامتياز</Ornament></div>
 
@@ -207,34 +218,35 @@ export function VipScreen() {
               <Item label="الإطار الحصري" level={level}>
                 <div className="vip-frame" aria-label={`إطار VIP${level}`}>
                   <span className={`vip-frame-inner ${user.avatarUrl ? "vip-frame-photo" : ""}`}><img src={avatar} alt="" loading="lazy" /></span>
-                  <img src={art(level, "frame")} alt="" className="vip-frame-art glow-pulse" loading="lazy" />
+                  <img src={tierFrame} alt="" className="vip-frame-art glow-pulse" loading="lazy" />
                 </div>
               </Item>
               <Item label="بطاقة مميزة" level={level}>
                 <div className="vip-card shine">
                   <img src={art(level, "card")} alt="" className="vip-card-bg" loading="lazy" />
-                  <img src={tier.emblem} alt="" className="vip-card-crest" loading="lazy" />
-                  <span className="vip-card-name vip-name">{user.name}</span><span className="vip-card-id">ID {displayId}</span>
+                  {tierIdFrame && <img src={tierIdFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" loading="lazy" />}
+                  <img src={tierBadge} alt="" className="vip-card-crest" loading="lazy" />
+                  <span className="vip-card-name vip-name" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span><span className="vip-card-id">ID {displayId}</span>
                 </div>
               </Item>
               <div className="col-span-3">
                 <Button variant="ghost" type="button" onClick={() => playEntry("bar")} className="privilege-item vip-entry-trigger w-full" aria-label={`تشغيل دخول VIP${level} إلى الغرفة`}>
                   <div className="vip-entry-track">
-                    <EntryArtwork image={art(level, "bar")} level={level} name={user.name} />
+                    <EntryArtwork image={tierEntry} level={level} name={user.name} />
                   </div>
                   <span>شريط الدخول</span>
                 </Button>
               </div>
               <Item label="فقاعة الدردشة" level={level}>
                 <div className="vip-bubble bubble-bob">
-                  <img src={art(level, "bubble")} alt={`فقاعة VIP${level}`} className="vip-bubble-art" loading="lazy" />
+                  <img src={tierBubble} alt={`فقاعة VIP${level}`} className="vip-bubble-art" loading="lazy" />
                   <span className="vip-bubble-text">مرحباً 👋</span>
                 </div>
               </Item>
-                <Item label="الاسم الملون" level={level}><span className="vip-name vip-name-lg">{user.name}</span></Item>
+                <Item label="الاسم الملون" level={level}><span className="vip-name vip-name-lg" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span></Item>
                 <Button variant="ghost" type="button" onClick={() => playEntry("mount")} className="privilege-item vip-item-button" aria-label="تشغيل تأثير الدخولية">
                   <div className="vip-item-art">
-                    <img key={`r${level}`} src={art(level, "entrance") || tier.mount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" />
+                    <img key={`r${level}`} src={tierEntry || tier.mount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" />
                   </div>
                   <span>الدخولية</span>
                 </Button>
@@ -275,17 +287,17 @@ export function VipScreen() {
             <span className="vip-buy-label">{BUY_LABEL[kind]}</span>
             <span className="vip-buy-tier">VIP{level}</span>
           </button>
-          <div className="vip-price" aria-label={`${tier.price} كوينز لمدة 30 يوماً`}>
+          <div className="vip-price" aria-label={`${tier.price} كوينز لمدة ${vipDurationDays} يوماً`}>
             <span className="vip-coin-wrap"><img src={goldCoin} alt="" className="vip-coin-icon" /></span>
             <bdi className="vip-price-value">{tier.price.toLocaleString("en-US")}</bdi>
-            <span className="vip-price-period">كوينز / 30 يوماً</span>
+            <span className="vip-price-period">كوينز / {vipDurationDays} يوماً</span>
           </div>
         </div>
 
         {entry && (
           <FullScreenEntry key={entry.id} level={level} kind={entry.kind}
-            image={entry.kind === "mount" ? art(level, "entrance") || tier.mount : tier.emblem}
-            bar={art(level, "bar")} name={user.name}
+            image={entry.kind === "mount" ? tierEntry || tier.mount : tierBadge}
+            bar={tierEntry} name={user.name}
             onClose={clearEntry} onReplay={() => playEntry(entry.kind)} />
         )}
 
@@ -347,6 +359,6 @@ function VipRoute() {
 }
 
 export const Route = createFileRoute("/vip")({
-  head: () => ({ meta: [{ title: "VIP | صدى شات" }, { name: "description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }] }),
+  head: () => ({ meta: [{ title: "VIP | الوحدة العربية" }, { name: "description", content: "مستويات VIP والامتيازات الحصرية في الوحدة العربية" }] }),
   component: VipRoute,
 });

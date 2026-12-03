@@ -10,7 +10,7 @@ import { Avatar, SpecialId } from "@/components/app/ui";
 import { useCloudActions } from '@/components/app/cloud';
 
 export const Route = createFileRoute("/me_/edit")({
-  head: () => ({ meta: [{ title: "تعديل الملف الشخصي | صدى شات" }, { name: "description", content: "غيّر اسمك وصورتك ونبذتك ودولتك" }, { property: "og:title", content: "تعديل الملف الشخصي | صدى شات" }, { property: "og:description", content: "غيّر اسمك وصورتك ونبذتك ودولتك" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "تعديل الملف الشخصي | الوحدة العربية" }, { name: "description", content: "غيّر اسمك وصورتك ونبذتك ودولتك" }, { property: "og:title", content: "تعديل الملف الشخصي | الوحدة العربية" }, { property: "og:description", content: "غيّر اسمك وصورتك ونبذتك ودولتك" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: EditProfile,
 });
 

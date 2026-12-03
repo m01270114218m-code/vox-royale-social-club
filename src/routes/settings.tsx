@@ -17,7 +17,7 @@ import { canAdmin } from '@/components/app/control-rules';
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/settings")({
-  head: () => ({ meta: [{ title: "الإعدادات | صدى شات" }, { name: "description", content: "الخصوصية والإشعارات وإدارة الحساب" }, { property: "og:title", content: "الإعدادات | صدى شات" }, { property: "og:description", content: "الخصوصية والإشعارات وإدارة الحساب" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "الإعدادات | الوحدة العربية" }, { name: "description", content: "الخصوصية والإشعارات وإدارة الحساب" }, { property: "og:title", content: "الإعدادات | الوحدة العربية" }, { property: "og:description", content: "الخصوصية والإشعارات وإدارة الحساب" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Settings,
 });
 
@@ -161,8 +161,8 @@ function Settings() {
         </div>
       </Sheet>
 
-      <Sheet open={sheet === "about"} onClose={() => setSheet(null)} title="صدى شات">
-        <p className="px-4 text-[12.5px] leading-relaxed text-muted-foreground">صدى شات: غرف دردشة صوتية عربية. باستخدامك التطبيق فأنت توافق على الالتزام بقواعد المجتمع وعدم نشر أي محتوى مسيء. الإصدار 1.0.0</p>
+      <Sheet open={sheet === "about"} onClose={() => setSheet(null)} title="الوحدة العربية">
+        <p className="px-4 text-[12.5px] leading-relaxed text-muted-foreground">الوحدة العربية: غرف دردشة صوتية عربية. باستخدامك التطبيق فأنت توافق على الالتزام بقواعد المجتمع وعدم نشر أي محتوى مسيء. الإصدار 1.0.0</p>
       </Sheet>
 
       <Sheet open={sheet === "delete"} onClose={() => { setSheet(null); setConfirm(""); }} title="حذف حسابي">

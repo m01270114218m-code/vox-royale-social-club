@@ -8,10 +8,10 @@ import { Avatar, LevelChip } from "@/components/app/ui";
 export const Route = createFileRoute("/level")({
   head: () => ({
     meta: [
-      { title: "المستوى | صدى شات" },
-      { name: "description", content: "مستوى حسابك ونقاط الخبرة والترقيات في صدى شات" },
-      { property: "og:title", content: "المستوى | صدى شات" },
-      { property: "og:description", content: "مستوى حسابك ونقاط الخبرة والترقيات في صدى شات" },
+      { title: "المستوى | الوحدة العربية" },
+      { name: "description", content: "مستوى حسابك ونقاط الخبرة والترقيات في الوحدة العربية" },
+      { property: "og:title", content: "المستوى | الوحدة العربية" },
+      { property: "og:description", content: "مستوى حسابك ونقاط الخبرة والترقيات في الوحدة العربية" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

@@ -20,7 +20,7 @@ export const Route = createFileRoute("/messages")({
     const c = typeof s["chat"] === "string" && s["chat"] ? s["chat"] : undefined;
     return c ? { chat: c } : {};
   },
-  head: () => ({ meta: [{ title: "الرسائل | صدى شات" }, { name: "description", content: "إشعاراتك ورسائلك الرسمية ومكافآتك وأصدقاؤك" }, { property: "og:title", content: "الرسائل | صدى شات" }, { property: "og:description", content: "إشعاراتك ورسائلك الرسمية ومكافآتك وأصدقاؤك" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "الرسائل | الوحدة العربية" }, { name: "description", content: "إشعاراتك ورسائلك الرسمية ومكافآتك وأصدقاؤك" }, { property: "og:title", content: "الرسائل | الوحدة العربية" }, { property: "og:description", content: "إشعاراتك ورسائلك الرسمية ومكافآتك وأصدقاؤك" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Messages,
 });
 
@@ -327,7 +327,7 @@ function Messages() {
                     <article key={n.id} className={`inbox-card inbox-${open} flex items-start gap-2.5 p-3 ps-4`}>
                       <img src={catArt[open]} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover shadow-sm" />
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-primary/10 px-2 text-[10px] font-black leading-5 text-primary">صدى شات · {inboxLabel[open]}</span><time className="shrink-0 text-[10px] text-muted-foreground">{fmt(n.created_at)}</time></div>
+                        <div className="flex items-center justify-between gap-2"><span className="rounded-full bg-primary/10 px-2 text-[10px] font-black leading-5 text-primary">الوحدة العربية · {inboxLabel[open]}</span><time className="shrink-0 text-[10px] text-muted-foreground">{fmt(n.created_at)}</time></div>
                         <h3 className="mt-1 text-[13.5px] font-black text-navy">{n.title}</h3>
                         <p className="mt-0.5 whitespace-pre-line break-words text-[12.5px] leading-relaxed text-navy/75">{n.body}</p>
                         {(n.coins > 0 || item?.url) && (

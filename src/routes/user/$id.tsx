@@ -10,7 +10,7 @@ import { useCloud } from '@/components/app/cloud';
 import { supabase } from '@/integrations/supabase/client';
 
 export const Route = createFileRoute("/user/$id")({
-  head: () => ({ meta: [{ title: "الملف الشخصي | صدى شات" }, { name: "description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:title", content: "الملف الشخصي | صدى شات" }, { property: "og:description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:type", content: "profile" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "الملف الشخصي | الوحدة العربية" }, { name: "description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:title", content: "الملف الشخصي | الوحدة العربية" }, { property: "og:description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:type", content: "profile" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: UserPage,
 });
 

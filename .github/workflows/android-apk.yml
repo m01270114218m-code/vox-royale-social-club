@@ -10,6 +10,7 @@ on:
       - native-migration
       - vip-only-replacement-1203
       - vip-original-isolated-1203
+      - apk-pro
   workflow_dispatch:
 
 permissions:

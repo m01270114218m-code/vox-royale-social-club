@@ -291,7 +291,18 @@ export function useUserColors(uid:string){
 /** User name painted with the admin-selected color. */
 export function UserName({uid,name,className=''}:{uid:string;name:string;className?:string}){
   const c=useUserColors(uid);
-  return <span className={`${c.name?'name-tinted':''} ${className}`} style={c.name?{['--nc' as string]:c.name}:undefined}>{name}</span>;
+  const {profiles,settings}=useCloudState();
+  const profile=profiles.find(row=>String(row.uid)===uid||row.special_id===uid);
+  const vipLevel=Math.max(0,Number(profile?.vip??0));
+  const vipActive=!!profile&&vipLevel>0&&(!profile.vip_until||Date.parse(profile.vip_until)>Date.now());
+  const rootRaw=settings.find(row=>row.key==='vip_tiers')?.value;
+  const root=rootRaw&&typeof rootRaw==='object'&&!Array.isArray(rootRaw)?rootRaw as Record<string,unknown>:{};
+  const tiers=root['tiers']&&typeof root['tiers']==='object'&&!Array.isArray(root['tiers'])?root['tiers'] as Record<string,unknown>:{};
+  const tierRaw=tiers[String(vipLevel)];
+  const tier=tierRaw&&typeof tierRaw==='object'&&!Array.isArray(tierRaw)?tierRaw as Record<string,unknown>:{};
+  const vipColor=vipActive&&typeof tier['vip_name_color']==='string'?tier['vip_name_color'] as string:'';
+  const color=vipColor||c.name||'';
+  return <span className={`${color?'name-tinted':''} ${className}`} style={color?{['--nc' as string]:color,color}:undefined}>{name}</span>;
 }
 
 /** User ID; transparent glass chip tinted with the admin color, special IDs animated. */
@@ -366,17 +377,17 @@ export function LevelChip({ level }: { level: number }) {
 }
 /** VIP badge — restore the original numbered VIP artwork and color tiers. */
 export function VipChip({ vip }: { vip: number }) {
-  const {catalog,assets,settings} = useCloudState();
+  const {catalog,settings} = useCloudState();
   if (!vip) return null;
-  const n=Math.min(12,Math.max(1,vip));
+  const n=Math.min(6,Math.max(1,vip));
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
   const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
   const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
   const tierCfg = tiers[String(n)] && typeof tiers[String(n)] === 'object' && !Array.isArray(tiers[String(n)]) ? tiers[String(n)] as Record<string, unknown> : {};
   const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
   const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
-  const original=assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
-  const tier=n<=3?0:n<=6?1:n<=9?2:3;
+  const original=`/vip-new/vip${n}/badge.webp`;
+  const tier=n<=3?0:1;
   return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */

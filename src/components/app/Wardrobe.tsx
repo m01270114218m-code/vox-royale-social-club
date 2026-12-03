@@ -7,7 +7,7 @@ import { stillValid } from './daily';
 const TABS = [
   { id: 'all', label: 'الكل' }, { id: 'frame', label: 'الإطارات' },
   { id: 'entry', label: 'الدخوليات' }, { id: 'bubble', label: 'الفقاعات' },
-  { id: 'seat', label: 'المقاعد' }, { id: 'vip', label: 'VIP' },
+  { id: 'seat', label: 'المقاعد' },
 ] as const;
 const KIND_LABEL: Record<string, string> = {
   frame: 'إطار', entry: 'دخولية', bubble: 'فقاعة', seat: 'مقعد',
@@ -28,7 +28,7 @@ export function Wardrobe() {
       .filter(item => item.user_id === me)
       .flatMap(item => {
         const catalog = data?.catalog.find(c => c.id === item.catalog_id);
-        return catalog && ['frame','entry','bubble','seat','vip'].includes(catalog.kind)
+        return catalog && ['frame','entry','bubble','seat'].includes(catalog.kind)
           ? [{ item, catalog }] : [];
       });
     const groups = new Map<string, { key: string; item: typeof rows[number]['item']; catalog: typeof rows[number]['catalog']; rows: typeof rows }>();

@@ -9,7 +9,7 @@ import { meAsUser, useProfile } from "@/components/app/profile";
 import { useAuth } from "@/components/app/session";
 
 export const Route = createFileRoute("/")({
-  head: () => ({ meta: [{ title: "الحفلات | صدى شات" }, { name: "description", content: "اكتشف أقوى غرف الدردشة الصوتية العربية" }, { property: "og:title", content: "الحفلات | صدى شات" }, { property: "og:description", content: "اكتشف أقوى غرف الدردشة الصوتية العربية" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "الحفلات | الوحدة العربية" }, { name: "description", content: "اكتشف أقوى غرف الدردشة الصوتية العربية" }, { property: "og:title", content: "الحفلات | الوحدة العربية" }, { property: "og:description", content: "اكتشف أقوى غرف الدردشة الصوتية العربية" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Home,
 });
 

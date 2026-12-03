@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, Smile, type LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -19,7 +19,7 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -60,6 +60,7 @@ export function ControlPanel() {
     <div className="space-y-3 px-3.5">
       {section === 'overview' && <Overview {...p} />}
       {section === 'assets' && <Assets {...p} />}
+      {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
       {section === 'policy' && <PolicySettings {...p} />}
@@ -423,7 +424,7 @@ function VipProtectionSettings(p: P) {
     <Block title="تخصيص كل مستوى VIP وأصوله">
       <Field label="اختر مستوى VIP">
         <div className="grid grid-cols-4 gap-1.5">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
+          {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
         </div>
       </Field>
       <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات وسعر ومدة منفصلة. إذا تركت أصلًا فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
@@ -462,6 +463,9 @@ function VipProtectionSettings(p: P) {
         </Field>
         <Field label="إطار ID">
           <select className={fieldClass} value={tierValue('vip_id_frame_asset_id')} onChange={e => saveTier({ vip_id_frame_asset_id: e.target.value || null })}><option value="">استخدم إطار ID العام</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title}</option>)}</select>
+        </Field>
+        <Field label="لون اسم VIP في التطبيق">
+          <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_name_color')} onChange={e => saveTier({ vip_name_color: e.target.value })} placeholder="#FFD54A" />
         </Field>
         <Field label="لون ID">
           <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '#FFD54A')} onChange={e => saveTier({ vip_id_color: e.target.value })} placeholder="#FFD54A" />
@@ -502,6 +506,29 @@ function VipProtectionSettings(p: P) {
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">كل مفتاح يحفظ داخل إعداد VIP المحدد فقط. صلاحيات الحماية تُطبّق من قاعدة البيانات، والأصول تظهر حسب المستوى الفعلي للمستخدم.</p>
     </Block>
   </>;
+}
+
+function AnimatedEmojiSettings({ d, save }: P) {
+  const { read, update } = useSetting({ d, save });
+  const cfg = read('animated_emoji');
+  const selectedIds = Array.isArray(cfg['asset_ids']) ? cfg['asset_ids'].filter((x): x is string => typeof x === 'string') : [];
+  const backgroundId = typeof cfg['background_asset_id'] === 'string' ? cfg['background_asset_id'] : '';
+  const assets = d.assets.filter(asset => asset.is_active !== false);
+  return <Block title="إعدادات الإيموجي">
+    <p className="mb-2 text-[11px] text-muted-foreground">اختر الأصول التي تظهر في لوحة الإيموجي، وحدد أصلًا مستقلًا كخلفية للوحة. تُحفظ الاختيارات وتظهر للمستخدمين بعد مزامنة إعدادات التطبيق.</p>
+    <Field label="الأصول المتاحة للإيموجي — يمكن اختيار أكثر من أصل">
+      <select multiple size={7} className={fieldClass} value={selectedIds} onChange={e => void update('animated_emoji', { asset_ids: Array.from(e.target.selectedOptions).map(option => option.value) })}>
+        {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.title || asset.asset_key}</option>)}
+      </select>
+    </Field>
+    <Field label="خلفية لوحة الإيموجي">
+      <select className={fieldClass} value={backgroundId} onChange={e => void update('animated_emoji', { background_asset_id: e.target.value || null })}>
+        <option value="">بدون خلفية مخصصة</option>
+        {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.title || asset.asset_key}</option>)}
+      </select>
+    </Field>
+    <p className="text-[10px] text-muted-foreground">ارفع أي صورة أو GIF أو فيديو من مكتبة الأصول أولًا، ثم اختره هنا.</p>
+  </Block>;
 }
 
 function Catalog({ kind, ...p }: P & { kind: string }) {

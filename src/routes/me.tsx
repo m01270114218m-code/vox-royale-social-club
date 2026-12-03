@@ -11,7 +11,7 @@ import { openDaily } from '@/components/app/DailyCard';
 import { Wardrobe } from '@/components/app/Wardrobe';
 
 export const Route = createFileRoute("/me")({
-  head: () => ({ meta: [{ title: "حسابي | صدى شات" }, { name: "description", content: "ملفك الشخصي ومحفظتك وزيناتك وامتيازات VIP" }, { property: "og:title", content: "حسابي | صدى شات" }, { property: "og:description", content: "ملفك الشخصي ومحفظتك وزيناتك وامتيازات VIP" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "حسابي | الوحدة العربية" }, { name: "description", content: "ملفك الشخصي ومحفظتك وزيناتك وامتيازات VIP" }, { property: "og:title", content: "حسابي | الوحدة العربية" }, { property: "og:description", content: "ملفك الشخصي ومحفظتك وزيناتك وامتيازات VIP" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Me,
 });
 

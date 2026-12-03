@@ -7,7 +7,7 @@ import { useCloud } from "@/components/app/cloud";
 import { RoomForm } from "@/components/app/RoomForm";
 
 export const Route = createFileRoute("/mine")({
-  head: () => ({ meta: [{ title: "غرفتي | صدى شات" }, { name: "description", content: "أنشئ غرفتك الخاصة برقم حسابك وتابع الغرف التي زرتها" }, { property: "og:title", content: "غرفتي | صدى شات" }, { property: "og:description", content: "أنشئ غرفتك الخاصة برقم حسابك وتابع الغرف التي زرتها" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "غرفتي | الوحدة العربية" }, { name: "description", content: "أنشئ غرفتك الخاصة برقم حسابك وتابع الغرف التي زرتها" }, { property: "og:title", content: "غرفتي | الوحدة العربية" }, { property: "og:description", content: "أنشئ غرفتك الخاصة برقم حسابك وتابع الغرف التي زرتها" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Mine,
 });
 

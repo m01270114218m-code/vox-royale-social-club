@@ -4,7 +4,7 @@ import { badgeArt } from "@/components/app/data";
 import { meAsUser, useProfile, type Profile } from "@/components/app/profile";
 
 export const Route = createFileRoute("/badges")({
-  head: () => ({ meta: [{ title: "شاراتي | صدى شات" }, { name: "description", content: "كل الشارات التي حصلت عليها والشارات المتاحة للفتح" }, { property: "og:title", content: "شاراتي | صدى شات" }, { property: "og:description", content: "كل الشارات التي حصلت عليها والشارات المتاحة للفتح" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "شاراتي | الوحدة العربية" }, { name: "description", content: "كل الشارات التي حصلت عليها والشارات المتاحة للفتح" }, { property: "og:title", content: "شاراتي | الوحدة العربية" }, { property: "og:description", content: "كل الشارات التي حصلت عليها والشارات المتاحة للفتح" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Badges,
 });
 

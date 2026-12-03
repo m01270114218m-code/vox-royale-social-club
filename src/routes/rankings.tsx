@@ -15,10 +15,10 @@ export const Route = createFileRoute("/rankings")({
   },
   head: () => ({
     meta: [
-      { title: "التصنيفات | صدى شات" },
-      { name: "description", content: "تصنيف الثروة والغرف والكاريزما في صدى شات" },
-      { property: "og:title", content: "التصنيفات | صدى شات" },
-      { property: "og:description", content: "تصنيف الثروة والغرف والكاريزما في صدى شات" },
+      { title: "التصنيفات | الوحدة العربية" },
+      { name: "description", content: "تصنيف الثروة والغرف والكاريزما في الوحدة العربية" },
+      { property: "og:title", content: "التصنيفات | الوحدة العربية" },
+      { property: "og:description", content: "تصنيف الثروة والغرف والكاريزما في الوحدة العربية" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

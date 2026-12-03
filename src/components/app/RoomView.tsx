@@ -41,7 +41,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomOv = profile.roomMedia[id];
   const live = !!room.cloud;
   const roomCover = live ? room.img : roomOv?.cover || room.img;
-  const roomBg = live ? (room.bg || room.img || "") : (roomOv?.bg || images.room);
+  const roomBg = live ? (room.bg || images.room) : (roomOv?.bg || images.room);
   const roomControl = live ? (cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) as { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string; } | undefined) : undefined;
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
     const voiceWaveConfig = useMemo(() => {
@@ -95,6 +95,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [present, setPresent] = useState<string[]>([]);
   const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: roomMicCount }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
   const [hearts, setHearts] = useState<number[]>(() => Array.from({ length: roomMicCount }, () => 0));
+  const [weeklyGiftCoins, setWeeklyGiftCoins] = useState(0);
+  const [roomActivity, setRoomActivity] = useState(0);
   useEffect(() => {
     setSeats(current => Array.from({ length: roomMicCount }, (_: unknown, i: number) =>
       current[i] ?? { uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false }
@@ -138,7 +140,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimers = useRef<Map<string, number>>(new Map());
   const lastTypingBroadcast = useRef(0);
-  const [emo, setEmo] = useState<Record<string, { k: number; img: string }>>({});
+  const [emo, setEmo] = useState<Record<string, { k: number; img: string; mime?: string | null }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
@@ -168,11 +170,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roleOf = (uid: string): Role => roles[uid] ?? (uid === room.ownerId || uid === room.hostId || (uid === cloud?.profile?.id && myRole === "owner") ? "owner" : "member");
   const mySeat = seats.findIndex((s) => s.uid === "me");
   const seated = seats.map((s) => s.uid).filter((u): u is string => !!u);
-  const push = (m: Omit<Msg, "id">) => setMsgs((a) => [...a.slice(-80), { ...m, id: nid() }]);
+  const push = (m: Omit<Msg, "id">) => { setMsgs((a) => [...a.slice(-80), { ...m, id: nid() }]); setRoomActivity(value => value + 1); };
   const sys = (t: string, uid?: string) => push({ kind: "sys", t, ...(uid ? { uid } : {}) });
-  const showEmoji = (uid: string, img: string) => {
+  const showEmoji = (uid: string, img: string, mime?: string | null) => {
     const k = Date.now() + Math.random();
-    setEmo((e) => ({ ...e, [uid]: { k, img } }));
+    setEmo((e) => ({ ...e, [uid]: { k, img, ...(mime ? { mime } : {}) } }));
+    setRoomActivity(value => value + 1);
     setTimeout(() => setEmo((e) => { if (e[uid]?.k !== k) return e; const n = { ...e }; delete n[uid]; return n; }), 2600);
   };
 
@@ -333,6 +336,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   // A single database membership row prevents the same account from appearing twice.
   const roomDbId = room.dbId ?? cloud?.roomList.find((r) => r.id === id)?.dbId;
+  useEffect(() => {
+    if (!live || !roomDbId) { setWeeklyGiftCoins(0); return; }
+    let alive = true;
+    const since = new Date(Date.now() - 7 * 86400000).toISOString();
+    void (supabase as any).from("room_gift_events").select("total_price,created_at").eq("room_id", roomDbId).gte("created_at", since)
+      .then(({ data, error }: { data: Array<{ total_price: number | null }> | null; error: { message: string } | null }) => {
+        if (!alive) return;
+        if (error) { console.warn("[room] weekly gift total unavailable:", error.message); return; }
+        setWeeklyGiftCoins((data ?? []).reduce((sum, row) => sum + Math.max(0, Number(row.total_price) || 0), 0));
+      });
+    return () => { alive = false; };
+  }, [live, roomDbId]);
   useEffect(() => {
     if (live) setRoomName(room.name);
   }, [live, room.name]);
@@ -723,12 +738,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     });
   };
 
-  const sendEmoji = (img: string) => {
+  const sendEmoji = (img: string, mime?: string | null) => {
     setSheet(null);
     if (mySeat < 0) { toast("اصعد على المايك لإرسال الإيموجي"); return; }
-    showEmoji("me", img);
+    showEmoji("me", img, mime);
   };
 
+  const emojiConfigRaw = cloudState.settings.find(setting => setting.key === "animated_emoji")?.value;
+  const emojiConfig = emojiConfigRaw && typeof emojiConfigRaw === "object" && !Array.isArray(emojiConfigRaw) ? emojiConfigRaw as Record<string, unknown> : {};
+  const configuredEmojiIds = Array.isArray(emojiConfig["asset_ids"]) ? emojiConfig["asset_ids"].filter((value): value is string => typeof value === "string") : [];
+  const roomEmojiOptions = configuredEmojiIds.map(assetId => cloudState.assets.find(asset => asset.id === assetId)).filter((asset): asset is NonNullable<typeof asset> => !!asset).map(asset => ({ k: asset.id, img: asset.url, mime: asset.mime }));
+  const roomEmojis = roomEmojiOptions.length ? roomEmojiOptions : emojis.map(emoji => ({ ...emoji, mime: undefined as string | undefined }));
+  const emojiBackgroundId = typeof emojiConfig["background_asset_id"] === "string" ? emojiConfig["background_asset_id"] : "";
+  const emojiBackground = cloudState.assets.find(asset => asset.id === emojiBackgroundId);
   const cloudGifts: ShopGift[] = useMemo(() => cloudState.catalog
     .filter((c) => c.kind === "gift" && c.enabled && c.url)
     .map((c) => {
@@ -796,7 +818,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         table: "room_gift_events",
       }, (payload) => {
         const event = payload.new as {
-          id: string; room_id: string; sender_id: string; receiver_id: string; catalog_id: string;
+          id: string; room_id: string; sender_id: string; receiver_id: string; catalog_id: string; created_at?: string;
           gift_name: string; quantity: number; total_price: number;
           lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
         };
@@ -812,8 +834,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const amount = Number(event.quantity) || 1;
 
         if (String(event.room_id) === String(roomDbId)) {
+          if (!event.created_at || Date.parse(event.created_at) >= Date.now() - 7 * 86400000) setWeeklyGiftCoins(value => value + Math.max(0, Number(event.total_price) || 0));
           const seatIndex = seats.findIndex((seat) => seat.uid === receiverId);
-          if (seatIndex >= 0) setHearts((values) => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
+          if (seatIndex >= 0) setHearts(values => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
           push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
           if (gift.soundUrl) {
             const audio = new Audio(gift.soundUrl);
@@ -1057,8 +1080,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
         </div>
         <div className="mt-2 flex items-center gap-1.5 px-3">
-          <Link to="/wallet" className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Coin n={profile.coins} /></Link>
-          <span className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Heart className="h-3 w-3 fill-badge text-badge" />{hearts.reduce((a, b) => a + b, 0).toLocaleString("en")}</span>
+          <span className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Coin n={weeklyGiftCoins} /></span>
+          <span className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Heart className="h-3 w-3 fill-badge text-badge" />{roomActivity.toLocaleString("en")}</span>
         </div>
 
         {/* seats — keep the chat/input area visible when the owner raises the count above 8 */}
@@ -1119,7 +1142,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-3.5 w-3.5" /></span>}
-                  {e && <img key={e.k} src={e.img} alt="" className="emoji-pop pointer-events-none absolute z-20 object-contain" style={{ width: compact ? 38 : 48, height: compact ? 38 : 48 }} />}
+                  {e && <Media key={e.k} src={e.img} mime={e.mime} alt="" className="emoji-pop pointer-events-none absolute z-20 object-contain" className="emoji-pop pointer-events-none absolute z-20 h-12 w-12 object-contain" />}
                   {isTyping && !e && (
                     <span className="typing-bubble pop-in absolute -top-5 left-1/2 z-10 flex h-4 -translate-x-1/2 items-center gap-[2px] rounded-full px-1.5">
                       <i className="typing-dot" /><i className="typing-dot" /><i className="typing-dot" />
@@ -1279,11 +1302,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         {sheet?.kind === "seat" && <><p className="pt-2 text-center text-[12px] text-muted-foreground">{sheet.i === 0 ? "مقعد المضيف" : `المقعد No.${sheet.i + 1}`}</p><ActionList items={seatActions(sheet.i)} onClose={() => setSheet((s) => (s?.kind === "seat" ? null : s))} /></>}
       </Sheet>
 
-      <Sheet open={sheet?.kind === "emoji"} onClose={() => setSheet(null)} dark title="إيموجي متحرك">
-        <div className="grid grid-cols-6 gap-y-2 px-3 pb-2 pt-1">
-          {emojis.map((e) => <button key={e.k} onClick={() => sendEmoji(e.img)} className="press grid h-12 place-items-center rounded-xl active:bg-night-foreground/10"><img src={e.img} alt="" className="h-10 w-10" /></button>)}
+      <Sheet open={sheet?.kind === "emoji"} onClose={() => setSheet(null)} dark>
+        <div className="relative isolate overflow-hidden rounded-t-[20px]">
+          {emojiBackground?.url && <Media src={emojiBackground.url} mime={emojiBackground.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55" />}
+          <div className="relative grid grid-cols-6 gap-y-2 px-3 pb-3 pt-3">
+            {roomEmojis.map((e) => <button key={e.k} onClick={() => sendEmoji(e.img, e.mime)} className="press grid h-12 place-items-center rounded-xl active:bg-night-foreground/10"><Media src={e.img} mime={e.mime} alt="" className="h-10 w-10 object-contain" /></button>)}
+          </div>
         </div>
-        <p className="px-4 text-center text-[10.5px] opacity-60">يظهر الإيموجي فوق صورتك على المايك</p>
       </Sheet>
 
       <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} dark title="أدوات الغرفة">
@@ -1395,15 +1420,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <Link to="/wallet" onClick={() => setSheet(null)} className="flex items-center gap-1 text-[11.5px]"><Coin n={profile.coins} /><span className="text-gold">›</span></Link>
         </div>
-        <div className="grid min-h-[176px] grid-cols-4 content-start gap-1.5 px-3 pt-2">
-          {list.map((g, i) => (
-            <button key={g.id ?? g.n} onClick={() => setGSel(i)} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
-              <Media src={g.img} mime={g.mime} alt={g.n} className={`h-11 w-11 ${gSel === i ? "gift-bob" : ""}`} />
-              <span className="mt-0.5 text-[11px]">{g.n}</span>
-              <span className="text-[10px] text-gold"><Coin n={g.p} /></span>
-            </button>
+        <div className="no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
+          {Array.from({ length: Math.ceil(list.length / 8) }, (_, page) => (
+            <div key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
+              {list.slice(page * 8, page * 8 + 8).map((g, offset) => {
+                const i = page * 8 + offset;
+                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
+                  <Media src={g.img} mime={g.mime} alt={g.n} className={`h-11 w-11 ${gSel === i ? "gift-bob" : ""}`} />
+                  <span className="mt-0.5 text-[11px]">{g.n}</span>
+                  <span className="text-[10px] text-gold"><Coin n={g.p} /></span>
+                </button>;
+              })}
+            </div>
           ))}
-          {!list.length && <p className="col-span-4 py-8 text-center text-[12px] text-night-foreground/70">لا توجد هدايا منشورة حاليًا</p>}
+          {!list.length && <p className="w-full py-8 text-center text-[12px] text-night-foreground/70">لا توجد هدايا منشورة حاليًا</p>}
         </div>
         <div className="mt-3 flex items-center gap-2 px-3">
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">

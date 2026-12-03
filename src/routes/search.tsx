@@ -6,7 +6,7 @@ import { liveRooms } from "@/components/app/data";
 import { useCloud } from "@/components/app/cloud";
 
 export const Route = createFileRoute("/search")({
-  head: () => ({ meta: [{ title: "بحث | صدى شات" }, { name: "description", content: "ابحث عن الغرف الصوتية بالاسم أو ID" }, { property: "og:title", content: "بحث | صدى شات" }, { property: "og:description", content: "ابحث عن الغرف الصوتية بالاسم أو ID" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "بحث | الوحدة العربية" }, { name: "description", content: "ابحث عن الغرف الصوتية بالاسم أو ID" }, { property: "og:title", content: "بحث | الوحدة العربية" }, { property: "og:description", content: "ابحث عن الغرف الصوتية بالاسم أو ID" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Search,
 });
 

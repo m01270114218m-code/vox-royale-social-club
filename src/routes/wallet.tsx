@@ -8,7 +8,7 @@ import { useCloud, useCloudActions } from '@/components/app/cloud';
 import { toast } from "@/components/app/toast";
 
 export const Route = createFileRoute("/wallet")({
-  head: () => ({ meta: [{ title: "المحفظة | صدى شات" }, { name: "description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:title", content: "المحفظة | صدى شات" }, { property: "og:description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "المحفظة | الوحدة العربية" }, { name: "description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:title", content: "المحفظة | الوحدة العربية" }, { property: "og:description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: WalletPage,
 });
 

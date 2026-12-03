@@ -4,7 +4,7 @@ import { IceHeader, PartyTabs } from "@/components/app/AppShell";
 import { LiveCatalog } from '@/components/app/LiveCatalog';
 
 export const Route = createFileRoute("/events")({
-  head: () => ({ meta: [{ title: "الفعاليات | صدى شات" }, { name: "description", content: "أحدث فعاليات وعروض صدى شات" }, { property: "og:title", content: "الفعاليات | صدى شات" }, { property: "og:description", content: "أحدث فعاليات وعروض صدى شات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "الفعاليات | الوحدة العربية" }, { name: "description", content: "أحدث فعاليات وعروض الوحدة العربية" }, { property: "og:title", content: "الفعاليات | الوحدة العربية" }, { property: "og:description", content: "أحدث فعاليات وعروض الوحدة العربية" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Events,
 });
 
