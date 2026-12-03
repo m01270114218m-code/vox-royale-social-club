@@ -39,3 +39,66 @@ begin
   fn := replace(fn, old_select, new_select);
   execute fn;
 end $$;
+
+-- Remove old tier-linked catalogue/asset references while preserving the six
+-- tiers' prices, durations, privilege flags, and unique-ID sequence settings.
+begin;
+with vip_tier_values as (
+  select tier.value as cfg
+  from public.app_settings s
+  cross join lateral jsonb_each(coalesce(s.value->'tiers','{}'::jsonb)) as tier(key,value)
+  where s.key='vip_tiers'
+), old_ids as (
+  select distinct kv.value as id
+  from vip_tier_values v
+  cross join lateral jsonb_each_text(v.cfg) kv
+  where kv.key = any(array[
+    'badge_catalog_id','frame_catalog_id','entry_catalog_id','bubble_catalog_id',
+    'seat_catalog_id','sid_catalog_id','vip_card_asset_id','vip_badge_asset_id',
+    'vip_frame_asset_id','vip_mount_asset_id','vip_title_asset_id','vip_entrance_asset_id',
+    'vip_entry_bar_asset_id','vip_chat_bubble_asset_id','vip_id_frame_asset_id'
+  ])
+    and kv.value ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+)
+update public.app_catalog c
+set metadata = coalesce(c.metadata,'{}'::jsonb) || jsonb_build_object('vip_managed',true)
+where c.id::text in (select id from old_ids)
+   or c.asset_id::text in (select id from old_ids);
+
+update public.user_items ui
+set equipped=false
+from public.app_catalog c
+where c.id=ui.catalog_id
+  and c.metadata->>'vip_managed'='true'
+  and ui.equipped=true;
+
+update public.app_settings s
+set value = jsonb_set(
+  s.value,
+  '{tiers}',
+  (
+    select coalesce(jsonb_object_agg(tier.key,
+      tier.value - array[
+        'badge_catalog_id','frame_catalog_id','entry_catalog_id','bubble_catalog_id',
+        'seat_catalog_id','sid_catalog_id','vip_gift_catalog_ids',
+        'vip_card_asset_id','vip_badge_asset_id','vip_frame_asset_id','vip_mount_asset_id',
+        'vip_title_asset_id','vip_entrance_asset_id','vip_entry_bar_asset_id','vip_chat_bubble_asset_id',
+        'vip_id_frame_asset_id','vip_id_color','force_frame','force_entry','force_bubble',
+        'force_special_id','special_seat','protect_ban','protect_kick','protect_down','protect_mute'
+      ]
+    ), '{}'::jsonb)
+    from jsonb_each(coalesce(s.value->'tiers','{}'::jsonb)) tier(key,value)
+  )
+)
+where s.key='vip_tiers';
+
+do $$
+declare fn text := pg_get_functiondef('public.vip_has_privilege(uuid,text)'::regprocedure);
+begin
+  if position('coalesce(p.vip,0) between 1 and 6' in fn)=0 then
+    raise exception 'VIP privilege guard pattern not found';
+  end if;
+  fn := replace(fn,'coalesce(p.vip,0) between 1 and 6','coalesce(p.vip,0) >= 1');
+  execute fn;
+end $$;
+commit;
