@@ -18,12 +18,16 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
   const fs = Math.round(actualSize * 1.42 * frameScale);
+  const vipFrameSize = actualSize * frameScale;
+  const vipFrameOffset = (actualSize - vipFrameSize) / 2;
+  const avatarBoxStyle = localVipLevel ? { left: vipFrameOffset + vipFrameSize * 0.24, top: vipFrameOffset + vipFrameSize * 0.21, width: vipFrameSize * 0.52, height: vipFrameSize * 0.52 } : { left: 0, top: 0, width: actualSize, height: actualSize };
+  const frameBoxStyle = localVipLevel ? { width: vipFrameSize, height: vipFrameSize, left: vipFrameOffset, top: vipFrameOffset } : { width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 };
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
-      <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
+      <span className="absolute z-10 block overflow-hidden rounded-full" style={{ ...avatarBoxStyle, clipPath: "circle(50% at 50% 50%)" }}>
         <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <img src={frameImage} alt="" loading="lazy" decoding="sync" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
+      {frameImage && <img src={frameImage} alt="" loading="lazy" decoding="sync" className="pointer-events-none absolute z-20 max-w-none object-contain" style={frameBoxStyle} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
     </span>
   );
 }
