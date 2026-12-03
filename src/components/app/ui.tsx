@@ -9,7 +9,7 @@ import { pushBack } from './back';
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
   const { catalog, settings } = useCloudState();
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
-  const localVipMatch = typeof frame === "string" ? /^vip-local-(\\d+)$/.exec(frame) : null;
+  const localVipMatch = typeof frame === "string" ? /^vip-local-(\d+)$/.exec(frame) : null;
   const localVipLevel = localVipMatch ? Math.max(1, Math.min(6, Number(localVipMatch[1]))) : 0;
   const frameImage = localVipLevel ? `/vip-assets/vip${localVipLevel}/frame.webp` : cloudFrame?.url || (frame ? frames[frame]?.img : null);
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
