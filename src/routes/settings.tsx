@@ -190,6 +190,8 @@ function Settings() {
           <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">إخفاء حالة الاتصال</span><Toggle label="إخفاء حالة الاتصال" on={hideOnline} onChange={setHideOnline} /></div>
           <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">إخفاء التأثيرات خارج الغرف</span><Toggle label="إخفاء التأثيرات خارج الغرف" on={hideOutsideEffects} onChange={v => { setHideOutsideEffects(v); try { localStorage.setItem(`vox-hide-outside-effects:${user.id}`, String(v)); } catch { /* storage may be unavailable */ } }} /></div>
           <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">قائمة الحظر</span><span className="text-[12px] text-muted-foreground">فارغة</span></div>
+          {canRejectStrangers && <div className="flex items-center justify-between gap-3 py-3"><span className="text-[14px] font-bold text-navy">رفض الرسائل من الآخرين</span><Toggle label="رفض الرسائل من الآخرين" on={privacySettings["reject_stranger_messages"] === true} onChange={v => void savePrivacySetting("reject_stranger_messages", v)} /></div>}
+          {!canRejectStrangers && vipActive && <p className="py-2 text-[10.5px] text-muted-foreground">ميزة رفض رسائل الغرباء غير مفعّلة لهذا المستوى من VIP.</p>}
         </div>
       </Sheet>
 
