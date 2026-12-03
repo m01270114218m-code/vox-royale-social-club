@@ -158,7 +158,7 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === "object" && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
   const min = Math.max(1, Number(cfg['min_vip'] ?? 10) || 10);
   const active = tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
-  if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null };
+  if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null, entryBar: null as string | null };
   const pick = (key: string, kind: string) => {
     const id = String(tierCfg[key] ?? cfg[key] ?? "");
     return id && cloud.catalog.some(c => c.id === id && c.kind === kind && c.enabled) ? id : null;
