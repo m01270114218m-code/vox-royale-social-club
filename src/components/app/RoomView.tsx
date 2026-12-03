@@ -1293,6 +1293,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="room-dock mx-2.5 mb-3 flex items-center gap-1.5 rounded-full p-1.5">
           <div className="dock-input flex h-10 min-w-0 flex-1 items-center rounded-full ps-3.5 pe-1.5">
             <input value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-night-foreground/55" />
+            {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-300 text-amber-950 shadow disabled:opacity-50"><Volume2 className="h-3.5 w-3.5" /></button>}
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow"><Send className="h-3.5 w-3.5 -scale-x-100" /></button>}
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
@@ -1304,6 +1305,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
+      {serverMegaphone && <div className="pointer-events-none fixed left-1/2 top-[76px] z-[85] w-[min(94vw,420px)] -translate-x-1/2 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl">
+        <div className="flex items-center gap-2"><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم · VIP{serverMegaphone.vipLevel}</b><span className="ms-auto truncate text-[10px] text-white/75">{serverMegaphone.senderName}</span></div>
+        <p className="mt-1 break-words text-center text-[13px] font-bold">{serverMegaphone.message}</p>
+      </div>}
       {giftQuick && !sheet && quickGift && (
         <button
           onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
