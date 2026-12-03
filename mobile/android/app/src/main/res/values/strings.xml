@@ -4,5 +4,5 @@
     <string name="title_activity_main">الوحدة العربية</string>
     <string name="package_name">com.sadachat.app</string>
     <string name="custom_url_scheme">com.sadachat.app</string>
-    <!-- Sada Chat temporary launcher icon is stored in mipmap density resources for APK replacement. -->
+    <!-- أيقونة الوحدة العربية محفوظة ضمن موارد mipmap الخاصة بأحجام الشاشة. -->
 </resources>
