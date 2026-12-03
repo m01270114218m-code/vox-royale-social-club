@@ -1629,8 +1629,9 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
-      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
+      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-16 min-w-[260px] max-w-[94%] overflow-hidden rounded-2xl ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
+        {vipBar?.url && <img src={vipBar.url} alt="" className="absolute inset-0 h-full w-full object-fill" />}
+        <div className="entry-strip-track relative flex h-full w-full items-center justify-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
           <VipChip vip={u.vip} />
