@@ -519,6 +519,22 @@ function VipProtectionSettings(p: P) {
         </div>
         <p className="text-[10px] text-muted-foreground">الرقم المعروض هو أول رقم لهذا المستوى؛ كل عملية شراء لاحقة تزيده واحداً دون التأثير على بقية المستويات.</p>
       </Block>
+      <Block title={`الخدمات الوظيفية لـ VIP ${selectedTier}`}>
+        <div className="grid grid-cols-2 gap-2">
+          {([
+            ['birthday_gift','هدية الميلاد'],['room_priority','أولوية الغرفة'],['privilege_gift','هدية الامتياز'],
+            ['block_stranger_calls','منع مكالمات الغرباء'],['store_discount','خصم المتجر'],['stealth','التخفي'],
+            ['kick_guard','حماية الطرد'],['gif_background','خلفية GIF'],['gif_avatar','صورة GIF'],
+            ['rename','تغيير الاسم'],['server_megaphone','مكبر صوت الخادم'],['anti_ban','مضاد الحظر'],
+          ] as const).map(([key,label]) => (
+            <label key={key} className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy">
+              <span>{label}</span>
+              <Switch checked={tierBool(key)} onCheckedChange={v => saveTier({ [key]: v })} />
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-[10px] text-muted-foreground">هذه المفاتيح تتحكم في تفعيل الخدمة لكل مستوى. الخدمات التي تحتاج نظامًا إضافيًا لا تُعتبر مفعّلة للمستخدم إلا بعد توفر تنفيذها داخل التطبيق.</p>
+      </Block>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {([
           ['protect_kick','حماية من الطرد'], ['protect_ban','حماية من الحظر'],
