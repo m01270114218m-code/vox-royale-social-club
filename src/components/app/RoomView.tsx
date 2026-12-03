@@ -4,7 +4,7 @@ import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus,
 import { toast } from "./toast";
 import { Coin } from "./AppShell";
 import { images, ui, entries, bubbles, emojis, giftTabs, type GiftTab, type ShopGift, type User } from "./data";
-import { readImageFile, uploadImageDataUrl } from "./imageUpload";
+import { readImageFile, uploadImageDataUrl, uploadOriginalImageFile } from "./imageUpload";
 import { addStat, findUser, setProfile, setRoomMedia, spendCoins, toggleFollow, useProfile } from "./profile";
 import { can, roleLabel, type Role } from "./permissions";
 import { setActiveRoom } from "./session";
@@ -1626,18 +1626,30 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
   const [cImg, setCImg] = useState<string | null>(hasCustomCover ? cover : null);
   const [bImg, setBImg] = useState<string | null>(hasCustomBg ? bg : null);
   const [mics, setMics] = useState(Math.min(20, Math.max(1, micCount)));
+  const cloudState = useCloudState();
+  const vipLevel = Number(cloudState.profile?.vip ?? 0);
+  const vipUntil = cloudState.profile?.vip_until;
+  const vipRootRaw = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
+  const vipRoot = vipRootRaw && typeof vipRootRaw === "object" && !Array.isArray(vipRootRaw) ? vipRootRaw as Record<string, unknown> : {};
+  const vipTiers = vipRoot["tiers"] && typeof vipRoot["tiers"] === "object" && !Array.isArray(vipRoot["tiers"]) ? vipRoot["tiers"] as Record<string, unknown> : {};
+  const vipTierRaw = vipTiers[String(vipLevel)];
+  const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
+  const vipPrivileges = vipTier["privileges"] && typeof vipTier["privileges"] === "object" && !Array.isArray(vipTier["privileges"]) ? vipTier["privileges"] as Record<string, unknown> : {};
+  const canUseGifBackground = vipLevel > 0 && !!vipUntil && Date.parse(vipUntil) > Date.now() && vipPrivileges["gif_background"] === true;
   const coverRef = useRef<HTMLInputElement | null>(null);
   const bgRef = useRef<HTMLInputElement | null>(null);
 
   const pick = async (file: File | undefined, kind: "cover" | "bg") => {
     if (!file) return;
     try {
-      const url = await readImageFile(file, kind === "bg" ? 720 : 420, 0.8);
+      const url = file.type === "image/gif" && kind === "bg"
+        ? canUseGifBackground ? await uploadOriginalImageFile(file, "room-background") : (() => { throw new Error("ميزة خلفية GIF غير مفعّلة لمستوى VIP الحالي"); })()
+        : await readImageFile(file, kind === "bg" ? 720 : 420, 0.8);
       if (kind === "cover") setCImg(url);
       else setBImg(url);
-      toast(kind === "cover" ? "تم اختيار صورة الغرفة" : "تم اختيار خلفية الغرفة");
-    } catch {
-      toast("تعذّر قراءة الصورة، اختر ملف صورة صالحاً");
+      toast(file.type === "image/gif" ? "تم رفع خلفية GIF مع الحفاظ على حركتها" : kind === "cover" ? "تم اختيار صورة الغرفة" : "تم اختيار خلفية الغرفة");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "تعذّر قراءة الصورة، اختر ملف صورة صالحاً");
     }
   };
 
