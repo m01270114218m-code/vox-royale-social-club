@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { createPortal } from "react-dom";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, HelpCircle, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,38 +9,43 @@ import { EntryArtwork } from "@/components/vip/EntryArtwork";
 import { FullScreenEntry } from "@/components/vip/FullScreenEntry";
 import { useEntryPreview } from "@/components/vip/useEntryPreview";
 import { useCloud } from "@/components/app/cloud";
-import { useProfile, profileAvatar } from "@/components/app/profile";
+import { profileAvatar, useProfile } from "@/components/app/profile";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/components/app/toast";
 
+const art = (level: number, kind: string) => `/vip-new/vip${level}/${kind === "bar" ? "entry_bar" : kind === "bubble" ? "chat_bubble" : kind}.webp`;
+const EMBLEMS: Record<number, string> = Object.fromEntries([1,2,3,4,5,6].map(level => [level, `/vip-new/vip${level}/badge.webp`]));
+const MOUNTS: Record<number, string> = Object.fromEntries([1,2,3,4,5,6].map(level => [level, `/vip-new/vip${level}/mount.webp`]));
 type ExtraPrivilegeKey = "birthday_gift" | "room_priority" | "privilege_gift" | "block_stranger_calls" | "store_discount" | "stealth" | "kick_guard" | "gif_background" | "gif_avatar" | "rename" | "server_megaphone" | "anti_ban";
-type PurchaseResponse = { ok: true; kind: "buy" | "renew" | "upgrade"; balance: number; vip: { level: number; expiresAt: string } } | { ok: false; reason: "insufficient_balance" | "lower_level" | "unknown_level" | "error"; missing?: number };
+type VipMembership = { level: number; expiresAt: string };
+type PurchaseResponse = { ok: true; kind: "buy" | "renew" | "upgrade"; balance: number; vip: VipMembership } | { ok: false; reason: "insufficient_balance" | "lower_level" | "unknown_level" | "error"; missing?: number };
 const VIP_LEVELS = [
   { level: 1, price: 800000, privilegeCount: 3 }, { level: 2, price: 2000000, privilegeCount: 4 },
   { level: 3, price: 5000000, privilegeCount: 6 }, { level: 4, price: 10000000, privilegeCount: 8 },
   { level: 5, price: 18000000, privilegeCount: 10 }, { level: 6, price: 30000000, privilegeCount: 12 },
-];
+] as const;
 const EXTRA_PRIVILEGES: { key: ExtraPrivilegeKey; label: string }[] = [
-  { key: "birthday_gift", label: "هدية عيد الميلاد" }, { key: "room_priority", label: "أولوية الغرفة" },
-  { key: "privilege_gift", label: "هدية الامتياز" }, { key: "block_stranger_calls", label: "حظر اتصالات الغرباء" },
-  { key: "store_discount", label: "خصم المتجر" }, { key: "stealth", label: "الدخول الخفي" },
-  { key: "kick_guard", label: "الحماية من الطرد" }, { key: "gif_background", label: "خلفية GIF" },
-  { key: "gif_avatar", label: "صورة GIF متحركة" }, { key: "rename", label: "تغيير الاسم" },
-  { key: "server_megaphone", label: "ميكروفون الخادم" }, { key: "anti_ban", label: "الحماية من الحظر" },
+  { key: "birthday_gift", label: "هدية عيد الميلاد" }, { key: "room_priority", label: "الأولوية في الغرفة" },
+  { key: "privilege_gift", label: "هدية الامتياز" }, { key: "block_stranger_calls", label: "رفض اتصال الغرباء" },
+  { key: "store_discount", label: "خصم المتجر" }, { key: "stealth", label: "خلسة غامضة" },
+  { key: "kick_guard", label: "الوقاية من الطرد" }, { key: "gif_background", label: "خلفية GIF" },
+  { key: "gif_avatar", label: "صورة GIF رمزية" }, { key: "rename", label: "تعديل الاسم" },
+  { key: "server_megaphone", label: "بوق الخادم" }, { key: "anti_ban", label: "مضاد للحظر" },
 ];
 function privilegeMinLevel(key: ExtraPrivilegeKey) { const i = EXTRA_PRIVILEGES.findIndex(p => p.key === key); return VIP_LEVELS.find(v => v.privilegeCount > i)?.level ?? 6; }
-function activeVip(vip: { level: number; expiresAt: string } | null, now: Date) { return vip && Date.parse(vip.expiresAt) > now.getTime() ? vip : null; }
-function daysLeft(vip: { expiresAt: string }, now: Date) { return Math.max(0, Math.ceil((Date.parse(vip.expiresAt) - now.getTime()) / 86400000)); }
-function purchaseKind(vip: { level: number; expiresAt: string } | null, level: number, now: Date): "buy" | "renew" | "upgrade" | "blocked" {
-  const current = activeVip(vip, now); if (!current) return "buy"; if (current.level > level) return "blocked"; return current.level === level ? "renew" : "upgrade";
-}
-const art = (level: number, kind: string) => `/vip-new/vip${level}/${kind === "bar" ? "entry_bar" : kind === "bubble" ? "chat_bubble" : kind}.webp`;
-const EMBLEMS: Record<number, string> = Object.fromEntries(VIP_LEVELS.map(v => [v.level, art(v.level, "badge")]));
-const MOUNTS: Record<number, string> = Object.fromEntries(VIP_LEVELS.map(v => [v.level, art(v.level, "mount")]));
-const TIERS = [...VIP_LEVELS].reverse().map(l => ({ level: l.level, price: l.price, extras: l.privilegeCount, emblem: EMBLEMS[l.level] ?? "", mount: MOUNTS[l.level] ?? "" }));
+function activeVip(vip: VipMembership | null, now: Date) { return vip && Date.parse(vip.expiresAt) > now.getTime() ? vip : null; }
+function daysLeft(vip: VipMembership | null, now: Date) { const active = activeVip(vip, now); return active ? Math.max(0, Math.ceil((Date.parse(active.expiresAt) - now.getTime()) / 86400000)) : 0; }
+function purchaseKind(vip: VipMembership | null, level: number, now: Date): "buy" | "renew" | "upgrade" | "blocked" { const current = activeVip(vip, now); if (!current) return "buy"; if (current.level > level) return "blocked"; return current.level === level ? "renew" : "upgrade"; }
+const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = {
+  birthday_gift: "/vip-new/privileges/birthday_gift.webp", room_priority: "/vip-new/privileges/room_priority.webp",
+  privilege_gift: "/vip-new/privileges/privilege_gift.webp", block_stranger_calls: "/vip-new/privileges/block_stranger_calls.webp",
+  store_discount: "/vip-new/privileges/store_discount.webp", stealth: "/vip-new/privileges/stealth.webp",
+  kick_guard: "/vip-new/privileges/kick_guard.webp", gif_background: "/vip-new/privileges/gif_background.webp",
+  gif_avatar: "/vip-new/privileges/gif_avatar.webp", rename: "/vip-new/privileges/rename.webp",
+  server_megaphone: "/vip-new/privileges/server_megaphone.webp", anti_ban: "/vip-new/privileges/anti_ban.webp",
+};
+const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 const goldCoin = "/vip-new/coin.webp";
-const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = Object.fromEntries(EXTRA_PRIVILEGES.map(p => [p.key, `/vip-new/privileges/${p.key}.webp`])) as Record<ExtraPrivilegeKey, string>;
-const EXTRAS = EXTRA_PRIVILEGES.map(p => ({ icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 
 const BUY_LABEL = { buy: "شراء", renew: "تجديد", upgrade: "ترقية", blocked: "شراء" } as const;
 
@@ -63,7 +69,7 @@ function Ornament({ children }: { children: string }) {
   );
 }
 
-function Item({ label, children, level }: { label: string; children: React.ReactNode; level: number }) {
+function Item({ label, children, level }: { label: string; children: ReactNode; level: number }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -92,29 +98,33 @@ export function VipScreen() {
   const [help, setHelp] = useState(false);
   const [hint, setHint] = useState<{ i: number; n: number } | null>(null);
   const [extraPreview, setExtraPreview] = useState<number | null>(null);
+  const [localVip, setLocalVip] = useState<VipMembership | null>(null);
   const now = new Date();
-  const vipUntil = cloud?.profile?.vip_until ?? null;
-  const vipLevel = Number(cloud?.profile?.vip ?? 0);
-  const vipMembership = vipLevel > 0 && vipUntil ? { level: vipLevel, expiresAt: vipUntil } : null;
-  const session = cloud?.profile ? {
-    user: { name: cloud.profile.name || profile.name || "مستخدم", displayId: String(cloud.profile.uid ?? cloud.profile.special_id ?? ""), avatarUrl: cloud.profile.avatar_url || cloud.profile.avatar || profileAvatar(profile) },
-    balance: Number(cloud.profile.coins ?? 0), vip: vipMembership
-  } : null;
-  const user = session?.user ?? { name: profile.name || "مستخدم", displayId: String(cloud?.profile?.uid ?? ""), avatarUrl: profileAvatar(profile) };
-  const displayId = user.displayId || "888888";
-  const avatar = user.avatarUrl || "/vip-new/privileges/gif_avatar.webp";
-  const membership = session ? activeVip(session.vip, now) : null;
-  const kind = purchaseKind(session?.vip ?? null, level, now);
-  const baseTier = TIERS.find(t => t.level === level) ?? TIERS[0];
-  const settingsRaw = cloud?.settings.find(s => s.key === "vip_tiers")?.value;
+  const baseTier = [...VIP_LEVELS].reverse().map((l) => ({ level: l.level, price: l.price, extras: l.privilegeCount, emblem: EMBLEMS[l.level] ?? "", mount: MOUNTS[l.level] ?? "" })).find((t) => t.level === level);
+  const settingsRaw = cloud?.settings.find((s) => s.key === "vip_tiers")?.value;
   const settings = settingsRaw && typeof settingsRaw === "object" && !Array.isArray(settingsRaw) ? settingsRaw as Record<string, unknown> : {};
   const tiers = settings["tiers"] && typeof settings["tiers"] === "object" && !Array.isArray(settings["tiers"]) ? settings["tiers"] as Record<string, unknown> : {};
   const tierCfgRaw = tiers[String(level)];
   const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
-  const catalogVip = cloud?.catalog.find(item => item.kind === "vip" && item.rank === level);
+  const catalogVip = cloud?.catalog.find((item) => item.kind === "vip" && item.rank === level);
   const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? catalogVip?.price ?? baseTier?.price ?? 0) || 0);
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
+  const serverVipLevel = Number(cloud?.profile?.vip ?? 0);
+  const serverVipUntil = cloud?.profile?.vip_until ?? null;
+  const serverVip = serverVipLevel > 0 && serverVipUntil ? { level: serverVipLevel, expiresAt: serverVipUntil } : null;
+  const user = {
+    name: cloud?.profile?.name || profile.name || "مستخدم",
+    displayId: cloud?.profile?.uid != null ? String(cloud.profile.uid) : cloud?.profile?.special_id != null ? String(cloud.profile.special_id) : null,
+    avatarUrl: cloud?.profile?.avatar_url || cloud?.profile?.avatar || profileAvatar(profile),
+  };
+  const session = cloud?.profile ? { user, balance: Number(cloud.profile.coins ?? 0), vip: localVip ?? serverVip } : null;
+  const displayId = user.displayId ?? `8888${level}`;
+  const avatar = user.avatarUrl ?? "/vip-new/privileges/gif_avatar.webp";
+  const membership = session ? activeVip(session.vip, now) : null;
+  const kind = purchaseKind(session?.vip ?? null, level, now);
+  const mode = "supabase";
   const close = () => false;
+  const openRecharge = () => false;
   const closeDialogs = () => { setBought(false); setHelp(false); setFailure(null); };
   const purchase = async (targetLevel: number): Promise<PurchaseResponse> => {
     try {
@@ -125,10 +135,12 @@ export function VipScreen() {
         if (message.includes("lower") || message.includes("higher")) return { ok: false, reason: "lower_level" };
         throw error;
       }
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
       const expiresAt = new Date(Date.now() + 30 * 86400000).toISOString();
+      const nextVip = { level: targetLevel, expiresAt };
+      setLocalVip(nextVip);
+      await qc.invalidateQueries({ queryKey: ["cloud"] });
       toast.success(`تم تفعيل VIP${targetLevel}`);
-      return { ok: true, kind: kind === "renew" || kind === "upgrade" ? kind : "buy", balance: Math.max(0, Number(session?.balance ?? 0) - vipPrice), vip: { level: targetLevel, expiresAt } };
+      return { ok: true, kind: kind === "renew" || kind === "upgrade" ? kind : "buy", balance: Math.max(0, Number(session?.balance ?? 0) - vipPrice), vip: nextVip };
     } catch {
       return { ok: false, reason: "error" };
     }
@@ -141,8 +153,9 @@ export function VipScreen() {
     if (result.ok) setBought(true); else setFailure(result);
   };
   if (!tier) return null;
+
   return (
-    <div className="vip-screen-root"><main className={`tier-${level} min-h-screen bg-night font-display text-vip-ivory`} dir="rtl">
+    <div id="vip-screen-root" className="vip-screen-root"><main className={`tier-${level} min-h-screen`} dir="rtl">
         <div className="vip-stage relative mx-auto min-h-screen max-w-[430px] overflow-hidden pb-28">
         <div className="vip-beam pointer-events-none absolute inset-x-0 top-0 h-[390px]" />
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
@@ -177,7 +190,7 @@ export function VipScreen() {
         {session && (
           <div className="vip-status relative z-10" role="status">
             <span className="vip-status-balance"><img src={goldCoin} alt="" /><bdi>{session.balance.toLocaleString("en-US")}</bdi></span>
-            <span>{membership ? <>مستواك <bdi className="font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
+            <span>{membership ? <>مستواك <bdi className="vip-font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
           </div>
         )}
 
@@ -303,9 +316,12 @@ export function VipScreen() {
                   <h2 className="vip-dialog-title mt-3">{failure.reason === "insufficient_balance" ? "رصيدك غير كافٍ" : failure.reason === "lower_level" ? "لديك مستوى أعلى فعّال" : "تعذّر إتمام الشراء"}</h2>
                   <p className="mt-2 text-xs leading-6 text-vip-ivory/85">
                     {failure.reason === "insufficient_balance"
-                      ? <>ينقصك <bdi className="font-latin text-gold">{(failure.missing ?? Math.max(0, tier.price - (session?.balance ?? 0))).toLocaleString("en-US")}</bdi> كوينز لشراء VIP{level}.</>
+                      ? <>ينقصك <bdi className="vip-font-latin vip-text-gold">{(failure.missing ?? Math.max(0, tier.price - (session?.balance ?? 0))).toLocaleString("en-US")}</bdi> كوينز لشراء VIP{level}.</>
                       : failure.reason === "lower_level" ? "يمكنك تجديد مستواك الحالي أو الترقية إلى مستوى أعلى." : "لم يُخصم شيء من رصيدك. حاول مرة أخرى."}
                   </p>
+                  {failure.reason === "insufficient_balance" && mode === "bridge" && (
+                    <button type="button" onClick={() => { openRecharge(); closeDialogs(); }} className="btn-tier vip-recharge-button">شحن الرصيد</button>
+                  )}
                 </>
               ) : (
                 <>
@@ -317,7 +333,7 @@ export function VipScreen() {
                     <img src={tier.emblem} alt="" className="entrance glow-pulse relative size-28 object-contain" />
                   </div>
                   <h2 className="vip-dialog-title mt-2">تم تفعيل VIP{level}</h2>
-                  <p className="mt-1 text-[11px] text-gold/80">{membership ? `ساري لمدة ${daysLeft(membership, now)} يوماً` : "تم تفعيل العضوية"}</p>
+                  <p className="mt-1 text-[11px] text-gold/80">{mode === "demo" ? "عرض تجريبي لمدة 30 يوماً" : `ساري لمدة ${daysLeft(membership, now)} يوماً`}</p>
                 </>
               )}
             </div>
@@ -328,7 +344,14 @@ export function VipScreen() {
   );
 }
 
+function VipRoute() {
+  const [portal, setPortal] = useState<HTMLElement | null>(null);
+  useEffect(() => { setPortal(document.body); }, []);
+  if (!portal) return null;
+  return createPortal(<VipScreen />, portal);
+}
+
 export const Route = createFileRoute("/vip")({
   head: () => ({ meta: [{ title: "VIP | صدى شات" }, { name: "description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }] }),
-  component: VipScreen,
+  component: VipRoute,
 });
