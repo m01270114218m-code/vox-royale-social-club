@@ -107,7 +107,6 @@ export function VipScreen() {
   const tiers = settings["tiers"] && typeof settings["tiers"] === "object" && !Array.isArray(settings["tiers"]) ? settings["tiers"] as Record<string, unknown> : {};
   const tierCfgRaw = tiers[String(level)];
   const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
-  const catalogVip = cloud?.catalog.find((item) => item.kind === "vip" && item.rank === level);
   // purchase_vip currently charges p_level * 30,000 on the server; show that exact amount to prevent a misleading price and failed checkout.
   const vipPrice = level * 30000;
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
