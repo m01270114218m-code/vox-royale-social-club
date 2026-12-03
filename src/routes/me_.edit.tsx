@@ -4,7 +4,8 @@ import { Camera } from "lucide-react";
 import { toast } from "@/components/app/toast";
 import { SubHeader } from "@/components/app/AppShell";
 import { avatars } from "@/components/app/data";
-import { readImageFile, uploadImageDataUrl } from "@/components/app/imageUpload";
+import { readImageFile, uploadImageDataUrl, uploadOriginalImageFile } from "@/components/app/imageUpload";
+import { useCloud } from "@/components/app/cloud";
 import { MY_UID, setProfile, useProfile } from "@/components/app/profile";
 import { Avatar, SpecialId } from "@/components/app/ui";
 import { useCloudActions } from '@/components/app/cloud';
@@ -18,18 +19,30 @@ const flags = ["🇪🇬", "🇾🇪", "🇸🇦", "🇦🇪", "🇯🇴", "🇲
 
 function EditProfile() {
   const act=useCloudActions();
+  const { data: cloud } = useCloud();
   const p = useProfile();
   const nav = useNavigate();
   const [f, setF] = useState(p);
+  const vipLevel = Number(cloud?.profile?.vip ?? 0);
+  const vipUntil = cloud?.profile?.vip_until;
+  const vipTierRootRaw = cloud?.settings.find(row => row.key === "vip_tiers")?.value;
+  const vipTierRoot = vipTierRootRaw && typeof vipTierRootRaw === "object" && !Array.isArray(vipTierRootRaw) ? vipTierRootRaw as Record<string, unknown> : {};
+  const vipTierMap = vipTierRoot["tiers"] && typeof vipTierRoot["tiers"] === "object" && !Array.isArray(vipTierRoot["tiers"]) ? vipTierRoot["tiers"] as Record<string, unknown> : {};
+  const vipTierRaw = vipTierMap[String(vipLevel)];
+  const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
+  const vipPrivileges = vipTier["privileges"] && typeof vipTier["privileges"] === "object" && !Array.isArray(vipTier["privileges"]) ? vipTier["privileges"] as Record<string, unknown> : {};
+  const canUseGifAvatar = vipLevel > 0 && !!vipUntil && Date.parse(vipUntil) > Date.now() && vipPrivileges["gif_avatar"] === true;
   const fileRef = useRef<HTMLInputElement | null>(null);
   const pickPhoto = async (file?: File) => {
     if (!file) return;
     try {
-      const url = await readImageFile(file, 420, 0.84);
+      const url = file.type === "image/gif"
+        ? canUseGifAvatar ? await uploadOriginalImageFile(file, "profile") : (() => { throw new Error("ميزة صورة GIF الرمزية غير مفعّلة لمستوى VIP الحالي"); })()
+        : await readImageFile(file, 420, 0.84);
       setF((cur) => ({ ...cur, customAvatar: url }));
-      toast("تم اختيار الصورة من الجهاز");
-    } catch {
-      toast("تعذّر قراءة الصورة، اختر ملف صورة صالحاً");
+      toast(file.type === "image/gif" ? "تم رفع الصورة المتحركة مع الحفاظ على حركتها" : "تم اختيار الصورة من الجهاز");
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "تعذّر قراءة الصورة، اختر ملف صورة صالحاً");
     }
   };
   const save = async () => {
