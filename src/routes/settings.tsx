@@ -34,13 +34,13 @@ function Row({ icon, label, value, onClick, danger, right }: { icon: string; lab
 
 function Settings() {
   const p = useProfile();
-  const admin = canAdmin(useCloudState().roles);
+  const cloudState = useCloudState();
+  const admin = canAdmin(cloudState.roles);
   const user=meAsUser(p);
   const nav = useNavigate();
   const [sheet, setSheet] = useState<"delete" | "privacy" | "about" | null>(null);
   const [confirm, setConfirm] = useState("");
   const [hideOnline, setHideOnline] = useState(false);
-  const cloudState = useCloudState();
   const [privacySettings, setPrivacySettings] = useState<Record<string, unknown>>({});
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [hideOutsideEffects, setHideOutsideEffects] = useState(false);
