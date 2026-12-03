@@ -93,7 +93,7 @@ where s.key='vip_tiers';
 
 delete from public.app_settings where key='vip_protection';
 
-do $
+do $$
 declare fn text := pg_get_functiondef('public.vip_has_privilege(uuid,text)'::regprocedure);
 begin
   if position('coalesce(p.vip,0) between 1 and 6' in fn)>0 then
