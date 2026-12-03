@@ -1159,7 +1159,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-3.5 w-3.5" /></span>}
-                  {e && <Media key={e.k} src={e.img} mime={e.mime} alt="" className="emoji-pop pointer-events-none absolute z-20 object-contain" className="emoji-pop pointer-events-none absolute z-20 h-12 w-12 object-contain" />}
+                  {e && <Media key={e.k} src={e.img} mime={e.mime} alt="" className="emoji-pop pointer-events-none absolute z-20 h-12 w-12 object-contain" />}
                   {isTyping && !e && (
                     <span className="typing-bubble pop-in absolute -top-5 left-1/2 z-10 flex h-4 -translate-x-1/2 items-center gap-[2px] rounded-full px-1.5">
                       <i className="typing-dot" /><i className="typing-dot" /><i className="typing-dot" />
@@ -1437,9 +1437,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <Link to="/wallet" onClick={() => setSheet(null)} className="flex items-center gap-1 text-[11.5px]"><Coin n={profile.coins} /><span className="text-gold">›</span></Link>
         </div>
-        <div className="no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
+        <div dir="ltr" className="no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
           {Array.from({ length: Math.ceil(list.length / 8) }, (_, page) => (
-            <div key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
+            <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
               {list.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
                 return <button key={g.id ?? g.n} onClick={() => setGSel(i)} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
