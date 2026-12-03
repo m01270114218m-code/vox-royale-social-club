@@ -579,22 +579,22 @@
 }
 .vip-beam {
   background: conic-gradient(from 158deg at 50% 0%, transparent 0deg, color-mix(in oklab, var(--tier) 38%, transparent) 20deg, transparent 40deg);
-  animation: beam 5s ease-in-out infinite alternate;
+  animation: vip-screen-beam 5s ease-in-out infinite alternate;
 }
 
-.star { position: absolute; border-radius: 9999px; background: var(--gold); animation: twinkle var(--d, 3s) ease-in-out infinite; animation-delay: var(--dl, 0s); box-shadow: 0 0 5px var(--gold); }
+.star { position: absolute; border-radius: 9999px; background: var(--gold); animation: vip-screen-twinkle var(--d, 3s) ease-in-out infinite; animation-delay: var(--dl, 0s); box-shadow: 0 0 5px var(--gold); }
 
-.float { animation: float 3.4s ease-in-out infinite; }
+.float { animation: vip-screen-float 3.4s ease-in-out infinite; }
 
-.glow-pulse { animation: glowp 2.6s ease-in-out infinite; }
+.glow-pulse { animation: vip-screen-glowp 2.6s ease-in-out infinite; }
 
-.entrance { animation: entrance 0.75s cubic-bezier(.2,1.25,.4,1) both; }
+.entrance { animation: vip-screen-entrance 0.75s cubic-bezier(.2,1.25,.4,1) both; }
 
 .winged-emblem { display: block; width: 88%; height: 138px; margin: -5px auto 0; object-fit: contain; transform: scaleX(1.48); }
-.winged-emblem.entrance { animation: wingEntrance 0.8s cubic-bezier(.2,1.15,.4,1) both; }
+.winged-emblem.entrance { animation: vip-screen-wingEntrance 0.8s cubic-bezier(.2,1.15,.4,1) both; }
 
 .shine { position: relative; overflow: hidden; }
-.shine::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, oklch(1 0 0 / 0.42) 50%, transparent 65%); transform: translateX(-120%); animation: sweep 3.2s ease-in-out infinite; pointer-events: none; }
+.shine::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 35%, oklch(1 0 0 / 0.42) 50%, transparent 65%); transform: translateX(-120%); animation: vip-screen-sweep 3.2s ease-in-out infinite; pointer-events: none; }
 
 .gold-border { border: 2px solid transparent; background: linear-gradient(var(--night), var(--night)) padding-box, var(--gradient-gold) border-box; }
 .gold-tier { border: 1.5px solid transparent; background: linear-gradient(90deg, var(--tier-2), var(--tier)) padding-box, var(--gradient-gold) border-box; }
@@ -630,8 +630,8 @@
 .vip-buy-label { font-family: var(--font-heading); font-size: 16px; font-weight: 700; line-height: 1; color: var(--vip-ivory); text-shadow: 0 1px 2px color-mix(in oklab, var(--night) 60%, transparent); }
 .vip-buy-tier { font-family: var(--font-latin); font-size: 14px; font-weight: 900; line-height: 1; letter-spacing: 0.04em; background: var(--gradient-gold); background-clip: text; color: transparent; filter: drop-shadow(0 1px 1px color-mix(in oklab, var(--night) 70%, transparent)); }
 .vip-coin-wrap { position: relative; grid-row: 1 / 3; display: grid; width: 34px; height: 34px; place-items: center; }
-.vip-coin-wrap::before { content: ""; position: absolute; inset: 2px; border-radius: 9999px; background: radial-gradient(circle, color-mix(in oklab, var(--gold) 45%, transparent), transparent 70%); filter: blur(6px); animation: coinGlow 2.8s ease-in-out infinite; }
-.vip-coin-icon { position: relative; width: 30px; height: 30px; object-fit: contain; animation: coinTilt 4s ease-in-out infinite; filter: drop-shadow(0 2px 3px color-mix(in oklab, var(--night) 70%, transparent)); }
+.vip-coin-wrap::before { content: ""; position: absolute; inset: 2px; border-radius: 9999px; background: radial-gradient(circle, color-mix(in oklab, var(--gold) 45%, transparent), transparent 70%); filter: blur(6px); animation: vip-screen-coinGlow 2.8s ease-in-out infinite; }
+.vip-coin-icon { position: relative; width: 30px; height: 30px; object-fit: contain; animation: vip-screen-coinTilt 4s ease-in-out infinite; filter: drop-shadow(0 2px 3px color-mix(in oklab, var(--night) 70%, transparent)); }
 
 
 .vip-price { display: grid; min-width: 0; grid-template-columns: 34px auto; grid-template-rows: auto auto; align-items: center; column-gap: 6px; row-gap: 1px; color: var(--vip-ivory); }
@@ -654,9 +654,9 @@
 .vip-privileges-panel { background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--tier-bg) 45%, transparent) 55%, transparent); }
 .mount-preview { position: relative; display: block; width: 68%; max-width: 260px; height: auto; aspect-ratio: 1; margin: 0 auto; overflow: hidden; border: 0; border-radius: 0; background: transparent; isolation: isolate; }
 .mount-preview:hover { background: transparent; }
-.vip-preview-creature { position: absolute; inset: 0; width: 100%; height: 90%; object-fit: contain; animation: mountHover 4s ease-in-out infinite; filter: drop-shadow(0 5px 12px color-mix(in oklab, var(--tier) 40%, transparent)); }
-.vip-preview-signature { position: absolute; bottom: 0; left: 25%; width: 50%; height: 22%; object-fit: contain; animation: inscriptionLight 3s ease-in-out infinite; }
-.vip-preview-streaks { position: absolute; inset: 12% 20%; background: repeating-linear-gradient(125deg, transparent 0 28px, color-mix(in oklab, var(--tier) 22%, transparent) 29px 30px, transparent 31px 60px); mask-image: linear-gradient(transparent, var(--foreground), transparent); animation: streakFlow 4s linear infinite; }
+.vip-preview-creature { position: absolute; inset: 0; width: 100%; height: 90%; object-fit: contain; animation: vip-screen-mountHover 4s ease-in-out infinite; filter: drop-shadow(0 5px 12px color-mix(in oklab, var(--tier) 40%, transparent)); }
+.vip-preview-signature { position: absolute; bottom: 0; left: 25%; width: 50%; height: 22%; object-fit: contain; animation: vip-screen-inscriptionLight 3s ease-in-out infinite; }
+.vip-preview-streaks { position: absolute; inset: 12% 20%; background: repeating-linear-gradient(125deg, transparent 0 28px, color-mix(in oklab, var(--tier) 22%, transparent) 29px 30px, transparent 31px 60px); mask-image: linear-gradient(transparent, var(--foreground), transparent); animation: vip-screen-streakFlow 4s linear infinite; }
 
 
 
@@ -666,12 +666,12 @@
 .privilege-item > span { white-space: nowrap; }
 .shadow-tier { box-shadow: var(--shadow-tier); }
 .shadow-tier-lg { box-shadow: var(--shadow-tier-lg); }
-.spin-slow { animation: spin 8s linear infinite; }
+.spin-slow { animation: vip-screen-spin 8s linear infinite; }
 
-.slide-entry { animation: slideEntry 2.8s ease-in-out infinite; }
+.slide-entry { animation: vip-screen-slideEntry 2.8s ease-in-out infinite; }
 
-.bubble-bob { animation: float 2.8s ease-in-out infinite; }
-.zoom-slow { animation: zoomslow 7s ease-in-out infinite alternate; }
+.bubble-bob { animation: vip-screen-float 2.8s ease-in-out infinite; }
+.zoom-slow { animation: vip-screen-zoomslow 7s ease-in-out infinite alternate; }
 
 .gold-divider { height: 1px; border-radius: 9999px; background: var(--gradient-gold); box-shadow: 0 0 8px color-mix(in oklab, var(--gold) 55%, transparent); }
 .more-panel { border: 1px solid color-mix(in oklab, var(--gold) 40%, transparent); border-top: 0; border-radius: 0 0 18px 18px; background: radial-gradient(90% 40% at 50% 0%, color-mix(in oklab, var(--tier) 14%, transparent), transparent 70%), linear-gradient(180deg, color-mix(in oklab, var(--tier-bg) 55%, var(--night)), var(--night)); box-shadow: inset 0 0 24px color-mix(in oklab, var(--gold) 6%, transparent); }
@@ -681,7 +681,7 @@
 .extra-icon::after { content: ""; position: absolute; inset: 3px 8px auto; height: 40%; border-radius: 9999px 9999px 50% 50%; background: linear-gradient(180deg, oklch(1 0 0 / 0.12), transparent); pointer-events: none; }
 .extra-icon img { width: 40px; height: 40px; object-fit: contain; filter: drop-shadow(0 2px 3px color-mix(in oklab, var(--night) 75%, transparent)); transition: transform 200ms ease; }
 .extra-item:hover .extra-icon img { transform: scale(1.08) translateY(-1px); }
-.entry-show { animation: entryShow 3.2s ease-in-out forwards; }
+.entry-show { animation: vip-screen-entryShow 3.2s ease-in-out forwards; }
 
 .vip-dialog-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: color-mix(in oklab, var(--night) 82%, transparent); backdrop-filter: blur(5px); }
 .vip-dialog { position: relative; width: 100%; max-width: 300px; border-radius: 18px; padding: 24px; text-align: center; box-shadow: var(--shadow-tier-lg); }
@@ -696,7 +696,7 @@
 .font-latin { font-family: var(--font-latin); }
 .vip-dialog-title { font-family: var(--font-heading); font-size: 19px; font-weight: 700; background: var(--gradient-gold); background-clip: text; color: transparent; }
 /* Per-tier exclusive items */
-.vip-frame { position: relative; width: 92px; height: 92px; animation: float 4s ease-in-out infinite; }
+.vip-frame { position: relative; width: 92px; height: 92px; animation: vip-screen-float 4s ease-in-out infinite; }
 .vip-frame-ring { position: absolute; inset: 0; border-radius: 9999px; background: conic-gradient(from 0deg, var(--gold), var(--tier), var(--gold-deep), var(--tier), var(--gold)); padding: 3px; -webkit-mask: radial-gradient(circle, transparent 23px, #000 24px); mask: radial-gradient(circle, transparent 23px, #000 24px); box-shadow: 0 0 12px color-mix(in oklab, var(--tier) 60%, transparent); }
 .vip-frame-inner { position: absolute; inset: 6px; display: grid; place-items: center; overflow: hidden; border-radius: 9999px; border: 1.5px solid var(--gold); background: radial-gradient(circle at 50% 30%, color-mix(in oklab, var(--tier) 45%, var(--night)), var(--night)); }
 .vip-frame-inner img { width: 80%; height: 80%; object-fit: contain; margin-top: 6px; }
@@ -710,12 +710,12 @@
 .vip-card-name { position: absolute; bottom: 14px; inset-inline: 0; z-index: 1; text-align: center; font-size: 8px; font-weight: 700; color: var(--vip-ivory); }
 .vip-card-plate { position: absolute; bottom: 2px; left: 50%; z-index: 1; transform: translateX(-50%); border-radius: 3px; padding: 1px 4px; font-size: 7px; }
 .vip-entry-track { position: relative; height: 40px; width: 100%; overflow: hidden; }
-.vip-entry-bar { position: absolute; inset-block: 4px; inset-inline: 0 6%; display: flex; align-items: center; gap: 6px; padding-inline: 42px 12px; border-radius: 9999px 6px 6px 9999px; border: 1px solid var(--gold); background: linear-gradient(270deg, transparent, color-mix(in oklab, var(--tier) 75%, var(--night)) 18%, var(--tier) 60%, color-mix(in oklab, var(--tier) 60%, var(--gold))); box-shadow: 0 0 14px color-mix(in oklab, var(--tier) 55%, transparent), inset 0 1px 0 color-mix(in oklab, white 30%, transparent); animation: entrySlide 3.2s cubic-bezier(.2,.8,.2,1) infinite; }
+.vip-entry-bar { position: absolute; inset-block: 4px; inset-inline: 0 6%; display: flex; align-items: center; gap: 6px; padding-inline: 42px 12px; border-radius: 9999px 6px 6px 9999px; border: 1px solid var(--gold); background: linear-gradient(270deg, transparent, color-mix(in oklab, var(--tier) 75%, var(--night)) 18%, var(--tier) 60%, color-mix(in oklab, var(--tier) 60%, var(--gold))); box-shadow: 0 0 14px color-mix(in oklab, var(--tier) 55%, transparent), inset 0 1px 0 color-mix(in oklab, white 30%, transparent); animation: vip-screen-entrySlide 3.2s cubic-bezier(.2,.8,.2,1) infinite; }
 .vip-entry-crest { position: absolute; inset-inline-start: -4px; top: 50%; width: 40px; height: 38px; object-fit: contain; transform: translateY(-50%); filter: drop-shadow(0 0 5px color-mix(in oklab, var(--gold) 70%, transparent)); }
 .vip-entry-plate { border-radius: 4px; padding: 2px 5px; font-size: 9px; flex-shrink: 0; }
 .vip-entry-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--vip-ivory); }
 .vip-entry-text b { font-family: var(--font-heading); color: var(--gold); }
-.vip-entry-spark { position: absolute; inset-block: 0; width: 30px; background: linear-gradient(90deg, transparent, color-mix(in oklab, white 55%, transparent), transparent); animation: entrySpark 3.2s ease-in-out infinite; }
+.vip-entry-spark { position: absolute; inset-block: 0; width: 30px; background: linear-gradient(90deg, transparent, color-mix(in oklab, white 55%, transparent), transparent); animation: vip-screen-entrySpark 3.2s ease-in-out infinite; }
 
 
 .vip-bubble { position: relative; display: flex; align-items: center; gap: 4px; padding: 7px 10px 7px 8px; border-radius: 14px 14px 4px 14px; border: 1.5px solid var(--gold); background: linear-gradient(160deg, color-mix(in oklab, var(--tier) 85%, white), var(--tier) 50%, color-mix(in oklab, var(--tier) 55%, var(--night))); box-shadow: 0 0 10px color-mix(in oklab, var(--tier) 55%, transparent); }
@@ -724,30 +724,30 @@
 .vip-bubble-tag { position: absolute; bottom: -7px; right: 6px; border-radius: 3px; padding: 1px 3px; font-size: 6px; }
 @media (prefers-reduced-motion: reduce) { .vip-entry-bar, .vip-entry-spark { animation: none; } }
 /* Polish: staggered reveals, tier flash, locked perks, purchase celebration */
-.stagger > * { animation: riseIn 0.5s cubic-bezier(.2,.9,.3,1) both; }
+.stagger > * { animation: vip-screen-riseIn 0.5s cubic-bezier(.2,.9,.3,1) both; }
 .stagger > :nth-child(2) { animation-delay: 60ms; }
 .stagger > :nth-child(3) { animation-delay: 110ms; }
 .stagger > :nth-child(n+4) { animation-delay: 160ms; }
 .stagger > .extra-item { animation-delay: calc(var(--i, 0) * 35ms); }
-.stagger .privilege-item { animation: riseIn 0.5s cubic-bezier(.2,.9,.3,1) both; }
+.stagger .privilege-item { animation: vip-screen-riseIn 0.5s cubic-bezier(.2,.9,.3,1) both; }
 .stagger .grid > :nth-child(2) .privilege-item, .stagger .grid > .privilege-item:nth-child(2) { animation-delay: 200ms; }
 
-.stagger > .extra-item-locked { animation-name: vip-screen-riseInDim; }
+.stagger > .extra-item-locked { animation-name: vip-screen-vip-screen-riseInDim; }
 
-.tier-flash { position: absolute; z-index: -1; left: 50%; top: 50%; width: 180px; height: 180px; border-radius: 9999px; transform: translate(-50%, -50%) scale(0.2); background: radial-gradient(circle, color-mix(in oklab, var(--vip-ivory) 70%, transparent), color-mix(in oklab, var(--tier) 55%, transparent) 35%, transparent 70%); animation: tierFlash 0.9s ease-out forwards; pointer-events: none; }
+.tier-flash { position: absolute; z-index: -1; left: 50%; top: 50%; width: 180px; height: 180px; border-radius: 9999px; transform: translate(-50%, -50%) scale(0.2); background: radial-gradient(circle, color-mix(in oklab, var(--vip-ivory) 70%, transparent), color-mix(in oklab, var(--tier) 55%, transparent) 35%, transparent 70%); animation: vip-screen-tierFlash 0.9s ease-out forwards; pointer-events: none; }
 
 .extra-item { position: relative; }
 .extra-item-locked { opacity: 0.55; filter: grayscale(0.85) brightness(0.8); cursor: pointer; }
 .extra-item-locked .extra-icon { border-style: dashed; }
 .extra-lock { position: absolute; bottom: -2px; inset-inline-end: -2px; display: grid; width: 18px; height: 18px; place-items: center; border-radius: 9999px; color: var(--night); background: var(--gradient-gold); box-shadow: 0 0 6px color-mix(in oklab, var(--gold) 60%, transparent); }
 .extra-unlock { margin-top: -3px; font-family: var(--font-latin); font-size: 8px; font-weight: 900; letter-spacing: 0.05em; color: var(--gold); }
-.extra-hint { position: absolute; top: -10px; left: 50%; z-index: 5; white-space: nowrap; border-radius: 9999px; padding: 3px 8px; font-size: 9px; font-weight: 700; color: var(--night); background: var(--gradient-gold); box-shadow: 0 4px 12px color-mix(in oklab, var(--night) 70%, transparent); animation: hintPop 1.8s ease forwards; pointer-events: none; }
+.extra-hint { position: absolute; top: -10px; left: 50%; z-index: 5; white-space: nowrap; border-radius: 9999px; padding: 3px 8px; font-size: 9px; font-weight: 700; color: var(--night); background: var(--gradient-gold); box-shadow: 0 4px 12px color-mix(in oklab, var(--night) 70%, transparent); animation: vip-screen-hintPop 1.8s ease forwards; pointer-events: none; }
 
 .extra-item-locked:has(.extra-hint) { filter: none; opacity: 1; }
-.dialog-pop { animation: dialogPop 0.45s cubic-bezier(.2,1.3,.4,1) both; }
+.dialog-pop { animation: vip-screen-dialogPop 0.45s cubic-bezier(.2,1.3,.4,1) both; }
 
-.buy-burst { position: absolute; inset: -30px; border-radius: 9999px; background: conic-gradient(from 0deg, transparent, color-mix(in oklab, var(--gold) 45%, transparent) 10deg, transparent 22deg, transparent 45deg, color-mix(in oklab, var(--gold) 45%, transparent) 55deg, transparent 67deg, transparent 90deg); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: spin 6s linear infinite, coinGlow 2s ease-in-out infinite; }
-.confetti { position: absolute; left: 50%; top: 50%; border-radius: 2px; background: var(--gradient-gold); opacity: 0; animation: confetti 1.1s cubic-bezier(.15,.8,.3,1) var(--dl, 0s) forwards; }
+.buy-burst { position: absolute; inset: -30px; border-radius: 9999px; background: conic-gradient(from 0deg, transparent, color-mix(in oklab, var(--gold) 45%, transparent) 10deg, transparent 22deg, transparent 45deg, color-mix(in oklab, var(--gold) 45%, transparent) 55deg, transparent 67deg, transparent 90deg); mask: radial-gradient(circle, #000 30%, transparent 70%); animation: vip-screen-spin 6s linear infinite, vip-screen-coinGlow 2s ease-in-out infinite; }
+.confetti { position: absolute; left: 50%; top: 50%; border-radius: 2px; background: var(--gradient-gold); opacity: 0; animation: vip-screen-confetti 1.1s cubic-bezier(.15,.8,.3,1) var(--dl, 0s) forwards; }
 .confetti:nth-child(3n) { background: var(--tier); }
 
 @media (prefers-reduced-motion: reduce) {
@@ -761,7 +761,7 @@
 .tier-4 { --name-grad: linear-gradient(90deg, oklch(0.92 0.1 195), oklch(0.7 0.15 205), oklch(0.9 0.12 170)); }
 .tier-5 { --name-grad: linear-gradient(90deg, oklch(0.85 0.12 250), oklch(0.6 0.2 265), oklch(0.85 0.15 300)); }
 .tier-6 { --name-grad: linear-gradient(90deg, oklch(0.92 0.16 90), oklch(0.7 0.22 40), oklch(0.62 0.24 25), oklch(0.92 0.16 90)); }
-.vip-name { font-family: var(--font-heading); font-weight: 800; background: var(--name-grad); background-size: 200% 100%; background-clip: text; color: transparent; animation: nameFlow 3s linear infinite; filter: drop-shadow(0 0 4px color-mix(in oklab, var(--tier) 60%, transparent)); }
+.vip-name { font-family: var(--font-heading); font-weight: 800; background: var(--name-grad); background-size: 200% 100%; background-clip: text; color: transparent; animation: vip-screen-nameFlow 3s linear infinite; filter: drop-shadow(0 0 4px color-mix(in oklab, var(--tier) 60%, transparent)); }
 .vip-name-lg { font-size: 22px; line-height: 1.2; }
 
 .vip-frame-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
@@ -780,7 +780,7 @@
 .vip-card-bg { object-fit: fill; }
 
 /* Badges are part of the transparent raster artwork, never floating UI plates. */
-.vip-title-art { width: 108px; max-width: 100%; height: 64px; object-fit: contain; animation: inscriptionLight 3s ease-in-out infinite; }
+.vip-title-art { width: 108px; max-width: 100%; height: 64px; object-fit: contain; animation: vip-screen-inscriptionLight 3s ease-in-out infinite; }
 .vip-privilege-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 8px; margin-top: 12px; }
 .vip-item-art { display: flex; width: 100%; height: 84px; align-items: center; justify-content: center; }
 .vip-item-wide { grid-column: 1 / -1; width: 100%; }
@@ -791,7 +791,7 @@
 .vip-privilege-grid .vip-card { width: 56px; height: 82px; }
 .vip-privilege-grid .vip-card-name { bottom: 37px; font-size: 8px; }
 .vip-privilege-grid .vip-card-id { bottom: 29px; font-size: 6px; }
-.vip-entrance-art { width: 84px; max-width: 100%; height: 84px; object-fit: contain; animation: mountHover 4s ease-in-out infinite; filter: drop-shadow(0 5px 10px color-mix(in oklab, var(--tier) 40%, transparent)); }
+.vip-entrance-art { width: 84px; max-width: 100%; height: 84px; object-fit: contain; animation: vip-screen-mountHover 4s ease-in-out infinite; filter: drop-shadow(0 5px 10px color-mix(in oklab, var(--tier) 40%, transparent)); }
 .vip-privilege-grid .vip-card-crest { width: 22px; }
 .vip-privileges-panel .mount-preview { width: 46%; max-width: 190px; }
 .vip-privilege-grid .vip-entry-track { max-width: 228px; margin-inline: auto; }
@@ -823,10 +823,10 @@
 .vip-entry-trigger { height: auto; border-radius: 0; padding: 0; background: transparent; }
 .vip-entry-trigger:hover { background: transparent; }
 .vip-entry-track { height: auto; overflow: hidden; width: 100%; }
-.vip-entry-track .vip-entry-artwork { animation: barDrift 4s ease-in-out infinite; }
+.vip-entry-track .vip-entry-artwork { animation: vip-screen-barDrift 4s ease-in-out infinite; }
 
 .vip-entry-artwork { position: relative; width: 100%; height: auto; aspect-ratio: 512 / 240; }
-.vip-entry-image { display: block; width: 100%; height: 100%; object-fit: contain; animation: inscriptionLight 3s ease-in-out infinite; filter: drop-shadow(0 2px 6px color-mix(in oklab, var(--tier) 35%, transparent)); }
+.vip-entry-image { display: block; width: 100%; height: 100%; object-fit: contain; animation: vip-screen-inscriptionLight 3s ease-in-out infinite; filter: drop-shadow(0 2px 6px color-mix(in oklab, var(--tier) 35%, transparent)); }
 .vip-entry-message { position: absolute; left: 54%; right: 8%; top: 48%; transform: translateY(-50%); display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 11px; line-height: 16px; color: var(--vip-ivory); white-space: nowrap; text-shadow: 0 1px 3px var(--night); }
 .vip-entry-message .vip-name { font-size: 13px; background: none; color: var(--vip-ivory); filter: none; }
 .vip-bubble { width: 290px; max-width: 94%; height: auto; aspect-ratio: 512 / 300; padding: 0; border-radius: 0; background: transparent; }
@@ -836,24 +836,24 @@
 .vip-card::after { display: none; }
 .vip-card-name { bottom: 32px; }
 .vip-card-id { bottom: 23px; }
-.vip-card { animation: cardTurn 5s ease-in-out infinite; }
+.vip-card { animation: vip-screen-cardTurn 5s ease-in-out infinite; }
 
-.extra-item:not(.extra-item-locked) .extra-icon img { animation: float 4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -250ms); }
-.vip-cinematic { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: color-mix(in oklab, var(--night) 72%, transparent); backdrop-filter: blur(4px); color: var(--vip-ivory); animation: cinematicFade 3.8s ease both; isolation: isolate; }
+.extra-item:not(.extra-item-locked) .extra-icon img { animation: vip-screen-float 4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -250ms); }
+.vip-cinematic { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: color-mix(in oklab, var(--night) 72%, transparent); backdrop-filter: blur(4px); color: var(--vip-ivory); animation: vip-screen-cinematicFade 3.8s ease both; isolation: isolate; }
 .vip-cinematic-controls { position: absolute; top: calc(14px + env(safe-area-inset-top)); inset-inline: 16px; display: flex; justify-content: space-between; z-index: 5; color: var(--gold); }
 .vip-cinematic-controls button { color: var(--gold); background: color-mix(in oklab, var(--night) 65%, transparent); border: 1px solid color-mix(in oklab, var(--gold) 30%, transparent); }
-.vip-cinematic-title { position: absolute; top: 8%; left: 50%; transform: translateX(-50%); width: 220px; height: 90px; object-fit: contain; animation: inscriptionLight 2s ease-in-out infinite; }
-.vip-cinematic-flight { position: absolute; top: 23%; left: 0; width: 100%; height: 53%; animation: cinematicFlight 3.8s cubic-bezier(.2,.75,.25,1) both; }
-.vip-cinematic-creature { display: block; width: 100%; height: 100%; object-fit: contain; animation: creatureWings 1.8s ease-in-out infinite; filter: drop-shadow(0 12px 18px color-mix(in oklab, var(--tier) 35%, transparent)); }
-.vip-cinematic-announcement { position: absolute; bottom: 8%; left: 50%; width: min(80%, 440px); transform: translateX(-50%); animation: announcementArrival 3.8s ease both; }
+.vip-cinematic-title { position: absolute; top: 8%; left: 50%; transform: translateX(-50%); width: 220px; height: 90px; object-fit: contain; animation: vip-screen-inscriptionLight 2s ease-in-out infinite; }
+.vip-cinematic-flight { position: absolute; top: 23%; left: 0; width: 100%; height: 53%; animation: vip-screen-cinematicFlight 3.8s cubic-bezier(.2,.75,.25,1) both; }
+.vip-cinematic-creature { display: block; width: 100%; height: 100%; object-fit: contain; animation: vip-screen-creatureWings 1.8s ease-in-out infinite; filter: drop-shadow(0 12px 18px color-mix(in oklab, var(--tier) 35%, transparent)); }
+.vip-cinematic-announcement { position: absolute; bottom: 8%; left: 50%; width: min(80%, 440px); transform: translateX(-50%); animation: vip-screen-announcementArrival 3.8s ease both; }
 .vip-cinematic-announcement .vip-entry-artwork { height: auto; }
 .vip-cinematic-announcement .vip-entry-message { font-size: 12px; }
 .vip-cinematic-bar .vip-cinematic-announcement { bottom: auto; top: 42%; }
 .vip-cinematic-lines { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.vip-cinematic-lines i { position: absolute; left: -30%; top: calc(8% + var(--i) * 7%); width: 45%; height: 1px; background: linear-gradient(90deg, transparent, var(--tier), var(--gold), transparent); transform: rotate(-14deg); animation: cinematicStreak 1.4s linear infinite; animation-delay: calc(var(--i) * -170ms); opacity: .45; }
+.vip-cinematic-lines i { position: absolute; left: -30%; top: calc(8% + var(--i) * 7%); width: 45%; height: 1px; background: linear-gradient(90deg, transparent, var(--tier), var(--gold), transparent); transform: rotate(-14deg); animation: vip-screen-cinematicStreak 1.4s linear infinite; animation-delay: calc(var(--i) * -170ms); opacity: .45; }
 .vip-cinematic-dust { position: absolute; inset: 0; pointer-events: none; }
-.vip-cinematic-dust i { position: absolute; left: calc(10% + var(--i) * 4%); top: calc(25% + mod(var(--i), 5) * 10%); width: 3px; height: 9px; background: var(--gradient-gold); animation: cinematicDust 1.5s linear infinite; animation-delay: calc(var(--i) * -120ms); }
-.vip-cinematic-progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; transform-origin: right; background: var(--gradient-gold); animation: cinematicProgress 3.8s linear both; }
+.vip-cinematic-dust i { position: absolute; left: calc(10% + var(--i) * 4%); top: calc(25% + mod(var(--i), 5) * 10%); width: 3px; height: 9px; background: var(--gradient-gold); animation: vip-screen-cinematicDust 1.5s linear infinite; animation-delay: calc(var(--i) * -120ms); }
+.vip-cinematic-progress { position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; transform-origin: right; background: var(--gradient-gold); animation: vip-screen-cinematicProgress 3.8s linear both; }
 
 
 
