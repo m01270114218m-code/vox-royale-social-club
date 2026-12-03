@@ -306,9 +306,6 @@ export function VipScreen() {
                       ? <>ينقصك <bdi className="font-latin text-gold">{(failure.missing ?? Math.max(0, tier.price - (session?.balance ?? 0))).toLocaleString("en-US")}</bdi> كوينز لشراء VIP{level}.</>
                       : failure.reason === "lower_level" ? "يمكنك تجديد مستواك الحالي أو الترقية إلى مستوى أعلى." : "لم يُخصم شيء من رصيدك. حاول مرة أخرى."}
                   </p>
-                  {false && failure.reason === "insufficient_balance" && (
-                    <button type="button" onClick={() => { openRecharge(); closeDialogs(); }} className="btn-tier vip-recharge-button">شحن الرصيد</button>
-                  )}
                 </>
               ) : (
                 <>
