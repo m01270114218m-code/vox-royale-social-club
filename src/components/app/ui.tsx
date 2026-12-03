@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameKey } from "./data";
 import { VIP_NAME_GRADIENTS, activeVip } from "@/vip-sdk/catalog";
+import { vipAssets } from "@/vip-sdk/assets";
 import { useCloudState } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
@@ -384,9 +385,9 @@ export function VipChip({ vip }: { vip: number }) {
   const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
   const badgeAssetId = String(tierCfg['vip_badge_asset_id'] ?? '');
   const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.asset_id===badgeAssetId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
-  const original=assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
+  const original=vipAssets(n).badge || assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
   const tier=n<=3?0:n<=6?1:n<=9?2:3;
-  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
+  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={original || custom?.url || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {

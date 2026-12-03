@@ -324,7 +324,7 @@ function MiniRoom({ id, lifted }: { id: string; lifted: boolean }) {
         className="cursor-grab touch-none active:cursor-grabbing"
       >
         <Link to="/room/$id" params={{ id }} aria-label={`العودة إلى ${room.name}`} className="mini-room press relative block h-14 w-14 rounded-full">
-          <img src={cover} alt="" className="mini-spin h-full w-full rounded-full object-cover" />
+          <img src={cover || images.room} alt="" className="mini-spin h-full w-full rounded-full object-cover" onError={(e) => { const el=e.currentTarget; if(el.dataset["fallback"] !== "1"){el.dataset["fallback"]="1";el.src=images.room;} }} />
           <span className="absolute inset-x-0 -bottom-1 mx-auto flex w-fit items-center gap-0.5 rounded-full bg-night/85 px-1.5 text-[8.5px] font-bold text-night-foreground"><AudioLines className="h-2.5 w-2.5 text-gold" />مباشر</span>
         </Link>
       </div>

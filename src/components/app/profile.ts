@@ -177,7 +177,7 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
     frame: library('vip_frame_asset_id') || (allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null) || local.frame,
     entry: library('vip_entrance_asset_id') || (allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null) || local.entrance,
     bubble: library('vip_chat_bubble_asset_id') || (allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null) || local.chatBubble,
-    entryBar: library('vip_entry_bar_asset_id'),
+    entryBar: library('vip_entry_bar_asset_id') || local.entryBar,
   };
 }
 

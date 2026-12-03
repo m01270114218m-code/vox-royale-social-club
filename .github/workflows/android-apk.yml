@@ -8,6 +8,7 @@ on:
       - release-apk-final
       - native-migration
       - vip-merged-1203
+      - vip-merged-1203-asset-repair
   workflow_dispatch:
 
 permissions:
