@@ -9,6 +9,7 @@ on:
       - release-apk-final
       - native-migration
       - vip-only-replacement-1203
+      - vip-original-isolated-1203
   workflow_dispatch:
 
 permissions:
