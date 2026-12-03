@@ -41,7 +41,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomOv = profile.roomMedia[id];
   const live = !!room.cloud;
   const roomCover = live ? room.img : roomOv?.cover || room.img;
-  const roomBg = live ? (room.bg || images.room) : (roomOv?.bg || images.room);
+  const roomBg = live ? (room.bg || room.img || "") : (roomOv?.bg || images.room);
   const roomControl = live ? (cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) as { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string; } | undefined) : undefined;
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
     const voiceWaveConfig = useMemo(() => {
@@ -333,59 +333,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   // A single database membership row prevents the same account from appearing twice.
   const roomDbId = room.dbId ?? cloud?.roomList.find((r) => r.id === id)?.dbId;
-  const [roomTotalCoins, setRoomTotalCoins] = useState(0);
-  const [roomInteractionPercent, setRoomInteractionPercent] = useState(0);
-
-  // Room header statistics are room-wide: gift spend and heart reactions,
-  // never the current user's wallet or per-seat gift animation counters.
-  useEffect(() => {
-    if (!live || !roomDbId) {
-      setRoomTotalCoins(0);
-      setRoomInteractionPercent(0);
-      return;
-    }
-    let cancelled = false;
-    const refreshRoomStats = async () => {
-      let giftTotal = 0;
-      let giftOffset = 0;
-      let giftError: { message: string } | null = null;
-      for (;;) {
-        const { data, error } = await (supabase as any).from("room_gift_events")
-          .select("total_price").eq("room_id", roomDbId)
-          .range(giftOffset, giftOffset + 499);
-        if (error) { giftError = error; break; }
-        const page: Array<{ total_price: unknown }> = (data ?? []) as Array<{ total_price: unknown }>;
-        giftTotal += page.reduce((sum: number, row: { total_price: unknown }) => sum + Math.max(0, Number(row.total_price) || 0), 0);
-        if (page.length < 500) break;
-        giftOffset += 500;
-      }
-      const [reactionsResult, visitorsResult] = await Promise.all([
-        (supabase as any).from("chat_message_reactions")
-          .select("message_id, chat_messages!inner(room_id)", { count: "exact", head: true })
-          .eq("chat_messages.room_id", roomDbId)
-          .in("reaction", ["❤️", "♥️", "heart", "love"]),
-        supabase.from("room_members").select("user_id", { count: "exact", head: true }).eq("room_id", roomDbId),
-      ]);
-      if (cancelled) return;
-      if (giftError) console.warn("[room] gift total unavailable:", giftError.message);
-      else setRoomTotalCoins(giftTotal);
-      if (reactionsResult.error || visitorsResult.error) {
-        console.warn("[room] interaction percentage unavailable:", reactionsResult.error?.message || visitorsResult.error?.message);
-        setRoomInteractionPercent(0);
-      } else {
-        const heartsCount = Number(reactionsResult.count ?? 0);
-        const visitors = Number(visitorsResult.count ?? 0);
-        setRoomInteractionPercent(visitors > 0 ? Math.round((heartsCount / visitors) * 100) : 0);
-      }
-    };
-    void refreshRoomStats();
-    const channel = supabase.channel(`room-header-stats:${roomDbId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "room_gift_events", filter: `room_id=eq.${roomDbId}` }, () => { void refreshRoomStats(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "chat_message_reactions" }, () => { void refreshRoomStats(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: `room_id=eq.${roomDbId}` }, () => { void refreshRoomStats(); })
-      .subscribe();
-    return () => { cancelled = true; void supabase.removeChannel(channel); };
-  }, [live, roomDbId]);
   useEffect(() => {
     if (live) setRoomName(room.name);
   }, [live, room.name]);
@@ -1111,8 +1058,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
         </div>
         <div className="mt-2 flex items-center gap-1.5 px-3">
-          <span className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Coin n={roomTotalCoins} /></span>
-          <span className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Heart className="h-3 w-3 fill-badge text-badge" />{roomInteractionPercent.toLocaleString("en")}%</span>
+          <Link to="/wallet" className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Coin n={profile.coins} /></Link>
+          <span className="flex items-center gap-1 rounded-full night-glass px-2 py-0.5 text-[11px]"><Heart className="h-3 w-3 fill-badge text-badge" />{hearts.reduce((a, b) => a + b, 0).toLocaleString("en")}</span>
         </div>
 
         {/* seats — keep the chat/input area visible when the owner raises the count above 8 */}
