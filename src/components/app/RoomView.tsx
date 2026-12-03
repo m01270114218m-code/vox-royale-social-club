@@ -9,7 +9,7 @@ import { addStat, findUser, setProfile, setRoomMedia, spendCoins, toggleFollow, 
 import { can, roleLabel, type Role } from "./permissions";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
-import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, Media, UserName, UserBadges } from "./ui";
+import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, Media, UserName, UserBadges, VipChip } from "./ui";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -1568,7 +1568,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
           <p className="flex items-center gap-1 text-[16px] font-black text-navy"><UserName className="user-name" uid={u.uid} name={u.name}/><span className="text-[13px]">{u.flag}</span></p>
           <div className="mt-0.5"><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
           <UserBadges userId={self ? readCloud().profile?.id ?? "" : u.id} align="start" size={22} />
-          <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
         </div>
       </div>
       <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{u.bio}</p>
