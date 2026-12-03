@@ -50,3 +50,17 @@ export async function uploadImageDataUrl(dataUrl: string, folder: string): Promi
   if (error) throw new Error(error.message);
   return supabase.storage.from("imchat-avatars").getPublicUrl(path).data.publicUrl;
 }
+
+/** Upload an original animated image without canvas conversion (preserves GIF frames). */
+export async function uploadOriginalImageFile(file: File, folder: string): Promise<string> {
+  if (!file.type.startsWith("image/")) throw new Error("اختر ملف صورة صالحاً");
+  if (file.size > 10 * 1024 * 1024) throw new Error("حجم الصورة المتحركة يجب ألا يتجاوز 10 ميجابايت");
+  const { data: auth, error: authError } = await supabase.auth.getUser();
+  if (authError || !auth.user) throw new Error("سجل الدخول أولاً لرفع الصورة");
+  const safeFolder = folder.replace(/[^a-z0-9_-]/gi, "-");
+  const originalExt = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "gif";
+  const path = `${auth.user.id}/${safeFolder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${originalExt}`;
+  const { error } = await supabase.storage.from("imchat-avatars").upload(path, file, { contentType: file.type, cacheControl: "31536000", upsert: false });
+  if (error) throw new Error(error.message);
+  return supabase.storage.from("imchat-avatars").getPublicUrl(path).data.publicUrl;
+}
