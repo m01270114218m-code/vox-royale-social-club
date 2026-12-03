@@ -40,8 +40,40 @@ function Settings() {
   const [sheet, setSheet] = useState<"delete" | "privacy" | "about" | null>(null);
   const [confirm, setConfirm] = useState("");
   const [hideOnline, setHideOnline] = useState(false);
+  const cloudState = useCloudState();
+  const [privacySettings, setPrivacySettings] = useState<Record<string, unknown>>({});
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [hideOutsideEffects, setHideOutsideEffects] = useState(false);
   useEffect(() => { try { setHideOutsideEffects(localStorage.getItem(`vox-hide-outside-effects:${user.id}`) === "true"); } catch { setHideOutsideEffects(false); } }, [user.id]);
+  useEffect(() => {
+    let alive = true;
+    void (supabase as any).from("user_settings").select("settings").eq("user_id", user.id).maybeSingle().then(({ data, error }: { data: { settings?: unknown } | null; error: { message: string } | null }) => {
+      if (!alive) return;
+      if (error) { console.warn("[settings] privacy settings unavailable", error.message); return; }
+      setPrivacySettings(data?.settings && typeof data.settings === "object" && !Array.isArray(data.settings) ? data.settings as Record<string, unknown> : {});
+    });
+    return () => { alive = false; };
+  }, [user.id]);
+  const vipLevel = Number(cloudState.profile?.vip ?? 0);
+  const vipActive = vipLevel > 0 && !!cloudState.profile?.vip_until && Date.parse(cloudState.profile.vip_until) > Date.now();
+  const vipRootRaw = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
+  const vipRoot = vipRootRaw && typeof vipRootRaw === "object" && !Array.isArray(vipRootRaw) ? vipRootRaw as Record<string, unknown> : {};
+  const vipTiers = vipRoot["tiers"] && typeof vipRoot["tiers"] === "object" && !Array.isArray(vipRoot["tiers"]) ? vipRoot["tiers"] as Record<string, unknown> : {};
+  const vipTier = vipTiers[String(vipLevel)] && typeof vipTiers[String(vipLevel)] === "object" && !Array.isArray(vipTiers[String(vipLevel)]) ? vipTiers[String(vipLevel)] as Record<string, unknown> : {};
+  const vipPrivileges = vipTier["privileges"] && typeof vipTier["privileges"] === "object" && !Array.isArray(vipTier["privileges"]) ? vipTier["privileges"] as Record<string, unknown> : {};
+  const canRejectStrangers = vipActive && vipPrivileges["block_stranger_calls"] === true;
+  const savePrivacySetting = async (key: string, value: boolean) => {
+    if (savingPrivacy || !user.id) return;
+    setSavingPrivacy(true);
+    const next = { ...privacySettings, [key]: value };
+    try {
+      const { error } = await (supabase as any).from("user_settings").upsert({ user_id: user.id, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw new Error(error.message);
+      setPrivacySettings(next);
+      toast(value ? "تم تفعيل إعداد الخصوصية" : "تم إيقاف إعداد الخصوصية");
+    } catch (error) { toast(error instanceof Error ? error.message : "تعذّر حفظ إعداد الخصوصية"); }
+    finally { setSavingPrivacy(false); }
+  };
   const [accountEmail, setAccountEmail] = useState("");
   const [googleLinked, setGoogleLinked] = useState(false);
   const [passwordReady, setPasswordReady] = useState(false);
