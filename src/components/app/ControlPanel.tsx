@@ -379,7 +379,7 @@ function VipProtectionSettings(p: P) {
   const tierSettings = read('vip_tiers');
   const tiers = Object.fromEntries(Object.entries(obj(tierSettings['tiers'])).filter(([key]) => Number(key) >= 1 && Number(key) <= 6));
   const [selectedTier, setSelectedTier] = useState(1);
-  const [minVip, setMinVip] = useState(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10)));
+  const [minVip, setMinVip] = useState(String(Math.max(1, Math.min(6, Number(cfg['min_vip'] ?? 6) || 6))));
   useEffect(() => setMinVip(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10))), [cfg['min_vip']]);
   const saveNum = () => void update('vip_protection', { min_vip: Math.max(1, Math.min(6, Number(minVip) || 6)) });
   const vipCatalog = (kind: string) => p.d.catalog.filter(c => c.kind === kind && c.enabled);
@@ -586,7 +586,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const meta = obj(editor?.metadata);
   const open = (value: CatalogInsert) => { setPublishDays(-1); setEditor(value); };
   const now = Date.now();
-  const submit = () => { if (!editor || (kind === 'vip' && (Number(editor.rank) < 1 || Number(editor.rank) > 6))) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
+  const submit = () => { if (!editor || (kind === 'vip' && (Number(editor.rank) < 1 || Number(editor.rank) > 6))) { if (kind === 'vip') toast('أعلى مستوى VIP هو 6'); return; } const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury', duration_ms: 0, display_scale: 1, animation_speed: 1 } : {} })}>إضافة إلى {name}</Button>
     {kind === 'gift' && <LuckySettings {...p} />}
