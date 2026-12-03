@@ -131,12 +131,23 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
+  const myVipLevel = Number(cloudState.profile?.vip ?? 0);
+  const myVipUntil = cloudState.profile?.vip_until;
+  const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
+  const vipRootForMegaphone = vipRootRawForMegaphone && typeof vipRootRawForMegaphone === "object" && !Array.isArray(vipRootRawForMegaphone) ? vipRootRawForMegaphone as Record<string, unknown> : {};
+  const vipTiersForMegaphone = vipRootForMegaphone["tiers"] && typeof vipRootForMegaphone["tiers"] === "object" && !Array.isArray(vipRootForMegaphone["tiers"]) ? vipRootForMegaphone["tiers"] as Record<string, unknown> : {};
+  const myVipTierRaw = vipTiersForMegaphone[String(myVipLevel)];
+  const myVipTier = myVipTierRaw && typeof myVipTierRaw === "object" && !Array.isArray(myVipTierRaw) ? myVipTierRaw as Record<string, unknown> : {};
+  const myVipPrivileges = myVipTier["privileges"] && typeof myVipTier["privileges"] === "object" && !Array.isArray(myVipTier["privileges"]) ? myVipTier["privileges"] as Record<string, unknown> : {};
+  const canSendServerMegaphone = myVipLevel > 0 && !!myVipUntil && Date.parse(myVipUntil) > Date.now() && myVipPrivileges["server_megaphone"] === true;
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
+  const [megaphoneSending, setMegaphoneSending] = useState(false);
+  const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimers = useRef<Map<string, number>>(new Map());
@@ -146,6 +157,23 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [banner, setBanner] = useState<Banner | null>(null);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
+  useEffect(() => {
+    const channel = supabase.channel("global-server-megaphone")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
+        const event = payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string };
+        const state = readCloud();
+        const sender = event.sender_id === state.profile?.id ? state.profile : state.profiles.find(row => row.id === event.sender_id);
+        setServerMegaphone({ id: event.id, message: event.message, senderName: sender?.name || sender?.display_name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [cloud?.profile?.id]);
+  useEffect(() => {
+    if (!serverMegaphone) return;
+    const delay = Math.max(0, Date.parse(serverMegaphone.expiresAt) - Date.now());
+    const timer = window.setTimeout(() => setServerMegaphone(current => current?.id === serverMegaphone.id ? null : current), delay);
+    return () => window.clearTimeout(timer);
+  }, [serverMegaphone?.id]);
   useEffect(() => { try { localStorage.setItem(`vox-room-effects:${id}`, String(roomEffectsVisible)); } catch { /* storage may be unavailable */ } }, [id, roomEffectsVisible]);
   const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
@@ -748,6 +776,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     });
   };
 
+  const sendServerMegaphone = async () => {
+    const message = text.trim();
+    if (!message || !canSendServerMegaphone || megaphoneSending) return;
+    setMegaphoneSending(true);
+    try {
+      const { error } = await (supabase as any).rpc("send_server_megaphone", { p_message: message });
+      if (error) throw new Error(error.message);
+      setText("");
+      broadcastTyping(false);
+      toast("تم إرسال رسالة بوق الخادم إلى جميع الغرف");
+    } catch (error) { toast(error instanceof Error ? error.message : "تعذّر إرسال بوق الخادم"); }
+    finally { setMegaphoneSending(false); }
+  };
   const sendEmoji = (img: string, mime?: string | null) => {
     setSheet(null);
     if (mySeat < 0) { toast("اصعد على المايك لإرسال الإيموجي"); return; }
