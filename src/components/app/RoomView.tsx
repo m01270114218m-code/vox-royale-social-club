@@ -1174,7 +1174,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     <span className="user-name max-w-[140px] font-bold text-ice">{u!.name}</span>
                     <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} />
                   </div>
-                  <ChatText bubble={u!.bubble} text={m.t}/>
+                  <ChatText bubble={u!.bubble} text={m.t} vipAsset={u!.vip >= 1 && u!.vip <= 6 ? cloud?.assets?.find((a: { asset_key?: string; url?: string }) => a.asset_key === `vip-package/vip${u!.vip}/chat_bubble.webp`)?.url : undefined} />
                 </div>
               </div>
             );
