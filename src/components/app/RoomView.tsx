@@ -12,6 +12,7 @@ import { luckyTier, luxuryTier } from "./banners";
 import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
+import { hasPrivilege } from "@/vip-sdk";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCloud, cloudAction } from './cloud';
@@ -69,18 +70,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // rooms owned by real users have no simulated guests
   const hostHere = room.hostId === "me";
   const cloudMembers=cloud?.profiles.filter(p=>p.id!==cloud.profile?.id&&!p.banned).map(p=>p.id) ?? [];
-  // Mic/seat artwork is room-authoritative. The room owner's active VIP tier can override the equipped seat.
   const roomOwnerId = room.ownerId || room.hostId;
-  const roomOwnerProfile = cloud?.profiles.find(p => p.id === roomOwnerId) || (cloud?.profile?.id === roomOwnerId ? cloud.profile : null);
-  const vipSettingsRaw = cloud?.settings.find(s => s.key === 'vip_tiers')?.value;
-  const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === 'object' && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
-  const vipTierMap = vipSettings['tiers'] && typeof vipSettings['tiers'] === 'object' && !Array.isArray(vipSettings['tiers']) ? vipSettings['tiers'] as Record<string, unknown> : {};
-  const roomOwnerVip = Math.max(0, Number(roomOwnerProfile?.vip ?? 0));
-  const roomOwnerVipCfgRaw = vipTierMap[String(roomOwnerVip)];
-  const roomOwnerVipCfg = roomOwnerVipCfgRaw && typeof roomOwnerVipCfgRaw === 'object' && !Array.isArray(roomOwnerVipCfgRaw) ? roomOwnerVipCfgRaw as Record<string, unknown> : {};
-  const roomOwnerVipActive = roomOwnerVip > 0 && (!roomOwnerProfile?.vip_until || Date.parse(roomOwnerProfile.vip_until) > Date.now());
-  const vipSeatId = roomOwnerVipActive && roomOwnerVipCfg['special_seat'] !== false ? String(roomOwnerVipCfg['seat_catalog_id'] ?? '') : '';
-  const vipSeat = vipSeatId ? cloud?.catalog.find(c => c.id === vipSeatId && c.kind === 'seat' && c.enabled && c.url) : undefined;
   const equippedSeat = cloud?.equippedItems.find((i: { user_id: string; catalog_id: string }) =>
     i.user_id === roomOwnerId &&
     cloud.catalog.some(c => c.id === i.catalog_id && c.kind === 'seat' && c.enabled && c.url)
@@ -1076,13 +1066,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const artSize = compact ? (roomMicCount > 16 ? 38 : 42) : 48;
             const nameWidth = compact ? (roomMicCount > 16 ? 64 : 72) : 78;
             const u = s.uid ? user(s.uid) : null;
-            const micVipProfile = u ? cloud?.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id) : undefined;
-            const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
-            const micTierCfg = micTierRaw && typeof micTierRaw === 'object' && !Array.isArray(micTierRaw) ? micTierRaw as Record<string, unknown> : {};
-            const micVipActive = !!u && Number(u.vip ?? 0) > 0 && (!micVipProfile?.vip_until || Date.parse(micVipProfile.vip_until) > Date.now());
-            const micTierAssetId = micVipActive && micTierCfg['special_seat'] !== false ? String(micTierCfg['seat_catalog_id'] ?? '') : '';
-            const micTierArt = micTierAssetId ? cloud?.catalog.find(item => item.id === micTierAssetId && item.kind === 'seat' && item.enabled && item.url)?.url : undefined;
-            const userSeatArt = micTierArt || seatArt;
+            const userSeatArt = seatArt;
             const myMicOff = !!u && !s.micEnabled;
             const isTyping = !!u && (s.uid === "me" ? !!text.trim() : typingUids.has(u.id));
             const speakerUid = u?.uid ? String(u.uid) : "";
@@ -1174,7 +1158,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     <span className="user-name max-w-[140px] font-bold text-ice">{u!.name}</span>
                     <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} />
                   </div>
-                  <ChatText bubble={u!.bubble} text={m.t} vipAsset={u!.vip >= 1 && u!.vip <= 6 ? cloud?.assets?.find((a: { asset_key?: string; url?: string }) => a.asset_key === `vip-package/vip${u!.vip}/chat_bubble.webp`)?.url : undefined} />
+                  <ChatText bubble={u!.bubble} text={m.t} vipAsset={u!.vip > 0 ? `/vip-assets/vip${Math.min(6, Math.max(1, u!.vip))}/chat_bubble.webp` : undefined} />
                 </div>
               </div>
             );
@@ -1484,21 +1468,13 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   u: User; self: boolean; role: Role; myRole: Role; onMic: boolean; muted: boolean; following: boolean;
   onFollow: () => void; onGift: () => void; onMention: () => void; onMessage: () => void; onMod: (a: "mute" | "down" | "kick" | "admin") => void;
 }) {
-  const vipCfgRaw = readCloud().settings.find(s => s.key === "vip_protection")?.value;
-  const vipCfg = vipCfgRaw && typeof vipCfgRaw === "object" && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
-  const vipMin = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
   const cloudState = readCloud();
-  const vipTierRaw = cloudState.settings.find(s => s.key === 'vip_tiers')?.value;
-  const vipTierRoot = vipTierRaw && typeof vipTierRaw === 'object' && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
-  const vipTierMap = vipTierRoot['tiers'] && typeof vipTierRoot['tiers'] === 'object' && !Array.isArray(vipTierRoot['tiers']) ? vipTierRoot['tiers'] as Record<string, unknown> : {};
-  const vipTierRawCfg = vipTierMap[String(u.vip)];
-  const vipTierCfg = vipTierRawCfg && typeof vipTierRawCfg === 'object' && !Array.isArray(vipTierRawCfg) ? vipTierRawCfg as Record<string, unknown> : {};
   const vipProfile = cloudState.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id);
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
-  const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
-  const protectedMute = tierProtect('protect_mute');
-  const protectedDown = tierProtect('protect_down');
-  const protectedKick = tierProtect('protect_kick') || tierProtect('protect_ban');
+  const vipLevel = Math.min(6, Math.max(0, Number(u.vip) || 0));
+  const protectedKick = vipActive && (hasPrivilege(vipLevel, "kick_guard") || hasPrivilege(vipLevel, "anti_ban"));
+  const protectedMute = false;
+  const protectedDown = false;
   const acts: { k: "mute" | "down" | "kick" | "admin"; n: string; ok: boolean; danger?: boolean }[] = self ? [] : [
     { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedMute && myRole !== "admin") },
     { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) && !(protectedDown && myRole !== "admin") },
@@ -1521,7 +1497,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
       <div className="mt-2 grid grid-cols-3 rounded-xl bg-secondary py-2 text-center">
         {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[14px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[10.5px] text-muted-foreground">{l}</p></div>)}
       </div>
-      {u.entry && <div className="mt-2 flex items-center gap-2 rounded-xl bg-secondary px-2 py-1"><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
+      {u.entry && !u.entry.startsWith("vip-local-") && entries[u.entry] && <div className="mt-2 flex items-center gap-2 rounded-xl bg-secondary px-2 py-1"><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
       <div className="mt-3 grid grid-cols-4 gap-2 text-[11px] font-bold">
         {!self && <button onClick={onFollow} className={`press flex flex-col items-center gap-1 rounded-xl py-2 ${following ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground"}`}>{following ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{following ? "متابَع" : "متابعة"}</button>}
         {!self && <button onClick={onGift} className="press flex flex-col items-center gap-1 rounded-xl gold-bg py-2 text-navy"><GiftIcon className="h-4 w-4" />هدية</button>}
@@ -1602,6 +1578,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=cloudData?.assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
+  const vipLevel = u.entry?.startsWith("vip-local-") ? Math.max(1, Math.min(6, Number(u.entry.slice(10)) || 1)) : 0;
+  const vipBar = vipLevel ? { url: `/vip-assets/vip${vipLevel}/entry_bar.webp` } : undefined;
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
@@ -1611,7 +1589,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   }, [sound]);
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-black" role="status" aria-label="دخول الغرفة">
-      {cloud?.url ? <span
+      {vipLevel ? <img src={`/vip-assets/vip${vipLevel}/entrance.webp`} alt="" className="absolute inset-0 h-full w-full object-contain" /> : cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
