@@ -14,6 +14,7 @@ import { backStep, hasBack, popBack } from './back';
 import { unreadByKind, useInboxRead } from './inbox';
 import { toast } from './toast';
 import { Capacitor } from '@capacitor/core';
+import { vipAssets } from '@/vip-sdk/assets';
 import { App as CapacitorApp } from '@capacitor/app';
 
 export function IceHeader({ children, tall = false }: { children: ReactNode; tall?: boolean }) {
@@ -269,11 +270,11 @@ export function RoomCard({ r }: { r: Room }) {
         <span className="absolute bottom-1 right-1 rounded-md bg-night/70 px-1.5 py-px text-[9px] font-bold text-night-foreground backdrop-blur-sm">{r.tag}</span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 py-0.5">
-        <h3 className="truncate text-[15.5px] font-black leading-tight text-navy">{title}</h3>
+        <div className="min-w-0"><h3 className="truncate text-[15.5px] font-black leading-tight text-navy">{title}</h3>{r.vip > 0 && r.vip <= 6 && <div className="mt-1 flex items-center gap-1"><img src={vipAssets(r.vip).badge} alt="" className="h-4 w-4 object-contain" /><span className="text-[10px] font-extrabold text-gold">VIP{r.vip}</span></div>}</div>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <span className="text-[15px] leading-none">{r.flag}</span>
-            {r.vip > 0 && <span className="vip-card rounded-full px-2 py-px text-[10px] font-black leading-4 text-gold">VIP{r.vip}</span>}
+            
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[12.5px] font-extrabold text-primary">
             <AudioLines className="h-3.5 w-3.5" />{r.online}

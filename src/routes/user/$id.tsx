@@ -6,11 +6,12 @@ import { SubHeader } from "@/components/app/AppShell";
 import { images, gifts, frames, entries, bubbles } from "@/components/app/data";
 import { findUser, useProfile } from "@/components/app/profile";
 import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName } from "@/components/app/ui";
+import { vipAssets } from "@/vip-sdk/assets";
 import { useCloud } from '@/components/app/cloud';
 import { supabase } from '@/integrations/supabase/client';
 
 export const Route = createFileRoute("/user/$id")({
-  head: () => ({ meta: [{ title: "الملف الشخصي | صدى شات" }, { name: "description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:title", content: "الملف الشخصي | صدى شات" }, { property: "og:description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:type", content: "profile" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "الملف الشخصي | الوحدة العربية" }, { name: "description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:title", content: "الملف الشخصي | الوحدة العربية" }, { property: "og:description", content: "الملف الشخصي للعضو: المستوى والهدايا والزينات" }, { property: "og:type", content: "profile" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: UserPage,
 });
 
@@ -26,9 +27,9 @@ function UserPage() {
   const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? data?.catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
   const cloudFrame = cloudItem(u.frame, "frame"), cloudEntry = cloudItem(u.entry, "entry"), cloudBubble = cloudItem(u.bubble, "bubble");
   const items = [
-    cloudFrame?.url ? { l: "إطار", img: cloudFrame.url, n: cloudFrame.name } : u.frame && frames[u.frame] && { l: "إطار", img: frames[u.frame]?.img ?? '', n: frames[u.frame]?.n ?? '' },
-    cloudEntry?.url ? { l: "دخولية", img: cloudEntry.url, n: cloudEntry.name } : u.entry && entries[u.entry] && { l: "دخولية", img: entries[u.entry]?.img ?? '', n: entries[u.entry]?.n ?? '' },
-    cloudBubble?.url ? { l: "فقاعة", img: cloudBubble.url, n: cloudBubble.name } : u.bubble !== "none" && bubbles[u.bubble] && { l: "فقاعة", img: bubbles[u.bubble]?.img ?? '', n: bubbles[u.bubble]?.n ?? '' },
+    cloudFrame?.url ? { l: "إطار", img: cloudFrame.url, n: cloudFrame.name } : u.frame && (u.frame.startsWith("/") || u.frame.startsWith("http")) ? { l: "إطار VIP", img: u.frame, n: "VIP" + u.vip } : u.frame && frames[u.frame] && { l: "إطار", img: frames[u.frame]?.img ?? '', n: frames[u.frame]?.n ?? '' },
+    cloudEntry?.url ? { l: "دخولية", img: cloudEntry.url, n: cloudEntry.name } : u.entry && (u.entry.startsWith("/") || u.entry.startsWith("http")) ? { l: "دخولية VIP", img: u.entry, n: "VIP" + u.vip } : u.entry && entries[u.entry] && { l: "دخولية", img: entries[u.entry]?.img ?? '', n: entries[u.entry]?.n ?? '' },
+    cloudBubble?.url ? { l: "فقاعة", img: cloudBubble.url, n: cloudBubble.name } : typeof u.bubble === "string" && (u.bubble.startsWith("/") || u.bubble.startsWith("http")) ? { l: "فقاعة VIP", img: u.bubble, n: "VIP" + u.vip } : u.bubble !== "none" && bubbles[u.bubble] && { l: "فقاعة", img: bubbles[u.bubble]?.img ?? '', n: bubbles[u.bubble]?.n ?? '' },
   ].filter((x): x is { l: string; img: string; n: string } => !!x);
   return (
     <div className="pb-20">
