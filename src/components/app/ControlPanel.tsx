@@ -442,6 +442,35 @@ function VipProtectionSettings(p: P) {
             {vipCatalog('vip').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </Field>
+        <div className="rounded-xl bg-muted p-3">
+          <p className="mb-2 text-[11px] font-black text-navy">استبدال أصول VIP من لوحة التحكم</p>
+          <p className="mb-2 text-[10px] text-muted-foreground">كل أصل هنا يُحفظ في Supabase ويُستخدم مباشرة للمستخدمين بدون تحديث التطبيق. يمكنك تغيير أصل واحد أو كل أصول المستوى.</p>
+          <div className="space-y-2">
+            {([
+              ['vip_title_asset_id','اللقب / Title'],
+              ['vip_frame_asset_id','الإطار / Frame'],
+              ['vip_card_asset_id','بطاقة VIP / Card'],
+              ['vip_entry_bar_asset_id','شريط الدخول / Entry Bar'],
+              ['vip_chat_bubble_asset_id','فقاعة الدردشة / Bubble'],
+              ['vip_entrance_asset_id','الدخولية / Entrance'],
+              ['vip_badge_asset_id','شارة VIP / Badge'],
+              ['vip_mount_asset_id','المركبة / Mount'],
+            ] as const).map(([key,label]) => (
+              <div key={key}>
+                <Field label={label}>
+                  <AssetPicker
+                    assets={assetList}
+                    section="vip"
+                    value={tierValue(key) || null}
+                    onChange={id => saveTier({ [key]: id ?? null })}
+                    userId={p.d.profile?.id ?? ''}
+                    onUploaded={p.refresh}
+                  />
+                </Field>
+              </div>
+            ))}
+          </div>
+        </div>
         <Field label="إطار الصورة">
           <select className={fieldClass} value={tierValue('frame_catalog_id')} onChange={e => saveTier({ frame_catalog_id: e.target.value || null })}><option value="">استخدم الإطار العام</option>{vipCatalog('frame').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Field>
@@ -500,6 +529,30 @@ function VipProtectionSettings(p: P) {
         ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={tierBool(key)} onCheckedChange={v => saveTier({ [key]: v })} /></label>)}
       </div>
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">كل مفتاح يحفظ داخل إعداد VIP المحدد فقط. صلاحيات الحماية تُطبّق من قاعدة البيانات، والأصول تظهر حسب المستوى الفعلي للمستخدم.</p>
+    </Block>
+    <Block title="أيقونات امتيازات VIP">
+      <p className="mb-2 text-[10.5px] text-muted-foreground">يمكن استبدال أيقونة كل خدمة VIP من مكتبة الأصول. التغيير يظهر في صفحة VIP مباشرة.</p>
+      <div className="space-y-2">
+        {([
+          ['birthday_gift','هدية الميلاد'],['room_priority','أولوية الغرفة'],['privilege_gift','هدية الامتياز'],
+          ['block_stranger_calls','حظر مكالمات الغرباء'],['store_discount','خصم المتجر'],['stealth','التخفي'],
+          ['kick_guard','حماية الطرد'],['gif_background','خلفية GIF'],['gif_avatar','صورة GIF'],
+          ['rename','تغيير الاسم'],['server_megaphone','مكبر صوت الخادم'],['anti_ban','مضاد الحظر'],
+        ] as const).map(([key,label]) => {
+          const root = read('vip_tiers');
+          const raw = obj(root['privilege_assets']);
+          return <Field key={key} label={label}>
+            <AssetPicker
+              assets={assetList}
+              section="vip"
+              value={typeof raw[key] === 'string' ? String(raw[key]) : null}
+              onChange={id => void update('vip_tiers', { privilege_assets: { ...raw, [key]: id ?? null } })}
+              userId={p.d.profile?.id ?? ''}
+              onUploaded={p.refresh}
+            />
+          </Field>;
+        })}
+      </div>
     </Block>
   </>;
 }
