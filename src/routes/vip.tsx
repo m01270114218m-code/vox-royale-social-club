@@ -107,11 +107,11 @@ export function VipScreen() {
   const tiers = settings["tiers"] && typeof settings["tiers"] === "object" && !Array.isArray(settings["tiers"]) ? settings["tiers"] as Record<string, unknown> : {};
   const tierCfgRaw = tiers[String(level)];
   const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
-  // purchase_vip currently charges p_level * 30,000 on the server; show that exact amount to prevent a misleading price and failed checkout.
-  const vipPrice = level * 30000;
+  // Match the authoritative server-side tier configuration and its fallback prices.
+  const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? baseTier?.price ?? 0) || 0);
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
-  // The deployed purchase_vip RPC extends membership by exactly 30 days per successful purchase.
-  const vipDurationDays = 30;
+  // Duration is read from the same tier config consumed by purchase_vip.
+  const vipDurationDays = Math.max(1, Math.min(3650, Number(tierCfg["duration_days"] ?? 30) || 30));
   const tierAsset = (field: string, kind: string, fallback: string) => {
     const id = String(tierCfg[field] ?? "");
     return cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled && item.url)?.url || fallback;
@@ -155,13 +155,14 @@ export function VipScreen() {
         if (message.includes("lower") || message.includes("higher")) return { ok: false, reason: "lower_level" };
         throw error;
       }
-      const purchaseData = data as { ok?: boolean; vip?: number; vip_until?: string; coins?: number } | null;
-      if (!purchaseData?.ok || !purchaseData.vip_until) throw new Error("لم يؤكد الخادم تفعيل عضوية VIP");
-      const nextVip = { level: Number(purchaseData.vip ?? targetLevel), expiresAt: purchaseData.vip_until };
+      const purchaseData = data as { ok?: boolean; kind?: "buy" | "renew" | "upgrade"; balance?: number; vip?: { level?: number; expiresAt?: string }; price?: number; duration_days?: number } | null;
+      const expiresAt = purchaseData?.vip?.expiresAt;
+      if (!purchaseData?.ok || !expiresAt) throw new Error("لم يؤكد الخادم تفعيل عضوية VIP");
+      const nextVip = { level: Number(purchaseData.vip?.level ?? targetLevel), expiresAt };
       setLocalVip(nextVip);
       await qc.invalidateQueries({ queryKey: ["cloud"] });
       toast.success(`تم تفعيل VIP${targetLevel}`);
-      return { ok: true, kind: kind === "renew" || kind === "upgrade" ? kind : "buy", balance: Math.max(0, Number(purchaseData.coins ?? 0)), vip: nextVip };
+      return { ok: true, kind: purchaseData.kind ?? (kind === "renew" || kind === "upgrade" ? kind : "buy"), balance: Math.max(0, Number(purchaseData.balance ?? 0)), vip: nextVip };
     } catch {
       return { ok: false, reason: "error" };
     }
