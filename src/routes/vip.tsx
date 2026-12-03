@@ -119,6 +119,14 @@ export function VipScreen() {
   const tierFrame = tierAsset("frame_catalog_id", "frame", art(level, "frame"));
   const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
   const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
+  const tierRawAsset = (field: string, fallback: string) => {
+    const id = String(tierCfg[field] ?? "");
+    return cloud?.assets.find(asset => asset.id === id && asset.is_active !== false)?.url || fallback;
+  };
+  const tierTitle = tierRawAsset("title_asset_id", art(level, "title"));
+  const tierCard = tierRawAsset("card_asset_id", art(level, "card"));
+  const tierEntryBar = tierRawAsset("entry_bar_asset_id", tierEntry);
+  const tierMount = tierRawAsset("mount_asset_id", tier?.mount ?? art(level, "mount"));
   const tierIdFrameId = String(tierCfg["vip_id_frame_asset_id"] ?? "");
   const tierIdFrame = cloud?.assets.find(asset => asset.id === tierIdFrameId)?.url || "";
   const tierNameColor = typeof tierCfg["vip_name_color"] === "string" ? String(tierCfg["vip_name_color"]) : "";
@@ -213,7 +221,7 @@ export function VipScreen() {
           <div key={`p${level}`} className="vip-privileges-panel stagger px-3 pb-5 pt-1">
             <div className="vip-privilege-grid">
               <Item label="لقب VIP" level={level}>
-                <img src={art(level, "title")} alt={`لقب VIP${level}`} className="vip-title-art" />
+                <img src={tierTitle} alt={`لقب VIP${level}`} className="vip-title-art" />
               </Item>
               <Item label="الإطار الحصري" level={level}>
                 <div className="vip-frame" aria-label={`إطار VIP${level}`}>
@@ -223,7 +231,7 @@ export function VipScreen() {
               </Item>
               <Item label="بطاقة مميزة" level={level}>
                 <div className="vip-card shine">
-                  <img src={art(level, "card")} alt="" className="vip-card-bg" loading="lazy" />
+                  <img src={tierCard} alt="" className="vip-card-bg" loading="lazy" />
                   {tierIdFrame && <img src={tierIdFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" loading="lazy" />}
                   <img src={tierBadge} alt="" className="vip-card-crest" loading="lazy" />
                   <span className="vip-card-name vip-name" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span><span className="vip-card-id">ID {displayId}</span>
@@ -232,7 +240,7 @@ export function VipScreen() {
               <div className="col-span-3">
                 <Button variant="ghost" type="button" onClick={() => playEntry("bar")} className="privilege-item vip-entry-trigger w-full" aria-label={`تشغيل دخول VIP${level} إلى الغرفة`}>
                   <div className="vip-entry-track">
-                    <EntryArtwork image={tierEntry} level={level} name={user.name} />
+                    <EntryArtwork image={tierEntryBar} level={level} name={user.name} />
                   </div>
                   <span>شريط الدخول</span>
                 </Button>
@@ -246,7 +254,7 @@ export function VipScreen() {
                 <Item label="الاسم الملون" level={level}><span className="vip-name vip-name-lg" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span></Item>
                 <Button variant="ghost" type="button" onClick={() => playEntry("mount")} className="privilege-item vip-item-button" aria-label="تشغيل تأثير الدخولية">
                   <div className="vip-item-art">
-                    <img key={`r${level}`} src={tierEntry || tier.mount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" />
+                    <img key={`r${level}`} src={tierMount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" />
                   </div>
                   <span>الدخولية</span>
                 </Button>
@@ -296,8 +304,8 @@ export function VipScreen() {
 
         {entry && (
           <FullScreenEntry key={entry.id} level={level} kind={entry.kind}
-            image={entry.kind === "mount" ? tierEntry || tier.mount : tierBadge}
-            bar={tierEntry} name={user.name}
+            image={entry.kind === "mount" ? tierMount : tierBadge}
+            bar={tierEntryBar} name={user.name}
             onClose={clearEntry} onReplay={() => playEntry(entry.kind)} />
         )}
 

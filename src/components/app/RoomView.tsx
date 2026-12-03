@@ -1211,7 +1211,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 <button onClick={() => setSheet({ kind: "user", uid: m.uid! })} className="mt-0.5 shrink-0"><Avatar img={u!.avatar} frame={u!.frame} size={30} /></button>
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 text-[10.5px]">
-                    <span className="user-name max-w-[140px] font-bold text-ice">{u!.name}</span>
+                    <UserName uid={u!.uid} name={u!.name} className="user-name max-w-[140px] font-bold text-ice" />
                     <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} />
                   </div>
                   <ChatText bubble={u!.bubble} text={m.t}/>

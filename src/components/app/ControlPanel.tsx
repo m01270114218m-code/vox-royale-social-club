@@ -464,6 +464,18 @@ function VipProtectionSettings(p: P) {
         <Field label="إطار ID">
           <select className={fieldClass} value={tierValue('vip_id_frame_asset_id')} onChange={e => saveTier({ vip_id_frame_asset_id: e.target.value || null })}><option value="">استخدم إطار ID العام</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title}</option>)}</select>
         </Field>
+        <Field label="أصل لقب VIP">
+          <select className={fieldClass} value={tierValue('title_asset_id')} onChange={e => saveTier({ title_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
+        </Field>
+        <Field label="خلفية بطاقة VIP">
+          <select className={fieldClass} value={tierValue('card_asset_id')} onChange={e => saveTier({ card_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
+        </Field>
+        <Field label="أصل شريط دخول VIP">
+          <select className={fieldClass} value={tierValue('entry_bar_asset_id')} onChange={e => saveTier({ entry_bar_asset_id: e.target.value || null })}><option value="">استخدم دخولية المستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
+        </Field>
+        <Field label="أصل الركوبة / حركة الدخول">
+          <select className={fieldClass} value={tierValue('mount_asset_id')} onChange={e => saveTier({ mount_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
+        </Field>
         <Field label="لون اسم VIP في التطبيق">
           <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_name_color')} onChange={e => saveTier({ vip_name_color: e.target.value })} placeholder="#FFD54A" />
         </Field>
