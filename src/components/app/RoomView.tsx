@@ -1484,8 +1484,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
-          <button disabled={showGiftBag || giftSending || !giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (showGiftBag) return; if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
-            <span>{showGiftBag ? "هدايا مستلمة" : giftSending ? "جارٍ..." : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
+          <button disabled={giftSending || !giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } if (showGiftBag) void sendGiftFromBag(activeGiftList[gSel]!, selectedGiftTargets, qty); else void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
+            <span>{giftSending ? "جارٍ..." : showGiftBag ? "إرسال من الحقيبة" : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
+            {showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">×{activeGiftList[gSel]!.quantity ?? 1}</span>}
             {!showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(activeGiftList[gSel]!.p * qty).toLocaleString("en")}</span>}
           </button>
         </div>
