@@ -22,7 +22,9 @@ const perks = [
 
 function Vip() {
   const { data: cloud } = useCloud();
-  const [lv, setLv] = useState(1);\n  const vipVisual = vipAssets(lv);\n  const unlockedPrivileges = (Object.keys(VIP_PRIVILEGES) as PrivilegeKey[]).filter(k => lv >= VIP_PRIVILEGES[k]);
+  const [lv, setLv] = useState(1);
+  const baseVipVisual = vipAssets(lv);
+  const unlockedPrivileges = (Object.keys(VIP_PRIVILEGES) as PrivilegeKey[]).filter(k => lv >= VIP_PRIVILEGES[k]);
   const vipSettingsRaw = cloud?.settings.find(s => s.key === 'vip_tiers')?.value;
   const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === 'object' && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
   const tierMap = vipSettings['tiers'] && typeof vipSettings['tiers'] === 'object' && !Array.isArray(vipSettings['tiers']) ? vipSettings['tiers'] as Record<string, unknown> : {};
@@ -61,14 +63,14 @@ function Vip() {
     { ...perks[8]!, asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] === undefined ? vipGlobal['force_special_id'] !== false : tierCfg['force_special_id'] !== false },
   ];
   const vipVisual = {
-    title: configuredVisual('vip_title_asset_id', vipAssets(lv).title),
-    frame: configuredVisual('vip_frame_asset_id', vipAssets(lv).frame),
-    card: configuredVisual('vip_card_asset_id', vipAssets(lv).card),
-    entryBar: configuredVisual('vip_entry_bar_asset_id', vipAssets(lv).entryBar),
-    chatBubble: configuredVisual('vip_chat_bubble_asset_id', vipAssets(lv).chatBubble),
-    entrance: configuredVisual('vip_entrance_asset_id', vipAssets(lv).entrance),
-    badge: configuredVisual('vip_badge_asset_id', vipAssets(lv).badge),
-    mount: configuredVisual('vip_mount_asset_id', vipAssets(lv).mount),
+    title: configuredVisual('vip_title_asset_id', baseVipVisual.title),
+    frame: configuredVisual('vip_frame_asset_id', baseVipVisual.frame),
+    card: configuredVisual('vip_card_asset_id', baseVipVisual.card),
+    entryBar: configuredVisual('vip_entry_bar_asset_id', baseVipVisual.entryBar),
+    chatBubble: configuredVisual('vip_chat_bubble_asset_id', baseVipVisual.chatBubble),
+    entrance: configuredVisual('vip_entrance_asset_id', baseVipVisual.entrance),
+    badge: configuredVisual('vip_badge_asset_id', baseVipVisual.badge),
+    mount: configuredVisual('vip_mount_asset_id', baseVipVisual.mount),
   };
   const [buying, setBuying] = useState(false);
   const qc = useQueryClient();
