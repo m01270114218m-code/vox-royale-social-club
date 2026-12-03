@@ -114,8 +114,6 @@ export function VipScreen() {
   const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? catalogVip?.price ?? baseTier?.price ?? 0) || 0);
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
   const close = () => false;
-  const openRecharge = () => false;
-  const mode = "supabase";
   const closeDialogs = () => { setBought(false); setHelp(false); setFailure(null); };
   const purchase = async (targetLevel: number): Promise<PurchaseResponse> => {
     try {
@@ -307,7 +305,7 @@ export function VipScreen() {
                       ? <>ينقصك <bdi className="font-latin text-gold">{(failure.missing ?? Math.max(0, tier.price - (session?.balance ?? 0))).toLocaleString("en-US")}</bdi> كوينز لشراء VIP{level}.</>
                       : failure.reason === "lower_level" ? "يمكنك تجديد مستواك الحالي أو الترقية إلى مستوى أعلى." : "لم يُخصم شيء من رصيدك. حاول مرة أخرى."}
                   </p>
-                  {failure.reason === "insufficient_balance" && mode === "bridge" && (
+                  {false && failure.reason === "insufficient_balance" && (
                     <button type="button" onClick={() => { openRecharge(); closeDialogs(); }} className="btn-tier vip-recharge-button">شحن الرصيد</button>
                   )}
                 </>
@@ -321,7 +319,7 @@ export function VipScreen() {
                     <img src={tier.emblem} alt="" className="entrance glow-pulse relative size-28 object-contain" />
                   </div>
                   <h2 className="vip-dialog-title mt-2">تم تفعيل VIP{level}</h2>
-                  <p className="mt-1 text-[11px] text-gold/80">{mode === "demo" ? "عرض تجريبي لمدة 30 يوماً" : `ساري لمدة ${daysLeft(membership, now)} يوماً`}</p>
+                  <p className="mt-1 text-[11px] text-gold/80">{membership ? `ساري لمدة ${daysLeft(membership, now)} يوماً` : "تم تفعيل العضوية"}</p>
                 </>
               )}
             </div>
