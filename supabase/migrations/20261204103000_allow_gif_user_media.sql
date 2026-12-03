@@ -1,0 +1,1 @@
+update storage.buckets set allowed_mime_types = array(select distinct unnest(coalesce(allowed_mime_types, array[]::text[]) || array['image/gif']::text[])), file_size_limit = greatest(file_size_limit, 10485760) where id = 'imchat-avatars';
