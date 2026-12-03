@@ -830,3 +830,16 @@
 .vip-entry-track { min-height: 64px; overflow: visible; }
 .vip-entry-artwork { min-width: 100%; min-height: 64px; }
 .vip-entry-image { max-width: 100%; }
+
+
+/* Responsive non-VIP hero panels.
+   Keep these separate from .vip-card, which is the fixed-size VIP profile artwork. */
+.vip-banner {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--gloss), var(--gradient-vip);
+  color: var(--primary-foreground);
+}
+.vip-banner > * { min-width: 0; }
