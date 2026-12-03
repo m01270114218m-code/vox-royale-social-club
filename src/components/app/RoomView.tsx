@@ -1589,7 +1589,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   }, [sound]);
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-black" role="status" aria-label="دخول الغرفة">
-      {vipLevel ? <img src={`/vip-assets/vip${vipLevel}/entrance.webp`} alt="" className="absolute inset-0 h-full w-full object-contain" /> : cloud?.url ? <span
+      {vipLevel ? <img src={`/vip-assets/vip${vipLevel}/entrance.webp`} alt="" className="vip-entry-room-animation absolute inset-0 h-full w-full object-contain" /> : cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
@@ -1607,13 +1607,13 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
-      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-16 min-w-[260px] max-w-[94%] overflow-hidden rounded-2xl ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
+      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto w-[min(94%,360px)] aspect-[512/240] overflow-hidden ${vipLevel ? "vip-entry-reference" : `h-16 rounded-2xl ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}`}>
         {vipBar?.url && <img src={vipBar.url} alt="" className="absolute inset-0 h-full w-full object-fill" />}
-        <div className="entry-strip-track relative flex h-full w-full items-center justify-center gap-2 px-3">
+        {vipLevel ? <div className="vip-entry-overlay"><UserName className="max-w-[65%] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name} vip={u.vip}/><span>دخل الغرفة</span></div> : <div className="entry-strip-track relative flex h-full w-full items-center justify-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name} vip={u.vip}/>
           <VipChip vip={u.vip} />
-        </div>
+        </div>}
       </div>
       <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>
     </div>
