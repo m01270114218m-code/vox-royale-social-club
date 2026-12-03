@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SubHeader } from "@/components/app/AppShell";
 import { badgeArt } from "@/components/app/data";
+import { vipAssets } from "@/vip-sdk/assets";
 import { meAsUser, useProfile, type Profile } from "@/components/app/profile";
 
 export const Route = createFileRoute("/badges")({
@@ -27,18 +28,20 @@ const LIST: B[] = [
 function Badges() {
   const p = useProfile();
   const got = LIST.filter((b) => b.ok(p));
+  const vipBadge = vipAssets(Math.min(6, Math.max(1, meAsUser(p).vip || 1))).badge || badgeArt.vip;
+  const badgeImage = (b: B) => b.k === "vip" ? vipBadge : b.img;
   return (
     <div className="min-h-screen bg-night pb-6 text-night-foreground">
       <SubHeader title="شاراتي" dark />
       <div className="px-3.5">
         <div className="vip-card mb-3 flex items-center justify-between rounded-2xl border border-gold/50 px-4 py-3">
           <div><p className="text-gold-grad text-[26px] font-black leading-none">{got.length}/{LIST.length}</p><p className="mt-1 text-[11px] opacity-80">شارة حصلت عليها</p></div>
-          <div className="flex -space-x-2 space-x-reverse">{got.slice(0, 4).map((b) => <img key={b.k} src={b.img} alt="" className="h-10 w-10 drop-shadow-lg" />)}</div>
+          <div className="flex -space-x-2 space-x-reverse">{got.slice(0, 4).map((b) => <img key={b.k} src={badgeImage(b)} alt="" className="h-10 w-10 drop-shadow-lg" />)}</div>
         </div>
         <div className="grid grid-cols-3 gap-2.5">
           {LIST.map((b) => { const on = b.ok(p); return (
             <div key={b.k} className={`flex flex-col items-center rounded-2xl border px-1 py-3 text-center ${on ? "border-gold/60 bg-gold/10" : "border-night-foreground/10 bg-night-foreground/5"}`}>
-              <img src={b.img} alt="" className={`h-14 w-14 ${on ? "drop-shadow-[0_0_10px_var(--gold)]" : "opacity-35 grayscale"}`} />
+              <img src={badgeImage(b)} alt="" className={`h-14 w-14 ${on ? "drop-shadow-[0_0_10px_var(--gold)]" : "opacity-35 grayscale"}`} />
               <p className="mt-1.5 text-[12px] font-bold">{b.n}</p>
               <p className="text-[9.5px] opacity-60">{on ? "تم الحصول عليها" : b.how}</p>
             </div>
