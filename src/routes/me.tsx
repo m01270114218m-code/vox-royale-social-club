@@ -60,7 +60,7 @@ function Me() {
             <div key={l as string} className="border-l last:border-0"><p className="text-[17px] font-black text-navy">{v}</p><p className="text-[11.5px] text-muted-foreground">{l}</p></div>
           ))}
         </div>
-        <Link to="/vip" className="vip-card me-vip-section press relative flex min-h-[72px] items-center justify-between overflow-visible rounded-2xl border border-ice px-4 py-3 shadow-lg">
+        <Link to="/vip" className="vip-banner me-vip-section press relative flex min-h-[72px] items-center justify-between overflow-visible rounded-2xl border border-ice px-4 py-3 shadow-lg">
           <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
           <img src={badgeArt.gift} alt="" className="h-14 w-14 drop-shadow-lg" />
         </Link>
