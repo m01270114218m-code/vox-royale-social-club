@@ -1,5 +1,4 @@
--- The legacy admin level editor sends only the XP level now. Preserve a member's
--- current VIP membership and expiry when that action does not include a VIP field.
+-- Keep admin XP-level edits from resetting a user's VIP membership.
 do $$
 declare
   fn text := pg_get_functiondef('public.app_action(text,jsonb)'::regprocedure);
@@ -18,30 +17,30 @@ declare
             else null
           end else vip_until end$new$;
 begin
-  if position(old_validation in fn)=0 or position(old_vip in fn)=0 or position(old_expiry in fn)=0 then
-    raise exception 'VIP levels action SQL pattern did not match; no function was changed';
-  end if;
-  fn := replace(fn, old_validation, new_validation);
-  fn := replace(fn, old_vip, new_vip);
-  fn := replace(fn, old_expiry, new_expiry);
+  if position(old_validation in fn)>0 then fn:=replace(fn,old_validation,new_validation);
+  elsif position(new_validation in fn)=0 then raise exception 'VIP validation patch pattern not found'; end if;
+  if position(old_vip in fn)>0 then fn:=replace(fn,old_vip,new_vip);
+  elsif position(new_vip in fn)=0 then raise exception 'VIP update patch pattern not found'; end if;
+  if position(old_expiry in fn)>0 then fn:=replace(fn,old_expiry,new_expiry);
+  elsif position(new_expiry in fn)=0 then raise exception 'VIP expiry patch pattern not found'; end if;
   execute fn;
 end $$;
 
--- Legacy accounts with VIP values above six are treated as VIP6 in the new
--- six-tier catalog. The profile row is not rewritten until the member renews.
+-- Legacy accounts above VIP6 are interpreted as VIP6 by the new catalog.
+-- Existing profile values are left untouched until a member renews.
 do $$
 declare
   fn text := pg_get_functiondef('public.purchase_vip(integer)'::regprocedure);
   old_select text := $old$select coalesce(vip,0),vip_until into current_level,current_expiry$old$;
   new_select text := $new$select least(6,coalesce(vip,0)),vip_until into current_level,current_expiry$new$;
 begin
-  if position(old_select in fn)=0 then raise exception 'VIP purchase current-level query pattern did not match'; end if;
-  fn := replace(fn, old_select, new_select);
+  if position(old_select in fn)>0 then fn:=replace(fn,old_select,new_select);
+  elsif position(new_select in fn)=0 then raise exception 'VIP purchase level patch pattern not found'; end if;
   execute fn;
 end $$;
 
--- Remove old tier-linked catalogue/asset references while preserving the six
--- tiers' prices, durations, privilege flags, and unique-ID sequence settings.
+-- Hide and disable only the old VIP-linked catalog assets. Keep the six-tier
+-- prices, subscription durations, privilege flags, and unique ID counters.
 begin;
 with vip_tier_values as (
   select tier.value as cfg
@@ -95,10 +94,11 @@ where s.key='vip_tiers';
 do $$
 declare fn text := pg_get_functiondef('public.vip_has_privilege(uuid,text)'::regprocedure);
 begin
-  if position('coalesce(p.vip,0) between 1 and 6' in fn)=0 then
-    raise exception 'VIP privilege guard pattern not found';
+  if position('coalesce(p.vip,0) between 1 and 6' in fn)>0 then
+    fn:=replace(fn,'coalesce(p.vip,0) between 1 and 6','coalesce(p.vip,0) >= 1');
+  elsif position('coalesce(p.vip,0) >= 1' in fn)=0 then
+    raise exception 'VIP privilege compatibility patch pattern not found';
   end if;
-  fn := replace(fn,'coalesce(p.vip,0) between 1 and 6','coalesce(p.vip,0) >= 1');
   execute fn;
 end $$;
 commit;
