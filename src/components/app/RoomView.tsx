@@ -1353,7 +1353,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
       <Sheet open={sheet?.kind === "members"} onClose={() => setSheet(null)} title={`المتواجدون (${present.length})`}>
         <div className="divide-y divide-border/60 px-3">
-          {[...present].sort((a, b) => ["owner", "admin", "member"].indexOf(roleOf(a)) - ["owner", "admin", "member"].indexOf(roleOf(b))).map((uid) => { const u = user(uid); return (
+          {[...present].sort((a, b) => Number(user(b).vip ?? 0) - Number(user(a).vip ?? 0) || ["owner", "admin", "member"].indexOf(roleOf(a)) - ["owner", "admin", "member"].indexOf(roleOf(b))).map((uid) => { const u = user(uid); return (
             <button key={uid} onClick={() => setSheet({ kind: "user", uid })} className="flex w-full items-center gap-2.5 py-2 text-start">
               <Avatar img={u.avatar} frame={u.frame} size={42} className="m-1.5" />
               <div className="min-w-0 flex-1">
