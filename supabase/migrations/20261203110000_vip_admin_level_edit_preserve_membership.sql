@@ -104,3 +104,26 @@ begin
   execute fn;
 end $$;
 commit;
+
+-- VIP6 anti-ban protection uses the new privilege key, not the retired
+-- vip_protection settings or old 12-level thresholds.
+do $$
+declare
+ fn text := pg_get_functiondef('public.moderate_room_ban(uuid,uuid,boolean)'::regprocedure);
+ old_block text := $old$ select coalesce(s.value,'{}'::jsonb) into cfg from public.app_settings s where s.key='vip_protection' limit 1;
+ select coalesce(s.value,'{}'::jsonb) into tiers_cfg from public.app_settings s where s.key='vip_tiers' limit 1;
+ min_vip:=greatest(1,least(100,coalesce((cfg->>'min_vip')::integer,10)));
+ select p.vip,p.vip_until into target_vip,target_until from public.profiles p where p.id=p_user_id;
+ tier_cfg:=coalesce(tiers_cfg->'tiers'->(coalesce(target_vip,0)::text),'{}'::jsonb);
+ protect_kick:=coalesce((tier_cfg->>'protect_kick')::boolean,(coalesce(target_vip,0)>=min_vip and coalesce((cfg->>'protect_kick')::boolean,true)),false);
+ protect_ban:=coalesce((tier_cfg->>'protect_ban')::boolean,(coalesce(target_vip,0)>=min_vip and coalesce((cfg->>'protect_ban')::boolean,true)),false);$old$;
+ new_block text := $new$ select p.vip,p.vip_until into target_vip,target_until from public.profiles p where p.id=p_user_id;$new$;
+ old_check text := $old$if p_banned and not is_admin and coalesce(target_vip,0)>0 and (target_until is null or target_until>now()) and protect_ban then$old$;
+ new_check text := $new$if p_banned and not is_admin and public.vip_has_privilege(p_user_id,'anti_ban') then$new$;
+begin
+ if position(old_block in fn)>0 then fn:=replace(fn,old_block,new_block);
+ elsif position(new_block in fn)=0 then raise exception 'Room VIP ban guard patch pattern not found'; end if;
+ if position(old_check in fn)>0 then fn:=replace(fn,old_check,new_check);
+ elsif position(new_check in fn)=0 then raise exception 'Room VIP ban condition patch pattern not found'; end if;
+ execute fn;
+end $$;
