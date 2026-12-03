@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - empty
-      - login-page-lovable-copy
       - app_new
       - release-apk-final
       - native-migration
