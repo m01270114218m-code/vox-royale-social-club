@@ -376,22 +376,27 @@ export function LevelChip({ level }: { level: number }) {
   </span>;
 }
 /** VIP badge — restore the original numbered VIP artwork and color tiers. */
-export function VipChip({ vip }: { vip: number }) {
-  const {catalog,settings,assets} = useCloudState();
+/** Active VIP membership badge using the newly isolated VIP artwork and admin-selected tier asset. */
+export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
+  const {catalog,settings,assets,profiles} = useCloudState();
   if (!vip) return null;
-  const n=Math.min(6,Math.max(1,vip));
+  const profile = uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : undefined;
+  const level = Math.min(6,Math.max(1,Number(profile?.vip ?? vip)));
+  const active = !profile || !profile.vip_until || Date.parse(profile.vip_until) > Date.now();
+  if (!active) return null;
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
   const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
   const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
-  const tierCfg = tiers[String(n)] && typeof tiers[String(n)] === 'object' && !Array.isArray(tiers[String(n)]) ? tiers[String(n)] as Record<string, unknown> : {};
+  const tierCfg = tiers[String(level)] && typeof tiers[String(level)] === 'object' && !Array.isArray(tiers[String(level)]) ? tiers[String(level)] as Record<string, unknown> : {};
   const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
-  const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
-  const titleAssetId = String(tierCfg['title_asset_id'] ?? '');
-  const titleAsset = assets.find(asset => asset.id === titleAssetId && asset.url);
-  const original=`/vip-new/vip${n}/badge.webp`;
-  const tier=n<=3?0:1;
-  if (titleAsset?.url) return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className="inline-flex h-[20px] max-w-[88px] shrink-0 items-center"><img src={titleAsset.url} loading="lazy" decoding="async" alt={`VIP ${n}`} className="h-[20px] max-w-[88px] object-contain" /></span>;
-  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
+  const catalogBadge = catalog.find(c => c.id === badgeId && c.kind === 'vip' && c.enabled && c.url)
+    || catalog.find(c => c.kind === 'vip' && c.rank === level && c.enabled && c.url);
+  const badgeAssetId = String(tierCfg['badge_asset_id'] ?? '');
+  const assetBadge = badgeAssetId ? assets.find(a => (a.id === badgeAssetId || a.asset_key === badgeAssetId) && a.url) : undefined;
+  const badgeUrl = assetBadge?.url || catalogBadge?.url || `/vip-new/vip${level}/badge.webp`;
+  return <span title={`VIP ${level}`} aria-label={`VIP ${level}`} dir="ltr" className="inline-flex h-[20px] max-w-[76px] shrink-0 items-center">
+    <img src={badgeUrl} loading="eager" decoding="async" alt={`VIP ${level}`} className="h-[20px] max-w-[76px] object-contain" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=`/vip-new/vip${level}/badge.webp`;}else{el.style.visibility='hidden';}}}/>
+  </span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
