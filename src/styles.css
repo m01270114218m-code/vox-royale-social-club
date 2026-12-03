@@ -782,7 +782,7 @@
 .vip-card::after { display: none; }
 .vip-card-name { bottom: 32px; }
 .vip-card-id { bottom: 23px; }
-.vip-card { animation: cardTurn 5s ease-in-out infinite; }
+.vip-stage .vip-card { animation: cardTurn 5s ease-in-out infinite; }
 @keyframes cardTurn { 0%,100% { transform: perspective(500px) rotateY(-8deg) translateY(2px); } 50% { transform: perspective(500px) rotateY(8deg) translateY(-2px); } }
 .extra-item:not(.extra-item-locked) .extra-icon img { animation: float 4s ease-in-out infinite; animation-delay: calc(var(--i, 0) * -250ms); }
 .vip-cinematic { position: fixed; inset: 0; z-index: 80; overflow: hidden; background: color-mix(in oklab, var(--night) 72%, transparent); backdrop-filter: blur(4px); color: var(--vip-ivory); animation: cinematicFade 3.8s ease both; isolation: isolate; }
