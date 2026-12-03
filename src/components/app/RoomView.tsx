@@ -1354,7 +1354,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <button key={uid} onClick={() => setSheet({ kind: "user", uid })} className="flex w-full items-center gap-2.5 py-2 text-start">
               <Avatar img={u.avatar} frame={u.frame} size={42} className="m-1.5" />
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1 text-[13px] font-bold text-navy"><span className="user-name">{uid === "me" ? `${u.name} (أنا)` : u.name}</span><RoleBadge role={roleOf(uid)} /></p>
+                <p className="flex items-center gap-1 text-[13px] font-bold text-navy"><UserName className="user-name" uid={u.uid} name={uid === "me" ? `${u.name} (أنا)` : u.name} /><RoleBadge role={roleOf(uid)} /></p>
                 <div className="flex items-center gap-1"><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
               </div>
               {roleOf(uid) !== "member" && <span className="text-[10.5px] text-muted-foreground">{roleLabel[roleOf(uid)]}</span>}
@@ -1692,7 +1692,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm">
             <UserName className="max-w-[180px] truncate text-white" uid={u.uid} name={u.name}/>
           </span>
-          <VipChip vip={u.vip} />
+          <VipChip vip={u.vip} uid={u.uid} />
         </div>
       </div>
       <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>
