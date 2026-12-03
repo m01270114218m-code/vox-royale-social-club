@@ -8,6 +8,7 @@ on:
       - app_new
       - release-apk-final
       - native-migration
+      - xzena
   workflow_dispatch:
 
 permissions:
