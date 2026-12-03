@@ -104,15 +104,15 @@ export function VipScreen() {
   const avatar = user.avatarUrl || "/vip-new/privileges/gif_avatar.webp";
   const membership = session ? activeVip(session.vip, now) : null;
   const kind = purchaseKind(session?.vip ?? null, level, now);
-  const tier = TIERS.find(t => t.level === level) ?? TIERS[0];
+  const baseTier = TIERS.find(t => t.level === level) ?? TIERS[0];
   const settingsRaw = cloud?.settings.find(s => s.key === "vip_tiers")?.value;
   const settings = settingsRaw && typeof settingsRaw === "object" && !Array.isArray(settingsRaw) ? settingsRaw as Record<string, unknown> : {};
   const tiers = settings["tiers"] && typeof settings["tiers"] === "object" && !Array.isArray(settings["tiers"]) ? settings["tiers"] as Record<string, unknown> : {};
   const tierCfgRaw = tiers[String(level)];
   const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
   const catalogVip = cloud?.catalog.find(item => item.kind === "vip" && item.rank === level);
-  const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? catalogVip?.price ?? tier?.price ?? 0) || 0);
-  const liveTier = tier ? { ...tier, price: vipPrice } : null;
+  const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? catalogVip?.price ?? baseTier?.price ?? 0) || 0);
+  const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
   const close = () => false;
   const openRecharge = () => false;
   const mode = "supabase";
@@ -141,7 +141,7 @@ export function VipScreen() {
     setBuying(false);
     if (result.ok) setBought(true); else setFailure(result);
   };
-  if (!liveTier) return null;
+  if (!tier) return null;
   return (
     <main className={`vip-screen-root tier-${level} min-h-screen bg-night font-display text-vip-ivory`} dir="rtl">
         <div className="vip-stage relative mx-auto min-h-screen max-w-[430px] overflow-hidden pb-28">
