@@ -276,7 +276,9 @@ export function VipScreen() {
             <div id="more-title"><Ornament>المزيد من الامتيازات</Ornament></div>
             <div key={`x${level}`} className="stagger grid grid-cols-3 gap-x-2 gap-y-4">
               {EXTRAS.map(({ icon, label }, i) => {
-                const on = i < tier.extras;
+                const featureKey = EXTRA_PRIVILEGES[i]?.key;
+                const configured = featureKey ? tierPrivileges[featureKey] : undefined;
+                const on = typeof configured === "boolean" ? configured : i < tier.extras;
                 return (
                   <button key={label} type="button" style={{ ["--i" as string]: i }}
                     className={`extra-item ${on ? "" : "extra-item-locked"}`}
