@@ -354,8 +354,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           .select("total_price").eq("room_id", roomDbId)
           .range(giftOffset, giftOffset + 499);
         if (error) { giftError = error; break; }
-        const page = data ?? [];
-        giftTotal += page.reduce((sum, row) => sum + Math.max(0, Number(row.total_price) || 0), 0);
+        const page: Array<{ total_price: unknown }> = (data ?? []) as Array<{ total_price: unknown }>;
+        giftTotal += page.reduce((sum: number, row: { total_price: unknown }) => sum + Math.max(0, Number(row.total_price) || 0), 0);
         if (page.length < 500) break;
         giftOffset += 500;
       }
