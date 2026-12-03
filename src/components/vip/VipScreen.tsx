@@ -7,7 +7,6 @@ import { EntryArtwork } from "./EntryArtwork";
 import { FullScreenEntry } from "./FullScreenEntry";
 import { useEntryPreview } from "./useEntryPreview";
 import { EXTRA_PRIVILEGES, VIP_LEVELS, activeVip, daysLeft, privilegeMinLevel, purchaseKind, useVipSession, type ExtraPrivilegeKey, type PurchaseResponse } from "@/vip-sdk";
-import "@/styles/vip-reference.css";
 const asset = (path: string) => `/vip-assets/${path}`;
 const goldCoin = asset("coin.webp");
 
