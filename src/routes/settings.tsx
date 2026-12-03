@@ -62,6 +62,22 @@ function Settings() {
   const vipTier = vipTiers[String(vipLevel)] && typeof vipTiers[String(vipLevel)] === "object" && !Array.isArray(vipTiers[String(vipLevel)]) ? vipTiers[String(vipLevel)] as Record<string, unknown> : {};
   const vipPrivileges = vipTier["privileges"] && typeof vipTier["privileges"] === "object" && !Array.isArray(vipTier["privileges"]) ? vipTier["privileges"] as Record<string, unknown> : {};
   const canRejectStrangers = vipActive && vipPrivileges["block_stranger_calls"] === true;
+  const canUseStealth = vipActive && vipPrivileges["stealth"] === true;
+  const stealthUntil = typeof privacySettings["stealth_session_until"] === "string" ? String(privacySettings["stealth_session_until"]) : null;
+  const stealthEnabled = privacySettings["stealth_session"] === true && (!stealthUntil || Date.parse(stealthUntil) > Date.now());
+  const saveStealthSession = async (enabled: boolean) => {
+    if (savingPrivacy || !user.id) return;
+    setSavingPrivacy(true);
+    const duration = Math.max(1, Math.min(1440, Number(vipTier["stealth_duration_minutes"] ?? 60) || 60));
+    const next = { ...privacySettings, stealth_session: enabled, stealth_session_until: enabled ? new Date(Date.now() + duration * 60000).toISOString() : null };
+    try {
+      const { error } = await (supabase as any).from("user_settings").upsert({ user_id: user.id, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (error) throw new Error(error.message);
+      setPrivacySettings(next);
+      toast(enabled ? "تم تفعيل الجلسة الغامضة لمدة " + duration + " دقيقة" : "تم إيقاف الجلسة الغامضة");
+    } catch (error) { toast(error instanceof Error ? error.message : "تعذّر حفظ إعداد الجلسة الغامضة"); }
+    finally { setSavingPrivacy(false); }
+  };
   const savePrivacySetting = async (key: string, value: boolean) => {
     if (savingPrivacy || !user.id) return;
     setSavingPrivacy(true);
@@ -192,6 +208,7 @@ function Settings() {
           <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">قائمة الحظر</span><span className="text-[12px] text-muted-foreground">فارغة</span></div>
           {canRejectStrangers && <div className="flex items-center justify-between gap-3 py-3"><span className="text-[14px] font-bold text-navy">رفض الرسائل من الآخرين</span><Toggle label="رفض الرسائل من الآخرين" on={privacySettings["reject_stranger_messages"] === true} onChange={v => void savePrivacySetting("reject_stranger_messages", v)} /></div>}
           {!canRejectStrangers && vipActive && <p className="py-2 text-[10.5px] text-muted-foreground">ميزة رفض رسائل الغرباء غير مفعّلة لهذا المستوى من VIP.</p>}
+          {canUseStealth && <div className="flex items-center justify-between gap-3 py-3"><div><span className="block text-[14px] font-bold text-navy">الجلسة الغامضة</span><span className="text-[10px] text-muted-foreground">تخفي وجودك في قائمة الغرفة وتوقف المايك والرسائل أثناء التفعيل</span></div><Toggle label="الجلسة الغامضة" on={stealthEnabled} onChange={v => void saveStealthSession(v)} /></div>}
         </div>
       </Sheet>
 
