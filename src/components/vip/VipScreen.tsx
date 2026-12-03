@@ -9,6 +9,7 @@ import { DEMO_SESSION, EXTRA_PRIVILEGES, VIP_LEVELS, activeVip, daysLeft, privil
 import { useVipSession } from "@/vip-sdk/sourceVipSession";
 import goldCoin from "@/assets/vip-coin.webp";
 import { vipPrivilegeIcons } from "@/vip-sdk/assets";
+import { avatarAt } from "@/components/app/data";
 
 const VIP_PACKAGE_ART = import.meta.glob("../../../vip-package/assets/vip*/*.webp", { eager: true, import: "default" }) as Record<string, string>;
 const vipAsset = (level: number, file: string) => VIP_PACKAGE_ART[`../../../vip-package/assets/vip${level}/${file}.webp`] ?? "";
@@ -80,7 +81,7 @@ export function VipScreen() {
   // Until the member loads (and during server render) the sample member keeps the previews populated.
   const user = session?.user ?? DEMO_SESSION.user;
   const displayId = user.displayId ?? `8888${level}`;
-  const avatar = user.avatarUrl ?? pGifAvatar;
+  const avatar = user.avatarUrl || avatarAt(0);
   const now = new Date();
   const membership = session ? activeVip(session.vip, now) : null;
   const kind = purchaseKind(session?.vip ?? null, level, now);
