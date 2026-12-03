@@ -417,7 +417,6 @@ function VipProtectionSettings(p: P) {
 }
 
 function Catalog({ kind, ...p }: P & { kind: string }) {
-  if (kind === 'vip') return <VipProtectionSettings {...p} />;
   const { d, busy, save, refresh } = p;
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
   const [publishDays, setPublishDays] = useState(-1);
@@ -428,6 +427,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const meta = obj(editor?.metadata);
   const open = (value: CatalogInsert) => { setPublishDays(-1); setEditor(value); };
   const now = Date.now();
+  if (kind === 'vip') return <VipProtectionSettings {...p} />;
   const submit = () => { if (!editor) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury', duration_ms: 0, display_scale: 1, animation_speed: 1 } : {} })}>إضافة إلى {name}</Button>
@@ -557,7 +557,6 @@ function Levels({ d, action, uid, setUid }: P) {
   const [xpStep, setXpStep] = useState(String(levelCfg['xp_per_level'] ?? '10000'));
   useEffect(() => setXpStep(String(levelCfg['xp_per_level'] ?? '10000')), [levelCfg['xp_per_level']]);
   const [level, setLevel] = useState('1');
-  const [days, setDays] = useState(0);
   useEffect(() => { if (user) { setLevel(String(user.level)); } }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Block title="مستوى المستخدم">
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
@@ -648,7 +647,7 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
     <p className="px-1 text-[11px] text-muted-foreground">{list.length} مستخدم</p>
     {list.map(u => { const roles = d.allRoles.filter(r => r.user_id === u.id); return <div key={u.id} className="surface space-y-2 p-3">
       <div className="flex items-center gap-2.5"><img src={u.avatar || avatarAt(0)} alt="" className="h-11 w-11 rounded-full object-cover" />
-        <div className="min-w-0 flex-1"><p className="truncate text-[13.5px] font-black text-navy">{u.name}{u.banned && <span className="ms-1.5 rounded-full bg-destructive/10 px-1.5 text-[9.5px] text-destructive">محظور</span>}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {u.uid} · Lv {u.level} · VIP {u.vip}{u.vip_until ? ` (${remainingLabel(u.vip_until, Date.now())})` : ''}</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-[13.5px] font-black text-navy">{u.name}{u.banned && <span className="ms-1.5 rounded-full bg-destructive/10 px-1.5 text-[9.5px] text-destructive">محظور</span>}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {u.uid} · Lv {u.level} · VIP {Math.min(6, Math.max(0, Number(u.vip) || 0))}{u.vip_until ? ` (${remainingLabel(u.vip_until, Date.now())})` : ''}</p></div>
         <Coin n={u.coins} className="text-[12px] text-navy" /></div>
       {editing === u.id ? <div className="space-y-2 rounded-xl bg-muted p-2.5">
         <div className="flex items-center gap-2">
@@ -969,7 +968,7 @@ function AssetDisplay({ d, save, refresh }: P) {
         <Field label="اللون الذي يُعامل كشفاف"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={color} onChange={e => setColor(e.target.value)} /></Field>
         <Field label="درجة التسامح"><Input type="number" min="0" max="80" className={fieldClass} value={tolerance} onChange={e => setTolerance(e.target.value)} /></Field>
       </div>
-      <Field label="اسم مزخرف/نص على الأصل"><Input className={fieldClass} value={overlay} onChange={e => setOverlay(e.target.value)} placeholder="مثال: VIP 10 · اسم الإطار" /></Field>
+      <Field label="اسم مزخرف/نص على الأصل"><Input className={fieldClass} value={overlay} onChange={e => setOverlay(e.target.value)} placeholder="مثال: VIP 6 · اسم الإطار" /></Field>
       <div className="grid grid-cols-3 gap-2">
         <Field label="X %"><Input type="number" min="0" max="100" className={fieldClass} value={overlayX} onChange={e => setOverlayX(e.target.value)} /></Field>
         <Field label="Y %"><Input type="number" min="0" max="100" className={fieldClass} value={overlayY} onChange={e => setOverlayY(e.target.value)} /></Field>
