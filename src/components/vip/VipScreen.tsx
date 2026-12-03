@@ -79,7 +79,7 @@ function Item({ label, children, level }: { label: string; children: React.React
 export function VipScreen() {
   const [level, setLevel] = useState(6);
   const { entry, playEntry, clearEntry } = useEntryPreview();
-  const { session, mode, purchase, close, openRecharge, tierConfig } = useVipSession();
+  const { session, mode, purchase, close, openRecharge, tierConfigs } = useVipSession();
   const [bought, setBought] = useState(false);
   const [buying, setBuying] = useState(false);
   const [failure, setFailure] = useState<Extract<PurchaseResponse, { ok: false }> | null>(null);
@@ -193,7 +193,7 @@ export function VipScreen() {
             <div id="more-title"><Ornament>المزيد من الامتيازات</Ornament></div>
             <div key={`x${level}`} className="stagger grid grid-cols-3 gap-x-2 gap-y-4">
               {EXTRAS.map(({ icon, label }, i) => {
-                const configKey = EXTRAS[i]?.key ?? "";\n                const configuredOn = tierConfig[configKey] === true || (configKey === "kick_guard" && (tierConfig["protect_kick"] === true || tierConfig["protect_down"] === true));\n                const on = configuredOn;
+                const configKey = EXTRAS[i]?.key ?? "";\n                const tierConfig = tierConfigs[String(level)] ?? {};\n                const configuredOn = tierConfig[configKey] === true || (configKey === "kick_guard" && (tierConfig["kick_guard"] === true || tierConfig["protect_kick"] === true));\n                const on = configuredOn;
                 return (
                   <button key={label} type="button" style={{ ["--i" as string]: i }}
                     className={`extra-item ${on ? "" : "extra-item-locked"}`}
