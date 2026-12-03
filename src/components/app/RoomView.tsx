@@ -350,7 +350,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       let giftOffset = 0;
       let giftError: { message: string } | null = null;
       for (;;) {
-        const { data, error } = await supabase.from("room_gift_events")
+        const { data, error } = await (supabase as any).from("room_gift_events")
           .select("total_price").eq("room_id", roomDbId)
           .range(giftOffset, giftOffset + 499);
         if (error) { giftError = error; break; }
