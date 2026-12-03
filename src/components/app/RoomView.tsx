@@ -1112,7 +1112,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 </span>
                 <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
-                  {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
+                  {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} vip={u.vip} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1 py-[1px] text-[8.5px] leading-3"><Heart className="h-2 w-2 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
               </button>
@@ -1145,7 +1145,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               <div key={m.id} className={`inline-flex w-fit max-w-[92%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] leading-snug ${m.kind === "lucky" ? "lucky-chip" : m.kind === "gift" ? "gift-chip" : "night-glass"}`}>
                 {m.gift && <img src={m.gift} alt="" className="h-5 w-5 shrink-0 object-contain drop-shadow" />}
                 <span className="min-w-0">
-                  {u && <button onClick={() => setSheet({ kind: "user", uid: m.uid! })} className="me-1 font-extrabold text-gold"><UserName uid={u.uid} name={u.name}/></button>}
+                  {u && <button onClick={() => setSheet({ kind: "user", uid: m.uid! })} className="me-1 font-extrabold text-gold"><UserName uid={u.uid} name={u.name} vip={u.vip}/></button>}
                   <span className="opacity-95">{m.t}</span>
                 </span>
               </div>
@@ -1487,7 +1487,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
       <div className="flex items-start gap-3 pt-3">
         <Avatar img={u.avatar} frame={u.frame} size={72} className="m-3" />
         <div className="min-w-0 flex-1 pt-2">
-          <p className="flex items-center gap-1 text-[16px] font-black text-navy"><UserName className="user-name" uid={u.uid} name={u.name}/><span className="text-[13px]">{u.flag}</span></p>
+          <p className="flex items-center gap-1 text-[16px] font-black text-navy"><UserName className="user-name" uid={u.uid} name={u.name} vip={u.vip}/><span className="text-[13px]">{u.flag}</span></p>
           <div className="mt-0.5"><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
           <UserBadges userId={self ? readCloud().profile?.id ?? "" : u.id} align="start" size={22} />
           <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
@@ -1611,7 +1611,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         {vipBar?.url && <img src={vipBar.url} alt="" className="absolute inset-0 h-full w-full object-fill" />}
         <div className="entry-strip-track relative flex h-full w-full items-center justify-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
-          <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
+          <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name} vip={u.vip}/>
           <VipChip vip={u.vip} />
         </div>
       </div>
