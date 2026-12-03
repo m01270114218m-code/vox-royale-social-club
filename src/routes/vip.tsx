@@ -42,6 +42,13 @@ function Vip() {
     const id = String(tierCfg[key] ?? '');
     return id ? cloud?.assets.find(asset => asset.id === id || asset.asset_key === id) : undefined;
   };
+  const privilegeAsset = (key: PrivilegeKey) => {
+    const root = vipSettings['privilege_assets'];
+    const map = root && typeof root === 'object' && !Array.isArray(root) ? root as Record<string, unknown> : {};
+    const id = String(map[key] ?? '');
+    return id ? cloud?.assets.find(asset => asset.id === id || asset.asset_key === id) : undefined;
+  };
+  const configuredVisual = (key: string, fallback: string) => libraryAsset(key)?.url || fallback;
   const tierPerks: Array<{ l: string; i: string; asset?: { url?: string | null; mime?: string | null } | undefined; enabled?: boolean }> = [
     { ...perks[0]!, asset: catalogAsset('badge_catalog_id', 'vip') },
     { ...perks[1]!, asset: catalogAsset('frame_catalog_id', 'frame'), enabled: tierCfg['force_frame'] === undefined ? vipGlobal['force_frame'] !== false : tierCfg['force_frame'] !== false },
@@ -53,6 +60,16 @@ function Vip() {
     { ...perks[7]!, asset: (() => { const ids = Array.isArray(tierCfg['vip_gift_catalog_ids']) ? tierCfg['vip_gift_catalog_ids'] as unknown[] : []; const id = ids.find(x => typeof x === 'string'); return typeof id === 'string' ? cloud?.catalog.find(item => item.id === id && item.kind === 'gift' && item.enabled) : undefined; })(), enabled: tierCfg['exclusive_gifts'] === undefined ? vipGlobal['exclusive_gifts'] !== false : tierCfg['exclusive_gifts'] !== false },
     { ...perks[8]!, asset: libraryAsset('vip_id_frame_asset_id'), enabled: tierCfg['force_special_id'] === undefined ? vipGlobal['force_special_id'] !== false : tierCfg['force_special_id'] !== false },
   ];
+  const vipVisual = {
+    title: configuredVisual('vip_title_asset_id', vipAssets(lv).title),
+    frame: configuredVisual('vip_frame_asset_id', vipAssets(lv).frame),
+    card: configuredVisual('vip_card_asset_id', vipAssets(lv).card),
+    entryBar: configuredVisual('vip_entry_bar_asset_id', vipAssets(lv).entryBar),
+    chatBubble: configuredVisual('vip_chat_bubble_asset_id', vipAssets(lv).chatBubble),
+    entrance: configuredVisual('vip_entrance_asset_id', vipAssets(lv).entrance),
+    badge: configuredVisual('vip_badge_asset_id', vipAssets(lv).badge),
+    mount: configuredVisual('vip_mount_asset_id', vipAssets(lv).mount),
+  };
   const [buying, setBuying] = useState(false);
   const qc = useQueryClient();
   const buyVip = async () => {
@@ -94,7 +111,7 @@ function Vip() {
         </div>
         <p className="mt-4 mb-2 text-[14px] font-extrabold">الامتيازات الوظيفية</p>
         <div className="grid grid-cols-3 gap-2">
-          {(Object.keys(VIP_PRIVILEGES) as PrivilegeKey[]).map((key) => <div key={key} className={`rounded-2xl night-glass p-2 text-center ${unlockedPrivileges.includes(key) ? "" : "opacity-30 grayscale"}`}><img src={vipPrivilegeIcons[key]} alt="" className="mx-auto h-9 w-9 object-contain" /><p className="mt-1 text-[10px] font-bold">{VIP_PRIVILEGE_LABELS[key]}</p><p className="text-[9px] opacity-70">VIP{VIP_PRIVILEGES[key]}</p></div>)}
+          {(Object.keys(VIP_PRIVILEGES) as PrivilegeKey[]).map((key) => { const a = privilegeAsset(key); return <div key={key} className={`rounded-2xl night-glass p-2 text-center ${unlockedPrivileges.includes(key) ? "" : "opacity-30 grayscale"}`}><img src={a?.url || vipPrivilegeIcons[key]} alt="" className="mx-auto h-9 w-9 object-contain" /><p className="mt-1 text-[10px] font-bold">{VIP_PRIVILEGE_LABELS[key]}</p><p className="text-[9px] opacity-70">VIP{VIP_PRIVILEGES[key]}</p></div>; })}
         </div>
         <p className="mt-4 mb-2 text-[14px] font-extrabold">أصول المستوى</p>
         <div className="grid grid-cols-4 gap-2">
