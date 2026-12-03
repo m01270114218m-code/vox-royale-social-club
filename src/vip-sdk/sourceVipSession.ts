@@ -7,7 +7,7 @@ import { VIP_LEVELS, VIP_PERIOD_DAYS } from "@/vip-sdk/source/catalog";
 import type { PurchaseResponse, VipBackendMode, VipSession } from "@/vip-sdk/source/types";
 type VipSessionState = { session: VipSession | null; tierConfigs: Record<string, Record<string, unknown>>; mode: VipBackendMode | null; purchase: (level: number) => Promise<PurchaseResponse>; close: () => boolean; openRecharge: () => boolean; };
 export function useVipSession(): VipSessionState {
- const {data:cloud}=useCloud(); const qc=useQueryClient(); const navigate=useNavigate(); const profile=cloud?.profile??null; const settingsRow=cloud?.settings?.find((s:any)=>s.key==="vip_tiers"); const vipRoot=(settingsRow?.value&&typeof settingsRow.value==="object"?settingsRow.value:{}) as Record<string,unknown>; const tiers=(vipRoot.tiers&&typeof vipRoot.tiers==="object"?vipRoot.tiers:{}) as Record<string,unknown>; const tierConfigs=Object.fromEntries(Object.entries(tiers).map(([k,v])=>[k,(v&&typeof v==="object"?v:{}) as Record<string,unknown>]));
+ const {data:cloud}=useCloud(); const qc=useQueryClient(); const navigate=useNavigate(); const profile=cloud?.profile??null; const settingsRow=cloud?.settings?.find((s:any)=>s.key==="vip_tiers"); const vipRoot=(settingsRow?.value&&typeof settingsRow.value==="object"?settingsRow.value:{}) as Record<string,unknown>; const tiers=(vipRoot["tiers"]&&typeof vipRoot["tiers"]==="object"?vipRoot["tiers"]:{}) as Record<string,unknown>; const tierConfigs=Object.fromEntries(Object.entries(tiers).map(([k,v])=>[k,(v&&typeof v==="object"?v:{}) as Record<string,unknown>]));
  const session=useMemo(()=>{
   if(!profile)return null;
   const until=profile.vip_until?String(profile.vip_until):null; const level=Number(profile.vip??0);
