@@ -1,3 +1,4 @@
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, HelpCircle, Lock, X } from "lucide-react";
@@ -329,3 +330,8 @@ export function VipScreen() {
     </main>
   );
 }
+
+export const Route = createFileRoute("/vip")({
+  head: () => ({ meta: [{ title: "VIP | صدى شات" }, { name: "description", content: "مستويات VIP والامتيازات الحصرية في صدى شات" }] }),
+  component: VipScreen,
+});
