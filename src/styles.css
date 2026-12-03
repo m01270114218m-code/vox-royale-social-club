@@ -494,3 +494,5 @@
 .vip-buy-button:disabled { opacity:.5; }
 .vip-price { display:flex; min-width:0; flex-direction:column; align-items:flex-end; gap:1px; }
 .vip-price-value { color:#f7d98d; font-size:18px; font-weight:900; direction:ltr; font-variant-numeric:tabular-nums; }
+
+.vip-chat-bubble { min-height: 46px; display:flex; align-items:center; justify-content:center; isolation:isolate; filter:drop-shadow(0 3px 7px rgba(0,0,0,.22)); }
