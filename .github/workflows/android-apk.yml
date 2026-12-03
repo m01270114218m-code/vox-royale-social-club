@@ -28,9 +28,11 @@ jobs:
     steps:
       - name: Checkout source without external actions
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/${GITHUB_REPOSITORY}.git" source
+          git -c http.extraheader="AUTHORIZATION: bearer $GITHUB_TOKEN" clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/${GITHUB_REPOSITORY}.git" source
           cd source
           test -f package.json
           test -f mobile/build-android.sh
@@ -104,7 +106,7 @@ jobs:
           test -n "$VITE_SUPABASE_URL"
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
           test -n "$VITE_SUPABASE_PROJECT_ID"
-          if [ -z "${VITE_GOOGLE_WEB_CLIENT_ID:-}" ]; then echo "::warning::VITE_GOOGLE_WEB_CLIENT_ID is not configured; native Google sign-in will show a setup error."; fi
+          test -n "${VITE_GOOGLE_WEB_CLIENT_ID:-}"
           {
             printf 'VITE_SUPABASE_URL=%s\n' "$VITE_SUPABASE_URL"
             printf 'VITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$VITE_SUPABASE_PUBLISHABLE_KEY"
