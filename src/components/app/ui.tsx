@@ -9,7 +9,9 @@ import { pushBack } from './back';
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
   const { catalog, settings } = useCloudState();
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
-  const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
+  const localVipMatch = typeof frame === "string" ? /^vip-local-(\\d+)$/.exec(frame) : null;
+  const localVipLevel = localVipMatch ? Math.max(1, Math.min(6, Number(localVipMatch[1]))) : 0;
+  const frameImage = localVipLevel ? `/vip-assets/vip${localVipLevel}/frame.webp` : cloudFrame?.url || (frame ? frames[frame]?.img : null);
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
@@ -296,88 +298,19 @@ export function UserName({uid,name,className=''}:{uid:string;name:string;classNa
 
 /** User ID; transparent glass chip tinted with the admin color, special IDs animated. */
 export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: string | null; className?: string }) {
-  const colors=useUserColors(uid);
-  const { settings, assets, profiles, catalog } = useCloudState();
-  const row = profiles.find(p => String(p.uid) === uid || p.special_id === uid);
-  const vipCfgRaw = settings.find(s => s.key === 'vip_protection')?.value;
-  const vipCfg = vipCfgRaw && typeof vipCfgRaw === 'object' && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
-  const minVip = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
-  const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
-  const tiersRoot = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
-  const tiers = tiersRoot['tiers'] && typeof tiersRoot['tiers'] === 'object' && !Array.isArray(tiersRoot['tiers']) ? tiersRoot['tiers'] as Record<string, unknown> : {};
-  const tier = Math.max(0, Number(row?.vip ?? 0));
-  const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === 'object' && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
-  const vipActive = !!row && tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
-  const tierHasIdAsset = !!(tierCfg['vip_id_frame_asset_id'] || tierCfg['vip_id_color'] || tierCfg['sid_catalog_id']);
-  const vipIdEnabled = tierCfg['force_special_id'] === undefined
-    ? (tier >= minVip || tierHasIdAsset) && vipCfg['force_special_id'] !== false
-    : tierCfg['force_special_id'] !== false;
-  const styleColor = vipActive && vipIdEnabled && typeof (tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) === 'string' ? String(tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) : colors.id;
-  const style=styleColor?{['--idc' as string]:styleColor}:undefined;
-  const value = sid || uid;
-  const frameSetting = settings.find(s => s.key === 'special_id_frame')?.value;
-  const configuredVipFrame = tierCfg['vip_id_frame_asset_id'] ?? vipCfg['vip_id_frame_asset_id'];
-  const frameAssetId = vipActive && vipIdEnabled && configuredVipFrame
-    ? String(configuredVipFrame)
-    : frameSetting && typeof frameSetting === 'object' && !Array.isArray(frameSetting)
-      ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
-  const frameAsset = assets.find(a => a.id === frameAssetId || a.asset_key === frameAssetId);
-  const vipSidId = vipActive && vipIdEnabled ? String(tierCfg['sid_catalog_id'] ?? '') : '';
-  const vipSidAsset = vipSidId ? catalog.find(item => item.id === vipSidId && item.kind === 'sid' && item.enabled && item.url) : undefined;
-  const globalBadgeSetting = settings.find(s => s.key === 'special_id_badge')?.value;
-  const globalBadgeObj = globalBadgeSetting && typeof globalBadgeSetting === 'object' && !Array.isArray(globalBadgeSetting)
-    ? globalBadgeSetting as Record<string, unknown> : {};
-  const globalBadgeId = String(globalBadgeObj['asset_id'] ?? '');
-  const globalBadgeUrl = typeof globalBadgeObj['url'] === 'string' ? String(globalBadgeObj['url']) : '';
-  const globalBadgeMime = typeof globalBadgeObj['mime'] === 'string' ? String(globalBadgeObj['mime']) : '';
-  const globalIdBadge = globalBadgeId
-    ? assets.find(a => (a.id === globalBadgeId || a.asset_key === globalBadgeId) && a.url)
-    : undefined;
-  const resolvedGlobalBadgeUrl = globalIdBadge?.url || globalBadgeUrl;
-  return (
-    <span className="inline-flex max-w-full items-center gap-1" dir="ltr">
-      {resolvedGlobalBadgeUrl
-        ? <img src={resolvedGlobalBadgeUrl} alt="شارة ID العامة" title="شارة ID العامة" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="global" />
-        : vipSidAsset?.url && <img src={vipSidAsset.url} alt="شارة ID المميز" title="شارة ID المميز" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="vip" />}
-      <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} title={sid ? "ID مميز" : "ID"}>
-        {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
-        <span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
-      </span>
-    </span>
-  );
+  const colors = useUserColors(uid);
+  const style = colors.id ? { ['--idc' as string]: colors.id } : undefined;
+  if (!sid) return null;
+  return <span dir="ltr" className={`special-id-chip ${className}`} style={style}>ID {sid}</span>;
 }
 
-export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; className?: string }) {
-  if (role === "member") return null;
-  return <img src={roleImg[role]} loading="lazy" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
-}
-
-/** Level badge — restore the original individual artwork for every level number. */
-export function LevelChip({ level }: { level: number }) {
-  const {catalog,assets} = useCloudState();
-  const lv=Math.min(100,Math.max(1,level));
-  const custom=catalog.find(c=>c.kind==='level'&&c.rank===lv&&c.enabled);
-  const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
-  const tier=Math.min(5,Math.floor((lv-1)/20));
-  return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
-    <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
-  </span>;
-}
-/** VIP badge — restore the original numbered VIP artwork and color tiers. */
 export function VipChip({ vip }: { vip: number }) {
-  const {catalog,assets,settings} = useCloudState();
   if (!vip) return null;
-  const n=Math.min(12,Math.max(1,vip));
-  const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
-  const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
-  const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
-  const tierCfg = tiers[String(n)] && typeof tiers[String(n)] === 'object' && !Array.isArray(tiers[String(n)]) ? tiers[String(n)] as Record<string, unknown> : {};
-  const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
-  const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
-  const original=assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
-  const tier=n<=3?0:n<=6?1:n<=9?2:3;
-  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
+  const n = Math.max(1, Math.min(6, Number(vip) || 1));
+  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${n} inline-flex h-[22px] shrink-0 items-center gap-1 px-1.5`}>
+    <img src={`/vip-assets/vip${n}/badge.webp`} loading="lazy" decoding="sync" alt="" className="h-[20px] w-[20px] object-contain"/>
+    <b className="text-[9.5px] font-black italic leading-none">VIP{n}</b>
+  </span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
