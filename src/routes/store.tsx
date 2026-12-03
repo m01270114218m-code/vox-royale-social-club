@@ -7,7 +7,7 @@ import { useCloud } from '@/components/app/cloud';
 import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute("/store")({
-  head: () => ({ meta: [{ title: "المتجر | الوحدة العربية" }, { name: "description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:title", content: "المتجر | الوحدة العربية" }, { property: "og:description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "المتجر | صدى شات" }, { name: "description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:title", content: "المتجر | صدى شات" }, { property: "og:description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Store,
 });
 
