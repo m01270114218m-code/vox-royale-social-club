@@ -477,3 +477,20 @@
 @keyframes splash-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .wordmark { font-family: "Playfair Display", "Cambria Math", Georgia, "Times New Roman", serif; font-style: italic; font-weight: 700; letter-spacing: 0.01em; background: var(--gradient-gold); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 10px oklch(0.8 0.15 80 / 0.45)); }
 .login-glass { background: var(--gloss-dark), oklch(0.16 0.06 265 / 0.62); border: 1px solid oklch(0.85 0.14 85 / 0.35); box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14), 0 -12px 40px -12px oklch(0 0 0 / 0.7); backdrop-filter: blur(14px); }
+
+
+/* Six-tier royal VIP screen */
+.vip-stage { --tier: oklch(0.72 0.16 75); background: radial-gradient(90% 35% at 50% 0%, color-mix(in oklab,var(--tier) 28%,transparent),transparent 75%), oklch(0.12 0.025 35); }
+.vip-stage.tier-1 { --tier: oklch(0.62 0.11 55); }
+.vip-stage.tier-2 { --tier: oklch(0.72 0.045 240); }
+.vip-stage.tier-3 { --tier: oklch(0.65 0.16 150); }
+.vip-stage.tier-4 { --tier: oklch(0.68 0.14 205); }
+.vip-stage.tier-5 { --tier: oklch(0.62 0.16 245); }
+.vip-stage.tier-6 { --tier: oklch(0.72 0.19 65); }
+.vip-beam { background: conic-gradient(from 158deg at 50% 0%,transparent 0deg,color-mix(in oklab,var(--tier) 38%,transparent) 20deg,transparent 40deg); animation: vipBeam 5s ease-in-out infinite alternate; }
+@keyframes vipBeam { from { opacity:.35; transform:scaleX(.9) } to { opacity:.85; transform:scaleX(1.08) } }
+.vip-purchase-bar { position:fixed; z-index:40; bottom:0; left:50%; display:flex; width:100%; max-width:460px; min-height:76px; transform:translateX(-50%); align-items:center; justify-content:space-between; gap:12px; border-top:1px solid color-mix(in oklab,#e8bd64 40%,transparent); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,rgba(20,13,9,.92),#100b08 40%); backdrop-filter:blur(16px); }
+.vip-buy-button { min-width:155px; border:1px solid #f3d48b; border-radius:999px; padding:12px 18px; color:#211408; background:linear-gradient(180deg,#ffe8a5,#c88d32); font-size:13px; font-weight:900; box-shadow:0 0 16px rgba(220,170,75,.2); }
+.vip-buy-button:disabled { opacity:.5; }
+.vip-price { display:flex; min-width:0; flex-direction:column; align-items:flex-end; gap:1px; }
+.vip-price-value { color:#f7d98d; font-size:18px; font-weight:900; direction:ltr; font-variant-numeric:tabular-nums; }
