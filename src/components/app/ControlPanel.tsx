@@ -148,10 +148,10 @@ function Overview({ d, go }: P) {
     { n: 'الأصول', v: d.assets.length }, { n: 'محظورون', v: d.profiles.filter(x => x.banned).length }, { n: 'عملات الأعضاء', v: d.profiles.reduce((s, x) => s + x.coins, 0) },
   ];
   return <>
-    <div className="vip-card relative overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-lg">
+    <div className="vip-card admin-top-card relative z-10 mt-2 min-h-[128px] overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-lg">
       <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />
       <div className="relative flex items-center gap-3">
-        <img src={d.profile?.avatar || avatarAt(0)} alt="" className="h-12 w-12 rounded-full border-2 border-gold object-cover" />
+        <img src={d.profile?.avatar || avatarAt(0)} alt="" className="h-12 w-12 shrink-0 rounded-full border-2 border-gold object-cover" />
         <div className="min-w-0 flex-1"><p className="text-[10.5px] font-bold opacity-80">صدى شات · لوحة التحكم</p><h2 className="truncate text-[18px] font-black leading-tight">{d.profile?.name}</h2><p className="text-[10.5px] opacity-80" dir="ltr">ID {d.profile?.uid} · مسؤول التطبيق</p></div>
       </div>
       <div className="relative mt-3 grid grid-cols-3 gap-2">{stats.map(x => <div key={x.n} className="night-glass rounded-xl px-1 py-2 text-center"><b className="block text-[16px] font-black leading-tight">{x.v.toLocaleString('en')}</b><span className="text-[9.5px] opacity-85">{x.n}</span></div>)}</div>
