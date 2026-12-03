@@ -9,7 +9,7 @@ import { addStat, findUser, setProfile, setRoomMedia, spendCoins, toggleFollow, 
 import { can, roleLabel, type Role } from "./permissions";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
-import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
+import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, Media, UserName, UserBadges } from "./ui";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -1226,7 +1226,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 text-[10.5px]">
                     <span className="user-name max-w-[140px] font-bold text-ice">{u!.name}</span>
-                    <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} />
+                    <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} />
                   </div>
                   <ChatText bubble={u!.bubble} text={m.t}/>
                 </div>
@@ -1367,7 +1367,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               <Avatar img={u.avatar} frame={u.frame} size={42} className="m-1.5" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1 text-[13px] font-bold text-navy"><span className="user-name">{uid === "me" ? `${u.name} (أنا)` : u.name}</span><RoleBadge role={roleOf(uid)} /></p>
-                <div className="flex items-center gap-1"><LevelChip level={u.level} /><VipChip vip={u.vip} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
+                <div className="flex items-center gap-1"><LevelChip level={u.level} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
               </div>
               {roleOf(uid) !== "member" && <span className="text-[10.5px] text-muted-foreground">{roleLabel[roleOf(uid)]}</span>}
             </button>
@@ -1568,7 +1568,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
           <p className="flex items-center gap-1 text-[16px] font-black text-navy"><UserName className="user-name" uid={u.uid} name={u.name}/><span className="text-[13px]">{u.flag}</span></p>
           <div className="mt-0.5"><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
           <UserBadges userId={self ? readCloud().profile?.id ?? "" : u.id} align="start" size={22} />
-          <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
+          <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
         </div>
       </div>
       <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{u.bio}</p>
@@ -1688,7 +1688,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
-          <VipChip vip={u.vip} />
+          
         </div>
       </div>
       <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>

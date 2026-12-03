@@ -23,7 +23,9 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
-const allSections = groups.flatMap(g => g.items);
+const seenSectionKeys = new Set<string>();
+const uniqueGroups = groups.map(g => ({ ...g, items: g.items.filter(s => { if (seenSectionKeys.has(s.k)) return false; seenSectionKeys.add(s.k); return true; }) }));
+const allSections = uniqueGroups.flatMap(g => g.items);
 const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
 const roleNames: Record<string, string> = { admin: 'مسؤول التطبيق', moderator: 'مشرف', bd: 'BD', recharge_agent: 'وكيل شحن', host_agent: 'وكيل مضيفين', host: 'مضيف' };
 const giftTypes = [{ k: 'static', n: 'عادية' }, { k: 'animated', n: 'فاخرة' }, { k: 'lucky', n: 'حظ' }] as const;
@@ -152,7 +154,7 @@ function Overview({ d, go }: P) {
       <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />
       <div className="relative flex items-center gap-3">
         <img src={d.profile?.avatar || avatarAt(0)} alt="" className="h-12 w-12 rounded-full border-2 border-gold object-cover" />
-        <div className="min-w-0 flex-1"><p className="text-[10.5px] font-bold opacity-80">صدى شات · لوحة التحكم</p><h2 className="truncate text-[18px] font-black leading-tight">{d.profile?.name}</h2><p className="text-[10.5px] opacity-80" dir="ltr">ID {d.profile?.uid} · مسؤول التطبيق</p></div>
+        <div className="min-w-0 flex-1"><p className="text-[10.5px] font-bold opacity-80">الوحدة العربية · لوحة التحكم</p><h2 className="truncate text-[18px] font-black leading-tight">{d.profile?.name}</h2><p className="text-[10.5px] opacity-80" dir="ltr">ID {d.profile?.uid} · مسؤول التطبيق</p></div>
       </div>
       <div className="relative mt-3 grid grid-cols-3 gap-2">{stats.map(x => <div key={x.n} className="night-glass rounded-xl px-1 py-2 text-center"><b className="block text-[16px] font-black leading-tight">{x.v.toLocaleString('en')}</b><span className="text-[9.5px] opacity-85">{x.n}</span></div>)}</div>
     </div>
@@ -161,7 +163,7 @@ function Overview({ d, go }: P) {
       {pendingAgencies > 0 && <button onClick={() => go('agencies')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Building2 className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات وكالات</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingAgencies}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
     </Block>}
     <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="البحث في أقسام الإدارة" placeholder="ابحث عن قسم" className={`${fieldClass} pr-9`} value={search} onChange={e => setSearch(e.target.value)} /></div>
-    {groups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
+    {uniqueGroups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
   </>;
 }
 
@@ -375,11 +377,11 @@ function VipProtectionSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('vip_protection');
   const tierSettings = read('vip_tiers');
-  const tiers = obj(tierSettings['tiers']);
+  const tiers = Object.fromEntries(Object.entries(obj(tierSettings['tiers'])).filter(([key]) => Number(key) >= 1 && Number(key) <= 6));
   const [selectedTier, setSelectedTier] = useState(1);
   const [minVip, setMinVip] = useState(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10)));
   useEffect(() => setMinVip(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10))), [cfg['min_vip']]);
-  const saveNum = () => void update('vip_protection', { min_vip: Math.max(1, Math.min(100, Number(minVip) || 10)) });
+  const saveNum = () => void update('vip_protection', { min_vip: Math.max(1, Math.min(6, Number(minVip) || 6)) });
   const vipCatalog = (kind: string) => p.d.catalog.filter(c => c.kind === kind && c.enabled);
   const sel = (key: string) => String(cfg[key] ?? '');
   const tierCfg = obj(tiers[String(selectedTier)]);
@@ -402,7 +404,7 @@ function VipProtectionSettings(p: P) {
   return <>
     <Block title="صلاحيات VIP العامة">
       <Field label="أقل مستوى VIP للحماية">
-        <Input type="number" min="1" max="100" className={fieldClass} value={minVip} onChange={e => setMinVip(e.target.value)} onBlur={saveNum} />
+        <Input type="number" min="1" max="6" className={fieldClass} value={minVip} onChange={e => setMinVip(e.target.value)} onBlur={saveNum} />
       </Field>
       <div className="grid grid-cols-2 gap-2">
         {([
@@ -423,7 +425,7 @@ function VipProtectionSettings(p: P) {
     <Block title="تخصيص كل مستوى VIP وأصوله">
       <Field label="اختر مستوى VIP">
         <div className="grid grid-cols-4 gap-1.5">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
+          {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
         </div>
       </Field>
       <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات وسعر ومدة منفصلة. إذا تركت أصلًا فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
@@ -578,13 +580,13 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
   const [publishDays, setPublishDays] = useState(-1);
   const name = allSections.find(s => s.k === kind)?.n ?? kind;
-  const list = d.catalog.filter(c => c.kind === kind);
+  const list = d.catalog.filter(c => c.kind === kind && (kind !== 'vip' || (c.rank >= 1 && c.rank <= 6)));
   const ranked = kind === 'vip' || kind === 'level';
   const own = isOwnable(kind);
   const meta = obj(editor?.metadata);
   const open = (value: CatalogInsert) => { setPublishDays(-1); setEditor(value); };
   const now = Date.now();
-  const submit = () => { if (!editor) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
+  const submit = () => { if (!editor || (kind === 'vip' && (Number(editor.rank) < 1 || Number(editor.rank) > 6))) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury', duration_ms: 0, display_scale: 1, animation_speed: 1 } : {} })}>إضافة إلى {name}</Button>
     {kind === 'gift' && <LuckySettings {...p} />}
@@ -620,7 +622,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
       {(kind === 'gift' || kind === 'entry') && <Field label="صوت اختياري للهدية / الدخولية" hint="ارفع ملف الصوت أولاً في مكتبة الأصول ضمن نفس القسم، ثم اختره هنا."><select className={fieldClass} value={String(meta['audio_asset_key'] ?? '')} onChange={e => setEditor({ ...editor, metadata: { ...meta, audio_asset_key: e.target.value || null } })}><option value="">بدون صوت</option>{d.assets.filter(a => String(a.mime ?? a.mime_type ?? '').startsWith('audio/')).map(a => <option key={a.asset_key} value={a.asset_key}>{a.name}</option>)}</select>{meta['audio_asset_key'] && <audio className="mt-2 w-full" controls preload="none" src={d.assets.find(a => a.asset_key === meta['audio_asset_key'])?.url} />}</Field>}
       <div className="grid grid-cols-2 gap-2">
         {(own || kind === 'gift') && <Field label="السعر بالعملات"><Input type="number" min="0" inputMode="numeric" className={fieldClass} value={editor.price ?? 0} onChange={e => setEditor({ ...editor, price: Math.max(0, Number(e.target.value)) })} /></Field>}
-        <Field label={ranked ? 'رقم المستوى' : 'ترتيب العرض'}><Input type="number" min="0" inputMode="numeric" className={fieldClass} value={ranked ? editor.rank ?? 0 : editor.position ?? 0} onChange={e => setEditor({ ...editor, [ranked ? 'rank' : 'position']: Number(e.target.value) })} /></Field>
+        <Field label={ranked ? 'رقم المستوى' : 'ترتيب العرض'}><Input type="number" min={kind === 'vip' ? 1 : 0} max={kind === 'vip' ? 6 : undefined} inputMode="numeric" className={fieldClass} value={ranked ? editor.rank ?? 0 : editor.position ?? 0} onChange={e => setEditor({ ...editor, [ranked ? 'rank' : 'position']: kind === 'vip' ? Math.max(1, Math.min(6, Number(e.target.value) || 1)) : Number(e.target.value) })} /></Field>
       </div>
       {own && <DurationPicker label="مدة الامتلاك بعد الشراء" value={editor.duration_days ?? 0} onChange={duration_days => setEditor({ ...editor, duration_days })} />}
       <Field label="مدة النشر" hint={editor.publish_until ? `ينتهي النشر الحالي: ${when(editor.publish_until)}` : 'بدون تاريخ انتهاء حالياً'}><div className="flex flex-wrap gap-1.5">{[{ k: -1, n: 'بدون تغيير' }, { k: 0, n: 'دائم' }, { k: 1, n: 'يوم' }, { k: 7, n: '7 أيام' }, { k: 30, n: '30 يوماً' }].map(o => <button type="button" key={o.k} onClick={() => setPublishDays(o.k)} className={`chip press ${publishDays === o.k ? 'chip-active' : ''}`}>{o.n}</button>)}</div></Field>
@@ -719,7 +721,7 @@ function Levels({ d, action, uid, setUid }: P) {
   return <Block title="المستوى و VIP">
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     {user?.vip_until && <p className="text-[11px] font-bold text-primary">VIP الحالي ينتهي بعد {remainingLabel(user.vip_until, Date.now())}</p>}
-    <div className="grid grid-cols-2 gap-2"><Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field><Field label="VIP"><Input type="number" min="0" max="12" className={fieldClass} value={vip} onChange={e => setVip(e.target.value)} /></Field></div>
+    <div className="grid grid-cols-2 gap-2"><Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field><Field label="VIP"><Input type="number" min="0" max="12" className={fieldClass} value={vip} onChange={e => setVip(String(Math.max(0, Math.min(6, Number(e.target.value) || 0))))} /></Field></div>
     <DurationPicker label="مدة VIP" value={days} onChange={setDays} />
     <Field label="XP المطلوب لكل مستوى من الهدايا" hint="الإرسال والاستلام يضيفان XP حقيقيًا. يقبل أي عدد صحيح مهما كان عدد الخانات، ويُنقل المستخدم للمستوى التالي تلقائيًا عند بلوغ الحد.">
       <Input
@@ -740,7 +742,7 @@ function Levels({ d, action, uid, setUid }: P) {
         }}
       />
     </Field>
-    <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Number(vip), days })}>حفظ</Button>
+    <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Math.max(0, Math.min(6, Number(vip))), days })}>حفظ</Button>
   </Block>;
 }
 
