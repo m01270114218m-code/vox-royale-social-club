@@ -835,9 +835,9 @@ function SpecialIdSend({ d, uid, setUid, refresh }: P) {
     <Button className="h-11 w-full font-black" disabled={working || !target || !specialId.trim()} onClick={() => void send()}>{working ? 'جارٍ الإرسال…' : 'إرسال الإيدي إلى ' + (target?.name ?? 'المستخدم')}</Button>
   </Block>;
 }
-function Levels({ d, action, uid, setUid, busy }: P) {
+function Levels({ d, action, uid, setUid, busy, save }: P) {
   const user = findProfile(d.profiles, uid);
-  const { read, update } = useSetting({ d, action, uid, setUid } as P);
+  const { read, update } = useSetting({ d, save });
   const levelCfg = read('gift_level_system');
   const [xpStep, setXpStep] = useState(String(levelCfg['xp_per_level'] ?? '10000'));
   useEffect(() => setXpStep(String(levelCfg['xp_per_level'] ?? '10000')), [levelCfg['xp_per_level']]);
