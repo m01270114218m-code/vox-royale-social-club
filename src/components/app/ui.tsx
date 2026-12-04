@@ -31,9 +31,9 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   const m=(mime??'').toLowerCase(); const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   if(m.includes('svga')||ext==='svga')return 'svga';
   if(m.includes('pdf')||ext==='pdf')return 'pdf';
-  if(m.startsWith('video')||['mp4','webm','mov','m4v','ogv'].includes(ext))return 'video';
-  if(m.startsWith('audio')||['mp3','wav','ogg','m4a','aac','flac','opus'].includes(ext))return 'audio';
-  if(m.startsWith('image')||['png','jpg','jpeg','gif','webp','svg','avif','apng','bmp'].includes(ext)||src.startsWith('data:image'))return 'image';
+  if(m.startsWith('video')||['mp4','webm','mov','m4v','ogv','mkv','avi','mpeg','mpg','3gp','flv','ts'].includes(ext))return 'video';
+  if(m.startsWith('audio')||['mp3','wav','ogg','m4a','aac','flac','opus','wma','aiff','aif','amr','mid','midi','caf','ac3'].includes(ext))return 'audio';
+  if(m.startsWith('image')||['png','jpg','jpeg','gif','webp','svg','avif','apng','bmp','tif','tiff','heic','heif'].includes(ext)||src.startsWith('data:image'))return 'image';
   return m&&!m.startsWith('image')?'file':'image';
 }
 /** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
