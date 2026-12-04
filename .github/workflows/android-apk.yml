@@ -1,4 +1,5 @@
 name: الوحدة العربية Android APK
+# Rebuild trigger: keep apk-pro connected to the signed Android APK pipeline.
 
 on:
   push:
