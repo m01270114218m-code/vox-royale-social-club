@@ -372,7 +372,7 @@ export function LevelChip({ level }: { level: number }) {
   const levelArtRaw=settings.find(s=>s.key==='level_art')?.value;
   const levelArt=levelArtRaw&&typeof levelArtRaw==='object'&&!Array.isArray(levelArtRaw)?levelArtRaw as Record<string,unknown>:{};
   const selectedId=String(levelArt[String(lv)]??'');
-  const selected=selectedId?assets.find(a=>a.id===selectedId&&a.is_active!==false&&a.url):undefined;
+  const selected=selectedId?assets.find(a=>a.id===selectedId&&a.url):undefined;
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
