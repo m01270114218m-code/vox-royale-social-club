@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, Smile, type LucideIcon } from 'lucide-react';
@@ -200,15 +200,15 @@ function Assets({ d, busy, save, refresh }: P) {
   const [storageConfigured, setStorageConfigured] = useState(false);
   const [storageConfigError, setStorageConfigError] = useState('');
   const [storageConfigBusy, setStorageConfigBusy] = useState(false);
-  const configureStorage = async () => {
+  const configureStorage = useCallback(async () => {
     setStorageConfigBusy(true); setStorageConfigError('');
     const { error } = await supabase.functions.invoke('configure-app-asset-storage');
     setStorageConfigBusy(false);
     if (error) { setStorageConfigError(error.message); toast('تعذر تفعيل حد 100MB: ' + error.message); return; }
     setStorageConfigured(true);
     toast.success('تم تفعيل رفع الأصول حتى 100MB بجميع الصيغ');
-  };
-  useEffect(() => { void configureStorage(); }, []);
+  }, []);
+  useEffect(() => { void configureStorage(); }, [configureStorage]);
   const [target, setTarget] = useState('gift');
   const [filter, setFilter] = useState('all');
   const [type, setType] = useState('all');
