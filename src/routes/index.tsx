@@ -56,6 +56,15 @@ function Home() {
       <div className="space-y-3 px-3.5 pt-2">
         <LiveCatalog home />
 
+        <Link to="/games" className="press glass-card flex items-center gap-3 rounded-2xl border border-primary/30 px-4 py-3 shadow-sm">
+          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 text-2xl shadow-inner">🎰</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-black text-navy">روليت 77</span>
+            <span className="block text-xs text-muted-foreground">العب واربح من رصيد محفظتك الحقيقي</span>
+          </span>
+          <span className="text-lg font-black text-primary">←</span>
+        </Link>
+
         <div className="grid grid-cols-3 gap-2">
           {ranks.map((r) => (
             <Link
