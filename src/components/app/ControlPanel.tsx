@@ -675,7 +675,8 @@ function LevelBadgeSettings({ d, save }: P) {
     setArtAsset(nextAsset);
     setSaving(true);
     try {
-      await update('level_art', { [artLevel]: nextAsset || null });
+      const saved = await update('level_art', { [artLevel]: nextAsset || null });
+      if (!saved) setArtAsset(String(levelArt[artLevel] ?? ''));
     } finally {
       setSaving(false);
     }
