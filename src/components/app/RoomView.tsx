@@ -184,8 +184,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     rouletteFrameRef.current?.contentWindow?.postMessage({
       type: "VOX_ROULETTE_AUTH",
       accessToken: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
+      publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-    }, "https://vox-royale-roulette-77-assets.vercel.app");
+    }, "https://vox-royale-roulette-77-git-main-voice-play.vercel.app");
   };
   useEffect(() => {
     if (!rouletteOpen) return;
@@ -195,8 +198,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       rouletteFrameRef.current?.contentWindow?.postMessage({
         type: "VOX_ROULETTE_AUTH",
         accessToken: session.access_token,
+        refreshToken: session.refresh_token,
+        supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
+        publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-      }, "https://vox-royale-roulette-77-assets.vercel.app");
+      }, "https://vox-royale-roulette-77-git-main-voice-play.vercel.app");
     });
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
@@ -1577,6 +1583,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
         <div className="gift-tray-anim">
         <div className="px-3 pb-2 pt-1">
+          <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="mb-3 flex w-full items-center gap-3 rounded-xl border border-primary/35 bg-gradient-to-r from-primary/15 via-night-foreground/5 to-transparent p-2 text-start shadow-sm">
+            <span className="grid aspect-square h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-primary/40 bg-night/70 text-primary"><Dices className="h-8 w-8" /></span>
+            <span className="min-w-0 flex-1"><b className="block text-[12px] font-black text-night-foreground">روليت 77</b><span className="mt-0.5 block text-[10px] text-night-foreground/65">افتح اللعبة بحجمها الأصلي</span></span>
+            <span className="rounded-full bg-primary/15 px-3 py-1 text-[10px] font-bold text-primary">العب الآن</span>
+          </button>
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-[12px] font-black text-night-foreground">إرسال الهدية إلى</span>
@@ -1647,7 +1658,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
           ref={rouletteFrameRef}
-          src="https://vox-royale-roulette-77-assets.vercel.app/?embed=room"
+          src="https://vox-royale-roulette-77-git-main-voice-play.vercel.app/?embed=room"
           title="Roulette 77"
           allow="autoplay; fullscreen"
           onLoad={() => { void sendRouletteAuth(); }}
