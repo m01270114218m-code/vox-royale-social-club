@@ -117,10 +117,13 @@ export function VipScreen() {
     const id = String(tierCfg[field] ?? "");
     return cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled && item.url)?.url || fallback;
   };
-  const tierBadgeId = String(tierCfg["badge_asset_id"] ?? "");
-  const tierBadgeAsset = tierBadgeId ? cloud?.assets.find(asset => asset.id === tierBadgeId && asset.is_active !== false)?.url : undefined;
-  const tierBadge = tierBadgeAsset || tierAsset("badge_catalog_id", "vip", tier?.emblem ?? "");
+  const tierRawAsset = (field: string, fallback: string) => {
+    const id = String(tierCfg[field] ?? "");
+    return cloud?.assets.find(asset => asset.id === id && asset.is_active !== false)?.url || fallback;
+  };
+  // The VIP name/title artwork is the one official VIP badge used everywhere.
   const tierTitle = tierRawAsset("title_asset_id", art(level, "title"));
+  const tierBadge = tierTitle;
   const tierFrame = tierAsset("frame_catalog_id", "frame", art(level, "frame"));
   const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
   const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
