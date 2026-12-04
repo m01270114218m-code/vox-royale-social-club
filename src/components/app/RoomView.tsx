@@ -204,6 +204,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (event.data?.type === "VOX_ROULETTE_READY") void sendRouletteAuth();
     };
     window.addEventListener("message", onGameReady);
+    // Retry briefly after iframe navigation so the game never misses the first session message.
+    const authRetries = [250, 800, 1600].map(delay => window.setTimeout(() => { void sendRouletteAuth(); }, delay));
     void sendRouletteAuth();
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session?.access_token) return;
@@ -213,7 +215,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || cloud?.profile?.avatar_url || cloud?.profile?.avatar || "" },
       }, gameOrigin);
     });
-    return () => { data.subscription.unsubscribe(); window.removeEventListener("message", onGameReady); };
+    return () => { authRetries.forEach(window.clearTimeout); data.subscription.unsubscribe(); window.removeEventListener("message", onGameReady); };
   }, [rouletteOpen, meU.name, meU.avatar, cloud?.profile?.avatar_url, cloud?.profile?.avatar]);
   useEffect(() => {
     const channel = supabase.channel("global-server-megaphone")
