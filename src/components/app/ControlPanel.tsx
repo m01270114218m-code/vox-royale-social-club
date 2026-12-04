@@ -746,6 +746,10 @@ function Levels({ d, action, uid, setUid }: P) {
   const user = findProfile(d.profiles, uid);
   const { read, update } = useSetting({ d, action, uid, setUid } as P);
   const levelCfg = read('gift_level_system');
+  const levelArt = read('level_art');
+  const [artLevel, setArtLevel] = useState('1');
+  const [artAsset, setArtAsset] = useState(String(levelArt['1'] ?? ''));
+  useEffect(() => setArtAsset(String(levelArt[artLevel] ?? '')), [artLevel, p.d.settings]);
   const [xpStep, setXpStep] = useState(String(levelCfg['xp_per_level'] ?? '10000'));
   useEffect(() => setXpStep(String(levelCfg['xp_per_level'] ?? '10000')), [levelCfg['xp_per_level']]);
   const [level, setLevel] = useState('1');
@@ -776,6 +780,21 @@ function Levels({ d, action, uid, setUid }: P) {
         }}
       />
     </Field>
+    <Block title="تبديل أصل شارة المستوى دون حذف الأصل القديم">
+      <p className="mb-2 text-[10.5px] text-muted-foreground">اختر أي مستوى من 1 إلى 100 ثم اربط به أصلًا بديلًا من مكتبة الأصول. الأصل الأصلي يظل محفوظًا ويمكن الرجوع إليه باختيار الأصل الافتراضي.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="رقم المستوى">
+          <select className={fieldClass} value={artLevel} onChange={e => setArtLevel(e.target.value)}>{Array.from({length:100},(_,i)=>i+1).map(n=><option key={n} value={String(n)}>المستوى {n}</option>)}</select>
+        </Field>
+        <Field label="الأصل البديل">
+          <select className={fieldClass} value={artAsset} onChange={e => setArtAsset(e.target.value)}>
+            <option value="">الأصل الأصلي للمستوى</option>
+            {d.assets.filter(a => a.is_active !== false).map(a => <option key={a.id} value={a.id}>{a.name || a.title || a.asset_key}</option>)}
+          </select>
+        </Field>
+      </div>
+      <Button className="mt-2 h-9 w-full text-[11px]" disabled={busy} onClick={() => void update('level_art', { [artLevel]: artAsset || null })}>حفظ أصل المستوى {artLevel}</Button>
+    </Block>
     <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Number(vip), days })}>حفظ</Button>
   </Block>;
 }
