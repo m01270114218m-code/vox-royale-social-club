@@ -194,6 +194,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const handleGameMessage = (event: MessageEvent) => {
       if (event.source !== rouletteFrameRef.current?.contentWindow ||
           event.origin !== "https://vox-royale-roulette-77-mu.vercel.app") return;
+      if (event.data?.type === "VOX_ROULETTE_READY") {
+        void sendRouletteAuth();
+        return;
+      }
       if (event.data?.type === "VOX_OPEN_WALLET") {
         setRouletteOpen(false);
         void nav({ to: "/wallet" });
