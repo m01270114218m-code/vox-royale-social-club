@@ -127,11 +127,6 @@ export function VipScreen() {
   const tierFrame = tierAsset("frame_catalog_id", "frame", art(level, "frame"));
   const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
   const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
-  const tierRawAsset = (field: string, fallback: string) => {
-    const id = String(tierCfg[field] ?? "");
-    return cloud?.assets.find(asset => asset.id === id && asset.is_active !== false)?.url || fallback;
-  };
-  const tierTitle = tierRawAsset("title_asset_id", art(level, "title"));
   const tierCard = tierRawAsset("card_asset_id", art(level, "card"));
   const tierEntryBar = tierRawAsset("entry_bar_asset_id", tierEntry);
   const tierMount = tierRawAsset("mount_asset_id", tier?.mount ?? art(level, "mount"));
