@@ -184,7 +184,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     rouletteFrameRef.current?.contentWindow?.postMessage({
       type: "VOX_ROULETTE_AUTH",
       accessToken: data.session.access_token,
-      user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
+      user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || cloud?.profile?.avatar_url || cloud?.profile?.avatar || "" },
     }, "https://vox-royale-roulette-77-voice-play.vercel.app");
   };
   useEffect(() => {
