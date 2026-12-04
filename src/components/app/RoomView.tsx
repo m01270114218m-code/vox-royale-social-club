@@ -137,6 +137,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
+  const roomGamesRaw = cloudState.settings.find(row => row.key === "room_games")?.value;
+  const roomGamesConfig = roomGamesRaw && typeof roomGamesRaw === "object" && !Array.isArray(roomGamesRaw)
+    ? roomGamesRaw as Record<string, unknown> : {};
+  const rouletteCardName = String(roomGamesConfig["name"] ?? "روليت 77");
+  const rouletteCardImageId = String(roomGamesConfig["image_asset_id"] ?? "");
+  const rouletteCardBgId = String(roomGamesConfig["background_asset_id"] ?? "");
+  const rouletteCardImage = cloudState.assets.find(asset => asset.id === rouletteCardImageId && asset.url);
+  const rouletteCardBackground = cloudState.assets.find(asset => asset.id === rouletteCardBgId && asset.url);
+  const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
+
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
   const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -1541,11 +1551,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
 
       <Sheet open={sheet?.kind === "games"} onClose={() => setSheet(null)} dark title="الألعاب">
-        <div className="grid grid-cols-3 gap-3 px-3 py-3">
-          <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="flex flex-col items-center gap-2 rounded-xl border border-primary/30 bg-night-foreground/5 p-2 text-center">
-            <span className="grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md"><Dices className="h-10 w-10" /></span>
-            <span className="text-[11px] font-black text-night-foreground">روليت 77</span>
-          </button>
+        <div className="grid grid-cols-2 gap-3 px-3 py-3">
+          {rouletteCardEnabled && <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-primary/35 bg-night-foreground/5 p-2 text-center shadow-lg active:scale-[.98]">
+            <span className="relative block aspect-square w-full overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/90 shadow-inner" style={rouletteCardBackground?.url ? { backgroundImage: `linear-gradient(180deg,rgba(5,8,20,.12),rgba(5,8,20,.62)),url("${rouletteCardBackground.url}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
+              {rouletteCardImage?.url ? <img src={rouletteCardImage.url} alt={rouletteCardName} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-primary"><Dices className="h-12 w-12" /></span>}
+              <span className="absolute inset-x-1 bottom-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-black text-white">العب الآن</span>
+            </span>
+            <span className="truncate text-[12px] font-black text-night-foreground">{rouletteCardName}</span>
+          </button>}
+          {!rouletteCardEnabled && <p className="col-span-2 py-5 text-center text-xs text-night-foreground/60">لا توجد ألعاب متاحة حالياً</p>}
         </div>
       </Sheet>
 
