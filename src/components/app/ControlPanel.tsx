@@ -63,7 +63,7 @@ export function ControlPanel() {
   useEffect(() => {
     if (d && !admin && !supervisor) void nav({ to: '/', replace: true });
     if (supervisor && permissionsLoaded) setSection(supervisorPermissions['send_items'] ? 'supervisor_items' : supervisorPermissions['send_notifications'] ? 'supervisor_notifications' : 'none');
-  }, [d, admin, supervisor, nav, permissionsLoaded, supervisorPermissions.send_items, supervisorPermissions.send_notifications]);
+  }, [d, admin, supervisor, nav, permissionsLoaded, supervisorPermissions['send_items'], supervisorPermissions['send_notifications']]);
   if (!d || (!admin && !supervisor) || (supervisor && !permissionsLoaded)) return <div className="grid min-h-screen place-items-center">{q.isError ? <Button onClick={() => void q.refetch()}>إعادة المحاولة</Button> : <Loader2 className="h-6 w-6 animate-spin text-primary" />}</div>;
   const refresh = () => qc.invalidateQueries({ queryKey: ['cloud'] });
   const save: Save = async (fn, ok = 'تم الحفظ') => {
@@ -74,8 +74,8 @@ export function ControlPanel() {
   };
   const p: P = { d, busy, save, action, uid, setUid, go: setSection, refresh };
   const supervisorSections: Sec[] = [
-    ...(supervisorPermissions.send_items ? [{ k: 'supervisor_items', n: 'إرسال العناصر', i: Send }] : []),
-    ...(supervisorPermissions.send_notifications ? [{ k: 'supervisor_notifications', n: 'إرسال الرسائل', i: Bell }] : []),
+    ...(supervisorPermissions['send_items'] ? [{ k: 'supervisor_items', n: 'إرسال العناصر', i: Send }] : []),
+    ...(supervisorPermissions['send_notifications'] ? [{ k: 'supervisor_notifications', n: 'إرسال الرسائل', i: Bell }] : []),
   ];
   const current = [...allSections, ...supervisorSections].find(s => s.k === section);
   if (supervisor && !supervisorSections.some(s => s.k === section)) return <div className='p-4'><SubHeader title='المهام المسموحة' /><Block title='لا توجد صلاحية لهذا القسم'><Empty text='هذا القسم غير متاح لحساب المشرف.' /></Block></div>;
@@ -84,8 +84,8 @@ export function ControlPanel() {
     <div className="space-y-3 px-3.5">
       {section === 'overview' && admin && <Overview {...p} />}
       {supervisor && supervisorSections.length > 0 && <div className='grid grid-cols-2 gap-2'>{supervisorSections.map(item => <Button key={item.k} variant={section === item.k ? 'default' : 'outline'} onClick={() => setSection(item.k)}>{item.n}</Button>)}</div>}
-      {section === 'supervisor_items' && supervisor && supervisorPermissions.send_items && <SupervisorPanel mode="items" />}
-      {section === 'supervisor_notifications' && supervisor && supervisorPermissions.send_notifications && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
+      {section === 'supervisor_items' && supervisor && supervisorPermissions['send_items'] && <SupervisorPanel mode="items" />}
+      {section === 'supervisor_notifications' && supervisor && supervisorPermissions['send_notifications'] && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
       {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
