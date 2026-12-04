@@ -37,6 +37,7 @@ function Settings() {
   const cloudState = useCloudState();
   const admin = canAdmin(cloudState.roles);
   const user=meAsUser(p);
+  const authUserId = cloudState.profile?.id ?? null;
   const nav = useNavigate();
   const [sheet, setSheet] = useState<"delete" | "privacy" | "about" | null>(null);
   const [confirm, setConfirm] = useState("");
@@ -46,14 +47,15 @@ function Settings() {
   const [hideOutsideEffects, setHideOutsideEffects] = useState(false);
   useEffect(() => { try { setHideOutsideEffects(localStorage.getItem(`vox-hide-outside-effects:${user.id}`) === "true"); } catch { setHideOutsideEffects(false); } }, [user.id]);
   useEffect(() => {
+    if (!authUserId) { setPrivacySettings({}); return; }
     let alive = true;
-    void (supabase as any).from("user_settings").select("settings").eq("user_id", user.id).maybeSingle().then(({ data, error }: { data: { settings?: unknown } | null; error: { message: string } | null }) => {
+    void (supabase as any).from("user_settings").select("settings").eq("user_id", authUserId).maybeSingle().then(({ data, error }: { data: { settings?: unknown } | null; error: { message: string } | null }) => {
       if (!alive) return;
       if (error) { console.warn("[settings] privacy settings unavailable", error.message); return; }
       setPrivacySettings(data?.settings && typeof data.settings === "object" && !Array.isArray(data.settings) ? data.settings as Record<string, unknown> : {});
     });
     return () => { alive = false; };
-  }, [user.id]);
+  }, [authUserId]);
   const vipLevel = Number(cloudState.profile?.vip ?? 0);
   const vipActive = vipLevel > 0 && !!cloudState.profile?.vip_until && Date.parse(cloudState.profile.vip_until) > Date.now();
   const vipRootRaw = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -66,12 +68,12 @@ function Settings() {
   const stealthUntil = typeof privacySettings["stealth_session_until"] === "string" ? String(privacySettings["stealth_session_until"]) : null;
   const stealthEnabled = privacySettings["stealth_session"] === true && (!stealthUntil || Date.parse(stealthUntil) > Date.now());
   const saveStealthSession = async (enabled: boolean) => {
-    if (savingPrivacy || !user.id) return;
+    if (savingPrivacy || !authUserId) return;
     setSavingPrivacy(true);
     const duration = Math.max(1, Math.min(1440, Number(vipTier["stealth_duration_minutes"] ?? 60) || 60));
     const next = { ...privacySettings, stealth_session: enabled, stealth_session_until: enabled ? new Date(Date.now() + duration * 60000).toISOString() : null };
     try {
-      const { error } = await (supabase as any).from("user_settings").upsert({ user_id: user.id, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      const { error } = await (supabase as any).from("user_settings").upsert({ user_id: authUserId, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (error) throw new Error(error.message);
       setPrivacySettings(next);
       toast(enabled ? "تم تفعيل الجلسة الغامضة لمدة " + duration + " دقيقة" : "تم إيقاف الجلسة الغامضة");
@@ -79,11 +81,11 @@ function Settings() {
     finally { setSavingPrivacy(false); }
   };
   const savePrivacySetting = async (key: string, value: boolean) => {
-    if (savingPrivacy || !user.id) return;
+    if (savingPrivacy || !authUserId) return;
     setSavingPrivacy(true);
     const next = { ...privacySettings, [key]: value };
     try {
-      const { error } = await (supabase as any).from("user_settings").upsert({ user_id: user.id, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      const { error } = await (supabase as any).from("user_settings").upsert({ user_id: authUserId, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (error) throw new Error(error.message);
       setPrivacySettings(next);
       toast(value ? "تم تفعيل إعداد الخصوصية" : "تم إيقاف إعداد الخصوصية");
