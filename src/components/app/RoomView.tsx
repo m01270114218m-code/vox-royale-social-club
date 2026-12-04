@@ -1324,10 +1324,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
-      {serverMegaphone && <div className="pointer-events-none fixed left-1/2 top-[76px] z-[85] w-[min(94vw,420px)] -translate-x-1/2 overflow-hidden rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl">
-        {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-95" />}
-        <div className="relative z-[1] flex items-center gap-2"><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/75">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
-        <p className="relative z-[1] mt-1 break-words text-center text-[13px] font-bold">{serverMegaphone.message}</p>
+      {serverMegaphone && <div className={`pointer-events-none fixed left-1/2 top-[76px] z-[85] w-[min(94vw,420px)] -translate-x-1/2 overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
+        {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+        <div className={`relative z-[1] flex h-full items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
+        <p className={`relative z-[1] break-words text-center text-[13px] font-bold ${megaphoneAsset ? 'absolute inset-x-3 bottom-1 line-clamp-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : 'mt-1'}`}>{serverMegaphone.message}</p>
       </div>}
       {giftQuick && !sheet && quickGift && (
         <button
