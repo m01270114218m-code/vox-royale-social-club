@@ -826,16 +826,16 @@ function Levels({ d, action, uid, setUid, busy }: P) {
       <p className="mb-2 text-[10.5px] text-muted-foreground">اختر أي مستوى من 1 إلى 100 ثم اربط به أصلًا بديلًا من مكتبة الأصول. الأصل الأصلي يظل محفوظًا ويمكن الرجوع إليه باختيار الأصل الافتراضي.</p>
       <div className="grid grid-cols-2 gap-2">
         <Field label="رقم المستوى">
-          <select className={fieldClass} value={artLevel} onChange={e => setArtLevel(e.target.value)}>{Array.from({length:100},(_,i)=>i+1).map(n=><option key={n} value={String(n)}>المستوى {n}</option>)}</select>
+          <select className={fieldClass} value={artLevel} onChange={e => { const nextLevel = e.target.value; setArtLevel(nextLevel); setArtAsset(String(levelArt[nextLevel] ?? "")); }}>{Array.from({length:100},(_,i)=>i+1).map(n=><option key={n} value={String(n)}>المستوى {n}</option>)}</select>
         </Field>
         <Field label="الأصل البديل">
-          <select className={fieldClass} value={artAsset} onChange={e => setArtAsset(e.target.value)}>
+          <select className={fieldClass} value={artAsset} onChange={e => { const nextAsset = e.target.value; setArtAsset(nextAsset); void update("level_art", { [artLevel]: nextAsset || null }); }}>
             <option value="">الأصل الأصلي للمستوى</option>
             {d.assets.filter(a => a.is_active !== false).map(a => <option key={a.id} value={a.id}>{a.name || a.title || a.asset_key}</option>)}
           </select>
         </Field>
       </div>
-      <Button className="mt-2 h-9 w-full text-[11px]" disabled={busy} onClick={() => void update('level_art', { [artLevel]: artAsset || null })}>حفظ أصل المستوى {artLevel}</Button>
+      <p className="mt-2 text-[10px] font-bold text-muted-foreground">يُحفظ الأصل تلقائيًا عند اختياره ويُطبّق فورًا على المستوى المحدد فقط.</p>
     </Block>
     <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Number(vip), days })}>حفظ</Button>
   </Block>;
