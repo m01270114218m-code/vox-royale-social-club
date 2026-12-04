@@ -365,13 +365,17 @@ export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; classNa
 
 /** Level badge — restore the original individual artwork for every level number. */
 export function LevelChip({ level }: { level: number }) {
-  const {catalog,assets} = useCloudState();
+  const {catalog,assets,settings} = useCloudState();
   const lv=Math.min(100,Math.max(1,level));
   const custom=catalog.find(c=>c.kind==='level'&&c.rank===lv&&c.enabled);
+  const levelArtRaw=settings.find(s=>s.key==='level_art')?.value;
+  const levelArt=levelArtRaw&&typeof levelArtRaw==='object'&&!Array.isArray(levelArtRaw)?levelArtRaw as Record<string,unknown>:{};
+  const selectedId=String(levelArt[String(lv)]??'');
+  const selected=selectedId?assets.find(a=>a.id===selectedId&&a.is_active!==false&&a.url):undefined;
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
+    <img src={selected?.url || custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=custom?.url || original || icons.level;}else{el.style.visibility='hidden';}}}/>
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
