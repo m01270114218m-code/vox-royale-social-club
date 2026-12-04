@@ -123,6 +123,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [gTab, setGTab] = useState<GiftTab>("static");
   const [showGiftBag, setShowGiftBag] = useState(false);
   const [rouletteOpen, setRouletteOpen] = useState(false);
+  const [gamesMenuOpen, setGamesMenuOpen] = useState(false);
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
@@ -136,6 +137,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
+  const rouletteCfgRaw = cloudState.settings.find(row => row.key === "roulette_game")?.value;
+  const rouletteCfg = rouletteCfgRaw && typeof rouletteCfgRaw === "object" && !Array.isArray(rouletteCfgRaw) ? rouletteCfgRaw as Record<string, unknown> : {};
+  const rouletteTitle = String(rouletteCfg["title"] ?? "روليت 77");
+  const rouletteDescription = String(rouletteCfg["description"] ?? "ادخل الجولة وجرّب حظك");
+  const rouletteIconAsset = cloudState.assets.find(asset => asset.id === String(rouletteCfg["icon_asset_id"] ?? "") && asset.url);
+  const rouletteCardAsset = cloudState.assets.find(asset => asset.id === String(rouletteCfg["card_asset_id"] ?? "") && asset.url);
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
   const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -195,11 +202,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       rouletteFrameRef.current?.contentWindow?.postMessage({
         type: "VOX_ROULETTE_AUTH",
         accessToken: session.access_token,
-        user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
+        user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || cloud?.profile?.avatar_url || cloud?.profile?.avatar || "" },
       }, "https://vox-royale-roulette-77-voice-play.vercel.app");
     });
     return () => data.subscription.unsubscribe();
-  }, [rouletteOpen, meU.name, meU.avatar]);
+  }, [rouletteOpen, meU.name, meU.avatar, cloud?.profile?.avatar_url, cloud?.profile?.avatar]);
   useEffect(() => {
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
@@ -1400,7 +1407,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
-          <button onClick={() => setRouletteOpen(true)} aria-label="لعبة روليت 77" title="روليت 77" className="dock-btn"><Dices className="h-[18px] w-[18px]" /></button>
+          <button onClick={() => setGamesMenuOpen(true)} aria-label="الألعاب" title="الألعاب" className="dock-btn"><Dices className="h-[18px] w-[18px]" /></button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
@@ -1643,6 +1650,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
         </div>
       </Sheet>
+      {gamesMenuOpen && <div className="fixed inset-0 z-[79] flex items-end justify-center bg-black/55 p-3 pb-6" onClick={() => setGamesMenuOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-label="ألعاب الغرفة" onClick={event => event.stopPropagation()} className="relative w-full max-w-sm overflow-hidden rounded-[26px] border border-white/15 bg-[#101a2b] p-3 text-white shadow-2xl">
+          <div className="mb-3 flex items-center justify-between">
+            <div><p className="text-[15px] font-black">ألعاب الغرفة</p><p className="mt-0.5 text-[10px] text-white/60">اختر لعبة للبدء</p></div>
+            <button onClick={() => setGamesMenuOpen(false)} aria-label="إغلاق قائمة الألعاب" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
+          </div>
+          <button type="button" disabled={rouletteCfg["enabled"] === false} onClick={() => { setGamesMenuOpen(false); setRouletteOpen(true); }} className="relative flex min-h-[112px] w-full items-center gap-3 overflow-hidden rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#263c62] via-[#172944] to-[#111827] p-3 text-start shadow-lg disabled:opacity-50">
+            {rouletteCardAsset && <Media src={rouletteCardAsset.url} mime={rouletteCardAsset.mime} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
+            <div className="absolute inset-0 bg-gradient-to-r from-[#07111f]/95 via-[#07111f]/65 to-transparent" />
+            <div className="relative z-[1] grid h-[66px] w-[66px] shrink-0 place-items-center overflow-hidden rounded-2xl border border-amber-200/40 bg-black/30 shadow-xl">
+              {rouletteIconAsset ? <Media src={rouletteIconAsset.url} mime={rouletteIconAsset.mime} alt={rouletteTitle} className="h-full w-full object-contain p-1" /> : <Dices className="h-9 w-9 text-amber-200" />}
+            </div>
+            <div className="relative z-[1] min-w-0 flex-1">
+              <p className="truncate text-[16px] font-black drop-shadow">{rouletteTitle}</p>
+              <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-white/80">{rouletteDescription}</p>
+              <span className="mt-2 inline-flex rounded-full bg-amber-300 px-3 py-1 text-[10px] font-black text-[#172033]">{rouletteCfg["enabled"] === false ? "متوقفة حاليًا" : "دخول اللعبة"}</span>
+            </div>
+          </button>
+        </div>
+      </div>}
       {rouletteOpen && <div className="fixed inset-0 z-[80] bg-transparent">
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
