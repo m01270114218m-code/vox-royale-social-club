@@ -1324,6 +1324,8 @@ function RouletteSettings(p: P) {
     <Block title="بطاقة اللعبة داخل الغرفة">
       <Field label="اسم اللعبة"><Input className={fieldClass} defaultValue={String(cfg['title'] ?? 'روليت 77')} onBlur={e => void update('roulette_game', { title: e.target.value.trim().slice(0, 40) || 'روليت 77' })} /></Field>
       <Field label="وصف قصير"><Input className={fieldClass} defaultValue={String(cfg['description'] ?? 'ادخل الجولة وجرّب حظك')} onBlur={e => void update('roulette_game', { description: e.target.value.trim().slice(0, 90) })} /></Field>
+      {numberField('ارتفاع بطاقة اللعبة (بكسل)', 'card_height_px', 124, 96, 180)}
+      {numberField('حجم أيقونة اللعبة (بكسل)', 'card_icon_px', 72, 48, 96)}
       <div className="space-y-2">
         <p className="text-[11.5px] font-bold text-navy">أيقونة اللعبة</p>
         <AssetPicker assets={p.d.assets} section="game" value={typeof cfg['icon_asset_id'] === 'string' ? String(cfg['icon_asset_id']) : null}
