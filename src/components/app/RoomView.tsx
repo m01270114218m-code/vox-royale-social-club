@@ -124,6 +124,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [showGiftBag, setShowGiftBag] = useState(false);
   const [rouletteOpen, setRouletteOpen] = useState(false);
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
+  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-mu.vercel.app");
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
@@ -178,7 +179,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [banner, setBanner] = useState<Banner | null>(null);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
-  const sendRouletteAuth = async () => {
+  const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
     const { data, error } = await supabase.auth.getSession();
     if (error || !data.session?.access_token) { toast("سجّل الدخول أولاً لفتح اللعبة"); return; }
     rouletteFrameRef.current?.contentWindow?.postMessage({
@@ -188,14 +189,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
       publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-    }, "https://vox-royale-roulette-77-mu.vercel.app");
+    }, targetOrigin);
   };
   useEffect(() => {
     const handleGameMessage = (event: MessageEvent) => {
-      if (event.source !== rouletteFrameRef.current?.contentWindow ||
-          event.origin !== "https://vox-royale-roulette-77-mu.vercel.app") return;
+      let trustedGameOrigin = false;
+      try {
+        const origin = new URL(event.origin);
+        trustedGameOrigin = origin.protocol === "https:" &&
+          (origin.hostname === "vox-royale-roulette-77-mu.vercel.app" ||
+           (origin.hostname.startsWith("vox-royale-roulette-77-") && origin.hostname.endsWith("-voice-play.vercel.app")));
+      } catch {}
+      if (event.source !== rouletteFrameRef.current?.contentWindow || !trustedGameOrigin) return;
+      rouletteGameOriginRef.current = event.origin;
       if (event.data?.type === "VOX_ROULETTE_READY") {
-        void sendRouletteAuth();
+        void sendRouletteAuth(event.origin);
         return;
       }
       if (event.data?.type === "VOX_OPEN_WALLET") {
@@ -218,7 +226,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
         publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-      }, "https://vox-royale-roulette-77-mu.vercel.app");
+      }, rouletteGameOriginRef.current);
     });
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
