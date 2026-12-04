@@ -141,6 +141,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteCfg = rouletteCfgRaw && typeof rouletteCfgRaw === "object" && !Array.isArray(rouletteCfgRaw) ? rouletteCfgRaw as Record<string, unknown> : {};
   const rouletteTitle = String(rouletteCfg["title"] ?? "روليت 77");
   const rouletteDescription = String(rouletteCfg["description"] ?? "ادخل الجولة وجرّب حظك");
+  const rouletteCardHeight = Math.max(96, Math.min(180, Number(rouletteCfg["card_height_px"] ?? 124)));
+  const rouletteIconSize = Math.max(48, Math.min(96, Number(rouletteCfg["card_icon_px"] ?? 72)));
   const rouletteIconAsset = cloudState.assets.find(asset => asset.id === String(rouletteCfg["icon_asset_id"] ?? "") && asset.url);
   const rouletteCardAsset = cloudState.assets.find(asset => asset.id === String(rouletteCfg["card_asset_id"] ?? "") && asset.url);
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
@@ -1656,10 +1658,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <div><p className="text-[15px] font-black">ألعاب الغرفة</p><p className="mt-0.5 text-[10px] text-white/60">اختر لعبة للبدء</p></div>
             <button onClick={() => setGamesMenuOpen(false)} aria-label="إغلاق قائمة الألعاب" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
           </div>
-          <button type="button" disabled={rouletteCfg["enabled"] === false} onClick={() => { setGamesMenuOpen(false); setRouletteOpen(true); }} className="relative flex min-h-[112px] w-full items-center gap-3 overflow-hidden rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#263c62] via-[#172944] to-[#111827] p-3 text-start shadow-lg disabled:opacity-50">
+          <button type="button" disabled={rouletteCfg["enabled"] === false} onClick={() => { setGamesMenuOpen(false); setRouletteOpen(true); }} className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#263c62] via-[#172944] to-[#111827] p-3 text-start shadow-lg disabled:opacity-50" style={{ minHeight: `${rouletteCardHeight}px` }}>
             {rouletteCardAsset && <Media src={rouletteCardAsset.url} mime={rouletteCardAsset.mime} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
             <div className="absolute inset-0 bg-gradient-to-r from-[#07111f]/95 via-[#07111f]/65 to-transparent" />
-            <div className="relative z-[1] grid h-[66px] w-[66px] shrink-0 place-items-center overflow-hidden rounded-2xl border border-amber-200/40 bg-black/30 shadow-xl">
+            <div className="relative z-[1] grid shrink-0 place-items-center overflow-hidden rounded-2xl border border-amber-200/40 bg-black/30 shadow-xl" style={{ width: `${rouletteIconSize}px`, height: `${rouletteIconSize}px` }}>
               {rouletteIconAsset ? <Media src={rouletteIconAsset.url} mime={rouletteIconAsset.mime} alt={rouletteTitle} className="h-full w-full object-contain p-1" /> : <Dices className="h-9 w-9 text-amber-200" />}
             </div>
             <div className="relative z-[1] min-w-0 flex-1">
