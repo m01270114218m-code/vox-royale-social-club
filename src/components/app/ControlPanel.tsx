@@ -62,7 +62,7 @@ export function ControlPanel() {
   }, [supervisor, d?.profile?.id, q.dataUpdatedAt]);
   useEffect(() => {
     if (d && !admin && !supervisor) void nav({ to: '/', replace: true });
-    if (supervisor && permissionsLoaded) setSection(supervisorPermissions.send_items ? 'supervisor_items' : supervisorPermissions.send_notifications ? 'supervisor_notifications' : 'none');
+    if (supervisor && permissionsLoaded) setSection(supervisorPermissions['send_items'] ? 'supervisor_items' : supervisorPermissions['send_notifications'] ? 'supervisor_notifications' : 'none');
   }, [d, admin, supervisor, nav, permissionsLoaded, supervisorPermissions.send_items, supervisorPermissions.send_notifications]);
   if (!d || (!admin && !supervisor) || (supervisor && !permissionsLoaded)) return <div className="grid min-h-screen place-items-center">{q.isError ? <Button onClick={() => void q.refetch()}>إعادة المحاولة</Button> : <Loader2 className="h-6 w-6 animate-spin text-primary" />}</div>;
   const refresh = () => qc.invalidateQueries({ queryKey: ['cloud'] });
@@ -77,15 +77,15 @@ export function ControlPanel() {
     ...(supervisorPermissions.send_items ? [{ k: 'supervisor_items', n: 'إرسال العناصر', i: Send }] : []),
     ...(supervisorPermissions.send_notifications ? [{ k: 'supervisor_notifications', n: 'إرسال الرسائل', i: Bell }] : []),
   ];
-  const visibleGroups = admin ? groups : [{ n: 'المهام المسموحة', items: supervisorSections }];
   const current = [...allSections, ...supervisorSections].find(s => s.k === section);
   if (supervisor && !supervisorSections.some(s => s.k === section)) return <div className='p-4'><SubHeader title='المهام المسموحة' /><Block title='لا توجد صلاحية لهذا القسم'><Empty text='هذا القسم غير متاح لحساب المشرف.' /></Block></div>;
   return <div className="pb-8">
     <SubHeader title={current?.n ?? 'لوحة التحكم'} right={section !== 'overview' ? <Button variant="ghost" size="sm" className="text-[12px] font-bold text-primary" onClick={() => setSection('overview')}>الرئيسية</Button> : undefined} />
     <div className="space-y-3 px-3.5">
       {section === 'overview' && admin && <Overview {...p} />}
+      {supervisor && supervisorSections.length > 0 && <div className='grid grid-cols-2 gap-2'>{supervisorSections.map(item => <Button key={item.k} variant={section === item.k ? 'default' : 'outline'} onClick={() => setSection(item.k)}>{item.n}</Button>)}</div>}
       {section === 'supervisor_items' && supervisor && supervisorPermissions.send_items && <SupervisorPanel mode="items" />}
-      {section === 'supervisor_notifications' && supervisor && supervisorPermissions.send_notifications && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions.send_coins} />}
+      {section === 'supervisor_notifications' && supervisor && supervisorPermissions.send_notifications && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
       {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
@@ -191,7 +191,7 @@ function Overview({ d, go }: P) {
       {pendingAgencies > 0 && <button onClick={() => go('agencies')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Building2 className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات وكالات</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingAgencies}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
     </Block>}
     <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="البحث في أقسام الإدارة" placeholder="ابحث عن قسم" className={`${fieldClass} pr-9`} value={search} onChange={e => setSearch(e.target.value)} /></div>
-    {visibleGroups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
+    {groups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
   </>;
 }
 
