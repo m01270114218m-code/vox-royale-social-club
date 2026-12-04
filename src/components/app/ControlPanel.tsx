@@ -259,7 +259,7 @@ function Assets({ d, busy, save, refresh }: P) {
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
       <div className="grid grid-cols-[1fr_auto] gap-1.5">
         <select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
-        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'مستخدم في عنصر منشور' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy || used || a.path.startsWith('bundled/')} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error) await supabase.storage.from('app-assets').remove([a.path]); return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
       </div>
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {!shown.length && <Empty text="لا توجد أصول في هذا القسم" />}
@@ -526,10 +526,10 @@ function VipProtectionSettings(p: P) {
           <select className={fieldClass} value={tierValue('mount_asset_id')} onChange={e => saveTier({ mount_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
         </Field>
         <Field label="لون اسم VIP في التطبيق">
-          <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_name_color')} onChange={e => saveTier({ vip_name_color: e.target.value })} placeholder="#FFD54A" />
+          <input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(tierValue('vip_name_color')) ? tierValue('vip_name_color') : '#FFD54A'} onChange={e => saveTier({ vip_name_color: e.target.value })} aria-label="لون اسم VIP" />
         </Field>
         <Field label="لون ID">
-          <Input type="text" dir="ltr" className={fieldClass} value={tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '#FFD54A')} onChange={e => saveTier({ vip_id_color: e.target.value })} placeholder="#FFD54A" />
+          <input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '')) ? (tierValue('vip_id_color') || String(cfg['vip_id_color'])) : '#FFD54A'} onChange={e => saveTier({ vip_id_color: e.target.value })} aria-label="لون VIP ID" />
         </Field>
       </div>
       <Field label={`رقم بداية ID الخاص بـ VIP ${selectedTier}`} hint="هذا العداد مستقل عن باقي مستويات VIP. مثال: VIP 1 يبدأ 10002، وVIP 2 يبدأ 20002.">
