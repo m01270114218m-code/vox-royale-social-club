@@ -935,11 +935,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const m = (c.metadata ?? {}) as Record<string, unknown>;
       const type = String(m["type"] ?? "static");
       const audioKey = typeof m["audio_asset_key"] === "string" ? m["audio_asset_key"] : "";
+      const cardBackgroundId = typeof m["card_background_asset_id"] === "string" ? m["card_background_asset_id"] : "";
+      const cardBackground = cardBackgroundId ? cloudState.assets.find(asset => asset.id === cardBackgroundId) : undefined;
       const presentation = cloud?.assetPresentation.find((p: any) => p.asset_id === c.asset_id) as any;
       const soundUrl = cloud?.assets.find(a => a.id === presentation?.audio_asset_id)?.url
         || cloudState.assets.find(a => a.asset_key === audioKey)?.url;
       return {
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
+        ...(cardBackground?.url ? { cardBg: cardBackground.url } : {}),
         lucky: type === "lucky", animated: type === "animated", full: m["full"] === true,
         duration_ms: Number((presentation as any)?.duration_ms ?? m["duration_ms"] ?? 0) || 0,
         display_scale: Number((presentation as any)?.display_scale ?? m["display_scale"] ?? 1) || 1,
@@ -1643,7 +1646,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
-                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
+                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
                   <Media src={g.img} mime={g.mime} alt={g.n} className={`h-11 w-11 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
