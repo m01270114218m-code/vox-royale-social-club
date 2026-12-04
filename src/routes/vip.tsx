@@ -92,7 +92,7 @@ export function VipScreen() {
   const { data: cloud } = useCloud();
   const profile = useProfile();
   const qc = useQueryClient();
-  const [level, setLevel] = useState(6);
+  const [level, setLevel] = useState(1);
   const { entry, playEntry, clearEntry } = useEntryPreview();
   const [bought, setBought] = useState(false);
   const [buying, setBuying] = useState(false);
@@ -140,6 +140,8 @@ export function VipScreen() {
   const serverVipLevel = Number(cloud?.profile?.vip ?? 0);
   const serverVipUntil = cloud?.profile?.vip_until ?? null;
   const serverVip = serverVipLevel > 0 && serverVipUntil ? { level: serverVipLevel, expiresAt: serverVipUntil } : null;
+  const selectionMembership = activeVip(localVip ?? serverVip, now);
+  useEffect(() => { setLevel(selectionMembership?.level ?? 1); }, [selectionMembership?.level, selectionMembership?.expiresAt]);
   const user = {
     name: cloud?.profile?.name || profile.name || "مستخدم",
     displayId: cloud?.profile?.special_id != null && String(cloud.profile.special_id).trim() ? String(cloud.profile.special_id) : cloud?.profile?.uid != null ? String(cloud.profile.uid) : null,
