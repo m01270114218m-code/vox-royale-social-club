@@ -1129,12 +1129,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
       ? cfgRow.value as Record<string, unknown> : {};
     if (cfg["roulette_win_bar_enabled"] === false) return;
-    const minimum = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 1000000) || 1000000);
     const channel = supabase.channel(`global-roulette-wins:${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
         const event = payload.new as RouletteWinEvent;
         const payout = Math.max(0, Number(event.payout) || 0);
-        if (!event.id || !event.user_id || payout < minimum || !["melon", "grape", "seven"].includes(event.outcome)) return;
+        if (!event.id || !event.user_id || payout <= 0 || !["melon", "grape", "seven"].includes(event.outcome)) return;
         rouletteWinQueueRef.current.push({ ...event, payout });
         const showNextWinner = () => {
           const next = rouletteWinQueueRef.current.shift();
