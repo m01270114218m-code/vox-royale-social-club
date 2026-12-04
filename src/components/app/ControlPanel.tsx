@@ -79,6 +79,7 @@ export function ControlPanel() {
   ];
   const visibleGroups = admin ? groups : [{ n: 'المهام المسموحة', items: supervisorSections }];
   const current = [...allSections, ...supervisorSections].find(s => s.k === section);
+  if (supervisor && !supervisorSections.some(s => s.k === section)) return <div className='p-4'><SubHeader title='المهام المسموحة' /><Block title='لا توجد صلاحية لهذا القسم'><Empty text='هذا القسم غير متاح لحساب المشرف.' /></Block></div>;
   return <div className="pb-8">
     <SubHeader title={current?.n ?? 'لوحة التحكم'} right={section !== 'overview' ? <Button variant="ghost" size="sm" className="text-[12px] font-bold text-primary" onClick={() => setSection('overview')}>الرئيسية</Button> : undefined} />
     <div className="space-y-3 px-3.5">
@@ -974,7 +975,7 @@ function RoleToggle({ d, action, uid, setUid, role, title }: P & { role: string;
 }
 function Roles(p: P) {
   const [role, setRole] = useState('supervisor');
-  return <><Pills value={role} onChange={setRole} options={Object.entries(roleNames).map(([k, n]) => ({ k, n }))} /><RoleToggle key={role} role={role} title={`صلاحية: ${roleNames[role]}`} {...p} />{role === 'supervisor' && <SupervisorPanel mode="permissions" profiles={p.d.profiles} adminId={p.d.profile?.id ?? ''} />}</>;
+  return <><Pills value={role} onChange={setRole} options={Object.entries(roleNames).map(([k, n]) => ({ k, n }))} /><RoleToggle key={role} role={role} title={`صلاحية: ${roleNames[role]}`} {...p} />{role === 'supervisor' && <SupervisorPanel mode="permissions" profiles={p.d.profiles} roles={p.d.allRoles} adminId={p.d.profile?.id ?? ''} />}</>;
 }
 
 function Style({ d, action, uid, setUid }: P) {
