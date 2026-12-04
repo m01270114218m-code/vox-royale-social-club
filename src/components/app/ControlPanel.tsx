@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, Smile, type LucideIcon } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gamepad2, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, Smile, type LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
@@ -20,7 +20,7 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'games', n: 'الألعاب', i: Gamepad2 }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -88,6 +88,7 @@ export function ControlPanel() {
       {section === 'supervisor_notifications' && supervisor && supervisorPermissions['send_notifications'] && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
       {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
+      {section === 'games' && <GamesSettings {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
@@ -1350,4 +1351,41 @@ function Notify({ d, action, uid, setUid }: P) {
     {kind === 'reward' && <Field label="عملات مع المكافأة (اختياري)" hint="تُضاف لرصيد المستخدم المحدد فقط."><Input type="number" min="0" inputMode="numeric" className={fieldClass} value={coins} onChange={e => setCoins(e.target.value)} /></Field>}
     <Button disabled={!title.trim() || !body.trim() || (!!uid && !user) || (Number(coins) > 0 && !user)} className="h-11 w-full font-black" onClick={() => void send()}>{uid ? `إرسال إلى ${user?.name ?? '…'}` : 'إرسال للجميع'}</Button></Block>
     <Block title="المرسلة سابقًا">{d.notifications.map(n => { const to = d.profiles.find(x => x.id === n.user_id); return <div key={n.id} className="border-b border-border/60 py-2 text-[11.5px] last:border-0"><div className="flex items-center gap-1.5"><span className="rounded-full bg-primary/10 px-1.5 text-[9.5px] font-bold text-primary">{kindNames.find(k => k.k === n.kind)?.n ?? 'رسمي'}</span><b className="min-w-0 flex-1 truncate text-navy">{n.title}</b></div><p className="mt-0.5 text-navy/80">{n.body}</p><p className="text-[10.5px] text-muted-foreground">{n.user_id ? `إلى ${to?.name ?? 'مستخدم'} · ID ${to?.uid ?? ''}` : 'للجميع'} · {when(n.created_at)}</p></div>; })}{!d.notifications.length && <Empty text="لا توجد رسائل مرسلة" />}</Block></>;
+}
+
+
+function GamesSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('roulette_game');
+  const [title, setTitle] = useState(String(cfg['title'] ?? 'روليت 77'));
+  const [mode, setMode] = useState(String(cfg['mode'] ?? 'random'));
+  const [winRate, setWinRate] = useState(String(cfg['win_rate'] ?? '50'));
+  const [enabled, setEnabled] = useState(cfg['enabled'] !== false);
+  const [description, setDescription] = useState(String(cfg['description'] ?? ''));
+  const coverId = typeof cfg['cover_asset_id'] === 'string' ? cfg['cover_asset_id'] : null;
+  const backgroundId = typeof cfg['background_asset_id'] === 'string' ? cfg['background_asset_id'] : null;
+  const logoId = typeof cfg['logo_asset_id'] === 'string' ? cfg['logo_asset_id'] : null;
+  const modes = [
+    { value: 'random', label: 'عشوائي مستقل' },
+    { value: 'reverse', label: 'عكس اختيار المستخدم' },
+    { value: 'weighted', label: 'نسبة فوز محددة' },
+  ];
+  return <>
+    <Block title="إعدادات ظهور اللعبة" right={<Switch checked={enabled} onCheckedChange={v => { setEnabled(v); void update('roulette_game', { enabled: v }); }} />}>
+      <p className="text-[11px] text-muted-foreground">إدارة بطاقة اللعبة وأصولها من لوحة التحكم، وتظهر التغييرات للمستخدمين دون تحديث التطبيق.</p>
+      <Field label="اسم اللعبة"><Input className={fieldClass} value={title} onChange={e => setTitle(e.target.value)} onBlur={() => void update('roulette_game', { title })} /></Field>
+      <Field label="وصف مختصر"><Input className={fieldClass} value={description} onChange={e => setDescription(e.target.value)} onBlur={() => void update('roulette_game', { description })} /></Field>
+      <div className="grid grid-cols-1 gap-3">
+        <div><p className="mb-1 text-[12px] font-bold text-navy">صورة بطاقة اللعبة</p><AssetPicker assets={p.d.assets} section="game" value={coverId} onChange={id => void update('roulette_game', { cover_asset_id: id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></div>
+        <div><p className="mb-1 text-[12px] font-bold text-navy">خلفية بطاقة اللعبة</p><AssetPicker assets={p.d.assets} section="game" value={backgroundId} onChange={id => void update('roulette_game', { background_asset_id: id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></div>
+        <div><p className="mb-1 text-[12px] font-bold text-navy">شعار اللعبة / الصورة الخارجية</p><AssetPicker assets={p.d.assets} section="game" value={logoId} onChange={id => void update('roulette_game', { logo_asset_id: id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></div>
+      </div>
+      <Button className="mt-3 w-full" disabled={p.busy} onClick={() => void update('roulette_game', { title, description, enabled })}>حفظ بيانات اللعبة</Button>
+    </Block>
+    <Block title="طريقة احتساب نتيجة اللعبة">
+      <Field label="وضع اللعب"><select className={fieldClass} value={mode} onChange={e => { setMode(e.target.value); void update('roulette_game', { mode: e.target.value }); }}>{modes.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></Field>
+      {mode === 'weighted' && <Field label="نسبة الفوز (%)"><Input className={fieldClass} type="number" min="0" max="100" value={winRate} onChange={e => setWinRate(e.target.value)} onBlur={() => { const n = Math.max(0, Math.min(100, Number(winRate) || 0)); setWinRate(String(n)); void update('roulette_game', { win_rate: n }); }} /></Field>}
+      <p className="text-[11px] leading-5 text-muted-foreground">يجب أن تُنفّذ نتيجة الرهان والتحقق من الرصيد على الخادم فقط. إعداد النسبة هنا لا يغيّر النتيجة الفعلية حتى يتم ربط محرك اللعبة والتحقق من قواعد اللعب.</p>
+    </Block>
+  </>;
 }
