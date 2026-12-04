@@ -198,6 +198,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   useEffect(() => {
     if (!rouletteOpen) return;
+    const gameOrigin = "https://vox-royale-roulette-77-voice-play.vercel.app";
+    const onGameReady = (event: MessageEvent) => {
+      if (event.source !== rouletteFrameRef.current?.contentWindow || event.origin !== gameOrigin) return;
+      if (event.data?.type === "VOX_ROULETTE_READY") void sendRouletteAuth();
+    };
+    window.addEventListener("message", onGameReady);
     void sendRouletteAuth();
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!session?.access_token) return;
@@ -205,9 +211,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         type: "VOX_ROULETTE_AUTH",
         accessToken: session.access_token,
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || cloud?.profile?.avatar_url || cloud?.profile?.avatar || "" },
-      }, "https://vox-royale-roulette-77-voice-play.vercel.app");
+      }, gameOrigin);
     });
-    return () => data.subscription.unsubscribe();
+    return () => { data.subscription.unsubscribe(); window.removeEventListener("message", onGameReady); };
   }, [rouletteOpen, meU.name, meU.avatar, cloud?.profile?.avatar_url, cloud?.profile?.avatar]);
   useEffect(() => {
     const channel = supabase.channel("global-server-megaphone")
