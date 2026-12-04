@@ -183,8 +183,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (error || !data.session?.access_token) { toast("سجّل الدخول أولاً لفتح اللعبة"); return; }
     rouletteFrameRef.current?.contentWindow?.postMessage({
       type: "VOX_ROULETTE_AUTH",
-      supabaseUrl: "https://pkqcxcfuelubonlkjgoq.supabase.co",
-      publishableKey: "sb_publishable_rTPtpxMftXim8X_Re9LxMg_vZaF_ade",
       accessToken: data.session.access_token,
       user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
     }, "https://vox-royale-roulette-77-assets.vercel.app");
@@ -196,8 +194,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (!session?.access_token) return;
       rouletteFrameRef.current?.contentWindow?.postMessage({
         type: "VOX_ROULETTE_AUTH",
-        supabaseUrl: "https://pkqcxcfuelubonlkjgoq.supabase.co",
-        publishableKey: "sb_publishable_rTPtpxMftXim8X_Re9LxMg_vZaF_ade",
         accessToken: session.access_token,
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
       }, "https://vox-royale-roulette-77-assets.vercel.app");
