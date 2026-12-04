@@ -147,7 +147,7 @@ export function VipScreen() {
   const serverVip = serverVipLevel > 0 && serverVipUntil ? { level: serverVipLevel, expiresAt: serverVipUntil } : null;
   const user = {
     name: cloud?.profile?.name || profile.name || "مستخدم",
-    displayId: cloud?.profile?.uid != null ? String(cloud.profile.uid) : cloud?.profile?.special_id != null ? String(cloud.profile.special_id) : null,
+    displayId: cloud?.profile?.special_id != null && String(cloud.profile.special_id).trim() ? String(cloud.profile.special_id) : cloud?.profile?.uid != null ? String(cloud.profile.uid) : null,
     avatarUrl: cloud?.profile?.avatar_url || cloud?.profile?.avatar || profileAvatar(profile),
   };
   const session = cloud?.profile ? { user, balance: Number(cloud.profile.coins ?? 0), vip: localVip ?? serverVip } : null;
