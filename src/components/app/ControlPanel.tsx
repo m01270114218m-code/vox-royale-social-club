@@ -660,6 +660,47 @@ function AnimatedEmojiSettings({ d, save, refresh }: P) {
   </Block>;
 }
 
+function LevelBadgeSettings({ d, save }: P) {
+  const { read, update } = useSetting({ d, save });
+  const levelArt = read('level_art');
+  const [artLevel, setArtLevel] = useState('1');
+  const [artAsset, setArtAsset] = useState(String(levelArt['1'] ?? ''));
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    setArtAsset(String(levelArt[artLevel] ?? ''));
+  }, [artLevel, d.settings]);
+  const availableAssets = d.assets.filter(a => a.is_active !== false);
+  const selected = availableAssets.find(a => a.id === artAsset);
+  const apply = async (nextAsset: string) => {
+    setArtAsset(nextAsset);
+    setSaving(true);
+    try {
+      await update('level_art', { [artLevel]: nextAsset || null });
+    } finally {
+      setSaving(false);
+    }
+  };
+  return <Block title="تبديل شارة المستوى لجميع المستخدمين">
+    <p className="text-[11px] leading-relaxed text-muted-foreground">اختر رقم المستوى ثم حدد الشارة البديلة. سيتم استبدال الشارة الحالية لهذا المستوى في الغرف والملفات الشخصية وأي مكان تظهر فيه شارة المستوى لدى جميع المستخدمين. لا يتم حذف الأصل الأصلي.</p>
+    <Field label="رقم المستوى">
+      <select className={fieldClass} value={artLevel} onChange={e => setArtLevel(e.target.value)}>
+        {Array.from({ length: 100 }, (_, i) => i + 1).map(n => <option key={n} value={String(n)}>المستوى {n}</option>)}
+      </select>
+    </Field>
+    <Field label="الشارة البديلة من مكتبة الأصول">
+      <select className={fieldClass} value={artAsset} disabled={saving} onChange={e => void apply(e.target.value)}>
+        <option value="">الرجوع إلى الشارة الأصلية</option>
+        {availableAssets.map(a => <option key={a.id} value={a.id}>{a.name || a.title || a.asset_key}</option>)}
+      </select>
+    </Field>
+    {selected?.url && <div className="flex items-center gap-3 rounded-xl bg-secondary p-2.5">
+      <Media src={selected.url} mime={selected.mime} className="h-12 w-12 rounded-lg" />
+      <div className="min-w-0"><p className="text-[12px] font-black text-navy">معاينة الشارة المختارة</p><p className="truncate text-[10px] text-muted-foreground">{selected.name || selected.title || selected.asset_key}</p></div>
+    </div>}
+    <p className="text-[10.5px] font-bold text-muted-foreground">{saving ? 'جارٍ حفظ التغيير وتحديث بيانات التطبيق…' : artAsset ? 'الشارة البديلة مفعّلة لهذا المستوى لدى الجميع.' : 'الشارة الأصلية هي المستخدمة حاليًا لهذا المستوى.'}</p>
+  </Block>;
+}
+
 function Catalog({ kind, ...p }: P & { kind: string }) {
   const { d, busy, save, refresh } = p;
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
@@ -674,6 +715,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const submit = () => { if (!editor) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury', duration_ms: 0, display_scale: 1, animation_speed: 1 } : {} })}>إضافة إلى {name}</Button>
+    {kind === 'level' && <LevelBadgeSettings {...p} />}
     {kind === 'gift' && <LuckySettings {...p} />}
     {kind === 'vip' && <VipProtectionSettings {...p} />}
     <div className="space-y-2">{list.map(c => { const expired = !!c.publish_until && Date.parse(c.publish_until) <= now; return <div key={c.id} className="surface flex items-center gap-3 p-2.5">
@@ -797,10 +839,6 @@ function Levels({ d, action, uid, setUid, busy }: P) {
   const user = findProfile(d.profiles, uid);
   const { read, update } = useSetting({ d, action, uid, setUid } as P);
   const levelCfg = read('gift_level_system');
-  const levelArt = read('level_art');
-  const [artLevel, setArtLevel] = useState('1');
-  const [artAsset, setArtAsset] = useState(String(levelArt['1'] ?? ''));
-  useEffect(() => setArtAsset(String(levelArt[artLevel] ?? '')), [artLevel, d.settings]);
   const [xpStep, setXpStep] = useState(String(levelCfg['xp_per_level'] ?? '10000'));
   useEffect(() => setXpStep(String(levelCfg['xp_per_level'] ?? '10000')), [levelCfg['xp_per_level']]);
   const [level, setLevel] = useState('1');
@@ -831,21 +869,6 @@ function Levels({ d, action, uid, setUid, busy }: P) {
         }}
       />
     </Field>
-    <Block title="تبديل أصل شارة المستوى دون حذف الأصل القديم">
-      <p className="mb-2 text-[10.5px] text-muted-foreground">اختر أي مستوى من 1 إلى 100 ثم اربط به أصلًا بديلًا من مكتبة الأصول. الأصل الأصلي يظل محفوظًا ويمكن الرجوع إليه باختيار الأصل الافتراضي.</p>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="رقم المستوى">
-          <select className={fieldClass} value={artLevel} onChange={e => { const nextLevel = e.target.value; setArtLevel(nextLevel); setArtAsset(String(levelArt[nextLevel] ?? "")); }}>{Array.from({length:100},(_,i)=>i+1).map(n=><option key={n} value={String(n)}>المستوى {n}</option>)}</select>
-        </Field>
-        <Field label="الأصل البديل">
-          <select className={fieldClass} value={artAsset} onChange={e => { const nextAsset = e.target.value; setArtAsset(nextAsset); void update("level_art", { [artLevel]: nextAsset || null }); }}>
-            <option value="">الأصل الأصلي للمستوى</option>
-            {d.assets.filter(a => a.is_active !== false).map(a => <option key={a.id} value={a.id}>{a.name || a.title || a.asset_key}</option>)}
-          </select>
-        </Field>
-      </div>
-      <p className="mt-2 text-[10px] font-bold text-muted-foreground">يُحفظ الأصل تلقائيًا عند اختياره ويُطبّق فورًا على المستوى المحدد فقط.</p>
-    </Block>
     <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Number(vip), days })}>حفظ</Button>
   </Block>;
 }
