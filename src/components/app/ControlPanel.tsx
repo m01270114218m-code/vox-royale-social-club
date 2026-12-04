@@ -749,7 +749,7 @@ function Levels({ d, action, uid, setUid, busy }: P) {
   const levelArt = read('level_art');
   const [artLevel, setArtLevel] = useState('1');
   const [artAsset, setArtAsset] = useState(String(levelArt['1'] ?? ''));
-  useEffect(() => setArtAsset(String(levelArt[artLevel] ?? '')), [artLevel, p.d.settings]);
+  useEffect(() => setArtAsset(String(levelArt[artLevel] ?? '')), [artLevel, d.settings]);
   const [xpStep, setXpStep] = useState(String(levelCfg['xp_per_level'] ?? '10000'));
   useEffect(() => setXpStep(String(levelCfg['xp_per_level'] ?? '10000')), [levelCfg['xp_per_level']]);
   const [level, setLevel] = useState('1');
