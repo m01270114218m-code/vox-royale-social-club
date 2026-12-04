@@ -248,12 +248,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     targets: Array<{ dx: number; dy: number; targetSize?: number }>,
     durationMs = assetDisplay.giftFlyMs,
     scale = 1,
+    mime?: string | null,
   ) => {
     const duration = Number(durationMs) || 1;
     const holdMs = Number((assetDisplay as any).giftAvatarMs ?? 1000) || 1000;
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
+      mime,
       dx: target.dx,
       dy: target.dy,
       durationMs: duration,
@@ -297,7 +299,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale);
+        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime);
       }, shrinkMs);
     };
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, phase: "original", onEnd: finish }]);
