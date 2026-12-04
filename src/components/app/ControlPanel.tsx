@@ -12,6 +12,7 @@ import { canAdmin } from './control-rules';
 import { toast } from './toast';
 import { Sheet, Media, SpecialId, UserName } from './ui';
 import { remainingLabel } from './daily';
+import { SupervisorPanel } from './SupervisorPanel';
 import { SPLASH_SECONDS } from './splash';
 import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset } from './admin-kit';
 
@@ -25,7 +26,7 @@ const groups: { n: string; items: Sec[] }[] = [
 ];
 const allSections = groups.flatMap(g => g.items);
 const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
-const roleNames: Record<string, string> = { admin: 'مسؤول التطبيق', moderator: 'مشرف', bd: 'BD', recharge_agent: 'وكيل شحن', host_agent: 'وكيل مضيفين', host: 'مضيف' };
+const roleNames: Record<string, string> = { admin: 'مسؤول التطبيق', supervisor: 'مشرف لوحة التحكم', moderator: 'مشرف غرفة', bd: 'BD', recharge_agent: 'وكيل شحن', host_agent: 'وكيل مضيفين', host: 'مضيف' };
 const giftTypes = [{ k: 'static', n: 'عادية' }, { k: 'animated', n: 'فاخرة' }, { k: 'lucky', n: 'حظ' }] as const;
 const kindNames = [{ k: 'notification', n: 'إشعار' }, { k: 'official', n: 'رسمي' }, { k: 'reward', n: 'مكافأة' }] as const;
 const when = (s: string) => new Date(s).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' });
@@ -44,8 +45,26 @@ export function ControlPanel() {
   const [uid, setUid] = useState('');
   const [busy, setBusy] = useState(false);
   const admin = canAdmin(d?.roles ?? []);
-  useEffect(() => { if (d && !admin) void nav({ to: '/', replace: true }); }, [d, admin, nav]);
-  if (!d || !admin) return <div className="grid min-h-screen place-items-center">{q.isError ? <Button onClick={() => void q.refetch()}>إعادة المحاولة</Button> : <Loader2 className="h-6 w-6 animate-spin text-primary" />}</div>;
+  const supervisor = !!d?.roles.includes('supervisor') && !admin;
+  const [supervisorPermissions, setSupervisorPermissions] = useState<Record<string, boolean>>({});
+  const [permissionsLoaded, setPermissionsLoaded] = useState(false);
+  useEffect(() => {
+    if (!supervisor || !d?.profile?.id) { setSupervisorPermissions({}); setPermissionsLoaded(true); return; }
+    let active = true;
+    setPermissionsLoaded(false);
+    void (supabase as any).rpc('get_my_supervisor_permissions').then(({ data, error }: { data: unknown; error: { message: string } | null }) => {
+      if (!active) return;
+      if (error) toast(error.message);
+      setSupervisorPermissions(data && typeof data === 'object' ? data as Record<string, boolean> : {});
+      setPermissionsLoaded(true);
+    });
+    return () => { active = false; };
+  }, [supervisor, d?.profile?.id]);
+  useEffect(() => {
+    if (d && !admin && !supervisor) void nav({ to: '/', replace: true });
+    if (supervisor && permissionsLoaded) setSection(supervisorPermissions.send_items ? 'supervisor_items' : supervisorPermissions.send_notifications ? 'supervisor_notifications' : 'none');
+  }, [d, admin, supervisor, nav, permissionsLoaded, supervisorPermissions.send_items, supervisorPermissions.send_notifications]);
+  if (!d || (!admin && !supervisor) || (supervisor && !permissionsLoaded)) return <div className="grid min-h-screen place-items-center">{q.isError ? <Button onClick={() => void q.refetch()}>إعادة المحاولة</Button> : <Loader2 className="h-6 w-6 animate-spin text-primary" />}</div>;
   const refresh = () => qc.invalidateQueries({ queryKey: ['cloud'] });
   const save: Save = async (fn, ok = 'تم الحفظ') => {
     setBusy(true);
@@ -54,11 +73,19 @@ export function ControlPanel() {
     finally { setBusy(false); }
   };
   const p: P = { d, busy, save, action, uid, setUid, go: setSection, refresh };
-  const current = allSections.find(s => s.k === section);
+  const supervisorSections: Sec[] = [
+    ...(supervisorPermissions.send_items ? [{ k: 'supervisor_items', n: 'إرسال العناصر', i: Send }] : []),
+    ...(supervisorPermissions.send_notifications ? [{ k: 'supervisor_notifications', n: 'إرسال الرسائل', i: Bell }] : []),
+  ];
+  const visibleGroups = admin ? groups : [{ n: 'المهام المسموحة', items: supervisorSections }];
+  const current = [...allSections, ...supervisorSections].find(s => s.k === section);
   return <div className="pb-8">
     <SubHeader title={current?.n ?? 'لوحة التحكم'} right={section !== 'overview' ? <Button variant="ghost" size="sm" className="text-[12px] font-bold text-primary" onClick={() => setSection('overview')}>الرئيسية</Button> : undefined} />
     <div className="space-y-3 px-3.5">
-      {section === 'overview' && <Overview {...p} />}
+      {section === 'overview' && admin && <Overview {...p} />}
+      {section === 'supervisor_items' && supervisor && supervisorPermissions.send_items && <SupervisorPanel mode="items" />}
+      {section === 'supervisor_notifications' && supervisor && supervisorPermissions.send_notifications && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions.send_coins} />}
+      {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
@@ -163,7 +190,7 @@ function Overview({ d, go }: P) {
       {pendingAgencies > 0 && <button onClick={() => go('agencies')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Building2 className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات وكالات</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingAgencies}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
     </Block>}
     <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="البحث في أقسام الإدارة" placeholder="ابحث عن قسم" className={`${fieldClass} pr-9`} value={search} onChange={e => setSearch(e.target.value)} /></div>
-    {groups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
+    {visibleGroups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
   </>;
 }
 
@@ -946,8 +973,8 @@ function RoleToggle({ d, action, uid, setUid, role, title }: P & { role: string;
     <Block title={`${roleNames[role] ?? role} (${holders.length})`}>{holders.map(u => <button key={u.id} onClick={() => setUid(String(u.uid))} className="flex w-full items-center justify-between border-b border-border/60 py-2 text-[12px] last:border-0"><b className="text-navy">{u.name}</b><span className="text-muted-foreground" dir="ltr">ID {u.special_id ?? u.uid}</span></button>)}{!holders.length && <Empty text="لا يوجد" />}</Block></>;
 }
 function Roles(p: P) {
-  const [role, setRole] = useState('moderator');
-  return <><Pills value={role} onChange={setRole} options={Object.entries(roleNames).map(([k, n]) => ({ k, n }))} /><RoleToggle key={role} role={role} title={`صلاحية: ${roleNames[role]}`} {...p} /></>;
+  const [role, setRole] = useState('supervisor');
+  return <><Pills value={role} onChange={setRole} options={Object.entries(roleNames).map(([k, n]) => ({ k, n }))} /><RoleToggle key={role} role={role} title={`صلاحية: ${roleNames[role]}`} {...p} />{role === 'supervisor' && <SupervisorPanel mode="permissions" profiles={p.d.profiles} adminId={p.d.profile?.id ?? ''} />}</>;
 }
 
 function Style({ d, action, uid, setUid }: P) {
