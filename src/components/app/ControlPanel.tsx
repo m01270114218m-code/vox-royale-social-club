@@ -22,7 +22,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
-  { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
+  { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
 const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
@@ -108,6 +108,7 @@ export function ControlPanel() {
       {section === 'asset_display' && <AssetDisplay {...p} />}
       {section === 'updates' && <Updates {...p} />}
       {section === 'development' && <Development {...p} />}
+      {section === 'roulette' && <RouletteSettings {...p} />}
       {section === 'notifications' && <Notify {...p} />}
       {section === 'audit' && <Block title="آخر العمليات">{d.audit.map(a => <div key={a.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><b className="text-navy">{a.action}</b><span className="text-muted-foreground">{when(a.created_at)}</span></div>)}{!d.audit.length && <Empty text="لا توجد عمليات مسجلة" />}</Block>}
     </div>
@@ -739,7 +740,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
       <Field label={kind === 'sid' ? 'رقم ID المميز' : 'الاسم'}><Input className={fieldClass} value={editor.name} onChange={e => setEditor({ ...editor, name: e.target.value })} /></Field>
       <AssetPicker assets={d.assets} section={kind} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       {editor.asset_id && <div className="grid place-items-center rounded-xl bg-muted p-2"><Media src={d.assets.find(a => a.id === editor.asset_id)?.url ?? ''} mime={d.assets.find(a => a.id === editor.asset_id)?.mime} controls className="max-h-40 w-full" /></div>}
-      {kind === 'gift' && <><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
+      {kind === 'gift' && <><Field label="خلفية بطاقة الهدية" hint="اختر صورة الخلفية التي تظهر خلف صورة واسم الهدية داخل قائمة الهدايا."><AssetPicker assets={d.assets} section="banner" value={typeof meta['card_background_asset_id'] === 'string' ? meta['card_background_asset_id'] : null} onChange={card_background_asset_id => setEditor({ ...editor, metadata: { ...meta, card_background_asset_id } })} userId={d.profile?.id ?? ''} onUploaded={refresh} /></Field><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
         <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>عرض بملء الشاشة عند الإرسال</span><Switch checked={meta['full'] === true} onCheckedChange={full => setEditor({ ...editor, metadata: { ...meta, full } })} /></div>
         <div className="grid grid-cols-2 gap-2">
@@ -1333,6 +1334,69 @@ function Updates(p: P) {
 function Development(p: P) {
   const { read, update } = useSetting(p);
   return <Block title="تشغيل وإيقاف الميزات">{[{ k: 'gifts', n: 'الهدايا' }, { k: 'store', n: 'المتجر' }, { k: 'agency_requests', n: 'طلبات الوكالات' }].map(x => <div key={x.k} className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>{x.n}</span><Switch checked={read('features')[x.k] !== false} onCheckedChange={v => void update('features', { [x.k]: v })} /></div>)}</Block>;
+}
+
+function RouletteSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('roulette_game');
+  const [form, setForm] = useState({
+    enabled: cfg['enabled'] !== false,
+    bet_seconds: String(cfg['bet_seconds'] ?? 15),
+    spin_seconds: String(cfg['spin_seconds'] ?? 4.5),
+    chance_seven: String(cfg['chance_seven'] ?? 10),
+    chance_melon: String(cfg['chance_melon'] ?? 45),
+    chance_grape: String(cfg['chance_grape'] ?? 45),
+    payout_seven: String(cfg['payout_seven'] ?? 8),
+    payout_melon: String(cfg['payout_melon'] ?? 2),
+    payout_grape: String(cfg['payout_grape'] ?? 2),
+  });
+  useEffect(() => {
+    setForm({
+      enabled: cfg['enabled'] !== false,
+      bet_seconds: String(cfg['bet_seconds'] ?? 15),
+      spin_seconds: String(cfg['spin_seconds'] ?? 4.5),
+      chance_seven: String(cfg['chance_seven'] ?? 10),
+      chance_melon: String(cfg['chance_melon'] ?? 45),
+      chance_grape: String(cfg['chance_grape'] ?? 45),
+      payout_seven: String(cfg['payout_seven'] ?? 8),
+      payout_melon: String(cfg['payout_melon'] ?? 2),
+      payout_grape: String(cfg['payout_grape'] ?? 2),
+    });
+  }, [cfg['enabled'], cfg['bet_seconds'], cfg['spin_seconds'], cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape'], cfg['payout_seven'], cfg['payout_melon'], cfg['payout_grape']]);
+  const total = Number(form.chance_seven) + Number(form.chance_melon) + Number(form.chance_grape);
+  const saveAll = () => {
+    if (total !== 100) { toast('يجب أن يكون مجموع نسب النتائج 100٪'); return; }
+    const numbers = ['bet_seconds','spin_seconds','chance_seven','chance_melon','chance_grape','payout_seven','payout_melon','payout_grape'] as const;
+    const values: Record<string, Json> = { enabled: form.enabled };
+    for (const key of numbers) {
+      const value = Number(form[key]);
+      if (!Number.isFinite(value)) { toast('تحقق من القيم المدخلة'); return; }
+      values[key] = value;
+    }
+    if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 1 || Number(form.spin_seconds) > 10 ||
+        [form.payout_seven, form.payout_melon, form.payout_grape].some(x => Number(x) < 1 || Number(x) > 50) ||
+        [form.chance_seven, form.chance_melon, form.chance_grape].some(x => Number(x) < 0 || Number(x) > 100)) {
+      toast('القيم خارج الحدود المسموح بها'); return;
+    }
+    void update('roulette_game', values);
+  };
+  const field = (key: keyof typeof form, label: string, min: number, max: number, step = 1) =>
+    <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} value={form[key]} onChange={e => setForm(current => ({ ...current, [key]: e.target.value }))} /></Field>;
+  return <>
+    <Block title="تشغيل لعبة روليت 77">
+      <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>السماح باللعب والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(current => ({ ...current, enabled }))} /></div>
+      <p className="text-[11px] text-muted-foreground">الرصيد والرهانات والنتائج تُسجّل على خادم التطبيق ومحفظة المستخدم الحقيقية، وتظهر الجولة نفسها لكل اللاعبين.</p>
+      <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة',1,10,.5)}</div>
+    </Block>
+    <Block title="نسب النتائج">
+      <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','عنب ٪',0,100)}</div>
+      <p className={`text-[11px] font-bold ${total === 100 ? 'text-primary' : 'text-destructive'}`}>مجموع النسب: {Number.isFinite(total) ? total : 0}٪ — يجب أن يساوي 100٪.</p>
+    </Block>
+    <Block title="مضاعفات المكسب">
+      <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف العنب',1,50)}</div>
+      <Button className="h-11 w-full font-black" disabled={p.busy || total !== 100} onClick={saveAll}>حفظ إعدادات اللعبة</Button>
+    </Block>
+  </>;
 }
 
 function Notify({ d, action, uid, setUid }: P) {
