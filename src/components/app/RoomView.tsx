@@ -652,9 +652,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           if (resetMicError) console.warn("[room] stale microphone state reset failed:", resetMicError.message);
         }
       }
-      if (room.ownerId === cloud?.profile?.id && !(data ?? []).some((row: { seat_number: number; user_id: string | null }) => row.seat_number === 0 && row.user_id === cloud?.profile?.id)) {
+      if (room.ownerId === cloud?.profile?.id && isUuid(roomDbId) && isUuid(cloud?.profile?.id) && !(data ?? []).some((row: { seat_number: number; user_id: string | null }) => row.seat_number === 0 && row.user_id === cloud?.profile?.id)) {
         const { error: seatError } = await (supabase as any).rpc("set_room_seat", {
-          p_room_id: roomDbId, p_seat_number: 0, p_user_id: cloud?.profile?.id, p_seat_status: "occupied",
+          p_room_id: roomDbId, p_seat_number: 0, p_user_id: cloud.profile.id, p_seat_status: "occupied",
         });
         if (seatError) console.warn("[room] host seat initialization failed:", seatError.message);
       }
