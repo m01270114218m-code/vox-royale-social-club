@@ -1666,13 +1666,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <div><p className="text-[15px] font-black">ألعاب الغرفة</p><p className="mt-0.5 text-[10px] text-white/60">اختر لعبة للبدء</p></div>
             <button onClick={() => setGamesMenuOpen(false)} aria-label="إغلاق قائمة الألعاب" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
           </div>
-          <button type="button" disabled={rouletteCfg["enabled"] === false} onClick={() => { setGamesMenuOpen(false); setRouletteOpen(true); }} className="relative flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#263c62] via-[#172944] to-[#111827] p-3 text-start shadow-lg disabled:opacity-50" style={{ minHeight: `${rouletteCardHeight}px` }}>
+          <button type="button" disabled={rouletteCfg["enabled"] === false} onClick={() => { setGamesMenuOpen(false); setRouletteOpen(true); }} className="relative mx-auto flex aspect-square w-full max-w-[${rouletteCardHeight}px] flex-col items-center justify-center gap-2 overflow-hidden rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#263c62] via-[#172944] to-[#111827] p-3 text-center shadow-lg disabled:opacity-50">
             {rouletteCardAsset && <Media src={rouletteCardAsset.url} mime={rouletteCardAsset.mime} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#07111f]/95 via-[#07111f]/65 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#07111f]/55 via-[#07111f]/55 to-[#07111f]/95" />
             <div className="relative z-[1] grid shrink-0 place-items-center overflow-hidden rounded-2xl border border-amber-200/40 bg-black/30 shadow-xl" style={{ width: `${rouletteIconSize}px`, height: `${rouletteIconSize}px` }}>
               {rouletteIconAsset ? <Media src={rouletteIconAsset.url} mime={rouletteIconAsset.mime} alt={rouletteTitle} className="h-full w-full object-contain p-1" /> : <Dices className="h-9 w-9 text-amber-200" />}
             </div>
-            <div className="relative z-[1] min-w-0 flex-1">
+            <div className="relative z-[1] min-w-0 w-full">
               <p className="truncate text-[16px] font-black drop-shadow">{rouletteTitle}</p>
               <p className="mt-1 line-clamp-2 text-[11px] leading-5 text-white/80">{rouletteDescription}</p>
               <span className="mt-2 inline-flex rounded-full bg-amber-300 px-3 py-1 text-[10px] font-black text-[#172033]">{rouletteCfg["enabled"] === false ? "متوقفة حاليًا" : "دخول اللعبة"}</span>
