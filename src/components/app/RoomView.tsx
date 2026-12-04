@@ -190,6 +190,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [banner, setBanner] = useState<Banner | null>(null);
   const [rouletteWinBanner, setRouletteWinBanner] = useState<RouletteWinEvent | null>(null);
   const rouletteWinTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const rouletteWinPumpActiveRef = useRef(false);
   const rouletteWinQueueRef = useRef<RouletteWinEvent[]>([]);
   const rouletteWinSeenRef = useRef<Set<string>>(new Set());
   const rouletteWinActiveRef = useRef<RouletteWinEvent | null>(null);
@@ -1137,6 +1138,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
       ? cfgRow.value as Record<string, unknown> : {};
     if (cfg["roulette_win_bar_enabled"] === false) return;
+    let cancelled = false;
     const channel = supabase.channel(`global-roulette-wins:${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
         const event = payload.new as RouletteWinEvent;
@@ -1168,12 +1170,32 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           if (oldest) rouletteWinSeenRef.current.delete(oldest);
         }
         rouletteWinQueueRef.current.push({ ...event, payout });
-        const showNextWinner = () => {
+
+        // The database settles wallet entries before the visual wheel finishes.
+        // Gate the global ticker on the shared server phase, so every room waits
+        // until the spin is actually over instead of announcing during rotation.
+        const showNextWinner = async () => {
+          if (cancelled) return;
           const next = rouletteWinQueueRef.current.shift();
           if (!next) {
             rouletteWinActiveRef.current = null;
             setRouletteWinBanner(null);
             rouletteWinTimerRef.current = undefined;
+            rouletteWinPumpActiveRef.current = false;
+            return;
+          }
+          const { data: cycle, error } = await (supabase as any).rpc("roulette_get_cycle_state");
+          if (cancelled) {
+            rouletteWinQueueRef.current.unshift(next);
+            rouletteWinPumpActiveRef.current = false;
+            return;
+          }
+          if (error || !cycle || String(cycle.phase) === "spin") {
+            rouletteWinQueueRef.current.unshift(next);
+            rouletteWinTimerRef.current = setTimeout(() => {
+              rouletteWinTimerRef.current = undefined;
+              void showNextWinner();
+            }, 400);
             return;
           }
           rouletteWinActiveRef.current = next;
@@ -1182,13 +1204,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             setRouletteWinBanner(null);
             rouletteWinActiveRef.current = null;
             rouletteWinTimerRef.current = undefined;
-            showNextWinner();
+            void showNextWinner();
           }, 2000);
         };
-        if (!rouletteWinTimerRef.current) showNextWinner();
+        if (!rouletteWinPumpActiveRef.current) {
+          rouletteWinPumpActiveRef.current = true;
+          void showNextWinner();
+        }
       })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => {
+      cancelled = true;
+      if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+      rouletteWinTimerRef.current = undefined;
+      rouletteWinPumpActiveRef.current = false;
+      void supabase.removeChannel(channel);
+    };
   }, [live, membershipReady, id, cloud?.settings]);
 
   const sendGiftRpc = async (
