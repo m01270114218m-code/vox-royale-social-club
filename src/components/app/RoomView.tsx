@@ -1768,7 +1768,8 @@ function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; g
   };
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
-      <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] items-center transition-transform duration-200">
+      <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
+      <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] items-center" style={{ animation: "rouletteTickerIn 450ms ease-out both" }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
