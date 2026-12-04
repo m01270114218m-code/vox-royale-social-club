@@ -191,6 +191,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }, "https://vox-royale-roulette-77-git-main-voice-play.vercel.app");
   };
   useEffect(() => {
+    const handleGameMessage = (event: MessageEvent) => {
+      if (event.source !== rouletteFrameRef.current?.contentWindow) return;
+      if (event.data?.type === "VOX_OPEN_WALLET") {
+        setRouletteOpen(false);
+        void nav({ to: "/wallet" });
+      }
+    };
+    window.addEventListener("message", handleGameMessage);
+    return () => window.removeEventListener("message", handleGameMessage);
+  }, [nav]);
+  useEffect(() => {
     if (!rouletteOpen) return;
     void sendRouletteAuth();
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
