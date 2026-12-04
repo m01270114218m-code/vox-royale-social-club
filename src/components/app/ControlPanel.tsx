@@ -1310,6 +1310,22 @@ function RouletteSettings(p: P) {
     </Field>
   );
   return <>
+    <Block title="بطاقة اللعبة داخل الغرفة">
+      <Field label="اسم اللعبة"><Input className={fieldClass} defaultValue={String(cfg['title'] ?? 'روليت 77')} onBlur={e => void update('roulette_game', { title: e.target.value.trim().slice(0, 40) || 'روليت 77' })} /></Field>
+      <Field label="وصف قصير"><Input className={fieldClass} defaultValue={String(cfg['description'] ?? 'ادخل الجولة وجرّب حظك')} onBlur={e => void update('roulette_game', { description: e.target.value.trim().slice(0, 90) })} /></Field>
+      <div className="space-y-2">
+        <p className="text-[11.5px] font-bold text-navy">أيقونة اللعبة</p>
+        <AssetPicker assets={p.d.assets} section="game" value={typeof cfg['icon_asset_id'] === 'string' ? String(cfg['icon_asset_id']) : null}
+          onChange={id => void update('roulette_game', { icon_asset_id: id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+        {p.d.assets.find(a => a.id === String(cfg['icon_asset_id'] ?? '')) && <div className="flex justify-center rounded-xl bg-muted p-3"><Media src={p.d.assets.find(a => a.id === String(cfg['icon_asset_id'] ?? ''))!.url} mime={p.d.assets.find(a => a.id === String(cfg['icon_asset_id'] ?? ''))!.mime} className="h-16 w-16 rounded-xl object-contain" /></div>}
+      </div>
+      <div className="space-y-2">
+        <p className="text-[11.5px] font-bold text-navy">أصل خلفية البطاقة (يستبدل التصميم الافتراضي)</p>
+        <AssetPicker assets={p.d.assets} section="game" value={typeof cfg['card_asset_id'] === 'string' ? String(cfg['card_asset_id']) : null}
+          onChange={id => void update('roulette_game', { card_asset_id: id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+        {p.d.assets.find(a => a.id === String(cfg['card_asset_id'] ?? '')) && <div className="rounded-xl bg-muted p-2"><Media src={p.d.assets.find(a => a.id === String(cfg['card_asset_id'] ?? ''))!.url} mime={p.d.assets.find(a => a.id === String(cfg['card_asset_id'] ?? ''))!.mime} className="h-28 w-full rounded-lg object-cover" /></div>}
+      </div>
+    </Block>
     <Block title="تشغيل لعبة روليت 77">
       <div className="flex items-center justify-between gap-3 text-[12.5px] font-bold text-navy">
         <span>إتاحة اللعبة واستقبال الرهانات</span>
