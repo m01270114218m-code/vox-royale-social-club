@@ -1768,8 +1768,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
 function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; gameImageUrl?: string }) {
   const amount = Number(event.payout) || 0;
-  const fruit = event.outcome === "melon" ? "🍉" : event.outcome === "grape" ? "🍇" : "7️⃣";
-  const fruitName = event.outcome === "melon" ? "البطيخ" : event.outcome === "grape" ? "العنب" : "77";
+  const fruit = event.outcome === "melon" ? "🍉" : event.outcome === "grape" ? "🫒" : "7️⃣";
+  const fruitName = event.outcome === "melon" ? "البطيخ" : event.outcome === "grape" ? "الزيتون" : "77";
   const compact = (value: number) => {
     if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}B`;
     if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}M`;
@@ -1785,7 +1785,7 @@ function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; g
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
             <img src={gameImageUrl || "/avatar.webp"} alt="اللعبة" className="h-[30px] w-[30px] shrink-0 rounded-lg border border-amber-200/80 object-cover" />
             <div className="min-w-0 flex-1 text-center leading-tight">
-              <p className="truncate text-[11px] font-black">{event.user_name || "لاعب"} <span className="text-amber-100/90">· فاز بـ {fruitName} {fruit}</span></p>
+              <p className="truncate text-[11px] font-black">{event.user_name || "لاعب"} <span className="text-amber-100/90">· مكاسب {fruitName} {fruit}</span></p>
               <p className="truncate text-[11px] font-black text-amber-100">+{compact(amount)} عملة</p>
             </div>
             <img src={event.avatar_url || "/avatar.webp"} alt={event.user_name || "الفائز"} className="h-[34px] w-[34px] shrink-0 rounded-full border-2 border-amber-200 object-cover" />
