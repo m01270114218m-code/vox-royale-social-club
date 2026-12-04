@@ -550,7 +550,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setTypingUids(current => { const next = new Set(current); next.delete(userId); return next; });
         typingTimers.current.delete(userId);
       }
-    }).on("broadcast", { event: "stealth" }, async () => {
+    }).on("broadcast", { event: "stealth" }, async ({ payload }) => {
+      const stealthPayload = payload as { user_id?: unknown; stealth?: unknown };
+      const changedUserId = String(stealthPayload?.user_id ?? "");
+      if (changedUserId && changedUserId !== cloud.profile?.id && stealthPayload.stealth === true) {
+        setRoomMemberIds(current => current.filter(uid => uid !== changedUserId));
+        setPresent(current => current.filter(uid => uid !== changedUserId));
+        setTypingUids(current => { const next = new Set(current); next.delete(changedUserId); return next; });
+        const typingTimer = typingTimers.current.get(changedUserId);
+        if (typingTimer) window.clearTimeout(typingTimer);
+        typingTimers.current.delete(changedUserId);
+        setSeats(current => current.map(seat => seat.uid === changedUserId ? { ...seat, uid: null, micEnabled: false } : seat));
+        setMsgs(current => current.filter(message => message.uid !== changedUserId));
+        entryQ.current = entryQ.current.filter(uid => uid !== changedUserId);
+        setEntry(current => current?.uid === changedUserId ? null : current);
+      }
       const [members, seatRows] = await Promise.all([
         (supabase as any).rpc("get_room_gift_recipient_ids", { p_room_id: roomDbId }),
         (supabase as any).from("room_seats").select("seat_number,user_id,seat_status,mic_enabled").eq("room_id", roomDbId).order("seat_number"),
