@@ -20,7 +20,7 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -88,6 +88,7 @@ export function ControlPanel() {
       {section === 'supervisor_notifications' && supervisor && supervisorPermissions['send_notifications'] && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
       {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
+      {section === 'room_games' && <RoomGamesSettings {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
@@ -197,6 +198,44 @@ function Overview({ d, go }: P) {
 }
 
 type QueueItem = { name: string; state: 'wait' | 'up' | 'ok' | 'err'; error?: string };
+function RoomGamesSettings({ d, busy, save, refresh }: P) {
+  const cfg = obj(d.settings.find(row => row.key === 'room_games')?.value);
+  const [name, setName] = useState(String(cfg['name'] ?? 'روليت 77'));
+  const [enabled, setEnabled] = useState(cfg['enabled'] !== false);
+  const [imageId, setImageId] = useState(String(cfg['image_asset_id'] ?? ''));
+  const [backgroundId, setBackgroundId] = useState(String(cfg['background_asset_id'] ?? ''));
+  useEffect(() => {
+    setName(String(cfg['name'] ?? 'روليت 77'));
+    setEnabled(cfg['enabled'] !== false);
+    setImageId(String(cfg['image_asset_id'] ?? ''));
+    setBackgroundId(String(cfg['background_asset_id'] ?? ''));
+  }, [d.settings]);
+  const imagesOnly = d.assets.filter(asset => asset.is_active !== false && /^image\//i.test(String(asset.mime ?? '')));
+  const preview = imagesOnly.find(asset => asset.id === imageId);
+  const background = imagesOnly.find(asset => asset.id === backgroundId);
+  const persist = () => save(() => supabase.from('app_settings').upsert({
+    key: 'room_games', setting_key: 'room_games',
+    value: { name: name.trim() || 'روليت 77', enabled, image_asset_id: imageId || null, background_asset_id: backgroundId || null },
+  } as any), 'تم تحديث بطاقة الألعاب');
+  return <Block title="إعداد بطاقة الألعاب في الغرفة">
+    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر اسم اللعبة وصورتها وخلفية البطاقة من مكتبة أصول Supabase. التغييرات تظهر داخل نافذة الألعاب في الغرف دون تحديث التطبيق.</p>
+    <Field label="اسم اللعبة"><Input value={name} onChange={e => setName(e.target.value)} placeholder="روليت 77" /></Field>
+    <Field label="صورة اللعبة"><select className={fieldClass} value={imageId} onChange={e => setImageId(e.target.value)}><option value="">أيقونة افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
+    <Field label="خلفية بطاقة اللعبة"><select className={fieldClass} value={backgroundId} onChange={e => setBackgroundId(e.target.value)}><option value="">خلفية افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
+    <label className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2 text-[12px] font-bold"><span>إظهار اللعبة داخل الغرف</span><Switch checked={enabled} onCheckedChange={setEnabled} /></label>
+    <div className="flex items-center justify-center gap-3 rounded-xl bg-slate-950 p-3">
+      <div className="w-36 rounded-xl border border-primary/40 bg-slate-900 p-2 text-center">
+        <div className="relative aspect-square overflow-hidden rounded-lg" style={background?.url ? { backgroundImage: `url("${background.url}")`, backgroundSize: 'cover' } : undefined}>
+          {preview?.url ? <img src={preview.url} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-3xl text-primary">🎲</div>}
+        </div>
+        <p className="mt-2 truncate text-xs font-black text-white">{name || 'روليت 77'}</p>
+      </div>
+    </div>
+    <Button disabled={busy || !name.trim()} className="w-full" onClick={() => void persist()}>حفظ بطاقة اللعبة</Button>
+    <p className="text-[10px] text-muted-foreground">لرفع صورة جديدة: افتح «مكتبة الأصول»، وارفعها ضمن قسم عام أو بنرات، ثم اخترها هنا.</p>
+  </Block>;
+}
+
 function Assets({ d, busy, save, refresh }: P) {
   const [target, setTarget] = useState('gift');
   const [filter, setFilter] = useState('all');
