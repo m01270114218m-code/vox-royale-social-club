@@ -59,7 +59,7 @@ export function ControlPanel() {
       setPermissionsLoaded(true);
     });
     return () => { active = false; };
-  }, [supervisor, d?.profile?.id]);
+  }, [supervisor, d?.profile?.id, q.dataUpdatedAt]);
   useEffect(() => {
     if (d && !admin && !supervisor) void nav({ to: '/', replace: true });
     if (supervisor && permissionsLoaded) setSection(supervisorPermissions.send_items ? 'supervisor_items' : supervisorPermissions.send_notifications ? 'supervisor_notifications' : 'none');
