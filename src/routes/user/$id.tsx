@@ -42,7 +42,7 @@ function UserPage() {
         <h1 className="flex items-center gap-1 text-[19px] font-black text-navy"><UserName uid={u.uid} name={u.name}/><span className="text-[14px]">{u.flag}</span></h1>
         <button onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="mt-1 flex items-center gap-1 text-navy"><SpecialId uid={u.uid} sid={u.sid} /><Copy className="h-3.5 w-3.5 opacity-60" /></button>
         <UserBadges userId={id==='me'?data?.profile?.id ?? '':u.id}/>
-        <div className="mt-1.5 flex items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} /></div>
+        <div className="mt-1.5 flex items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /></div>
         <p className="mt-2 text-[12.5px] text-muted-foreground">{u.bio}</p>
       </div>
       <div className="space-y-3 px-3.5 pt-3">
