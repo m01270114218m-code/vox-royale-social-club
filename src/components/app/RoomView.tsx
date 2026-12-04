@@ -143,7 +143,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const megaphoneDisplayRaw = cloudState.settings.find(row => row.key === "server_megaphone_display")?.value;
   const megaphoneDisplay = megaphoneDisplayRaw && typeof megaphoneDisplayRaw === "object" && !Array.isArray(megaphoneDisplayRaw) ? megaphoneDisplayRaw as Record<string, unknown> : {};
   const megaphoneAssetId = String(megaphoneDisplay["asset_id"] ?? "");
-  const megaphoneAsset = cloudState.assets.find(asset => asset.id === megaphoneAssetId && asset.is_active !== false && asset.url);
+  const megaphoneAsset = cloudState.assets.find(asset => asset.id === megaphoneAssetId && asset.url);
   const roomPriority = (uid: string) => {
     const member = cloudState.profiles.find(row => row.id === uid || String(row.uid) === uid || row.special_id === uid);
     const level = Number(member?.vip ?? 0);
