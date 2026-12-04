@@ -217,7 +217,7 @@ export function VipScreen() {
 
         {session && (
           <div className="vip-status relative z-10" role="status">
-<span>{membership ? <>مستواك <bdi className="vip-font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
+<span>{membership ? <>عضويتك الحالية <bdi className="vip-font-latin">VIP{membership.level}</bdi> · باقي {daysLeft(membership, now)} يوماً</> : "لست عضواً في VIP بعد"}</span>
           </div>
         )}
 
