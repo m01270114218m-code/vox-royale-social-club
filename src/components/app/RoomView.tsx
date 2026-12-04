@@ -1373,6 +1373,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <Media
               src={fly.img}
               mime={fly.mime}
+              autoPlay
+              muted={false}
               alt=""
               loop={false}
               playbackRate={fly.playbackRate}
