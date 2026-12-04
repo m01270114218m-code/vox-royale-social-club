@@ -183,7 +183,7 @@ function preloadFullAssetOnce(src: string, kind: "audio") {
   return promise;
 }
 
-function LoadedAssetAudio({ src, className, onEnded }: { src: string; className: string; onEnded?: (() => void) | undefined }) {
+function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: string; className: string; onEnded?: (() => void) | undefined; autoPlay?: boolean }) {
   const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -191,7 +191,7 @@ function LoadedAssetAudio({ src, className, onEnded }: { src: string; className:
     return () => { alive = false; };
   }, [src]);
   if (!ready) return <span aria-hidden="true" className={className} />;
-  return <audio src={src} controls className={className} onEnded={onEnded} />;
+  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} className={className} onEnded={onEnded} />;
 }
 
 function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement> }) {
@@ -267,13 +267,13 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean}){
   if(!src)return null;
   const k=mediaKind(src,mime);
   if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded}/>;
   if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" />;
   if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds}/>
-  if(k==='audio')return controls?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
+  if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
