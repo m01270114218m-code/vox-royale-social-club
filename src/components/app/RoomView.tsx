@@ -188,12 +188,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
       publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
       user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-    }, "https://vox-royale-roulette-77-git-main-voice-play.vercel.app");
+    }, "https://vox-royale-roulette-77-mu.vercel.app");
   };
   useEffect(() => {
     const handleGameMessage = (event: MessageEvent) => {
       if (event.source !== rouletteFrameRef.current?.contentWindow ||
-          event.origin !== "https://vox-royale-roulette-77-git-main-voice-play.vercel.app") return;
+          event.origin !== "https://vox-royale-roulette-77-mu.vercel.app") return;
       if (event.data?.type === "VOX_OPEN_WALLET") {
         setRouletteOpen(false);
         void nav({ to: "/wallet" });
@@ -214,7 +214,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
         publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-      }, "https://vox-royale-roulette-77-git-main-voice-play.vercel.app");
+      }, "https://vox-royale-roulette-77-mu.vercel.app");
     });
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
@@ -1678,7 +1678,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
           ref={rouletteFrameRef}
-          src="https://vox-royale-roulette-77-git-main-voice-play.vercel.app/?embed=room"
+          src="https://vox-royale-roulette-77-mu.vercel.app/?embed=room"
           title="Roulette 77"
           allow="autoplay; fullscreen"
           onLoad={() => { void sendRouletteAuth(); }}
