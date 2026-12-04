@@ -140,6 +140,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const myVipTier = myVipTierRaw && typeof myVipTierRaw === "object" && !Array.isArray(myVipTierRaw) ? myVipTierRaw as Record<string, unknown> : {};
   const myVipPrivileges = myVipTier["privileges"] && typeof myVipTier["privileges"] === "object" && !Array.isArray(myVipTier["privileges"]) ? myVipTier["privileges"] as Record<string, unknown> : {};
   const canSendServerMegaphone = myVipLevel > 0 && !!myVipUntil && Date.parse(myVipUntil) > Date.now() && myVipPrivileges["server_megaphone"] === true;
+  const megaphoneDisplayRaw = cloudState.settings.find(row => row.key === "server_megaphone_display")?.value;
+  const megaphoneDisplay = megaphoneDisplayRaw && typeof megaphoneDisplayRaw === "object" && !Array.isArray(megaphoneDisplayRaw) ? megaphoneDisplayRaw as Record<string, unknown> : {};
+  const megaphoneAssetId = String(megaphoneDisplay["asset_id"] ?? "");
+  const megaphoneAsset = cloudState.assets.find(asset => asset.id === megaphoneAssetId && asset.is_active !== false && asset.url);
   const roomPriority = (uid: string) => {
     const member = cloudState.profiles.find(row => row.id === uid || String(row.uid) === uid || row.special_id === uid);
     const level = Number(member?.vip ?? 0);
@@ -156,7 +160,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomRef = useRef<HTMLDivElement>(null);
   const [text, setText] = useState("");
   const [megaphoneSending, setMegaphoneSending] = useState(false);
-  const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
+  const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderId: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimers = useRef<Map<string, number>>(new Map());
@@ -172,7 +176,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const event = payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string };
         const state = readCloud();
         const sender = event.sender_id === state.profile?.id ? state.profile : state.profiles.find(row => row.id === event.sender_id);
-        setServerMegaphone({ id: event.id, message: event.message, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
+        setServerMegaphone({ id: event.id, message: event.message, senderId: event.sender_id, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
@@ -1245,7 +1249,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 </span>
                 <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
-                  {u ? <><UserName className="user-name truncate" uid={u.uid} name={u.name} /><VipChip vip={u.vip} uid={u.uid} /></> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
+                  {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1 py-[1px] text-[8.5px] leading-3"><Heart className="h-2 w-2 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
               </button>
@@ -1314,9 +1318,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
-      {serverMegaphone && <div className="pointer-events-none fixed left-1/2 top-[76px] z-[85] w-[min(94vw,420px)] -translate-x-1/2 rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl">
-        <div className="flex items-center gap-2"><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم · VIP{serverMegaphone.vipLevel}</b><span className="ms-auto truncate text-[10px] text-white/75">{serverMegaphone.senderName}</span></div>
-        <p className="mt-1 break-words text-center text-[13px] font-bold">{serverMegaphone.message}</p>
+      {serverMegaphone && <div className="pointer-events-none fixed left-1/2 top-[76px] z-[85] w-[min(94vw,420px)] -translate-x-1/2 overflow-hidden rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl">
+        {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain opacity-95" />}
+        <div className="relative z-[1] flex items-center gap-2"><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/75">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
+        <p className="relative z-[1] mt-1 break-words text-center text-[13px] font-bold">{serverMegaphone.message}</p>
       </div>}
       {giftQuick && !sheet && quickGift && (
         <button
