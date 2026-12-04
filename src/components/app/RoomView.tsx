@@ -1368,14 +1368,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             }}
           >
             <span className="gift-fx-glow absolute inset-0" />
-            <img
+            <Media
               src={fly.img}
+              mime={fly.mime}
               alt=""
-              style={{
-                width: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
-                height: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale
-              }}
-              className="relative object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
+              loop={false}
+              playbackRate={fly.playbackRate}
+              className="relative h-full w-full object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
             />          </div>
         </div>
       ))}
