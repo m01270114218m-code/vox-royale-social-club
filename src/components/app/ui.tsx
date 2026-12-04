@@ -319,11 +319,12 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   const tier = Math.max(0, Number(row?.vip ?? 0));
   const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === 'object' && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
   const vipActive = !!row && tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
-  const tierHasIdAsset = !!(tierCfg['vip_id_frame_asset_id'] || tierCfg['vip_id_color'] || tierCfg['sid_catalog_id']);
+  const tierHasIdAsset = !!(tierCfg['vip_id_frame_asset_id'] || tierCfg['vip_id_color'] || tierCfg['vip_name_color'] || tierCfg['sid_catalog_id']);
   const vipIdEnabled = tierCfg['force_special_id'] === undefined
     ? (tier >= minVip || tierHasIdAsset) && vipCfg['force_special_id'] !== false
     : tierCfg['force_special_id'] !== false;
-  const styleColor = vipActive && vipIdEnabled && typeof (tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) === 'string' ? String(tierCfg['vip_id_color'] ?? vipCfg['vip_id_color']) : colors.id;
+  const vipIdColor = tierCfg['vip_id_color'] ?? tierCfg['vip_name_color'] ?? vipCfg['vip_id_color'];
+  const styleColor = vipActive && vipIdEnabled && typeof vipIdColor === 'string' ? String(vipIdColor) : colors.id;
   const style=styleColor?{['--idc' as string]:styleColor}:undefined;
   const value = sid || uid;
   const frameSetting = settings.find(s => s.key === 'special_id_frame')?.value;
