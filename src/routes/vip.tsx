@@ -117,7 +117,9 @@ export function VipScreen() {
     const id = String(tierCfg[field] ?? "");
     return cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled && item.url)?.url || fallback;
   };
-  const tierBadge = tierAsset("badge_catalog_id", "vip", tier?.emblem ?? "");
+  const tierBadgeId = String(tierCfg["badge_asset_id"] ?? "");
+  const tierBadgeAsset = tierBadgeId ? cloud?.assets.find(asset => asset.id === tierBadgeId && asset.is_active !== false)?.url : undefined;
+  const tierBadge = tierBadgeAsset || tierAsset("badge_catalog_id", "vip", tier?.emblem ?? "");
   const tierFrame = tierAsset("frame_catalog_id", "frame", art(level, "frame"));
   const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
   const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
