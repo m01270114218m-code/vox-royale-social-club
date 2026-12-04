@@ -1491,7 +1491,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {rouletteWinBanner && <RouletteWinBanner event={rouletteWinBanner} />}
+      {rouletteWinBanner && <RouletteWinBanner event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
@@ -1743,7 +1743,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function RouletteWinBanner({ event }: { event: RouletteWinEvent }) {
+function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; gameImageUrl?: string }) {
   const amount = Number(event.payout) || 0;
   const compact = (value: number) => {
     if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}B`;
@@ -1752,15 +1752,15 @@ function RouletteWinBanner({ event }: { event: RouletteWinEvent }) {
     return value.toLocaleString("en");
   };
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
-      <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-2 flex h-[46px] w-[260px] items-center transition-transform duration-200">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
+      <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] items-center transition-transform duration-200">
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
-            <img src={event.avatar_url || "/avatar.webp"} alt="" className="h-[32px] w-[32px] shrink-0 rounded-full border-2 border-amber-200 object-cover" />
+            <img src={gameImageUrl || "/avatar.webp"} alt="" className="h-[34px] w-[34px] shrink-0 rounded-xl border border-amber-200/80 object-cover" />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-[12px] font-black">{event.user_name || "لاعب"}</p>
-              <p className="truncate text-[11px] font-black text-amber-100">فوز روليت <b dir="ltr">+{compact(amount)}</b> عملة</p>
+              <p className="truncate text-[12px] font-black">{event.user_name || "لاعب"} <span className="text-amber-100/90">· فاز في روليت</span></p>
+              <p className="truncate text-[11px] font-black text-amber-100">مكسب <b dir="ltr">+{compact(amount)}</b> عملة</p>
             </div>
             <span className="gb-gloss" />
           </div>
