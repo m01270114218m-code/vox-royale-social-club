@@ -192,6 +192,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteWinTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const rouletteWinQueueRef = useRef<RouletteWinEvent[]>([]);
   const rouletteWinSeenRef = useRef<Set<string>>(new Set());
+  const rouletteWinActiveRef = useRef<RouletteWinEvent | null>(null);
+  useEffect(() => () => {
+    if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+    rouletteWinTimerRef.current = undefined;
+    rouletteWinQueueRef.current = [];
+    rouletteWinActiveRef.current = null;
+  }, []);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
   const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
@@ -1136,9 +1143,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const payout = Math.max(0, Number(event.payout) || 0);
         const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
         if (!event.id || !event.user_id || payout < minimumPayout || !["melon", "grape", "seven"].includes(event.outcome)) return;
-        // One winner strip per player for each roulette round.
+        // Exactly one ticker per winner per round. If several winning bets
+        // settle for the same player, combine their payouts instead of
+        // displaying duplicate banners.
         const winnerKey = `${event.round_id || event.id}:${event.user_id}`;
-        if (rouletteWinSeenRef.current.has(winnerKey)) return;
+        if (rouletteWinSeenRef.current.has(winnerKey)) {
+          const queuedIndex = rouletteWinQueueRef.current.findIndex(item =>
+            `${item.round_id || item.id}:${item.user_id}` === winnerKey
+          );
+          if (queuedIndex >= 0) {
+            const queued = rouletteWinQueueRef.current[queuedIndex];
+            if (queued) rouletteWinQueueRef.current[queuedIndex] = { ...queued, payout: Number(queued.payout || 0) + payout };
+          } else if (rouletteWinActiveRef.current &&
+            `${rouletteWinActiveRef.current.round_id || rouletteWinActiveRef.current.id}:${rouletteWinActiveRef.current.user_id}` === winnerKey) {
+            const combined = { ...rouletteWinActiveRef.current, payout: Number(rouletteWinActiveRef.current.payout || 0) + payout };
+            rouletteWinActiveRef.current = combined;
+            setRouletteWinBanner(combined);
+          }
+          return;
+        }
         rouletteWinSeenRef.current.add(winnerKey);
         if (rouletteWinSeenRef.current.size > 600) {
           const oldest = rouletteWinSeenRef.current.values().next().value;
@@ -1148,16 +1171,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const showNextWinner = () => {
           const next = rouletteWinQueueRef.current.shift();
           if (!next) {
+            rouletteWinActiveRef.current = null;
             setRouletteWinBanner(null);
             rouletteWinTimerRef.current = undefined;
             return;
           }
+          rouletteWinActiveRef.current = next;
           setRouletteWinBanner(next);
           rouletteWinTimerRef.current = setTimeout(() => {
             setRouletteWinBanner(null);
+            rouletteWinActiveRef.current = null;
             rouletteWinTimerRef.current = undefined;
             showNextWinner();
-          }, 4000);
+          }, 2000);
         };
         if (!rouletteWinTimerRef.current) showNextWinner();
       })
