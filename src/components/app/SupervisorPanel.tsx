@@ -87,10 +87,10 @@ export function SupervisorPanel({ mode, profiles: suppliedProfiles, roles = [], 
       <select className={field} value={uid} onChange={e => setUid(e.target.value)}><option value="">اختر حساب المشرف</option>{profiles.map(p => <option key={p.id} value={String(p.uid)}>{p.name} · ID {p.special_id ?? p.uid}</option>)}</select>
       {!isSupervisor ? <p className="text-[11px] text-muted-foreground">فعّل دور مشرف لوحة التحكم للحساب أولًا من قائمة الصلاحيات.</p> : loading ? <p className="text-[11px] text-muted-foreground">جارٍ تحميل الصلاحيات…</p> : <>
         {[
-          ["send_items", "إرسال العناصر المنشورة للمستخدمين"],
-          ["send_notifications", "إرسال الرسائل والإشعارات للمستخدمين أو للجميع"],
-          ["send_coins", "إرفاق عملات بالرسالة لمستخدم محدد"],
-        ].map(([key, label]) => <label key={key} className="flex items-center gap-2 border-b border-border/60 py-2 text-[12px] font-semibold text-navy last:border-0"><input type="checkbox" checked={!!permissions[key]} onChange={e => setPermissions(prev => ({ ...prev, [key]: e.target.checked }))} />{label}</label>)}
+          { key: "send_items", label: "إرسال العناصر المنشورة للمستخدمين" },
+          { key: "send_notifications", label: "إرسال الرسائل والإشعارات للمستخدمين أو للجميع" },
+          { key: "send_coins", label: "إرفاق عملات بالرسالة لمستخدم محدد" },
+        ].map(option => <label key={option.key} className="flex items-center gap-2 border-b border-border/60 py-2 text-[12px] font-semibold text-navy last:border-0"><input type="checkbox" checked={!!permissions[option.key]} onChange={e => setPermissions(prev => ({ ...prev, [option.key]: e.target.checked }))} />{option.label}</label>)}
         <button className="h-10 rounded-xl bg-primary px-4 text-[12px] font-black text-primary-foreground disabled:opacity-50" disabled={saving} onClick={() => void savePermissions()}>{saving ? "جارٍ الحفظ…" : "حفظ صلاحيات المشرف"}</button>
       </>}
     </> : <>
