@@ -107,6 +107,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [micOn, setMicOn] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
   const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);
+  const [stealthMemberIds, setStealthMemberIds] = useState<string[]>([]);
+  const canInspectStealth = !!cloud?.roles.includes("admin");
   const [bannedMembers, setBannedMembers] = useState<{ user_id: string; created_at: string }[]>([]);
   const [roomSeatsLoaded, setRoomSeatsLoaded] = useState(false);
   const seenChatIds = useRef<Set<string>>(new Set());
@@ -145,6 +147,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const megaphoneDisplay = megaphoneDisplayRaw && typeof megaphoneDisplayRaw === "object" && !Array.isArray(megaphoneDisplayRaw) ? megaphoneDisplayRaw as Record<string, unknown> : {};
   const megaphoneAssetId = String(megaphoneDisplay["asset_id"] ?? "");
   const megaphoneAsset = cloudState.assets.find(asset => asset.id === megaphoneAssetId && asset.url);
+  const megaphoneTopOffset = Math.max(0, Math.min(200, Number(megaphoneDisplay["top_offset_px"] ?? 12) || 0));
+  const megaphonePosition = String(megaphoneDisplay["horizontal_position"] ?? "center");
+  const megaphonePositionClass = megaphonePosition === "left" ? "left-3 translate-x-0" : megaphonePosition === "right" ? "right-3 translate-x-0" : "left-1/2 -translate-x-1/2";
   const roomPriority = (uid: string) => {
     const member = cloudState.profiles.find(row => row.id === uid || String(row.uid) === uid || row.special_id === uid);
     const level = Number(member?.vip ?? 0);
@@ -554,8 +559,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const stealthPayload = payload as { user_id?: unknown; stealth?: unknown };
       const changedUserId = String(stealthPayload?.user_id ?? "");
       if (changedUserId && changedUserId !== cloud.profile?.id && stealthPayload.stealth === true) {
-        setRoomMemberIds(current => current.filter(uid => uid !== changedUserId));
-        setPresent(current => current.filter(uid => uid !== changedUserId));
+        if (canInspectStealth) {
+          setStealthMemberIds(current => current.includes(changedUserId) ? current : [...current, changedUserId]);
+          setRoomMemberIds(current => current.includes(changedUserId) ? current : [...current, changedUserId]);
+          setPresent(current => current.includes(changedUserId) ? current : [...current, changedUserId]);
+        } else {
+          setRoomMemberIds(current => current.filter(uid => uid !== changedUserId));
+          setPresent(current => current.filter(uid => uid !== changedUserId));
+        }
         setTypingUids(current => { const next = new Set(current); next.delete(changedUserId); return next; });
         const typingTimer = typingTimers.current.get(changedUserId);
         if (typingTimer) window.clearTimeout(typingTimer);
@@ -568,6 +579,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         bannerQ.current = bannerQ.current.filter(item => item.from.uid !== changedUserId && item.to.uid !== changedUserId);
         entryQ.current = entryQ.current.filter(uid => uid !== changedUserId);
         setEntry(current => current?.uid === changedUserId ? null : current);
+      } else if (changedUserId && stealthPayload.stealth === false) {
+        setStealthMemberIds(current => current.filter(uid => uid !== changedUserId));
       }
       const [members, seatRows] = await Promise.all([
         (supabase as any).rpc("get_room_gift_recipient_ids", { p_room_id: roomDbId }),
@@ -703,6 +716,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => { cancelled = true; setRoomSeatsLoaded(false); void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, cloud?.profile?.id, room.ownerId, roomMicCount]);
 
+  useEffect(() => {
+    if (!live || !roomDbId || !membershipReady || !canInspectStealth) { setStealthMemberIds([]); return; }
+    let active = true;
+    void (supabase as any).rpc("get_room_stealth_user_ids", { p_room_id: roomDbId }).then(({ data, error }: { data: Array<{ user_id: string }> | null; error: { message: string } | null }) => {
+      if (active && !error) setStealthMemberIds((data ?? []).map(row => String(row.user_id)));
+    });
+    return () => { active = false; };
+  }, [live, roomDbId, membershipReady, canInspectStealth]);
+
   // All clients derive the room roster from the same room_members rows.
   // Newly observed members trigger the same room-entry announcement/effect on every device.
   useEffect(() => {
@@ -724,13 +746,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       return;
     }
     for (const uid of current) {
-      if (!previousRoomMembers.current.has(uid) && uid !== ownId) {
+      if (!previousRoomMembers.current.has(uid) && uid !== ownId && !stealthMemberIds.includes(uid)) {
         sys("دخل الغرفة", uid);
         enqueueEntry(uid);
       }
     }
     previousRoomMembers.current = current;
-  }, [roomMemberIds, cloud?.profile?.id, live, membershipReady, roomDbId]);
+  }, [roomMemberIds, cloud?.profile?.id, live, membershipReady, roomDbId, stealthMemberIds]);
 
   // mic activity time for the host center
   const micLive = membershipReady && micOn && mySeat >= 0 && !seats[mySeat]?.muted;
@@ -1361,7 +1383,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
-      {serverMegaphone && <div className={`pointer-events-none fixed left-1/2 top-[76px] z-[85] w-[min(94vw,420px)] -translate-x-1/2 overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
+      {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`relative z-[1] flex h-full items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
         <p className={`relative z-[1] break-words text-center text-[13px] font-bold ${megaphoneAsset ? 'absolute inset-x-3 bottom-1 line-clamp-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : 'mt-1'}`}>{serverMegaphone.message}</p>
@@ -1485,7 +1507,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <button key={uid} onClick={() => setSheet({ kind: "user", uid })} className="flex w-full items-center gap-2.5 py-2 text-start">
               <Avatar img={u.avatar} frame={u.frame} size={42} className="m-1.5" />
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1 text-[13px] font-bold text-navy"><UserName className="user-name" uid={u.uid} name={uid === "me" ? `${u.name} (أنا)` : u.name} /><RoleBadge role={roleOf(uid)} /></p>
+                <p className="flex items-center gap-1 text-[13px] font-bold text-navy"><UserName className="user-name" uid={u.uid} name={uid === "me" ? `${u.name} (أنا)` : u.name} /><RoleBadge role={roleOf(uid)} />{canInspectStealth && stealthMemberIds.includes(uid) && <span aria-label="جلسة غامضة" title="جلسة غامضة" className="h-2 w-2 shrink-0 rounded-full bg-red-500 ring-2 ring-red-500/20" />}</p>
                 <div className="flex items-center gap-1"><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
               </div>
               {roleOf(uid) !== "member" && <span className="text-[10.5px] text-muted-foreground">{roleLabel[roleOf(uid)]}</span>}
