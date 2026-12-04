@@ -23,6 +23,7 @@ type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean };
+type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number };
 
 const QTYS = [1, 10, 66, 99, 520];
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -187,6 +188,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [emo, setEmo] = useState<Record<string, { k: number; img: string; mime?: string | null }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
+  const [rouletteWinBanner, setRouletteWinBanner] = useState<RouletteWinEvent | null>(null);
+  const rouletteWinTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
   const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
@@ -1117,6 +1120,28 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats, assetDisplay]);
 
+  // Roulette wins are announced globally in every active room. The database
+  // trigger creates one event only after a bet is settled as a win.
+  useEffect(() => {
+    if (!live || !membershipReady) return;
+    const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "room_gift_bars");
+    const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
+      ? cfgRow.value as Record<string, unknown> : {};
+    if (cfg["roulette_win_bar_enabled"] === false) return;
+    const minimum = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 1000000) || 1000000);
+    const channel = supabase.channel(`global-roulette-wins:${id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
+        const event = payload.new as RouletteWinEvent;
+        const payout = Math.max(0, Number(event.payout) || 0);
+        if (!event.id || !event.user_id || payout < minimum) return;
+        if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+        setRouletteWinBanner({ ...event, payout });
+        rouletteWinTimerRef.current = setTimeout(() => setRouletteWinBanner(null), 5000);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [live, membershipReady, id, cloud?.settings]);
+
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
     targetId: string,
@@ -1466,6 +1491,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
+      {rouletteWinBanner && <RouletteWinBanner event={rouletteWinBanner} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
@@ -1713,6 +1739,34 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         />
       </div>}
       <RoomMusic open={sheet?.kind==='music'} onClose={()=>setSheet(null)} roomId={roomDbId ?? ""}/>
+    </div>
+  );
+}
+
+function RouletteWinBanner({ event }: { event: RouletteWinEvent }) {
+  const amount = Number(event.payout) || 0;
+  const compact = (value: number) => {
+    if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}B`;
+    if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}M`;
+    if (value >= 1_000) return `${(value / 1_000).toLocaleString("en", { maximumFractionDigits: 1 })}K`;
+    return value.toLocaleString("en");
+  };
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
+      <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-2 flex h-[46px] w-[260px] items-center transition-transform duration-200">
+        <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
+        <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
+          <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
+            <img src={event.avatar_url || "/avatar.webp"} alt="" className="h-[32px] w-[32px] shrink-0 rounded-full border-2 border-amber-200 object-cover" />
+            <div className="min-w-0 flex-1 leading-tight">
+              <p className="truncate text-[12px] font-black">{event.user_name || "لاعب"}</p>
+              <p className="truncate text-[11px] font-black text-amber-100">فوز روليت <b dir="ltr">+{compact(amount)}</b> عملة</p>
+            </div>
+            <span className="gb-gloss" />
+          </div>
+        </div>
+        {[8, 26, 47, 63, 81, 94].map((left, index) => <i key={left} className="gb-spark" style={{ left: `${left}%`, top: index % 2 ? "-6px" : "58px", animationDelay: `${index * 0.25}s` }} />)}
+      </div>
     </div>
   );
 }
