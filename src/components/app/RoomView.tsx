@@ -550,6 +550,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setTypingUids(current => { const next = new Set(current); next.delete(userId); return next; });
         typingTimers.current.delete(userId);
       }
+    }).on("broadcast", { event: "stealth" }, async () => {
+      const [members, seatRows] = await Promise.all([
+        (supabase as any).rpc("get_room_gift_recipient_ids", { p_room_id: roomDbId }),
+        (supabase as any).from("room_seats").select("seat_number,user_id,seat_status,mic_enabled").eq("room_id", roomDbId).order("seat_number"),
+      ]);
+      if (!members.error) setRoomMemberIds((members.data ?? []).map((row: { user_id: unknown }) => String(row.user_id)));
+      if (!seatRows.error) {
+        const next: SeatS[] = Array.from({ length: roomMicCount }, () => ({ uid: null, locked: false, muted: false, micEnabled: false }));
+        for (const row of seatRows.data ?? []) {
+          if (row.seat_number < 0 || row.seat_number >= roomMicCount) continue;
+          next[row.seat_number] = {
+            uid: row.user_id === cloud.profile?.id ? "me" : row.user_id,
+            locked: row.seat_status === "locked",
+            muted: row.seat_status === "muted",
+            micEnabled: row.seat_status === "occupied" && row.mic_enabled === true,
+          };
+        }
+        setSeats(next);
+      }
     }).on("broadcast", { event: "emoji" }, ({ payload }) => {
       const data = payload as { user_id?: unknown; emoji_key?: unknown };
       const userId = String(data?.user_id ?? "");
