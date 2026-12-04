@@ -376,6 +376,8 @@ function LuckySettings(p: P) {
 function VipProtectionSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('vip_protection');
+  const megaphoneDisplay = read('server_megaphone_display');
+  const megaphoneAssetId = String(megaphoneDisplay['asset_id'] ?? '');
   const tierSettings = read('vip_tiers');
   const tiers = obj(tierSettings['tiers']);
   const [selectedTier, setSelectedTier] = useState(1);
@@ -425,6 +427,15 @@ function VipProtectionSettings(p: P) {
       </div>
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">هذه إعدادات افتراضية عامة، ويمكن تخصيص كل مستوى VIP بشكل مستقل أدناه.</p>
     </Block>
+    <Block title="أصل شريط بوق الخادم">
+      <p className="mb-2 text-[10.5px] text-muted-foreground">يظهر الأصل المختار مع رسالة بوق الخادم في كل غرفة للمستخدمين المتصلين. الأصل القديم يظل محفوظًا في مكتبة الأصول ويمكن الرجوع إليه باختياره.</p>
+      <Field label="الأصل المرئي لشريط البوق">
+        <select className={fieldClass} value={megaphoneAssetId} onChange={e => void update('server_megaphone_display', { asset_id: e.target.value || null })}>
+          <option value="">استخدم الشريط الافتراضي</option>
+          {assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}
+        </select>
+      </Field>
+    </Block>
     <Block title="تخصيص كل مستوى VIP وأصوله">
       <Field label="اختر مستوى VIP">
         <div className="grid grid-cols-4 gap-1.5">
@@ -445,6 +456,12 @@ function VipProtectionSettings(p: P) {
           <select className={fieldClass} value={tierValue('badge_catalog_id')} onChange={e => saveTier({ badge_catalog_id: e.target.value || null })}>
             <option value="">استخدم شارة VIP الافتراضية</option>
             {vipCatalog('vip').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
+          </select>
+        </Field>
+        <Field label="استبدال أصل شارة VIP مباشرة">
+          <select className={fieldClass} value={tierValue('badge_asset_id')} onChange={e => saveTier({ badge_asset_id: e.target.value || null })}>
+            <option value="">استخدم شارة الكتالوج أو الأصل الافتراضي</option>
+            {assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}
           </select>
         </Field>
         <Field label="إطار الصورة">
