@@ -24,6 +24,7 @@ function Me() {
     { l: "المحفظة", i: icons.wallet, to: "/wallet", extra: true },
     ...(canHost(data?.roles ?? []) ? [{ l: p.gender === "f" ? "مركز المضيفة" : "مركز المضيف", i: icons.host, to: "/host" as const }] : []),
     ...(canAdmin(data?.roles ?? []) ? [{ l: 'لوحة التحكم', i: icons.bd, to: '/admin' as const }] : []),
+    ...(data?.roles.includes('supervisor') ? [{ l: 'لوحة المشرف', i: icons.bd, to: '/admin' as const }] : []),
   ] as const;
   const agents = [
     ...(canRecharge(data?.roles ?? []) ? [{ l: "وكيل الشحن", d: "بيع العملات للمستخدمين", i: icons.recharge, to: "/recharge-agent" as const }] : []),
