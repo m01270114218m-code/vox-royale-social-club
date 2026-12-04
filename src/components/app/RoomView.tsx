@@ -121,6 +121,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [sheet, setSheet] = useState<Sheets>(null);
   const [exitMenu, setExitMenu] = useState(false);
   const [gamesOpen, setGamesOpen] = useState(false);
+  const [rouletteOpen, setRouletteOpen] = useState(false);
+  const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
   const [gTab, setGTab] = useState<GiftTab>("static");
   const [showGiftBag, setShowGiftBag] = useState(false);
   const [gSel, setGSel] = useState(0);
@@ -1389,37 +1391,48 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div role="dialog" aria-modal="true" aria-label="الألعاب" dir="rtl" className="pop-in w-full max-w-[420px] rounded-3xl border border-amber-300/30 bg-[#111827] p-4 text-white shadow-2xl" onClick={event => event.stopPropagation()}>
           <div className="mb-4 flex items-center justify-between"><b className="text-base">الألعاب</b><button type="button" onClick={() => setGamesOpen(false)} aria-label="إغلاق" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4"/></button></div>
           <div className="grid grid-cols-2 gap-3">
-            <button type="button" onClick={() => {
-              setGamesOpen(false);
-              const gameUrl = "https://vox-royale-roulette-77-voice-play.vercel.app";
-              const gameOrigin = new URL(gameUrl).origin;
-              const popup = window.open(gameUrl, "_blank");
-              if (!popup) { toast("تعذّر فتح اللعبة. اسمح بفتح النوافذ المنبثقة ثم حاول مرة أخرى."); return; }
-              void (async () => {
-                try {
-                  const { data, error } = await supabase.auth.getSession();
-                  const session = data.session;
-                  if (error || !session?.access_token) throw new Error("أعد تسجيل الدخول ثم حاول مرة أخرى.");
-                  const { data: profile } = await supabase.from("profiles").select("display_name,name,avatar,avatar_url").eq("id", session.user.id).maybeSingle();
-                  const payload = { type: "VOX_ROULETTE_AUTH", accessToken: session.access_token, user: { id: session.user.id, name: profile?.display_name || profile?.name || session.user.email?.split("@")[0] || "لاعب", avatar: profile?.avatar || profile?.avatar_url || "" } };
-                  let attempts = 0;
-                  const sendAuth = () => {
-                    if (popup.closed || attempts >= 30) return;
-                    attempts += 1;
-                    popup.postMessage(payload, gameOrigin);
-                    window.setTimeout(sendAuth, 400);
-                  };
-                  sendAuth();
-                } catch (error) {
-                  toast(error instanceof Error ? error.message : "فشل ربط حساب اللعبة");
-                }
-              })();
-            }} aria-label="فتح روليت 77" className="flex aspect-square w-full max-w-[132px] flex-col items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-950/90 to-slate-900 p-3 text-center shadow-lg active:scale-95">
+            <button type="button" onClick={() => { setGamesOpen(false); setRouletteOpen(true); }} aria-label="فتح روليت 77" className="flex aspect-square w-full max-w-[132px] flex-col items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-950/90 to-slate-900 p-3 text-center shadow-lg active:scale-95">
               <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-amber-600 text-4xl shadow-lg">🎰</span>
               <b className="text-sm font-black text-white">روليت 77</b>
             </button>
           </div>
         </div>
+      </div>}
+      {rouletteOpen && <div className="fixed inset-0 z-[160] flex flex-col bg-[#080d18]" dir="rtl">
+        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/10 bg-[#111827] px-3 text-white">
+          <b className="text-sm">روليت 77</b>
+          <button type="button" onClick={() => setRouletteOpen(false)} aria-label="إغلاق اللعبة والعودة للغرفة" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
+        </div>
+        <iframe
+          ref={rouletteFrameRef}
+          title="روليت 77"
+          src="https://vox-royale-roulette-77-voice-play.vercel.app"
+          className="min-h-0 w-full flex-1 border-0 bg-[#080d18]"
+          allow="autoplay; fullscreen"
+          onLoad={() => {
+            void (async () => {
+              try {
+                const { data, error } = await supabase.auth.getSession();
+                const session = data.session;
+                if (error || !session?.access_token) throw new Error("أعد تسجيل الدخول ثم حاول مرة أخرى.");
+                const { data: profile } = await supabase.from("profiles").select("display_name,name,avatar,avatar_url").eq("id", session.user.id).maybeSingle();
+                const payload = { type: "VOX_ROULETTE_AUTH", accessToken: session.access_token, user: { id: session.user.id, name: profile?.display_name || profile?.name || session.user.email?.split("@")[0] || "لاعب", avatar: profile?.avatar || profile?.avatar_url || "" } };
+                const target = rouletteFrameRef.current?.contentWindow;
+                if (!target) return;
+                let attempts = 0;
+                const sendAuth = () => {
+                  if (attempts++ >= 20 || !rouletteFrameRef.current?.contentWindow) return;
+                  rouletteFrameRef.current.contentWindow.postMessage(payload, "https://vox-royale-roulette-77-voice-play.vercel.app");
+                  window.setTimeout(sendAuth, 350);
+                };
+                sendAuth();
+              } catch (error) {
+                toast(error instanceof Error ? error.message : "فشل ربط حساب اللعبة");
+                setRouletteOpen(false);
+              }
+            })();
+          }}
+        />
       </div>}
       {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
