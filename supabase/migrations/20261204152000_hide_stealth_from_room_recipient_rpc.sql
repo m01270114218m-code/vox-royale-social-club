@@ -17,7 +17,7 @@ as $$
         and me.user_id = auth.uid()
         and me.last_seen_at > now() - interval '3 minutes'
     )
-    and (rm.user_id = auth.uid() or is_app_admin() or not private.is_user_stealth(rm.user_id))
+    and (rm.user_id = auth.uid() or public.is_app_admin() or not private.is_user_stealth(rm.user_id))
   order by rm.joined_at asc;
 $$;
 revoke all on function public.get_room_gift_recipient_ids(uuid) from public, anon;
