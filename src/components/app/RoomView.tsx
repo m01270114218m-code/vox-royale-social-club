@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon } from "lucide-react";
+import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon, Gamepad2 } from "lucide-react";
 import { toast } from "./toast";
 import { Coin } from "./AppShell";
 import { images, ui, entries, bubbles, emojis, giftTabs, type GiftTab, type ShopGift, type User } from "./data";
@@ -120,6 +120,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [tab, setTab] = useState(0);
   const [sheet, setSheet] = useState<Sheets>(null);
   const [exitMenu, setExitMenu] = useState(false);
+  const [gamesOpen, setGamesOpen] = useState(false);
   const [gTab, setGTab] = useState<GiftTab>("static");
   const [showGiftBag, setShowGiftBag] = useState(false);
   const [gSel, setGSel] = useState(0);
@@ -1376,6 +1377,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
+          <button onClick={() => setGamesOpen(true)} aria-label="ألعاب" className="dock-btn flex flex-col items-center justify-center gap-0.5"><Gamepad2 className="h-[18px] w-[18px]" /><span className="text-[8px] font-bold leading-none">ألعاب</span></button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
@@ -1383,6 +1385,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
+      {gamesOpen && <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-3" onClick={() => setGamesOpen(false)}>
+        <div role="dialog" aria-modal="true" aria-label="الألعاب" dir="rtl" className="pop-in w-full max-w-[420px] rounded-3xl border border-amber-300/30 bg-[#111827] p-4 text-white shadow-2xl" onClick={event => event.stopPropagation()}>
+          <div className="mb-4 flex items-center justify-between"><b className="text-base">الألعاب</b><button type="button" onClick={() => setGamesOpen(false)} aria-label="إغلاق" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4"/></button></div>
+          <button type="button" onClick={() => { setGamesOpen(false); void nav({ to: "/games" }); }} className="flex w-full items-center gap-3 rounded-2xl border border-amber-300/30 bg-white/5 p-3 text-start">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 text-3xl">🎰</span>
+            <span className="min-w-0 flex-1"><b className="block text-sm">روليت 77</b><span className="mt-1 block text-xs text-white/65">اضغط لفتح اللعبة واللعب برصيد محفظتك</span></span>
+            <span className="text-xl text-amber-300">←</span>
+          </button>
+        </div>
+      </div>}
       {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`relative z-[1] flex h-full items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
