@@ -1298,6 +1298,17 @@ function useSetting({ d, save }: Pick<P, 'd' | 'save'>) {
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
+  const [chances, setChances] = useState({
+    chance_seven: Number(cfg['chance_seven'] ?? 10),
+    chance_melon: Number(cfg['chance_melon'] ?? 45),
+    chance_grape: Number(cfg['chance_grape'] ?? 45),
+  });
+  useEffect(() => setChances({
+    chance_seven: Number(cfg['chance_seven'] ?? 10),
+    chance_melon: Number(cfg['chance_melon'] ?? 45),
+    chance_grape: Number(cfg['chance_grape'] ?? 45),
+  }), [cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape']]);
+  const chanceTotal = chances.chance_seven + chances.chance_melon + chances.chance_grape;
   const numberField = (label: string, key: string, fallback: number, min: number, max: number, step = 1) => (
     <Field label={label}>
       <Input type="number" min={min} max={max} step={step} className={fieldClass}
@@ -1337,11 +1348,26 @@ function RouletteSettings(p: P) {
       {numberField('مدة استقبال الرهانات (ثانية)', 'bet_seconds', 15, 5, 60)}
       {numberField('مدة دوران العجلة (ثانية)', 'spin_seconds', 4.5, 1, 15, 0.5)}
     </Block>
+    <Block title="احتمالات النتائج المعلنة">
+      <div className="grid grid-cols-3 gap-2">
+        {([{ key: 'chance_seven', label: '77' }, { key: 'chance_melon', label: 'البطيخ' }, { key: 'chance_grape', label: 'البرقوق' }] as const).map(item => (
+          <Field key={item.key} label={item.label}>
+            <Input type="number" min="0" max="100" step="1" className={fieldClass} value={String(chances[item.key])}
+              onChange={e => setChances(current => ({ ...current, [item.key]: Math.max(0, Math.min(100, Number(e.target.value) || 0)) }))} />
+          </Field>
+        ))}
+      </div>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] text-muted-foreground">المجموع المطلوب 100٪ · الحالي {chanceTotal}٪</span>
+        <Button size="sm" disabled={p.busy || chanceTotal !== 100} onClick={() => void update('roulette_game', chances)}>حفظ الاحتمالات</Button>
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">هذه نسب احتمالات النتيجة العامة، وتُعرض للاعبين قبل الرهان. لا توجد نسبة سرية حسب المستخدم ولا إجبار للعجلة على عكس اختياره.</p>
+    </Block>
     <Block title="مضاعفات المكسب الفعلية">
       {numberField('مضاعف البطيخ', 'payout_melon', 2, 1, 50)}
       {numberField('مضاعف البرقوق', 'payout_grape', 2, 1, 50)}
       {numberField('مضاعف 77', 'payout_seven', 8, 1, 50)}
-      <p className="mt-2 text-[11px] text-muted-foreground">المضاعفات تُستخدم عند تسوية الرهانات وإضافة المكسب فعليًا إلى محفظة المستخدم. اختيار النتيجة يظل عشوائيًا من خادم قاعدة البيانات ولا يمكن ضبط فائز بعينه من اللوحة.</p>
+      <p className="mt-2 text-[11px] text-muted-foreground">المضاعفات تُستخدم عند تسوية الرهانات وإضافة المكسب فعليًا إلى محفظة المستخدم. نتيجة كل جولة يحددها الخادم عشوائيًا وفق الاحتمالات المعلنة.</p>
     </Block>
   </>;
 }
