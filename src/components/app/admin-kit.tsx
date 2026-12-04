@@ -22,7 +22,7 @@ export const sectionName = (k: string) => ASSET_SECTIONS.find(s => s.k === k)?.n
 export const OWNABLE = ['frame', 'entry', 'bubble', 'sid', 'seat', 'badge', 'vip'] as const;
 export const isOwnable = (kind: string) => (OWNABLE as readonly string[]).includes(kind);
 export const ACCEPT = '*/*';
-export const MAX_UPLOAD_MB = 50;
+export const MAX_UPLOAD_MB = 100;
 
 const EXT_MIME: Record<string, string> = {
   svga: 'application/x-svga', tgs: 'application/x-tgsticker', lottie: 'application/zip', glb: 'model/gltf-binary', gltf: 'model/gltf+json', zip: 'application/zip', bin: 'application/octet-stream', mp3: 'audio/mpeg', wav: 'audio/wav', ogg: 'audio/ogg', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', opus: 'audio/opus',
