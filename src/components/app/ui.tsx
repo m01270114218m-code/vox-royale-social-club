@@ -284,15 +284,15 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
 
 /** Color the admin set for a user's ID / name. */
 export function useUserColors(uid:string){
-  const {profiles}=useCloudState();
-  const row=profiles.find(p=>String(p.uid)===uid||p.special_id===uid);
+  const {profiles,profile}=useCloudState();
+  const row=uid==='me'?profile:profiles.find(p=>String(p.uid)===uid||p.id===uid||p.special_id===uid);
   return {name:row?.name_color??null,id:row?.id_color??null};
 }
 /** User name painted with the admin-selected color. */
 export function UserName({uid,name,className=''}:{uid:string;name:string;className?:string}){
   const c=useUserColors(uid);
-  const {profiles,settings}=useCloudState();
-  const profile=profiles.find(row=>String(row.uid)===uid||row.special_id===uid);
+  const {profiles,settings,profile:currentProfile}=useCloudState();
+  const profile=uid==='me'?currentProfile:profiles.find(row=>String(row.uid)===uid||row.id===uid||row.special_id===uid);
   const vipLevel=Math.max(0,Number(profile?.vip??0));
   const vipActive=!!profile&&vipLevel>0&&(!profile.vip_until||Date.parse(profile.vip_until)>Date.now());
   const rootRaw=settings.find(row=>row.key==='vip_tiers')?.value;
@@ -308,8 +308,8 @@ export function UserName({uid,name,className=''}:{uid:string;name:string;classNa
 /** User ID; transparent glass chip tinted with the admin color, special IDs animated. */
 export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: string | null; className?: string }) {
   const colors=useUserColors(uid);
-  const { settings, assets, profiles, catalog } = useCloudState();
-  const row = profiles.find(p => String(p.uid) === uid || p.special_id === uid);
+  const { settings, assets, profiles, catalog, profile: currentProfile } = useCloudState();
+  const row = uid === 'me' ? currentProfile : profiles.find(p => String(p.uid) === uid || p.id === uid || p.special_id === uid);
   const vipCfgRaw = settings.find(s => s.key === 'vip_protection')?.value;
   const vipCfg = vipCfgRaw && typeof vipCfgRaw === 'object' && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
   const minVip = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
@@ -386,7 +386,7 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
   const profile = uid === 'me' ? currentProfile : uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : undefined;
   const level = Math.min(6,Math.max(0,Number(profile ? profile.vip : vip)));
   if (level <= 0) return null;
-  const active = !profile || !profile.vip_until || Date.parse(profile.vip_until) > Date.now();
+  const active = !!profile && !!profile.vip_until && Date.parse(profile.vip_until) > Date.now();
   if (!active) return null;
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
   const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
