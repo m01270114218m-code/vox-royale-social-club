@@ -197,6 +197,18 @@ function Overview({ d, go }: P) {
 
 type QueueItem = { name: string; state: 'wait' | 'up' | 'ok' | 'err'; error?: string };
 function Assets({ d, busy, save, refresh }: P) {
+  const [storageConfigured, setStorageConfigured] = useState(false);
+  const [storageConfigError, setStorageConfigError] = useState('');
+  const [storageConfigBusy, setStorageConfigBusy] = useState(false);
+  const configureStorage = async () => {
+    setStorageConfigBusy(true); setStorageConfigError('');
+    const { error } = await supabase.functions.invoke('configure-app-asset-storage');
+    setStorageConfigBusy(false);
+    if (error) { setStorageConfigError(error.message); toast('تعذر تفعيل حد 100MB: ' + error.message); return; }
+    setStorageConfigured(true);
+    toast.success('تم تفعيل رفع الأصول حتى 100MB بجميع الصيغ');
+  };
+  useEffect(() => { void configureStorage(); }, []);
   const [target, setTarget] = useState('gift');
   const [filter, setFilter] = useState('all');
   const [type, setType] = useState('all');
@@ -207,7 +219,7 @@ function Assets({ d, busy, save, refresh }: P) {
   const [preSpeed, setPreSpeed] = useState("1");
   const input = useRef<HTMLInputElement>(null);
   const uploadMany = async (files: File[]) => {
-    if (!files.length || working) return;
+    if (!files.length || working || !storageConfigured) return;
     setWorking(true);
     setQueue(files.map(f => ({ name: f.name, state: 'wait' })));
     let ok = 0;
@@ -243,12 +255,13 @@ function Assets({ d, busy, save, refresh }: P) {
         <Field label="حجم العرض من لحظة الرفع" hint="1.00 = الحجم الحالي. هذا الإعداد يُحفظ مع الأصل ويُستخدم في كل مكان يعرضه."><Input type="number" min=".01" step=".1" className={fieldClass} value={preScale} onChange={e => setPreScale(e.target.value)} /></Field>
         <Field label="سرعة الحركة من لحظة الرفع" hint="1.00 = السرعة الحالية. GIF/SVGA/فيديو تستفيد منه عند العرض."><Input type="number" min=".01" step=".1" className={fieldClass} value={preSpeed} onChange={e => setPreSpeed(e.target.value)} /></Field>
       </div>
-      <input ref={input} aria-label="اختيار ملفات للرفع" className="sr-only" type="file" multiple accept={ACCEPT} onChange={e => { void uploadMany(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
-      <button type="button" disabled={working} onClick={() => input.current?.click()} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); void uploadMany(Array.from(e.dataTransfer.files)); }} className={`press flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-3 py-5 text-center transition ${drag ? 'border-primary bg-primary/15' : 'border-primary/50 bg-primary/5'}`}>
+      <input ref={input} aria-label="اختيار ملفات للرفع" className="sr-only" type="file" disabled={!storageConfigured || working} multiple accept={ACCEPT} onChange={e => { void uploadMany(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
+      <button type="button" disabled={working || !storageConfigured} onClick={() => input.current?.click()} onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); void uploadMany(Array.from(e.dataTransfer.files)); }} className={`press flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed px-3 py-5 text-center transition ${drag ? 'border-primary bg-primary/15' : 'border-primary/50 bg-primary/5'}`}>
         <span className="grid h-11 w-11 place-items-center rounded-full bg-primary text-primary-foreground">{working ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}</span>
-        <span className="text-[13.5px] font-black text-navy">{working ? 'جارٍ الرفع…' : `اختر ملفات لرفعها إلى ${sectionName(target)}`}</span>
+        <span className="text-[13.5px] font-black text-navy">{working ? 'جارٍ الرفع…' : storageConfigBusy ? 'جارٍ تفعيل مساحة الرفع…' : storageConfigured ? `اختر ملفات لرفعها إلى ${sectionName(target)}` : 'انتظر تفعيل مساحة الرفع 100MB'}</span>
         <span className="text-[10.5px] text-muted-foreground">صور · GIF · WebP · SVGA · فيديو · أغاني وأصوات — حتى {MAX_UPLOAD_MB}MB للملف</span>
       </button>
+      {!storageConfigured && <div className="rounded-xl bg-muted p-2 text-[10.5px] text-muted-foreground">{storageConfigError ? <>تعذر ضبط مساحة التخزين: {storageConfigError} <button className="ms-2 font-black text-primary" onClick={() => void configureStorage()}>إعادة المحاولة</button></> : "يتم تجهيز المكتبة لقبول الملفات حتى 100MB بجميع الصيغ."}</div>}
       {queue.length > 0 && <div className="space-y-1">{queue.map((x, i) => <div key={`${x.name}${i}`} className="flex items-center gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px]">{x.state === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" /> : x.state === 'err' ? <XCircle className="h-4 w-4 shrink-0 text-destructive" /> : <Loader2 className={`h-4 w-4 shrink-0 text-muted-foreground ${x.state === 'up' ? 'animate-spin' : ''}`} />}<span className="min-w-0 flex-1 truncate font-bold text-navy" dir="ltr">{x.name}</span>{x.error && <span className="shrink-0 text-destructive">{x.error}</span>}</div>)}</div>}
     </Block>
     <Pills value={filter} onChange={setFilter} options={[{ k: 'all', n: `الكل (${count('all')})` }, ...ASSET_SECTIONS.filter(s => count(s.k) > 0).map(s => ({ k: s.k, n: `${s.n} (${count(s.k)})` }))]} />
