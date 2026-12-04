@@ -167,7 +167,7 @@ export function useCloud() {
   return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 10000, refetchInterval: 20000, retry: 1 });
 }
 const LIVE_APP_TABLES = [
-  "profiles", "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "follows",
+  "profiles", "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "asset_presentation_controls", "agencies", "agency_hosts", "agency_members",
   "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
   "gift_transactions", "room_members", "room_seats",
