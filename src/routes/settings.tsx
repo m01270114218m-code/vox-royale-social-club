@@ -67,16 +67,24 @@ function Settings() {
   const canUseStealth = vipActive && vipPrivileges["stealth"] === true;
   const stealthUntil = typeof privacySettings["stealth_session_until"] === "string" ? String(privacySettings["stealth_session_until"]) : null;
   const stealthEnabled = privacySettings["stealth_session"] === true && (!stealthUntil || Date.parse(stealthUntil) > Date.now());
+  const stealthDay = new Date().toISOString().slice(0, 10);
+  const stealthUsedToday = privacySettings["stealth_session_day"] === stealthDay ? Math.max(0, Number(privacySettings["stealth_session_uses"] ?? 0)) : 0;
+  const stealthDailyLimit = Math.max(1, Math.min(100, Number(vipTier["stealth_daily_limit"] ?? 1) || 1));
   const saveStealthSession = async (enabled: boolean) => {
     if (savingPrivacy || !authUserId) return;
     setSavingPrivacy(true);
-    const duration = Math.max(1, Math.min(1440, Number(vipTier["stealth_duration_minutes"] ?? 60) || 60));
-    const next = { ...privacySettings, stealth_session: enabled, stealth_session_until: enabled ? new Date(Date.now() + duration * 60000).toISOString() : null };
     try {
-      const { error } = await (supabase as any).from("user_settings").upsert({ user_id: authUserId, settings: next, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      const { data, error } = await (supabase as any).rpc(enabled ? "start_stealth_session" : "stop_stealth_session");
       if (error) throw new Error(error.message);
-      setPrivacySettings(next);
-      toast(enabled ? "تم تفعيل الجلسة الغامضة لمدة " + duration + " دقيقة" : "تم إيقاف الجلسة الغامضة");
+      if (enabled) {
+        const result = data as { duration_minutes?: number; used_today?: number; daily_limit?: number; expires_at?: string };
+        const next = { ...privacySettings, stealth_session: true, stealth_session_until: result.expires_at ?? new Date(Date.now() + Math.max(1, Number(result.duration_minutes ?? 60)) * 60000).toISOString(), stealth_session_day: stealthDay, stealth_session_uses: Number(result.used_today ?? stealthUsedToday + 1) };
+        setPrivacySettings(next);
+        toast("تم تفعيل الجلسة الغامضة · المتبقي اليوم " + Math.max(0, Number(result.daily_limit ?? stealthDailyLimit) - Number(result.used_today ?? stealthUsedToday + 1)));
+      } else {
+        setPrivacySettings({ ...privacySettings, stealth_session: false, stealth_session_until: null });
+        toast("تم إيقاف الجلسة الغامضة");
+      }
     } catch (error) { toast(error instanceof Error ? error.message : "تعذّر حفظ إعداد الجلسة الغامضة"); }
     finally { setSavingPrivacy(false); }
   };
@@ -210,7 +218,7 @@ function Settings() {
           <div className="flex items-center justify-between py-3"><span className="text-[14px] font-bold text-navy">قائمة الحظر</span><span className="text-[12px] text-muted-foreground">فارغة</span></div>
           {canRejectStrangers && <div className="flex items-center justify-between gap-3 py-3"><span className="text-[14px] font-bold text-navy">رفض الرسائل من الآخرين</span><Toggle label="رفض الرسائل من الآخرين" on={privacySettings["reject_stranger_messages"] === true} onChange={v => void savePrivacySetting("reject_stranger_messages", v)} /></div>}
           {!canRejectStrangers && vipActive && <p className="py-2 text-[10.5px] text-muted-foreground">ميزة رفض رسائل الغرباء غير مفعّلة لهذا المستوى من VIP.</p>}
-          {canUseStealth && <div className="flex items-center justify-between gap-3 py-3"><div><span className="block text-[14px] font-bold text-navy">الجلسة الغامضة</span><span className="text-[10px] text-muted-foreground">تخفي وجودك في قائمة الغرفة وتوقف المايك والرسائل أثناء التفعيل</span></div><Toggle label="الجلسة الغامضة" on={stealthEnabled} onChange={v => void saveStealthSession(v)} /></div>}
+          {canUseStealth && <div className="flex items-center justify-between gap-3 py-3"><div className="min-w-0"><span className="block text-[14px] font-bold text-navy">الجلسة الغامضة</span><span className="text-[10px] text-muted-foreground">تخفي وجودك عن الأعضاء ومشرفي الغرف، ولا يراك إلا مسؤول التطبيق. تتوقف تلقائيًا عند الكتابة أو الصعود للمايك.</span><span className="mt-1 block text-[10px] font-bold text-primary">المدة: {Math.max(1, Number(vipTier["stealth_duration_minutes"] ?? 60))} دقيقة · الفرص اليوم: {stealthUsedToday}/{stealthDailyLimit}</span></div><Toggle label="الجلسة الغامضة" on={stealthEnabled} onChange={v => void saveStealthSession(v)} /></div>}
         </div>
       </Sheet>
 
