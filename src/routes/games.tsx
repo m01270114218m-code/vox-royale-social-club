@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/app/session";
 
-const GAME_URL = "https://vox-royale-roulette-77-mu.vercel.app";
+const GAME_URL = "https://vox-royale-roulette-77-voice-play.vercel.app";
 const GAME_ORIGIN = new URL(GAME_URL).origin;
 
 export const Route = createFileRoute("/games")({
