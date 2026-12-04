@@ -23,7 +23,7 @@ type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean };
-type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number };
+type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven" };
 
 const QTYS = [1, 10, 66, 99, 520];
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -1134,7 +1134,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
         const event = payload.new as RouletteWinEvent;
         const payout = Math.max(0, Number(event.payout) || 0);
-        if (!event.id || !event.user_id || payout < minimum) return;
+        if (!event.id || !event.user_id || payout < minimum || !["melon", "grape", "seven"].includes(event.outcome)) return;
         rouletteWinQueueRef.current.push({ ...event, payout });
         const showNextWinner = () => {
           const next = rouletteWinQueueRef.current.shift();
@@ -1148,7 +1148,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             setRouletteWinBanner(null);
             rouletteWinTimerRef.current = undefined;
             showNextWinner();
-          }, 3000);
+          }, 4000);
         };
         if (!rouletteWinTimerRef.current) showNextWinner();
       })
@@ -1759,6 +1759,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
 function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; gameImageUrl?: string }) {
   const amount = Number(event.payout) || 0;
+  const fruit = event.outcome === "melon" ? "🍉" : event.outcome === "grape" ? "🍇" : "7️⃣";
+  const fruitName = event.outcome === "melon" ? "البطيخ" : event.outcome === "grape" ? "العنب" : "77";
   const compact = (value: number) => {
     if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}B`;
     if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}M`;
@@ -1771,11 +1773,12 @@ function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; g
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
-            <img src={gameImageUrl || "/avatar.webp"} alt="" className="h-[34px] w-[34px] shrink-0 rounded-xl border border-amber-200/80 object-cover" />
-            <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-[12px] font-black">{event.user_name || "لاعب"} <span className="text-amber-100/90">· فاز في روليت</span></p>
-              <p className="truncate text-[11px] font-black text-amber-100">مكسب <b dir="ltr">+{compact(amount)}</b> عملة</p>
+            <img src={gameImageUrl || "/avatar.webp"} alt="اللعبة" className="h-[30px] w-[30px] shrink-0 rounded-lg border border-amber-200/80 object-cover" />
+            <div className="min-w-0 flex-1 text-center leading-tight">
+              <p className="truncate text-[11px] font-black">{event.user_name || "لاعب"} <span className="text-amber-100/90">· فاز بـ {fruitName} {fruit}</span></p>
+              <p className="truncate text-[11px] font-black text-amber-100">+{compact(amount)} عملة</p>
             </div>
+            <img src={event.avatar_url || "/avatar.webp"} alt={event.user_name || "الفائز"} className="h-[34px] w-[34px] shrink-0 rounded-full border-2 border-amber-200 object-cover" />
             <span className="gb-gloss" />
           </div>
         </div>
