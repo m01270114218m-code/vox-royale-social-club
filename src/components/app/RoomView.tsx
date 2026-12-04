@@ -108,7 +108,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [membershipReady, setMembershipReady] = useState(false);
   const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);
   const [stealthMemberIds, setStealthMemberIds] = useState<string[]>([]);
-  const canInspectStealth = !!cloud?.roles.includes("admin");
+  const canInspectStealth = !!cloud?.roles.some(role => role === "admin" || role === "super_admin");
   const [bannedMembers, setBannedMembers] = useState<{ user_id: string; created_at: string }[]>([]);
   const [roomSeatsLoaded, setRoomSeatsLoaded] = useState(false);
   const seenChatIds = useRef<Set<string>>(new Set());
