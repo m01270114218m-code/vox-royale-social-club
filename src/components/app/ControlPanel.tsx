@@ -22,6 +22,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
+  { n: 'الألعاب', items: [{ k: 'roulette', n: 'روليت 77', i: SlidersHorizontal }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -87,6 +88,7 @@ export function ControlPanel() {
       {section === 'supervisor_items' && supervisor && supervisorPermissions['send_items'] && <SupervisorPanel mode="items" />}
       {section === 'supervisor_notifications' && supervisor && supervisorPermissions['send_notifications'] && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
       {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
+      {section === 'roulette' && <RouletteSettings {...p} />}
       {section === 'assets' && <Assets {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
@@ -1293,6 +1295,41 @@ function useSetting({ d, save }: Pick<P, 'd' | 'save'>) {
   const update = (key: string, patch: Record<string, Json>) => save(() => supabase.from('app_settings').upsert({ key, setting_key: key, value: { ...read(key), ...patch } } as any));
   return { read, update };
 }
+function RouletteSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('roulette_game');
+  const numberField = (label: string, key: string, fallback: number, min: number, max: number, step = 1) => (
+    <Field label={label}>
+      <Input type="number" min={min} max={max} step={step} className={fieldClass}
+        defaultValue={String(cfg[key] ?? fallback)}
+        onBlur={e => {
+          const value = Number(e.target.value);
+          if (Number.isFinite(value) && value >= min && value <= max) void update('roulette_game', { [key]: value });
+          else e.target.value = String(cfg[key] ?? fallback);
+        }} />
+    </Field>
+  );
+  return <>
+    <Block title="تشغيل لعبة روليت 77">
+      <div className="flex items-center justify-between gap-3 text-[12.5px] font-bold text-navy">
+        <span>إتاحة اللعبة واستقبال الرهانات</span>
+        <Switch checked={cfg['enabled'] !== false} disabled={p.busy} onCheckedChange={enabled => void update('roulette_game', { enabled })} />
+      </div>
+      <p className="mt-2 text-[11px] text-muted-foreground">الإعدادات تُحفظ في قاعدة بيانات التطبيق وتُطبّق على اللعبة المتصلة بنفس محفظة صدى شات.</p>
+    </Block>
+    <Block title="توقيت الجولة">
+      {numberField('مدة استقبال الرهانات (ثانية)', 'bet_seconds', 15, 5, 60)}
+      {numberField('مدة دوران العجلة (ثانية)', 'spin_seconds', 4.5, 1, 15, 0.5)}
+    </Block>
+    <Block title="مضاعفات المكسب الفعلية">
+      {numberField('مضاعف البطيخ', 'payout_melon', 2, 1, 50)}
+      {numberField('مضاعف البرقوق', 'payout_grape', 2, 1, 50)}
+      {numberField('مضاعف 77', 'payout_seven', 8, 1, 50)}
+      <p className="mt-2 text-[11px] text-muted-foreground">المضاعفات تُستخدم عند تسوية الرهانات وإضافة المكسب فعليًا إلى محفظة المستخدم. اختيار النتيجة يظل عشوائيًا من خادم قاعدة البيانات ولا يمكن ضبط فائز بعينه من اللوحة.</p>
+    </Block>
+  </>;
+}
+
 function Updates(p: P) {
   const { read, update } = useSetting(p);
   const splash = read('splash');
