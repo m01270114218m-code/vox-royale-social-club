@@ -1388,11 +1388,37 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       {gamesOpen && <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-3" onClick={() => setGamesOpen(false)}>
         <div role="dialog" aria-modal="true" aria-label="الألعاب" dir="rtl" className="pop-in w-full max-w-[420px] rounded-3xl border border-amber-300/30 bg-[#111827] p-4 text-white shadow-2xl" onClick={event => event.stopPropagation()}>
           <div className="mb-4 flex items-center justify-between"><b className="text-base">الألعاب</b><button type="button" onClick={() => setGamesOpen(false)} aria-label="إغلاق" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4"/></button></div>
-          <button type="button" onClick={() => { setGamesOpen(false); void nav({ to: "/games" }); }} className="flex w-full items-center gap-3 rounded-2xl border border-amber-300/30 bg-white/5 p-3 text-start">
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-amber-300 to-amber-600 text-3xl">🎰</span>
-            <span className="min-w-0 flex-1"><b className="block text-sm">روليت 77</b><span className="mt-1 block text-xs text-white/65">اضغط لفتح اللعبة واللعب برصيد محفظتك</span></span>
-            <span className="text-xl text-amber-300">←</span>
-          </button>
+          <div className="grid grid-cols-2 gap-3">
+            <button type="button" onClick={() => {
+              setGamesOpen(false);
+              const gameUrl = "https://vox-royale-roulette-77-voice-play.vercel.app";
+              const gameOrigin = new URL(gameUrl).origin;
+              const popup = window.open(gameUrl, "_blank");
+              if (!popup) { toast("تعذّر فتح اللعبة. اسمح بفتح النوافذ المنبثقة ثم حاول مرة أخرى."); return; }
+              void (async () => {
+                try {
+                  const { data, error } = await supabase.auth.getSession();
+                  const session = data.session;
+                  if (error || !session?.access_token) throw new Error("أعد تسجيل الدخول ثم حاول مرة أخرى.");
+                  const { data: profile } = await supabase.from("profiles").select("display_name,name,avatar,avatar_url").eq("id", session.user.id).maybeSingle();
+                  const payload = { type: "VOX_ROULETTE_AUTH", accessToken: session.access_token, user: { id: session.user.id, name: profile?.display_name || profile?.name || session.user.email?.split("@")[0] || "لاعب", avatar: profile?.avatar || profile?.avatar_url || "" } };
+                  let attempts = 0;
+                  const sendAuth = () => {
+                    if (popup.closed || attempts >= 30) return;
+                    attempts += 1;
+                    popup.postMessage(payload, gameOrigin);
+                    window.setTimeout(sendAuth, 400);
+                  };
+                  sendAuth();
+                } catch (error) {
+                  toast(error instanceof Error ? error.message : "فشل ربط حساب اللعبة");
+                }
+              })();
+            }} aria-label="فتح روليت 77" className="flex aspect-square w-full max-w-[132px] flex-col items-center justify-center gap-2 rounded-2xl border border-amber-300/40 bg-gradient-to-br from-amber-950/90 to-slate-900 p-3 text-center shadow-lg active:scale-95">
+              <span className="grid h-16 w-16 place-items-center rounded-2xl bg-gradient-to-br from-amber-300 to-amber-600 text-4xl shadow-lg">🎰</span>
+              <b className="text-sm font-black text-white">روليت 77</b>
+            </button>
+          </div>
         </div>
       </div>}
       {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
