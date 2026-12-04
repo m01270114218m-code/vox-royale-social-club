@@ -1134,7 +1134,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
         const event = payload.new as RouletteWinEvent;
         const payout = Math.max(0, Number(event.payout) || 0);
-        if (!event.id || !event.user_id || payout <= 0 || !["melon", "grape", "seven"].includes(event.outcome)) return;
+        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
+        if (!event.id || !event.user_id || payout < minimumPayout || !["melon", "grape", "seven"].includes(event.outcome)) return;
         // One winner strip per player for each roulette round.
         const winnerKey = `${event.round_id || event.id}:${event.user_id}`;
         if (rouletteWinSeenRef.current.has(winnerKey)) return;
