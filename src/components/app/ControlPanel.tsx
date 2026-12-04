@@ -1431,11 +1431,11 @@ function RouletteSettings(p: P) {
       <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة (6 إلى 60 ثانية)',6,60,.5)}</div>
     </Block>
     <Block title="نسب النتائج">
-      <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','عنب ٪',0,100)}</div>
+      <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','زيتون ٪',0,100)}</div>
       <p className={`text-[11px] font-bold ${total === 100 ? 'text-primary' : 'text-destructive'}`}>مجموع النسب: {Number.isFinite(total) ? total : 0}٪ — يجب أن يساوي 100٪.</p>
     </Block>
     <Block title="مضاعفات المكسب">
-      <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف العنب',1,50)}</div>
+      <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف الزيتون',1,50)}</div>
       <Button className="h-11 w-full font-black" disabled={p.busy || total !== 100} onClick={saveAll}>حفظ إعدادات اللعبة</Button>
     </Block>
      <Block title="شريط مكاسب الروليت في كل الغرف">
