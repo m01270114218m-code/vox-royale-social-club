@@ -173,7 +173,7 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
 
 export function findUser(id: string, p: Profile): User | undefined {
   const cloud=readCloud();
-  const row=cloud.profiles.find(u=>u.id===id||String(u.uid)===id) ?? (id === "me" ? cloud.profile : null);
+  const row=cloud.profiles.find(u=>u.id===id||String(u.uid)===id||u.special_id===id) ?? (id === "me" ? cloud.profile : null);
   if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null;country?:string|null};const own=cloud.equippedItems.filter(i=>i.user_id===row.id);const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&c.enabled&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row,cloud);const vipFrame=vip.frame ? `cloud-${vip.frame}` : null;const vipEntry=vip.entry ? `cloud-${vip.entry}` : null;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:nameFields.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
   return undefined;
 }
