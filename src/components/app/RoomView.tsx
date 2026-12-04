@@ -25,6 +25,7 @@ type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { ki
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean };
 
 const QTYS = [1, 10, 66, 99, 520];
+const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 let mid = 1;
 const nid = () => String(++mid);
 
@@ -717,6 +718,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     void (async () => {
       for (const { seat, index } of changes) {
         const userId = seat.uid === "me" ? cloud.profile!.id : seat.uid;
+        // "me" is a UI-only seat marker, never a database UUID. Reject any unresolved ID before RPC.
+        if (userId && !isUuid(userId)) { toast("تعذّر مزامنة المقعد: معرّف المستخدم غير صالح"); continue; }
+        if (!isUuid(roomDbId)) { toast("تعذّر مزامنة المقعد: معرّف الغرفة غير صالح"); break; }
         const status = seat.locked && !userId ? "locked" : seat.muted && userId ? "muted" : userId ? "occupied" : "available";
         const { error } = await (supabase as any).rpc("set_room_seat", {
           p_room_id: roomDbId, p_seat_number: index, p_user_id: userId || null, p_seat_status: status,
@@ -1089,7 +1093,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const mod = {
     mute: (uid: string) => { const i = seats.findIndex((s) => s.uid === uid); if (i < 0) return; const on = !seats[i]!.muted; setSeat(i, { muted: on }); sys(on ? `تم كتم مايك ${user(uid).name}` : `تم إلغاء كتم ${user(uid).name}`); },
     down: (uid: string) => { leaveMic(uid); sys(`تم إنزال ${user(uid).name} من المايك`); },
-    kick: (uid: string) => { if (!live || !roomDbId || !uid || uid === "me") return; void (supabase as any).rpc("moderate_room_ban", { p_room_id: roomDbId, p_user_id: uid, p_banned: true }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message || "تعذّر طرد المستخدم"); return; } leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); setRoomMemberIds((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} ومنعه من العودة حتى فك الطرد`); }); },
+    kick: (uid: string) => { if (!live || !isUuid(roomDbId) || !isUuid(uid)) { if (uid === "me" || !isUuid(uid)) toast("لا يمكن إرسال معرّف غير صالح إلى قاعدة البيانات"); return; } void (supabase as any).rpc("moderate_room_ban", { p_room_id: roomDbId, p_user_id: uid, p_banned: true }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message || "تعذّر طرد المستخدم"); return; } leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); setRoomMemberIds((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} ومنعه من العودة حتى فك الطرد`); }); },
     admin: (uid: string) => { const on = roleOf(uid) !== "admin"; setRoles((r) => ({ ...r, [uid]: on ? "admin" : "member" })); sys(on ? `تم تعيين ${user(uid).name} مشرفاً` : `تمت إزالة ${user(uid).name} من الإشراف`); },
   };
 
@@ -1251,7 +1255,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 </span>
                 <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
-                  {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /><VipChip vip={u.vip} uid={u.id} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
+                  {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
                 </span>
                 <span className="mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1 py-[1px] text-[8.5px] leading-3"><Heart className="h-2 w-2 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
               </button>
