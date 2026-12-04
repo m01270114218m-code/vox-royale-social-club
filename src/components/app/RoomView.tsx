@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon } from "lucide-react";
+import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon, Dices } from "lucide-react";
 import { toast } from "./toast";
 import { Coin } from "./AppShell";
 import { images, ui, entries, bubbles, emojis, giftTabs, type GiftTab, type ShopGift, type User } from "./data";
@@ -122,6 +122,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [exitMenu, setExitMenu] = useState(false);
   const [gTab, setGTab] = useState<GiftTab>("static");
   const [showGiftBag, setShowGiftBag] = useState(false);
+  const [rouletteOpen, setRouletteOpen] = useState(false);
+  const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
@@ -176,6 +178,28 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [banner, setBanner] = useState<Banner | null>(null);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
+  const sendRouletteAuth = async () => {
+    const { data, error } = await supabase.auth.getSession();
+    if (error || !data.session?.access_token) { toast("سجّل الدخول أولاً لفتح اللعبة"); return; }
+    rouletteFrameRef.current?.contentWindow?.postMessage({
+      type: "VOX_ROULETTE_AUTH",
+      accessToken: data.session.access_token,
+      user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
+    }, "https://vox-royale-roulette-77-assets.vercel.app");
+  };
+  useEffect(() => {
+    if (!rouletteOpen) return;
+    void sendRouletteAuth();
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session?.access_token) return;
+      rouletteFrameRef.current?.contentWindow?.postMessage({
+        type: "VOX_ROULETTE_AUTH",
+        accessToken: session.access_token,
+        user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
+      }, "https://vox-royale-roulette-77-assets.vercel.app");
+    });
+    return () => data.subscription.unsubscribe();
+  }, [rouletteOpen, meU.name, meU.avatar]);
   useEffect(() => {
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
@@ -1376,6 +1400,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
+          <button onClick={() => setRouletteOpen(true)} aria-label="لعبة روليت 77" title="روليت 77" className="dock-btn"><Dices className="h-[18px] w-[18px]" /></button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
@@ -1618,6 +1643,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
         </div>
       </Sheet>
+      {rouletteOpen && <div className="fixed inset-0 z-[80] bg-transparent">
+        <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
+        <iframe
+          ref={rouletteFrameRef}
+          src="https://vox-royale-roulette-77-assets.vercel.app/?embed=room"
+          title="Roulette 77"
+          allow="autoplay; fullscreen"
+          onLoad={() => { void sendRouletteAuth(); }}
+          className="h-full w-full border-0 bg-transparent"
+          style={{ background: "transparent" }}
+        />
+      </div>}
       <RoomMusic open={sheet?.kind==='music'} onClose={()=>setSheet(null)} roomId={roomDbId ?? ""}/>
     </div>
   );
