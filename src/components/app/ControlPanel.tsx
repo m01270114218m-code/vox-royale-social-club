@@ -1412,7 +1412,7 @@ function RouletteSettings(p: P) {
       if (!Number.isFinite(value)) { toast('تحقق من القيم المدخلة'); return; }
       values[key] = value;
     }
-    if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 1 || Number(form.spin_seconds) > 10 ||
+    if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 6 || Number(form.spin_seconds) > 60 ||
         [form.payout_seven, form.payout_melon, form.payout_grape].some(x => Number(x) < 1 || Number(x) > 50) ||
         [form.chance_seven, form.chance_melon, form.chance_grape].some(x => Number(x) < 0 || Number(x) > 100)) {
       toast('القيم خارج الحدود المسموح بها'); return;
@@ -1425,7 +1425,7 @@ function RouletteSettings(p: P) {
     <Block title="تشغيل لعبة روليت 77">
       <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>السماح باللعب والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(current => ({ ...current, enabled }))} /></div>
       <p className="text-[11px] text-muted-foreground">الرصيد والرهانات والنتائج تُسجّل على خادم التطبيق ومحفظة المستخدم الحقيقية، وتظهر الجولة نفسها لكل اللاعبين.</p>
-      <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة',1,10,.5)}</div>
+      <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة (6 إلى 60 ثانية)',6,60,.5)}</div>
     </Block>
     <Block title="نسب النتائج">
       <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','عنب ٪',0,100)}</div>
