@@ -1440,8 +1440,8 @@ function RouletteSettings(p: P) {
     </Block>
      <Block title="شريط مكاسب الروليت في كل الغرف">
        <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب</span><Switch checked={winBarCfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
-       <Field label="أقل مبلغ ربح يظهر في الشريط" hint="أي مكسب أقل من هذا الرقم لن يظهر. الافتراضي مليون عملة.">
-         <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_min_coins'] ?? 1000000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||1000000)))})}/>
+       <Field label="أقل مبلغ ربح يظهر في الشريط" hint="أي مكسب أقل من هذا الرقم لن يظهر. الافتراضي 10 آلاف عملة.">
+         <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_min_coins'] ?? 10000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||10000)))})}/>
        </Field>
        <p className="text-[10.5px] text-muted-foreground">يعرض صورة الفائز واسمه ومبلغ المكسب، ويختصر العملات تلقائيًا مثل 1K و1M و1B. يظهر الشريط في جميع الغرف المتصلة بنفس التصميم الحالي.</p>
      </Block>
