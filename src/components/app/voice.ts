@@ -59,19 +59,36 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
     let onRoomMusicPlay: ((event: Event) => void) | null = null;
 
     const getToken = async () => {
-      // The backend uses the authenticated profile UID as the Agora UID.
-      // This keeps the UID stable and also lets the UI map real speakers to avatars.
-      const { data, error } = await supabase.functions.invoke("agora-token", {
-        body: { room_id: roomId },
-      });
-      if (error) {
-        const details = typeof data?.error === "string" ? data.error : error.message;
-        throw new Error(details);
+      // A room join can commit just before the membership row is visible to the
+      // Edge Function's database read. Retry only that transient authorization
+      // case; never retry banned users, invalid sessions, or other 403 responses.
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const { data, error } = await supabase.functions.invoke("agora-token", {
+          body: { room_id: roomId },
+        });
+
+        if (error) {
+          let serverMessage = typeof data?.error === "string" ? data.error : "";
+          const response = (error as { context?: unknown }).context;
+          if (!serverMessage && response instanceof Response) {
+            const payload = await response.clone().json().catch(() => null) as { error?: unknown } | null;
+            if (typeof payload?.error === "string") serverMessage = payload.error;
+          }
+          const details = serverMessage || error.message || "تعذّر إصدار رمز الصوت";
+          const membershipNotReady = /يجب دخول الغرفة أولاً|room membership|not a member/i.test(details);
+          if (membershipNotReady && attempt < 3 && !disposed) {
+            await new Promise(resolve => window.setTimeout(resolve, 250 * (attempt + 1)));
+            continue;
+          }
+          throw new Error(details);
+        }
+
+        if (!data?.appId || !data?.token || !Number.isInteger(data?.uid) || data.uid <= 0 || !data?.channel) {
+          throw new Error(data?.error || "إعدادات الصوت غير مكتملة");
+        }
+        return data as { appId: string; token: string; uid: number; channel: string };
       }
-      if (!data?.appId || !data?.token || !Number.isInteger(data?.uid) || data.uid <= 0 || !data?.channel) {
-        throw new Error(data?.error || "إعدادات الصوت غير مكتملة");
-      }
-      return data as { appId: string; token: string; uid: number; channel: string };
+      throw new Error("تعذّر تأكيد دخول الغرفة لإصدار رمز الصوت، حاول مرة أخرى");
     };
 
     const connect = async () => {
