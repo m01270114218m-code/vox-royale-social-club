@@ -545,6 +545,7 @@ function VipProtectionSettings(p: P) {
           <Field label="خصم المتجر %"><Input type="number" min="0" max="90" className={fieldClass} value={String(tierCfg['store_discount_percent'] ?? 0)} onChange={e => saveTier({ store_discount_percent: Math.max(0, Math.min(90, Number(e.target.value) || 0)) })} /></Field>
           <Field label="رسائل بوق الخادم يوميًا"><Input type="number" min="0" max="1000" className={fieldClass} value={String(tierCfg['megaphone_daily_limit'] ?? 0)} onChange={e => saveTier({ megaphone_daily_limit: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })} /></Field>
           <Field label="مدة الجلسة الغامضة بالدقائق"><Input type="number" min="1" max="1440" className={fieldClass} value={String(tierCfg['stealth_duration_minutes'] ?? 60)} onChange={e => saveTier({ stealth_duration_minutes: Math.max(1, Math.min(1440, Number(e.target.value) || 60)) })} /></Field>
+          <Field label="فرص الجلسة الغامضة يوميًا"><Input type="number" min="1" max="100" className={fieldClass} value={String(tierCfg['stealth_daily_limit'] ?? 1)} onChange={e => saveTier({ stealth_daily_limit: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} /></Field>
         </div>
         <Field label="هدايا الامتياز الخاصة بالمستوى"><select multiple size={4} className={fieldClass} value={privilegeGiftIds} onChange={e => saveTier({ privilege_gift_catalog_ids: Array.from(e.target.selectedOptions).map(o => o.value) })}>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
       </Block>
