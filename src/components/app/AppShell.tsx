@@ -1,4 +1,5 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { VipChip } from "./ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search, AudioLines, X } from "lucide-react";
 import { images, roomById, roomExists, ui, appName, type Room } from "./data";
@@ -273,7 +274,7 @@ export function RoomCard({ r }: { r: Room }) {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <span className="text-[15px] leading-none">{r.flag}</span>
-            {r.vip > 0 && <span className="vip-card rounded-full px-2 py-px text-[10px] font-black leading-4 text-gold">VIP{r.vip}</span>}
+            {r.vip > 0 && <VipChip vip={r.vip} uid={r.ownerId || r.hostId} />}
           </div>
           <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[12.5px] font-extrabold text-primary">
             <AudioLines className="h-3.5 w-3.5" />{r.online}
