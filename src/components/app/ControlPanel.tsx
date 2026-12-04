@@ -154,7 +154,7 @@ function Overview({ d, go }: P) {
       <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />
       <div className="relative flex items-center gap-3">
         <img src={d.profile?.avatar || avatarAt(0)} alt="" className="h-12 w-12 rounded-full border-2 border-gold object-cover" />
-        <div className="min-w-0 flex-1"><p className="text-[10.5px] font-bold opacity-80">الوحدة العربية · لوحة التحكم</p><h2 className="truncate text-[18px] font-black leading-tight">{d.profile?.name}</h2><p className="text-[10.5px] opacity-80" dir="ltr">ID {d.profile?.uid} · مسؤول التطبيق</p></div>
+        <div className="min-w-0 flex-1"><p className="text-[10.5px] font-bold opacity-80">الوحدة العربية · لوحة التحكم</p><h2 className="truncate text-[18px] font-black leading-tight">{d.profile?.name}</h2><p className="text-[10.5px] opacity-80" dir="ltr">ID {d.profile?.special_id ?? d.profile?.uid} · مسؤول التطبيق</p></div>
       </div>
       <div className="relative mt-3 grid grid-cols-3 gap-2">{stats.map(x => <div key={x.n} className="night-glass rounded-xl px-1 py-2 text-center"><b className="block text-[16px] font-black leading-tight">{x.v.toLocaleString('en')}</b><span className="text-[9.5px] opacity-85">{x.n}</span></div>)}</div>
     </div>
@@ -923,7 +923,7 @@ function Recharge({ d, action }: P) {
     <Pills value={tab} onChange={setTab} options={[{ k: 'pending', n: `بانتظار القرار (${d.recharges.filter(r => r.status === 'pending').length})` }, { k: 'done', n: 'تمت معالجتها' }]} />
     {list.map(r => { const u = d.profiles.find(x => x.id === r.user_id); return <div key={r.id} className="surface space-y-2.5 p-3">
       <div className="flex items-center gap-2.5"><img src={u?.avatar || avatarAt(0)} alt="" className="h-10 w-10 rounded-full object-cover" />
-        <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-black text-navy">{u?.name ?? 'مستخدم'}</p><p className="text-[10.5px] text-muted-foreground"><span dir="ltr">ID {u?.uid ?? '—'}</span> · {when(r.created_at)}</p></div>
+        <div className="min-w-0 flex-1"><p className="truncate text-[13px] font-black text-navy">{u?.name ?? 'مستخدم'}</p><p className="text-[10.5px] text-muted-foreground"><span dir="ltr">ID {u?.special_id ?? u?.uid ?? '—'}</span> · {when(r.created_at)}</p></div>
         <div className="text-end"><Coin n={r.coins} className="text-[14px] text-navy" />{r.price && <p className="text-[11px] font-bold text-primary" dir="ltr">{r.price}</p>}</div></div>
       {r.note && <p className="rounded-lg bg-muted px-2.5 py-1.5 text-[11.5px] text-navy">{r.note}</p>}
       {r.status === 'pending' ? <>
@@ -942,7 +942,7 @@ function RoleToggle({ d, action, uid, setUid, role, title }: P & { role: string;
   return <><Block title={title}><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     {user && <p className={`text-[12px] font-bold ${on ? 'text-primary' : 'text-muted-foreground'}`}>{on ? 'مفعّلة لهذا المستخدم' : 'غير مفعّلة'}</p>}
     <div className="grid grid-cols-2 gap-2"><Button disabled={!user || on} onClick={() => void action('role', { uid, role, enabled: true })}>تفعيل</Button><Button variant="outline" disabled={!user || !on} onClick={() => void action('role', { uid, role, enabled: false })}>إيقاف</Button></div></Block>
-    <Block title={`${roleNames[role] ?? role} (${holders.length})`}>{holders.map(u => <button key={u.id} onClick={() => setUid(String(u.uid))} className="flex w-full items-center justify-between border-b border-border/60 py-2 text-[12px] last:border-0"><b className="text-navy">{u.name}</b><span className="text-muted-foreground" dir="ltr">ID {u.uid}</span></button>)}{!holders.length && <Empty text="لا يوجد" />}</Block></>;
+    <Block title={`${roleNames[role] ?? role} (${holders.length})`}>{holders.map(u => <button key={u.id} onClick={() => setUid(String(u.uid))} className="flex w-full items-center justify-between border-b border-border/60 py-2 text-[12px] last:border-0"><b className="text-navy">{u.name}</b><span className="text-muted-foreground" dir="ltr">ID {u.special_id ?? u.uid}</span></button>)}{!holders.length && <Empty text="لا يوجد" />}</Block></>;
 }
 function Roles(p: P) {
   const [role, setRole] = useState('moderator');
@@ -955,7 +955,7 @@ function Style({ d, action, uid, setUid }: P) {
   const user = findProfile(d.profiles, uid);
   return <Block title="تلوين الاسم والـ ID"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     <div className="grid grid-cols-2 gap-2"><Field label="لون الاسم"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={nameColor} onChange={e => setNameColor(e.target.value)} /></Field><Field label="لون الـ ID"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={idColor} onChange={e => setIdColor(e.target.value)} /></Field></div>
-    <div className="flex flex-col items-center gap-2 rounded-xl bg-muted py-4"><b className="name-tinted text-[16px]" style={{ ['--nc' as string]: nameColor }}>{user?.name ?? 'اسم المستخدم'}</b><span className="id-glass inline-flex rounded-full px-3 text-[12px] font-black leading-[22px]" style={{ ['--idc' as string]: idColor }} dir="ltr">ID {user?.uid ?? '0000'}</span></div>
+    <div className="flex flex-col items-center gap-2 rounded-xl bg-muted py-4"><b className="name-tinted text-[16px]" style={{ ['--nc' as string]: nameColor }}>{user?.name ?? 'اسم المستخدم'}</b><span className="id-glass inline-flex rounded-full px-3 text-[12px] font-black leading-[22px]" style={{ ['--idc' as string]: idColor }} dir="ltr">ID {user?.special_id ?? user?.uid ?? '0000'}</span></div>
     <div className="grid grid-cols-2 gap-2"><Button disabled={!user} onClick={() => void action('style', { uid, name_color: nameColor, id_color: idColor })}>نشر الألوان</Button><Button variant="outline" disabled={!user} onClick={() => void action('style', { uid, name_color: '', id_color: '' })}>إزالة الألوان</Button></div>
     {user && <p className="text-center text-[11px] text-muted-foreground">الحالي: <UserName uid={String(user.uid)} name={user.name} /> · <SpecialId uid={String(user.uid)} sid={user.special_id} /></p>}
   </Block>;
