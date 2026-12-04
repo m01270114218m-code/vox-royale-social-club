@@ -21,7 +21,7 @@ import { useAgoraRoom } from './voice';
 
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
-type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
+type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean };
 
 const QTYS = [1, 10, 66, 99, 520];
@@ -1229,6 +1229,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const tools = [
+    { n: "الألعاب", i: Dices, ok: true, f: () => setSheet({ kind: "games" }) },
     {n:'الأغاني',i:Music2,ok:true,f:()=>setSheet({kind:'music'})},
     { n: "المتواجدون", i: Users, ok: true, f: () => setSheet({ kind: "members" }) },
     { n: "المطرودون", i: Users, ok: myRole === "owner" || myRole === "admin" || can(myRole, "kickFromRoom"), f: () => { if (!roomDbId) { toast("بيانات الغرفة غير جاهزة"); return; } void (supabase as any).rpc("list_room_bans", { p_room_id: roomDbId }).then(({ data, error }: { data: { user_id: string; created_at: string }[] | null; error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(data ?? []); setSheet({ kind: "bans" }); }); } },
@@ -1420,7 +1421,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
-          <button onClick={() => setRouletteOpen(true)} aria-label="لعبة روليت 77" title="روليت 77" className="dock-btn"><Dices className="h-[18px] w-[18px]" /></button>
+          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn"><Dices className="h-[18px] w-[18px]" /></button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
             <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
@@ -1526,6 +1527,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </Sheet>
 
+      <Sheet open={sheet?.kind === "games"} onClose={() => setSheet(null)} dark title="الألعاب">
+        <div className="grid grid-cols-3 gap-3 px-3 py-3">
+          <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="flex flex-col items-center gap-2 rounded-xl border border-primary/30 bg-night-foreground/5 p-2 text-center">
+            <span className="grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md"><Dices className="h-10 w-10" /></span>
+            <span className="text-[11px] font-black text-night-foreground">روليت 77</span>
+          </button>
+        </div>
+      </Sheet>
+
       <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} dark title="أدوات الغرفة">
         <div className="grid grid-cols-4 gap-y-3 px-3 pt-2">
           {tools.map((t) => (
@@ -1597,11 +1607,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
         <div className="gift-tray-anim">
         <div className="px-3 pb-2 pt-1">
-          <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="mb-3 flex w-full items-center gap-3 rounded-xl border border-primary/35 bg-gradient-to-r from-primary/15 via-night-foreground/5 to-transparent p-2 text-start shadow-sm">
-            <span className="grid aspect-square h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-lg border border-primary/40 bg-night/70 text-primary"><Dices className="h-8 w-8" /></span>
-            <span className="min-w-0 flex-1"><b className="block text-[12px] font-black text-night-foreground">روليت 77</b><span className="mt-0.5 block text-[10px] text-night-foreground/65">افتح اللعبة بحجمها الأصلي</span></span>
-            <span className="rounded-full bg-primary/15 px-3 py-1 text-[10px] font-bold text-primary">العب الآن</span>
-          </button>
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-[12px] font-black text-night-foreground">إرسال الهدية إلى</span>
