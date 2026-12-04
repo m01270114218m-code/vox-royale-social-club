@@ -190,6 +190,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [banner, setBanner] = useState<Banner | null>(null);
   const [rouletteWinBanner, setRouletteWinBanner] = useState<RouletteWinEvent | null>(null);
   const rouletteWinTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const rouletteWinQueueRef = useRef<RouletteWinEvent[]>([]);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
   const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
@@ -252,7 +253,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setServerMegaphone({ id: event.id, message: event.message, senderId: event.sender_id, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
       })
       .subscribe();
-    return () => { void supabase.removeChannel(channel); };
+    return () => { if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current); rouletteWinTimerRef.current = undefined; rouletteWinQueueRef.current = []; void supabase.removeChannel(channel); };
   }, [cloud?.profile?.id]);
   useEffect(() => {
     if (!serverMegaphone) return;
@@ -1134,9 +1135,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const event = payload.new as RouletteWinEvent;
         const payout = Math.max(0, Number(event.payout) || 0);
         if (!event.id || !event.user_id || payout < minimum) return;
-        if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
-        setRouletteWinBanner({ ...event, payout });
-        rouletteWinTimerRef.current = setTimeout(() => setRouletteWinBanner(null), 5000);
+        rouletteWinQueueRef.current.push({ ...event, payout });
+        const showNextWinner = () => {
+          const next = rouletteWinQueueRef.current.shift();
+          if (!next) {
+            setRouletteWinBanner(null);
+            rouletteWinTimerRef.current = undefined;
+            return;
+          }
+          setRouletteWinBanner(next);
+          rouletteWinTimerRef.current = setTimeout(() => {
+            setRouletteWinBanner(null);
+            rouletteWinTimerRef.current = undefined;
+            showNextWinner();
+          }, 3000);
+        };
+        if (!rouletteWinTimerRef.current) showNextWinner();
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
@@ -1491,7 +1505,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {rouletteWinBanner && <RouletteWinBanner event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} />}
+      {rouletteWinBanner && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
