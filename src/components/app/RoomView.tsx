@@ -1398,16 +1398,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
         </div>
       </div>}
-      {rouletteOpen && <div className="fixed inset-0 z-[160] flex flex-col bg-[#080d18]" dir="rtl">
-        <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/10 bg-[#111827] px-3 text-white">
-          <b className="text-sm">روليت 77</b>
-          <button type="button" onClick={() => setRouletteOpen(false)} aria-label="إغلاق اللعبة والعودة للغرفة" className="grid h-8 w-8 place-items-center rounded-full bg-white/10"><X className="h-4 w-4" /></button>
+      {rouletteOpen && <div className="pointer-events-none fixed inset-0 z-[160] bg-transparent" dir="rtl">
+        <div className="pointer-events-auto absolute inset-x-0 top-0 flex h-11 items-center justify-between bg-transparent px-3 text-white">
+          <b className="rounded-full bg-black/35 px-3 py-1 text-xs drop-shadow">روليت 77</b>
+          <button type="button" onClick={() => setRouletteOpen(false)} aria-label="إغلاق اللعبة والعودة للغرفة" className="grid h-8 w-8 place-items-center rounded-full bg-black/45 text-white"><X className="h-4 w-4" /></button>
         </div>
         <iframe
           ref={rouletteFrameRef}
           title="روليت 77"
           src="https://vox-royale-roulette-77-voice-play.vercel.app"
-          className="min-h-0 w-full flex-1 border-0 bg-[#080d18]"
+          className="pointer-events-auto absolute inset-x-0 bottom-0 h-[74dvh] w-full border-0 bg-transparent"
+          style={{ background: "transparent" }}
           allow="autoplay; fullscreen"
           onLoad={() => {
             void (async () => {
