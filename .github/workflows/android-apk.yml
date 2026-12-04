@@ -1,6 +1,7 @@
 name: الوحدة العربية Android APK
 # Rebuild trigger: keep apk-pro connected to the signed Android APK pipeline.
 # Always build the branch tip after source fixes.
+# Source validation must run against the latest VIP screen parser fix.
 
 on:
   push:
