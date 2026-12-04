@@ -562,6 +562,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         typingTimers.current.delete(changedUserId);
         setSeats(current => current.map(seat => seat.uid === changedUserId ? { ...seat, uid: null, micEnabled: false } : seat));
         setMsgs(current => current.filter(message => message.uid !== changedUserId));
+        setEmo(current => { const updated = { ...current }; delete updated[changedUserId]; return updated; });
+        setServerMegaphone(current => current?.senderId === changedUserId ? null : current);
+        setBanner(current => current && (current.from.uid === changedUserId || current.to.uid === changedUserId) ? null : current);
+        bannerQ.current = bannerQ.current.filter(item => item.from.uid !== changedUserId && item.to.uid !== changedUserId);
         entryQ.current = entryQ.current.filter(uid => uid !== changedUserId);
         setEntry(current => current?.uid === changedUserId ? null : current);
       }
