@@ -120,6 +120,7 @@ export function VipScreen() {
   const tierBadgeId = String(tierCfg["badge_asset_id"] ?? "");
   const tierBadgeAsset = tierBadgeId ? cloud?.assets.find(asset => asset.id === tierBadgeId && asset.is_active !== false)?.url : undefined;
   const tierBadge = tierBadgeAsset || tierAsset("badge_catalog_id", "vip", tier?.emblem ?? "");
+  const tierTitle = tierRawAsset("title_asset_id", art(level, "title"));
   const tierFrame = tierAsset("frame_catalog_id", "frame", art(level, "frame"));
   const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
   const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
@@ -232,7 +233,7 @@ export function VipScreen() {
           <div key={`p${level}`} className="vip-privileges-panel stagger px-3 pb-5 pt-1">
             <div className="vip-privilege-grid">
               <Item label="لقب VIP" level={level}>
-                <img src={tierTitle} alt={`لقب VIP${level}`} className="vip-title-art" onError={e=>{e.currentTarget.src=art(level,"title");}} />
+                <img src={tierBadge} alt={`لقب VIP${level}`} className="vip-title-art" onError={e=>{e.currentTarget.src=tierTitle;}} />
               </Item>
               <Item label="الإطار الحصري" level={level}>
                 <div className="vip-frame" aria-label={`إطار VIP${level}`}>
