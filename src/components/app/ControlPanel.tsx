@@ -20,9 +20,10 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
-  { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
+  { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
 const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
@@ -395,13 +396,7 @@ function GiftBarsSettings(p: P) {
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
     </Block>
-    <Block title="شريط مكاسب الروليت في كل الغرف">
-      <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب</span><Switch checked={cfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
-      <Field label="أقل مبلغ ربح يظهر في الشريط" hint="أي مكسب أقل من هذا الرقم لن يظهر. الافتراضي مليون عملة.">
-        <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(cfg['roulette_win_min_coins'] ?? 1000000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||1000000)))})}/>
-      </Field>
-      <p className="text-[10.5px] text-muted-foreground">يعرض صورة الفائز واسمه ومبلغ المكسب، ويختصر العملات تلقائيًا مثل 1K و1M و1B. يظهر الشريط في جميع الغرف المتصلة بنفس التصميم الحالي.</p>
-    </Block>
+    
     <p className="px-1 text-[10.5px] leading-relaxed text-muted-foreground">يظهر الشريط في واجهات التطبيق كلها، بينما صوت الشريط يُشغّل فقط للمستخدم الموجود في نفس الغرفة التي أُرسلت منها الهدية. يمكن رفع صور وفيديو وصوت الشريط من مكتبة الأصول.</p>
   </>;
 }
@@ -1385,6 +1380,7 @@ function Development(p: P) {
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
+  const winBarCfg = read('room_gift_bars');
   const [form, setForm] = useState({
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
@@ -1442,6 +1438,13 @@ function RouletteSettings(p: P) {
       <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف العنب',1,50)}</div>
       <Button className="h-11 w-full font-black" disabled={p.busy || total !== 100} onClick={saveAll}>حفظ إعدادات اللعبة</Button>
     </Block>
+     <Block title="شريط مكاسب الروليت في كل الغرف">
+       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب</span><Switch checked={winBarCfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
+       <Field label="أقل مبلغ ربح يظهر في الشريط" hint="أي مكسب أقل من هذا الرقم لن يظهر. الافتراضي مليون عملة.">
+         <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_min_coins'] ?? 1000000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||1000000)))})}/>
+       </Field>
+       <p className="text-[10.5px] text-muted-foreground">يعرض صورة الفائز واسمه ومبلغ المكسب، ويختصر العملات تلقائيًا مثل 1K و1M و1B. يظهر الشريط في جميع الغرف المتصلة بنفس التصميم الحالي.</p>
+     </Block>
   </>;
 }
 
