@@ -209,8 +209,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       type: "VOX_ROULETTE_AUTH",
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
-      supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
-      publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      supabaseUrl: import.meta.env["VITE_SUPABASE_URL"],
+      publishableKey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
       user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
     }, targetOrigin);
   };
@@ -246,8 +246,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         type: "VOX_ROULETTE_AUTH",
         accessToken: session.access_token,
         refreshToken: session.refresh_token,
-        supabaseUrl: import.meta.env.VITE_SUPABASE_URL,
-        publishableKey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+        supabaseUrl: import.meta.env["VITE_SUPABASE_URL"],
+        publishableKey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
       }, rouletteGameOriginRef.current);
     });
@@ -1784,7 +1784,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
-                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
+                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
                   <Media src={g.img} mime={g.mime} alt={g.n} className={`h-11 w-11 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
@@ -1823,7 +1823,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; gameImageUrl?: string }) {
+function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; gameImageUrl?: string | undefined }) {
   const amount = Number(event.payout) || 0;
   const fruit = event.outcome === "melon" ? "🍉" : "7️⃣";
   const fruitName = event.outcome === "melon" ? "البطيخ" : event.outcome === "grape" ? "الزيتون" : "77";
