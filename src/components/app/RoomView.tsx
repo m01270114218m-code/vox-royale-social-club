@@ -185,7 +185,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       type: "VOX_ROULETTE_AUTH",
       accessToken: data.session.access_token,
       user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-    }, "https://vox-royale-roulette-77-assets.vercel.app");
+    }, "https://vox-royale-roulette-77-voice-play.vercel.app");
   };
   useEffect(() => {
     if (!rouletteOpen) return;
@@ -196,7 +196,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         type: "VOX_ROULETTE_AUTH",
         accessToken: session.access_token,
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-      }, "https://vox-royale-roulette-77-assets.vercel.app");
+      }, "https://vox-royale-roulette-77-voice-play.vercel.app");
     });
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
@@ -1647,7 +1647,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
           ref={rouletteFrameRef}
-          src="https://vox-royale-roulette-77-assets.vercel.app/?embed=room"
+          src="https://vox-royale-roulette-77-voice-play.vercel.app/?embed=room"
           title="Roulette 77"
           allow="autoplay; fullscreen"
           onLoad={() => { void sendRouletteAuth(); }}
