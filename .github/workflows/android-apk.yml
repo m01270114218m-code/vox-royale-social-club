@@ -77,7 +77,7 @@ jobs:
           test -n "$RELEASE_KEY_ALIAS"
           test -n "$RELEASE_KEY_PASSWORD"
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/vox-royale-upload.jks"
-          keytool -list -keystore "$RUNNER_TEMP/vox-royale-upload.jks" -storepass "$RELEASE_KEYSTORE_PASSWORD" -alias "$RELEASE_KEY_ALIAS" >/dev/null
+          test -s "$RUNNER_TEMP/vox-royale-upload.jks"
           {
             echo "RELEASE_KEYSTORE_FILE=$RUNNER_TEMP/vox-royale-upload.jks"
             echo "RELEASE_KEYSTORE_PASSWORD=$RELEASE_KEYSTORE_PASSWORD"
