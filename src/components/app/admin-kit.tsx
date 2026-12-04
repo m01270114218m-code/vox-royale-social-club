@@ -44,11 +44,23 @@ export function assetType(mime: string): AssetType {
   if (mime.startsWith('audio')) return 'audio';
   return 'other';
 }
+let appAssetStorageReady: Promise<void> | null = null;
+async function ensureAppAssetStorage() {
+  if (!appAssetStorageReady) {
+    appAssetStorageReady = supabase.functions.invoke('configure-app-asset-storage').then(({ error }) => {
+      if (error) throw new Error(error.message);
+    }).catch(error => { appAssetStorageReady = null; throw error; });
+  }
+  await appAssetStorageReady;
+}
+
 /** Uploads one file into the private library under its section and records it. */
 export async function uploadAsset(file: File, section: string, userId: string, name?: string) {
   if (!userId) throw new Error('سجّل الدخول بحساب المسؤول أولاً');
   if (file.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(`الحجم أكبر من ${MAX_UPLOAD_MB}MB`);
   if (!file.size) throw new Error('الملف فارغ');
+
+  await ensureAppAssetStorage();
 
   // app_assets has required canonical columns in addition to its legacy
   // compatibility columns. Generate a unique stable key for every upload.
