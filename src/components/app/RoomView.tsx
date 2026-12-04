@@ -1680,17 +1680,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </button>
         </div>
       </div>}
-      {rouletteOpen && <div className="fixed inset-0 z-[80] bg-transparent">
-        <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
-        <iframe
-          ref={rouletteFrameRef}
-          src="https://vox-royale-roulette-77-voice-play.vercel.app/?embed=room"
-          title="Roulette 77"
-          allow="autoplay; fullscreen"
-          onLoad={() => { void sendRouletteAuth(); }}
-          className="h-full w-full border-0 bg-transparent"
-          style={{ background: "transparent" }}
-        />
+      {rouletteOpen && <div className="fixed inset-0 z-[80] grid place-items-center bg-transparent p-3">
+        <div className="relative overflow-hidden rounded-2xl shadow-2xl ring-1 ring-white/20" style={{ width: "min(88vw, 360px, 72dvh)", aspectRatio: "1 / 1" }}>
+          <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-2 top-2 z-[82] grid h-8 w-8 place-items-center rounded-full bg-night/85 text-white shadow-lg"><X className="h-4 w-4" /></button>
+          <iframe
+            ref={rouletteFrameRef}
+            src="https://vox-royale-roulette-77-voice-play.vercel.app/?embed=room"
+            title="Roulette 77"
+            allow="autoplay; fullscreen"
+            onLoad={() => { void sendRouletteAuth(); }}
+            className="h-full w-full border-0 bg-transparent"
+            style={{ background: "transparent" }}
+          />
+        </div>
       </div>}
       <RoomMusic open={sheet?.kind==='music'} onClose={()=>setSheet(null)} roomId={roomDbId ?? ""}/>
     </div>
