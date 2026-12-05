@@ -147,9 +147,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
     return id ? cloudState.assets.find(asset => asset.id === id && asset.url) : undefined;
   };
-  const gameWinAssetKey = gameWinBanner?.outcome === "melon" ? "game_result_melon_asset_id" : gameWinBanner?.outcome === "grape" ? "game_result_grape_asset_id" : "game_result_seven_asset_id";
-  const gameWinAsset = gameWinBanner ? roomUiAsset(gameWinAssetKey) : undefined;
-  const gameWinSymbol = gameWinBanner?.outcome === "melon" ? "🍉" : gameWinBanner?.outcome === "grape" ? "🫒" : "7️⃣";
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
   const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -184,6 +181,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [megaphoneSending, setMegaphoneSending] = useState(false);
   const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderId: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
   const [gameWinBanner, setGameWinBanner] = useState<GameWinBanner | null>(null);
+  const gameWinAssetKey = gameWinBanner?.outcome === "melon" ? "game_result_melon_asset_id" : gameWinBanner?.outcome === "grape" ? "game_result_grape_asset_id" : "game_result_seven_asset_id";
+  const gameWinAsset = gameWinBanner ? roomUiAsset(gameWinAssetKey) : undefined;
+  const gameWinSymbol = gameWinBanner?.outcome === "melon" ? "🍉" : gameWinBanner?.outcome === "grape" ? "🫒" : "7️⃣";
   const gameWinQueueRef = useRef<GameWinBanner[]>([]);
   const gameWinActiveRef = useRef(false);
   const gameWinSeenRef = useRef<Set<string>>(new Set());
