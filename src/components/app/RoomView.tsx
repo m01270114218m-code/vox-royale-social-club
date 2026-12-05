@@ -129,6 +129,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
+  const giftPendingRef = useRef(0);
   const [giftQuick, setGiftQuick] = useState(false);
   const [quickGift, setQuickGift] = useState<{ g: ShopGift & { id?: string }; to: string; qty: number } | null>(null);
   const [comboCount, setComboCount] = useState(0);
@@ -1028,40 +1029,44 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
-    if (giftSending) return;
+    // Show the repeat control immediately. The server remains authoritative for
+    // balance checks, debit, recipient credit and the persisted room event.
+    finishGiftQuick(g, targetId, quantity);
+    giftPendingRef.current += 1;
     setGiftSending(true);
     try {
       await sendGiftRpc(g, targetId, quantity);
-      const targetIds = [targetId === "me" ? cloud?.profile?.id : targetId].filter((id): id is string => !!id);
-      const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
-      finishGiftQuick(g, targetId, quantity);
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
     } finally {
-      setGiftSending(false);
+      giftPendingRef.current = Math.max(0, giftPendingRef.current - 1);
+      setGiftSending(giftPendingRef.current > 0);
     }
   };
 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
-    if (giftSending) return;
+    // Do not block a new tap while another send is in flight: each tap creates
+    // its own database transaction and the balance debit is atomic server-side.
+    const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
+    finishGiftQuick(g, uniqueTargets[0]!, quantity);
+    giftPendingRef.current += 1;
     setGiftSending(true);
     try {
-      const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
-      // Dispatch all recipient RPCs concurrently so their realtime events form one visual batch.
-      await Promise.all(uniqueTargets.map((uid, i) =>
+      const results = await Promise.allSettled(uniqueTargets.map((uid, i) =>
         sendGiftRpc(g, uid, quantity, batchId, i + 1, uniqueTargets.length)
       ));
-      const targetIds = uniqueTargets.map(uid => uid === "me" ? cloud?.profile?.id : uid).filter((id): id is string => !!id);
-      const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
-      finishGiftQuick(g, uniqueTargets[0]!, quantity);
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
-    } catch (e) {
-      toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
+      const failures = results.filter(result => result.status === "rejected");
+      if (failures.length) {
+        const reason = failures[0]?.status === "rejected" ? failures[0].reason : null;
+        toast(failures.length === uniqueTargets.length
+          ? (reason instanceof Error ? reason.message : "تعذّر إرسال الهدية")
+          : `تم إرسال بعض الهدايا، وتعذّر إرسال ${failures.length} من ${uniqueTargets.length}`);
+      }
     } finally {
-      setGiftSending(false);
+      giftPendingRef.current = Math.max(0, giftPendingRef.current - 1);
+      setGiftSending(giftPendingRef.current > 0);
     }
   };
 
@@ -1316,7 +1321,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       {giftQuick && !sheet && quickGift && (
         <button
-          onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
+          onClick={() => { void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
           aria-label="إعادة إرسال الهدية"
           className="absolute bottom-[76px] right-3 z-30 grid h-11 w-11 place-items-center rounded-full shadow-xl ring-2 ring-gold/30"
         >
@@ -1527,7 +1532,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
-          <button disabled={giftSending || !giftTargets.length || !list[gSel]} onClick={() => { if (!list[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } void sendGiftToTargets(list[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
+          <button disabled={!giftTargets.length || !list[gSel]} onClick={() => { if (!list[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } void sendGiftToTargets(list[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
             <span>{giftSending ? "جارٍ..." : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
             {list[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(list[gSel]!.p * qty).toLocaleString("en")}</span>}
           </button>
