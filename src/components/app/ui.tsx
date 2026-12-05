@@ -243,7 +243,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       begin();
     }
   };
-  return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? false} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: 'visible' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean}){
