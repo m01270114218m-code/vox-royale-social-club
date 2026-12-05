@@ -1154,12 +1154,36 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           if (oldest) rouletteWinSeenRef.current.delete(oldest);
         }
 
+        // Do not total payouts while settlement is still inserting win events.
+        // Wait for the authoritative round row to become settled, then sum all
+        // winning bet events for this player in that round.
+        let roundSettled = false;
+        for (let attempt = 0; attempt < 40 && !cancelled; attempt += 1) {
+          const { data: roundState, error: roundError } = await supabase
+            .from("roulette_rounds")
+            .select("status")
+            .eq("id", event.round_id)
+            .maybeSingle();
+          if (!roundError && roundState?.status === "settled") {
+            roundSettled = true;
+            break;
+          }
+          await new Promise(resolve => setTimeout(resolve, 250));
+        }
+        if (cancelled || !roundSettled) {
+          rouletteWinSeenRef.current.delete(winnerKey);
+          return;
+        }
+
         const { data: roundWins, error: aggregateError } = await supabase
           .from("roulette_win_events")
           .select("payout")
           .eq("round_id", event.round_id)
           .eq("user_id", event.user_id);
-        if (cancelled || aggregateError || !roundWins?.length) return;
+        if (cancelled || aggregateError || !roundWins?.length) {
+          rouletteWinSeenRef.current.delete(winnerKey);
+          return;
+        }
 
         const payout = roundWins.reduce((total, row) => total + Math.max(0, Number(row.payout) || 0), 0);
         const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
