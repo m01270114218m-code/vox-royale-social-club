@@ -65,7 +65,7 @@ function Badges() {
     { k: "charm", n: "نجم الكاريزما", img: badgeArt.charm, how: "استلم هدايا بقيمة 5,000", earned: Number(profile?.gift_value ?? 0) >= 5_000 },
     { k: "agent", n: "وكيل معتمد", img: badgeArt.admin, how: "يُفعّل من الإدارة", earned: (data?.roles ?? []).includes("host_agent") },
     { k: "bd", n: "BD", img: badgeArt.castle, how: "يُفعّل من الإدارة", earned: (data?.roles ?? []).includes("bd") },
-    { k: "fan", n: "صديق الجميع", img: badgeArt.fan, how: "تابع 5 أشخاص", earned: (data?.follows ?? []).filter(follow => follow.follower_id === profileId).length >= 5 },
+    { k: "fan", n: "صديق الجميع", img: badgeArt.fan, how: "تابع 5 أشخاص", earned: (data?.follows ?? []).filter((follow: { follower_id: string }) => follow.follower_id === profileId).length >= 5 },
     { k: "wealth", n: "الثري", img: badgeArt.wealth, how: "رصيد 1,000,000 عملة", earned: Number(profile?.coins ?? 0) >= 1_000_000 },
   ];
   const got = achievements.filter(badge => badge.earned);
