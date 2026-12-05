@@ -6,7 +6,7 @@ import { ui } from "./data";
 import { VipChip } from "./ui";
 import { toast } from "./toast";
 import { pushBack } from "./back";
-import { DAILY_REWARDS, DAILY_VIP_DAYS, DAY_MS, dailyDue, nextDailyDay } from "./daily";
+import { DAILY_REWARDS, DAY_MS, dailyDue, nextDailyDay } from "./daily";
 
 let manual = false;
 const subs = new Set<() => void>();
