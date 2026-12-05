@@ -23,7 +23,7 @@ function Mine() {
   const empty = ["لم تزر أي غرفة بعد", "لا تتابع أي غرفة بعد", "لا توجد غرف أعضاء بعد"];
   return (
     <div>
-      <IceHeader><PartyTabs active="mine" /></IceHeader>
+      <IceHeader assetSlot="mine.background"><PartyTabs active="mine" /></IceHeader>
       <div className="space-y-3 px-3.5 pt-2">
         {my ? (
           <div className="vip-card relative overflow-hidden rounded-2xl p-3 text-night-foreground shadow-lg">
