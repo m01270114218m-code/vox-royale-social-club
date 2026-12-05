@@ -1568,10 +1568,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
-                <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
-                  <p className="truncate">أرسل <b>{b.gift.n} ×{b.qty}</b></p>
-                  <p className="truncate opacity-90">إلى <b>{b.to.name}</b></p>
-                </div>
+                <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b></p>
               ) : (
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
               )}
