@@ -35,7 +35,8 @@ function LevelPage() {
   const levelConfig = levelConfigRaw && typeof levelConfigRaw === "object" && !Array.isArray(levelConfigRaw) ? levelConfigRaw as Record<string, unknown> : {};
   const configuredStep = Number(levelConfig["xp_per_level"] ?? 100_000);
   const step = Number.isInteger(configuredStep) && configuredStep > 0 ? configuredStep : 100_000;
-  const maxLevel = Math.max(1, Math.min(100, Math.floor(Number(levelConfig["max_level"] ?? 100) || 100)));
+  const configuredMaxLevel = Number(levelConfig["max_level"] ?? 100);
+  const maxLevel = Number.isInteger(configuredMaxLevel) ? Math.max(1, Math.min(100, configuredMaxLevel)) : 100;
   const currentLevel = Math.max(1, Math.min(maxLevel, Number(u.level) || 1));
   // Match apply_gift_xp_level on the server: cumulative thresholds double per level.
   const levelStart = currentLevel <= 1 ? 0 : (2 ** (currentLevel - 1) - 1) * step;
