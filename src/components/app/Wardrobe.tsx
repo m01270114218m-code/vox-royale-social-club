@@ -8,10 +8,11 @@ const TABS = [
   { id: 'all', label: 'الكل' }, { id: 'frame', label: 'الإطارات' },
   { id: 'entry', label: 'الدخوليات' }, { id: 'bubble', label: 'الفقاعات' },
   { id: 'seat', label: 'المقاعد' }, { id: 'vip', label: 'VIP' },
+  { id: 'badge', label: 'الشارات' }, { id: 'level', label: 'بطاقات المستوى' },
 ] as const;
 const KIND_LABEL: Record<string, string> = {
   frame: 'إطار', entry: 'دخولية', bubble: 'فقاعة', seat: 'مقعد',
-  vip: 'VIP',
+  vip: 'VIP', badge: 'شارة', level: 'بطاقة مستوى',
 };
 
 export function Wardrobe({ iconSrc }: { iconSrc?: string }) {
@@ -28,7 +29,7 @@ export function Wardrobe({ iconSrc }: { iconSrc?: string }) {
       .filter(item => item.user_id === me)
       .flatMap(item => {
         const catalog = data?.catalog.find(c => c.id === item.catalog_id);
-        return catalog && ['frame','entry','bubble','seat','vip'].includes(catalog.kind)
+        return catalog && ['frame','entry','bubble','seat','vip','badge','level'].includes(catalog.kind)
           ? [{ item, catalog }] : [];
       });
     const groups = new Map<string, { key: string; item: typeof rows[number]['item']; catalog: typeof rows[number]['catalog']; rows: typeof rows }>();
@@ -52,6 +53,7 @@ export function Wardrobe({ iconSrc }: { iconSrc?: string }) {
   const unavailable = (row: (typeof inventory)[number]) => !row.catalog.enabled || !stillValid(row.catalog.publish_until, now);
   const toggle = async (row: (typeof inventory)[number]) => {
     if (busy || expired(row) || unavailable(row)) return;
+    if (row.catalog.kind === 'badge' || row.catalog.kind === 'level') { toast('هذا الأصل للعرض فقط ولا يحتاج إلى تفعيل'); return; }
     setBusy(row.key);
     try {
       const action = row.item.equipped ? 'unequip' : 'equip';
@@ -95,10 +97,12 @@ export function Wardrobe({ iconSrc }: { iconSrc?: string }) {
         {chosen && <div className="space-y-3 px-4 pb-4 pt-2">
           <div className="grid h-36 place-items-center">{chosen.catalog.url ? <Media src={chosen.catalog.url} mime={chosen.catalog.mime} alt={chosen.catalog.name} controls={chosen.catalog.kind === 'entry'} className="h-32 w-full object-contain" /> : <p className="font-black text-navy">{chosen.catalog.name}</p>}</div>
           <p className="text-center text-[12px] text-muted-foreground">{KIND_LABEL[chosen.catalog.kind] ?? 'عنصر'} · {(chosen.daysRemaining === null ? 'دائم' : `${chosen.daysRemaining} يوم`)}</p>
-          {expired(chosen) || unavailable(chosen)
-            ? <p className="text-center text-[11px] text-destructive">{expired(chosen) ? 'انتهت صلاحية هذا العنصر' : 'هذا العنصر لم يعد منشوراً أو متاحاً'}</p>
-            : <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>{busy === chosen.key ? 'جارٍ الحفظ…' : chosen.item.equipped ? 'إلغاء التفعيل / خلع العنصر' : 'تفعيل / ارتداء العنصر'}</Button>}
-          <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>{busy === chosen.key ? 'جارٍ الحذف…' : 'حذف من حقيبتي'}</Button>
+          {chosen.catalog.kind === 'badge' || chosen.catalog.kind === 'level'
+            ? <p className="text-center text-[11px] text-muted-foreground">هذا الأصل محفوظ في حسابك ويُعرض تلقائياً في مواضعه</p>
+            : expired(chosen) || unavailable(chosen)
+              ? <p className="text-center text-[11px] text-destructive">{expired(chosen) ? 'انتهت صلاحية هذا العنصر' : 'هذا العنصر لم يعد منشوراً أو متاحاً'}</p>
+              : <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>{busy === chosen.key ? 'جارٍ الحفظ…' : chosen.item.equipped ? 'إلغاء التفعيل / خلع العنصر' : 'تفعيل / ارتداء العنصر'}</Button>}
+          {chosen.catalog.kind !== 'badge' && chosen.catalog.kind !== 'level' && <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>{busy === chosen.key ? 'جارٍ الحذف…' : 'حذف من حقيبتي'}</Button>}
         </div>}
       </Sheet>
     </section></Sheet>
