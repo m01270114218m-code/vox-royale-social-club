@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SubHeader, Coin } from "@/components/app/AppShell";
+import { useCloud } from "@/components/app/cloud";
 import { toast } from "@/components/app/toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -35,6 +36,7 @@ const outcomeLabel = (key: Selection | null | undefined) => OPTIONS.find(option 
 
 function RoulettePage() {
   const queryClient = useQueryClient();
+  const cloud = useCloud();
   const [amount, setAmount] = useState("1000");
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -58,7 +60,9 @@ function RoulettePage() {
   const elapsed = state ? Math.max(0, (now - stateQuery.dataUpdatedAt) / 1000) : 0;
   const secondsLeft = state ? Math.max(0, Math.ceil((Date.parse(state.locks_at) - Date.parse(state.server_now)) / 1000 - elapsed)) : 0;
   const enabled = !!state && state.game_settings?.["enabled"] !== false && secondsLeft > 0;
-  const balance = Number(state?.balance ?? 0);
+  // profiles.coins is the balance used by gifts, recharge and the visible app wallet.
+  // The roulette state RPC also returns a legacy wallets mirror that may lag after gifts.
+  const balance = Number(cloud.data?.profile?.coins ?? state?.balance ?? 0);
   const betAmount = Number(amount);
   const multipliers = {
     melon: Math.max(1, Number(state?.game_settings?.["payout_melon"] ?? 2)),
@@ -78,7 +82,10 @@ function RoulettePage() {
     },
     onSuccess: async () => {
       toast.success("تم تسجيل رهانك في الجولة الحالية");
-      await queryClient.invalidateQueries({ queryKey: ["roulette-state"] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["roulette-state"] }),
+        queryClient.invalidateQueries({ queryKey: ["cloud"] }),
+      ]);
     },
     onError: error => toast(error instanceof Error ? error.message : "تعذّر تسجيل الرهان"),
   });
