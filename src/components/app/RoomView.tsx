@@ -1705,7 +1705,8 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
   const protectedKick = tierProtect('protect_kick') || tierProtect('protect_ban');
-  const vipProfileCardId = String(vipCfg['vip_profile_card_asset_id'] ?? '');
+  const vipTierCardId = vipTierCfg['profile_card_enabled'] === false ? '' : String(vipTierCfg['profile_card_asset_id'] ?? '');
+  const vipProfileCardId = vipTierCardId || String(vipCfg['vip_profile_card_asset_id'] ?? '');
   const vipProfileCardAsset = vipProfileCardId ? cloudState.assets.find(asset => asset.id === vipProfileCardId) : undefined;
   const acts: { k: "mute" | "down" | "kick" | "admin"; n: string; ok: boolean; danger?: boolean }[] = self ? [] : [
     { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedMute && myRole !== "admin") },
