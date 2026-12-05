@@ -29,6 +29,12 @@ const fmt = (iso: string) => new Date(iso).toLocaleString("ar", { dateStyle: "me
 
 function Messages() {
   const {data}=useCloud();
+  const messagesRaw = data?.settings?.find((s: { key?: string }) => s.key === "messages_ui_assets")?.value;
+  const messagesCfg = messagesRaw && typeof messagesRaw === "object" && !Array.isArray(messagesRaw) ? messagesRaw as Record<string, unknown> : {};
+  const messagesAsset = (key: string, fallback: string) => {
+    const id = String(messagesCfg[key] ?? "");
+    return (id ? data?.assets?.find((a: { id: string; url?: string }) => a.id === id)?.url : "") || fallback;
+  };
   const { chat } = Route.useSearch();
   const nav = Route.useNavigate();
   const profile = useProfile();
@@ -281,7 +287,7 @@ function Messages() {
               <div className="grid grid-cols-3">
                 {INBOX_KINDS.map((k) => (
                   <button key={k} onClick={() => { setOpen(k); markRead(k); }} className="press flex flex-col items-center gap-1.5">
-                    <span className="relative"><img src={catArt[k]} alt={inboxLabel[k]} className="h-[62px] w-[62px] rounded-full object-cover shadow-md ring-2 ring-secondary" />{counts[k] > 0 && <Badge n={Math.min(99, counts[k])} />}</span>
+                    <span className="relative"><img src={messagesAsset(k, catArt[k])} alt={inboxLabel[k]} className="h-[62px] w-[62px] rounded-full object-cover shadow-md ring-2 ring-secondary" />{counts[k] > 0 && <Badge n={Math.min(99, counts[k])} />}</span>
                     <span className="text-[13px] font-bold text-navy">{inboxLabel[k]}</span>
                   </button>
                 ))}
