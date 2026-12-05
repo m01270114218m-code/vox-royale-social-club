@@ -843,3 +843,8 @@
   color: var(--primary-foreground);
 }
 .vip-banner > * { min-width: 0; }
+
+@keyframes voiceAssetWave {
+  from { opacity: .78; transform: scale(.88); }
+  to { opacity: 1; transform: scale(1.12); }
+}
