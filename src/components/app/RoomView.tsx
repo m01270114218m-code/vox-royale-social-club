@@ -1775,6 +1775,24 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
         <div className="gift-tray-anim">
+        <div className="grid grid-cols-4 gap-2 px-3 pb-2 pt-1">
+          <button type="button" onClick={() => setSheet({ kind: "games" })} className="press flex flex-col items-center gap-1">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">{(roomUiAsset("giftbox_games_asset_id") || roomUiAsset("room_games_asset_id")) ? <Media src={(roomUiAsset("giftbox_games_asset_id") || roomUiAsset("room_games_asset_id"))!.url} mime={(roomUiAsset("giftbox_games_asset_id") || roomUiAsset("room_games_asset_id"))!.mime} alt="" className="h-7 w-7 object-contain" /> : <Dices className="h-5 w-5" />}</span>
+            <span className="text-[9.5px] font-bold text-night-foreground">الألعاب</span>
+          </button>
+          <button type="button" onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} className="press flex flex-col items-center gap-1">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">{(roomUiAsset("giftbox_mic_asset_id") || roomUiAsset("room_mic_asset_id")) ? <Media src={(roomUiAsset("giftbox_mic_asset_id") || roomUiAsset("room_mic_asset_id"))!.url} mime={(roomUiAsset("giftbox_mic_asset_id") || roomUiAsset("room_mic_asset_id"))!.mime} alt="" className="h-7 w-7 object-contain" /> : <Mic className="h-5 w-5" />}</span>
+            <span className="text-[9.5px] font-bold text-night-foreground">الميك</span>
+          </button>
+          <button type="button" onClick={() => setSheet({ kind: "emoji" })} className="press flex flex-col items-center gap-1">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary">{roomUiAsset("giftbox_emoji_asset_id") ? <Media src={roomUiAsset("giftbox_emoji_asset_id")!.url} mime={roomUiAsset("giftbox_emoji_asset_id")!.mime} alt="" className="h-7 w-7 object-contain" /> : <Smile className="h-5 w-5" />}</span>
+            <span className="text-[9.5px] font-bold text-night-foreground">الإيموجي</span>
+          </button>
+          <button type="button" disabled={!giftQuick || !quickGift} onClick={() => { if (quickGift) void sendGift(quickGift.g, quickGift.to, quickGift.qty); }} className="press flex flex-col items-center gap-1 disabled:opacity-40">
+            <span className="grid h-11 w-11 place-items-center rounded-xl bg-secondary" style={roomUiAsset("giftbox_repeat_asset_id") ? { background: `url("${roomUiAsset("giftbox_repeat_asset_id")!.url}") center / 100% 100% no-repeat` } : undefined}>{!roomUiAsset("giftbox_repeat_asset_id") && <Send className="h-5 w-5" />}<span className="text-[10px] font-black text-white drop-shadow">{giftQuick ? `×${Math.max(1, comboCount)}` : ""}</span></span>
+            <span className="text-[9.5px] font-bold text-night-foreground">الإرسال المتكرر</span>
+          </button>
+        </div>
         <div className="px-3 pb-2 pt-1">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
