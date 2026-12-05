@@ -1812,6 +1812,14 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
   const presentation = (cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined) as any;
+  const entrySrc = cloud?.url || (u.entry && !u.entry.startsWith("cloud-") ? u.entry : "");
+  const entryExtension = entrySrc.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "";
+  const entryMime = cloud?.mime || (/^(mp4|webm|mov|m4v|ogv)$/.test(entryExtension) ? "video/" : entryExtension === "gif" ? "image/gif" : entryExtension === "svga" ? "application/x-svga" : "");
+  const isVideo = /^video\//i.test(entryMime) || /^(mp4|webm|mov|m4v|ogv)$/.test(entryExtension);
+  const isSvga = /svga/i.test(entryMime) || entryExtension === "svga";
+  const isGif = /gif/i.test(entryMime) || entryExtension === "gif";
+  const nativeAnimation = isVideo || isSvga || isGif;
+  const configuredDuration = Number(presentation?.duration_ms ?? 0);
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=cloudData?.assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
@@ -1824,7 +1832,6 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
   const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
-  const isVideo = /^video\//i.test(cloud?.mime ?? "");
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
@@ -1834,18 +1841,18 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   }, [sound]);
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
-      {cloud?.url ? <span
+      {entrySrc ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
         <Media
-          src={cloud.url}
-          mime={cloud.mime}
+          src={entrySrc}
+          mime={entryMime}
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isVideo || Number(presentation?.duration_ms ?? 0) > 0}
-          onEnded={isVideo && Number(presentation?.duration_ms ?? 0) <= 0 ? onSkip : undefined}
+          loop={!nativeAnimation || configuredDuration > 0}
+          onEnded={nativeAnimation && configuredDuration <= 0 ? onSkip : undefined}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
