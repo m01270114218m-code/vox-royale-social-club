@@ -90,13 +90,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomOwnerVipCfg = roomOwnerVipCfgRaw && typeof roomOwnerVipCfgRaw === 'object' && !Array.isArray(roomOwnerVipCfgRaw) ? roomOwnerVipCfgRaw as Record<string, unknown> : {};
   const roomOwnerVipActive = roomOwnerVip > 0 && (!roomOwnerProfile?.vip_until || Date.parse(roomOwnerProfile.vip_until) > Date.now());
   const vipSeatId = roomOwnerVipActive && roomOwnerVipCfg['special_seat'] !== false ? String(roomOwnerVipCfg['seat_catalog_id'] ?? '') : '';
-  const vipSeat = vipSeatId ? cloud?.catalog.find(c => c.id === vipSeatId && c.kind === 'seat' && c.enabled && c.url) : undefined;
+  const vipSeat = vipSeatId ? cloud?.catalog.find(c => c.id === vipSeatId && c.kind === 'seat' && c.url) : undefined;
   const equippedSeat = cloud?.equippedItems.find((i: { user_id: string; catalog_id: string }) =>
     i.user_id === roomOwnerId &&
     cloud.catalog.some(c => c.id === i.catalog_id && c.kind === 'seat' && c.enabled && c.url)
   );
   const seatArt = vipSeat?.url
-    || cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.enabled && c.url)?.url
+    || cloud?.catalog.find(c => c.id === equippedSeat?.catalog_id && c.kind === 'seat' && c.url)?.url
     || cloud?.catalog.find(c => c.kind === 'seat' && c.enabled && c.url)?.url
     || "";
 
