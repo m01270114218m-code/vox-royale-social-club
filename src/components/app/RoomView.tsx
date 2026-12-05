@@ -1242,7 +1242,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         ))()}
         {/* top bar */}
         <div className="flex items-center justify-between gap-2 px-3 pt-3">
-          <div className="room-pill flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 ps-0.5">
+          <div style={roomUiAsset("room_top_strip") ? { backgroundImage: `url("${roomUiAsset("room_top_strip")!.url}")`, backgroundSize: "100% 100%" } : undefined} className="room-pill flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 ps-0.5">
             <img src={roomCover} alt="" className="h-9 w-9 shrink-0 rounded-full border border-gold/60 object-cover" />
             <div className="min-w-0">
               <p className="max-w-[118px] truncate text-[12.5px] font-extrabold leading-tight">{roomName}</p>
@@ -1409,7 +1409,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current);
             setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" });
           }} aria-label={giftQuick && quickGift ? "إعادة إرسال الهدية" : "اختيار هدية"} className="dock-btn">
-            {giftQuick && quickGift && roomUiAsset("combo_repeat") ? <Media src={roomUiAsset("combo_repeat")!.url} mime={roomUiAsset("combo_repeat")!.mime} className="h-6 w-6 object-contain" /> : giftQuick && quickGift ? <span className="text-[20px] font-black">↻</span> : roomUiAsset("dock_gift") ? <Media src={roomUiAsset("dock_gift")!.url} mime={roomUiAsset("dock_gift")!.mime} className="h-6 w-6 object-contain" /> : <GiftIcon className="h-5 w-5" />}
+            {giftQuick && quickGift && roomUiAsset("combo_repeat") ? <Media src={roomUiAsset("combo_repeat")!.url} mime={roomUiAsset("combo_repeat")!.mime} className="h-6 w-6 object-contain" /> : giftQuick && quickGift ? <span className="text-[20px] font-black">↻</span> : (roomUiAsset("dock_gift") || roomUiAsset("gift_box")) ? <Media src={(roomUiAsset("dock_gift") || roomUiAsset("gift_box"))!.url} mime={(roomUiAsset("dock_gift") || roomUiAsset("gift_box"))!.mime} className="h-6 w-6 object-contain" /> : <GiftIcon className="h-5 w-5" />}
           </button>
         </div>
       </div>
