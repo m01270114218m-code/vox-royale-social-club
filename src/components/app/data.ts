@@ -238,7 +238,13 @@ export function installAssetOverrides(rows: readonly { asset_key?: string | null
   set('project/ui/wealth.webp', url => { badgeArt.wealth = url; });
   set('project/ui/charm.webp', url => { badgeArt.charm = url; });
   set('project/ui/castle.webp', url => { brandLogo = url; images.brand = url; });
-  set('project/login-poster.jpg', url => { loginMedia.poster = url; });
+  set('project/media/login-poster.jpg', url => { loginMedia.poster = url; });
+  for (let level = 1; level <= rankArt.vip.length; level++) {
+    set(`project/roles/vip/${level}.webp`, url => { rankArt.vip[level - 1] = url; });
+  }
+  for (let level = 1; level <= rankArt.level.length; level++) {
+    set(`project/roles/levels/${level}.webp`, url => { rankArt.level[level - 1] = url; });
+  }
   for (const id of ['8888','777','1000','520','66666']) {
     set(`sid/${id}`, url => { const item = storeItems.find(value => value.key === `sid:${id}`); if (item) item.img = url; badgeArt.id = url; });
   }
