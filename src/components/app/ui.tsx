@@ -413,21 +413,24 @@ export function GenderChip({ g }: { g: "m" | "f" }) {
 }
 
 /** Android bottom sheet. */
-export function Sheet({ open, onClose, children, dark, title }: { open: boolean; onClose: () => void; children: ReactNode; dark?: boolean; title?: string }) {
+export function Sheet({ open, onClose, children, dark, title, background }: { open: boolean; onClose: () => void; children: ReactNode; dark?: boolean; title?: string; background?: ReactNode }) {
   const close=useRef(onClose); close.current=onClose;
   useEffect(()=>open?pushBack(()=>close.current()):undefined,[open]);
   if (!open) return null;
   return (
     <div className="sheet-backdrop fixed inset-0 z-[60] mx-auto flex max-w-[440px] flex-col justify-end" onClick={onClose}>
-      <div className={`sheet-up max-h-[85%] overflow-y-auto rounded-t-[20px] pb-4 ${dark ? "sheet-dark text-night-foreground" : "bg-popover text-foreground"}`} onClick={(e) => e.stopPropagation()}>
-        <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/30" />
-        {title && (
-          <div className="flex items-center justify-between px-4 pb-1 pt-2">
-            <p className="text-[14px] font-extrabold">{title}</p>
-            <button onClick={onClose} aria-label="إغلاق" className="grid h-7 w-7 place-items-center rounded-full opacity-60"><X className="h-4 w-4" /></button>
-          </div>
-        )}
-        {children}
+      <div className={`sheet-up relative isolate max-h-[85%] overflow-y-auto rounded-t-[20px] pb-4 ${dark ? "sheet-dark text-night-foreground" : "bg-popover text-foreground"}`} onClick={(e) => e.stopPropagation()}>
+        {background && <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-t-[20px]">{background}</div>}
+        <div className="relative z-10">
+          <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/30" />
+          {title && (
+            <div className="flex items-center justify-between px-4 pb-1 pt-2">
+              <p className="text-[14px] font-extrabold">{title}</p>
+              <button onClick={onClose} aria-label="إغلاق" className="grid h-7 w-7 place-items-center rounded-full opacity-60"><X className="h-4 w-4" /></button>
+            </div>
+          )}
+          {children}
+        </div>
       </div>
     </div>
   );
