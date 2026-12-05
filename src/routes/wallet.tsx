@@ -41,12 +41,13 @@ function WalletPage() {
   const selectedIndex = Math.min(sel, Math.max(0, packs.length - 1));
   const pack = packs[selectedIndex] ?? defaultPacks[1]!;
   const request = async () => {
+    if (!packs.length) { toast("لا توجد فئات شحن منشورة حاليًا"); return; }
     setBusy(true);
     if (await act("recharge_request", { coins: pack.c, price: pack.p, note: note.trim() }, "تم إرسال طلب الشحن للإدارة")) { setNote(""); setTab(1); }
     setBusy(false);
   };
   return (
-    <div>
+    <div style={pageAsset("wallet.background") ? { backgroundImage: "url(" + pageAsset("wallet.background") + ")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : undefined}>
       <SubHeader title="المحفظة" />
       <div className="space-y-3 px-3.5 pb-6">
         <div className="vip-card relative overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-lg">
