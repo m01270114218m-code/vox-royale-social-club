@@ -426,7 +426,7 @@ function DailyRewardsSettings(p: P) {
   }));
   const patch = (index: number, values: Record<string, unknown>) => setDays(current => current.map((day, i) => i === index ? { ...day, ...values } : day));
   return <Block title="مكافآت الدخول اليومي · 7 أيام">
-    <p className="text-[11px] leading-relaxed text-muted-foreground">حدد لكل يوم العملات أو مستوى VIP ومدته، ويمكن إضافة إطار أو دخولية من المتجر. يتم منح المكافأة من الخادم مرة واحدة كل 24 ساعة.</p>
+    <p className="text-[11px] leading-relaxed text-muted-foreground">حدد لكل يوم العملات أو مستوى VIP ومدته، ويمكن إضافة إطار أو دخولية من المتجر. يتم منح المكافأة من الخادم مرة واحدة كل 24 ساعة. إذا كان لدى المستخدم مستوى VIP أعلى من مكافأة اليوم، فلن يمدد الخادم مدة المستوى الأعلى.</p>
     {hasDisabledReward && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[11px] font-bold text-destructive">يوجد إطار أو دخولية موقوفة ضمن المكافآت الحالية. استبدلها أو أزلها؛ الخادم لن يمنح مكافأة مرتبطة بأصل موقوف.</p>}
     {days.map((day: any, i) => <div key={i} className="space-y-2 rounded-xl border border-border p-3">
       <p className="text-[12px] font-black text-navy">اليوم {i + 1}</p>
