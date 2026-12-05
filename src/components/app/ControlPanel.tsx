@@ -354,6 +354,7 @@ function GiftBarsSettings(p: P) {
     <Block title="شريط الهدايا الفاخرة">
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['luxury_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{luxury_bar_enabled:v})}/></div>
       {selectAsset('luxury_bar_asset_id','أصل الشريط من Supabase')}
+      <Field label="صوت شريط الهدايا الفاخرة"><select className={fieldClass} value={String(cfg['luxury_bar_sound_asset_key'] ?? '')} onChange={e => void update('room_gift_bars',{luxury_bar_sound_asset_key:e.target.value || null})}><option value="">بدون صوت</option>{sounds.map((a:any)=><option key={a.id} value={a.asset_key}>{a.name}</option>)}</select></Field>
       <div className="grid grid-cols-2 gap-2">{numberField('مدة عرض الشريط بالثواني','luxury_bar_duration_seconds',1.1,60,.1)}{numberField('ارتفاع الشريط','luxury_bar_height',36,260)}{numberField('عرض الشريط','luxury_bar_width',120,420)}{numberField('سرعة الحركة','luxury_bar_speed',.25,4,.25)}</div>
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
@@ -471,7 +472,7 @@ function VipProtectionSettings(p: P) {
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="مدة ظهور البوق (ثانية)">
-          <Input type="number" min="3" max="60" className={fieldClass} value={megaphoneDuration} onChange={e => setMegaphoneDuration(e.target.value)} onBlur={() => void update('server_megaphone_display', { duration_seconds: Math.max(3, Math.min(60, Number(megaphoneDuration) || 12)) })} />
+          <Input type="number" min="1.1" max="60" step="0.1" className={fieldClass} value={megaphoneDuration} onChange={e => setMegaphoneDuration(e.target.value)} onBlur={() => void update('server_megaphone_display', { duration_seconds: Math.max(1.1, Math.min(60, Number(megaphoneDuration) || 12)) })} />
         </Field>
         <Field label="المسافة من أعلى الشاشة (px)">
           <Input type="number" min="0" max="200" className={fieldClass} value={megaphoneTop} onChange={e => setMegaphoneTop(e.target.value)} onBlur={() => void update('server_megaphone_display', { top_offset_px: Math.max(0, Math.min(200, Number(megaphoneTop) || 0)) })} />
