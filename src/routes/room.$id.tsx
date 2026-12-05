@@ -547,7 +547,7 @@ function RoomPage() {
     const loadCatalog = async () => {
       const [{ data: rows }, { data: lucky }, { data: cats }, { data: luckyBar }] = await Promise.all([
         supabase.from("gifts").select("id,name,emoji,price,tier,category_id,animation_style,animation_speed,display_duration_ms,asset_key,asset_url").eq("active", true).order("sort"),
-        supabase.from("lucky_gifts").select("id,name,asset_key,price,win_chance,min_reward,max_reward").eq("active",true).order("sort_order"),
+        supabase.from("lucky_gifts").select("id,name,asset_key,asset_url,price,win_chance,min_reward,max_reward").eq("active",true).order("sort_order"),
         supabase.from("gift_categories").select("id,name,display_mode,sort_order").eq("is_active",true).order("sort_order"),
         supabase.from("lucky_gift_bar_config").select("enabled,position,duration_ms,width_px,gift_size_px,show_name").eq("id",true).maybeSingle(),
       ]);
@@ -559,7 +559,7 @@ function RoomPage() {
       const resolvedLucky = await Promise.all((lucky || []).map(async (g) => ({
         ...g,
         // Lucky gifts store the stable admin asset_key; display that exact upload.
-        asset_url: g.asset_key ? await getAdminAssetUrl(g.asset_key) : null,
+        asset_url: (g.asset_key ? await getAdminAssetUrl(g.asset_key) : null) || (g.asset_url ? await getAdminAssetUrl(g.asset_url) : null),
       })));
       setGifts(resolved as GiftT[]);
       setLuckyGifts(resolvedLucky as LuckyGiftT[]);
@@ -847,18 +847,19 @@ function RoomPage() {
     const { data, error } = await supabase.rpc("send_lucky_gift", { _gift: luckySel.id, _receiver: giftTo, _room: id, _qty: qty });
     if (error) { toast.error(errMsg(error)); return; }
     setCoins(c => c - luckySel.price * qty);
-    const luckyAsset = luckySel.asset_url || (luckySel.asset_key ? await getAdminAssetUrl(luckySel.asset_key) : null);
-    const luckySettings = await getAssetPlaybackSettings(luckySel.asset_key);
+    const luckyAssetRef = luckySel.asset_key || luckySel.asset_url;
+    const luckyAsset = luckyAssetRef ? await getAdminAssetUrl(luckyAssetRef) : null;
+    const luckySettings = await getAssetPlaybackSettings(luckyAssetRef);
     if (luckyAsset) showGiftAnimation(luckyAsset,{style:luckySettings.animation_style,speed:luckySettings.playback_speed,playbackSpeed:luckySettings.playback_speed,duration:luckySettings.display_duration_ms,width:luckySettings.display_width,height:luckySettings.display_height,audioEnabled:luckySettings.audio_enabled});
     const spentCoins = luckySel.price * qty;
     const reward = Number(data?.reward ?? 0);
     const rewardPercent = spentCoins > 0 ? reward / spentCoins * 100 : 0;
     if (data?.won && reward > 0) {
       const bannerId = Date.now();
-      const delay = Math.max(500, Math.min(120000, Number(luckySettings.display_duration_ms ?? 2600)));
+      const delay = Math.max(500, Math.min(120000, Number(luckySettings.display_duration_ms ?? 5200)));
       window.setTimeout(() => {
         setLuckyRewardBanner({ id: bannerId, reward, percent: rewardPercent });
-        window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), 3000);
+        window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), Math.max(1500, Math.min(120000, Number(luckyBarConfig.duration_ms ?? 5000))));
       }, delay);
     }
     await roomLive.current?.send({ type: "broadcast", event: "gift_sent", payload: { roomId: id, giftId: luckySel.id, eventId: crypto.randomUUID(), senderId: uid, receiverId: giftTo, quantity: qty, lucky: true, won: !!data?.won, reward, spentCoins, rewardPercent } });
