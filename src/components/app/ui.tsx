@@ -395,7 +395,8 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
   const tierCfg = tiers[String(level)] && typeof tiers[String(level)] === 'object' && !Array.isArray(tiers[String(level)]) ? tiers[String(level)] as Record<string, unknown> : {};
   const titleAssetId = String(tierCfg['title_asset_id'] ?? '');
   const titleAsset = titleAssetId ? assets.find(asset => (asset.id === titleAssetId || asset.asset_key === titleAssetId) && asset.url) : undefined;
-  const titleUrl = titleAsset?.url || `/vip-new/vip${level}/title.webp`;
+  const packageTitle = assets.find(asset => asset.asset_key === `vip-package/vip${level}/title.webp` && asset.url);
+  const titleUrl = titleAsset?.url || packageTitle?.url || `/vip-new/vip${level}/title.webp`;
   return <span title={`VIP ${level}`} aria-label={`VIP ${level}`} dir="ltr" className="inline-flex h-[20px] max-w-[76px] shrink-0 items-center">
     <Media src={titleUrl} mime={titleAsset?.mime} alt={`لقب VIP ${level}`} className="h-[20px] max-w-[76px] object-contain" />
   </span>;
