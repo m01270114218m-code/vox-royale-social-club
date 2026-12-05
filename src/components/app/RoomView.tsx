@@ -147,6 +147,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
     return id ? cloudState.assets.find(asset => asset.id === id && asset.url) : undefined;
   };
+  const rouletteGameName = String(uiAssets["games_roulette_name"] ?? "روليت 77").trim() || "روليت 77";
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
   const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -540,13 +541,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       audio.volume = 0.85;
       void audio.play().catch(() => undefined);
     }
-    const configuredDuration = Number((next.gift as any).duration_ms ?? 0);
-    const duration = configuredDuration > 0
-      ? Math.min(2600, Math.max(1200, configuredDuration))
-      : next.kind === "lucky" ? 2200 : 1700;
+    const configuredSeconds = next.kind === "lucky" ? giftBarConfig.lucky.durationSeconds : giftBarConfig.luxury.durationSeconds;
+    const duration = Math.round(Math.max(1.1, Math.min(60, Number(configuredSeconds) || (next.kind === "lucky" ? 2.2 : 1.7))) * 1000);
     setTimeout(playBanner, duration);
   };
   const enqueueBanner = (b: Omit<Banner, "k">) => {
+    if ((b.kind === "lucky" && !giftBarConfig.luckyEnabled) || (b.kind === "luxury" && !giftBarConfig.luxuryEnabled)) return;
     const sameLucky = (a: Banner, z: Omit<Banner, "k">) =>
       a.kind === "lucky" && z.kind === "lucky" &&
       a.from.id === z.from.id && a.to.id === z.to.id && a.gift.id === z.gift.id;
@@ -1128,11 +1128,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     const fields = (key: string, fallback: string[]) => Array.isArray(v[key]) ? (v[key] as unknown[]).filter((x): x is string => typeof x === "string") : fallback;
     return {
-      enabled: v["lucky_enabled"] !== false && v["lucky_bar_enabled"] !== false,
+      luckyEnabled: v["lucky_bar_enabled"] !== false && v["lucky_enabled"] !== false,
+      luxuryEnabled: v["luxury_bar_enabled"] !== false,
       soundUrl: sound("lucky_bar_sound_asset_key"),
       luxurySoundUrl: sound("luxury_bar_sound_asset_key"),
-      lucky: { ...asset("lucky_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: ["gift_image", "sender"], coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
-      luxury: { ...asset("luxury_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
+      lucky: { ...asset("lucky_bar_asset_id"), durationSeconds: Math.max(1.1, Math.min(60, Number(v["lucky_bar_duration_seconds"] ?? 2.2))), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
+      luxury: { ...asset("luxury_bar_asset_id"), durationSeconds: Math.max(1.1, Math.min(60, Number(v["luxury_bar_duration_seconds"] ?? 1.7))), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -1578,11 +1579,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow">{roomUiAsset("room_send_asset_id") ? <Media src={roomUiAsset("room_send_asset_id")!.url} mime={roomUiAsset("room_send_asset_id")!.mime} alt="" className="h-3.5 w-3.5 object-contain" /> : <Send className="h-3.5 w-3.5 -scale-x-100" />}</button>}
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn">{roomUiAsset("giftbox_emoji_asset_id") ? <Media src={roomUiAsset("giftbox_emoji_asset_id")!.url} mime={roomUiAsset("giftbox_emoji_asset_id")!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : <Smile className="h-[18px] w-[18px]" />}</button>
-          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{(roomUiAsset("room_mic_asset_id") || roomUiAsset("giftbox_mic_asset_id")) ? <Media src={(roomUiAsset("room_mic_asset_id") || roomUiAsset("giftbox_mic_asset_id"))!.url} mime={(roomUiAsset("room_mic_asset_id") || roomUiAsset("giftbox_mic_asset_id"))!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
-          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn">{(roomUiAsset("room_games_asset_id") || roomUiAsset("giftbox_games_asset_id")) ? <Media src={(roomUiAsset("room_games_asset_id") || roomUiAsset("giftbox_games_asset_id"))!.url} mime={(roomUiAsset("room_games_asset_id") || roomUiAsset("giftbox_games_asset_id"))!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : <Dices className="h-[18px] w-[18px]" />}</button>
-          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative">{roomUiAsset("room_menu_asset_id") ? <Media src={roomUiAsset("room_menu_asset_id")!.url} mime={roomUiAsset("room_menu_asset_id")!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : <LayoutGrid className="h-[18px] w-[18px]" />}<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
-          <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
-            {roomUiAsset("room_gift_asset_id") ? <Media src={roomUiAsset("room_gift_asset_id")!.url} mime={roomUiAsset("room_gift_asset_id")!.mime} alt="" className="h-5 w-5 object-contain" /> : <GiftIcon className="h-5 w-5" strokeWidth={2.4} />}
+          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("room_mic_asset_id") ? <Media src={roomUiAsset("room_mic_asset_id")!.url} mime={roomUiAsset("room_mic_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
+          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn relative overflow-hidden">{roomUiAsset("room_games_asset_id") ? <Media src={roomUiAsset("room_games_asset_id")!.url} mime={roomUiAsset("room_games_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : <Dices className="h-[18px] w-[18px]" />}</button>
+          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative overflow-hidden">{roomUiAsset("room_menu_asset_id") ? <Media src={roomUiAsset("room_menu_asset_id")!.url} mime={roomUiAsset("room_menu_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : <LayoutGrid className="h-[18px] w-[18px]" />}<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
+          <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full text-navy">
+            {roomUiAsset("room_gift_asset_id") ? <Media src={roomUiAsset("room_gift_asset_id")!.url} mime={roomUiAsset("room_gift_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : <GiftIcon className="h-5 w-5" strokeWidth={2.4} />}
           </button>
         </div>
       </div>
@@ -1599,8 +1600,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </div>}
       {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
-        <div className={`relative z-[1] flex h-full items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}>{roomUiAsset("room_megaphone_asset_id") ? <Media src={roomUiAsset("room_megaphone_asset_id")!.url} mime={roomUiAsset("room_megaphone_asset_id")!.mime} alt="" className="h-4 w-4 shrink-0 object-contain" /> : <Volume2 className="h-4 w-4 shrink-0 text-amber-200" />}<b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
-        <p className={`relative z-[1] break-words text-center text-[13px] font-bold ${megaphoneAsset ? 'absolute inset-x-3 bottom-1 line-clamp-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : 'mt-1'}`}>{serverMegaphone.message}</p>
+        <div className={`relative z-10 flex h-[30px] items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}>{roomUiAsset("room_megaphone_asset_id") ? <Media src={roomUiAsset("room_megaphone_asset_id")!.url} mime={roomUiAsset("room_megaphone_asset_id")!.mime} alt="" className="h-4 w-4 shrink-0 object-contain" /> : <Volume2 className="h-4 w-4 shrink-0 text-amber-200" />}<b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
+        <p dir="auto" className={`relative z-20 mx-3 mt-1 break-words text-center text-[13px] font-black leading-5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,1)] ${megaphoneAsset ? 'line-clamp-2' : ''}`}>{serverMegaphone.message}</p>
       </div>}
       {giftQuick && !sheet && quickGift && (
         <button
@@ -1700,22 +1701,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="grid grid-cols-3 gap-3 px-3 py-3">
           <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="flex flex-col items-center gap-2 rounded-xl border border-primary/30 bg-night-foreground/5 p-2 text-center">
             <span className="relative grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md">
-              {roomUiAsset("games_card_background_asset_id") && <Media src={roomUiAsset("games_card_background_asset_id")!.url} mime={roomUiAsset("games_card_background_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-cover" />}
-              {roomUiAsset("games_roulette_asset_id") ? <Media src={roomUiAsset("games_roulette_asset_id")!.url} mime={roomUiAsset("games_roulette_asset_id")!.mime} alt="" className="relative z-[1] h-10 w-10 object-contain" /> : <Dices className="relative z-[1] h-10 w-10" />}
+              {roomUiAsset("games_card_background_asset_id") && <Media src={roomUiAsset("games_card_background_asset_id")!.url} mime={roomUiAsset("games_card_background_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" />}
+              {roomUiAsset("games_roulette_asset_id") ? <Media src={roomUiAsset("games_roulette_asset_id")!.url} mime={roomUiAsset("games_roulette_asset_id")!.mime} alt="" className="relative z-[1] h-full w-full object-contain" /> : <Dices className="relative z-[1] h-10 w-10" />}
             </span>
-            <span className="text-[11px] font-black text-night-foreground">روليت 77</span>
+            <span className="text-[11px] font-black text-night-foreground">{rouletteGameName}</span>
           </button>
         </div>
       </Sheet>
 
       <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} dark title="أدوات الغرفة">
-        <div className="grid grid-cols-4 gap-y-3 px-3 pt-2">
-          {tools.map((t) => (
-            <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
-              <span className="tool-tile grid h-12 w-12 place-items-center rounded-2xl">{t.n === "قفل المقاعد" && roomUiAsset("seat_lock_asset_id") ? <Media src={roomUiAsset("seat_lock_asset_id")!.url} mime={roomUiAsset("seat_lock_asset_id")!.mime} alt="" className="h-5 w-5 object-contain" /> : t.n === "فتح المقاعد" && roomUiAsset("seat_unlock_asset_id") ? <Media src={roomUiAsset("seat_unlock_asset_id")!.url} mime={roomUiAsset("seat_unlock_asset_id")!.mime} alt="" className="h-5 w-5 object-contain" /> : <t.i className="h-5 w-5 text-ice drop-shadow" />}</span>
-              <span className="text-[10.5px]">{t.n}</span>
+        <div className="relative isolate overflow-hidden">
+          {roomUiAsset("room_tools_background_asset_id") && <Media src={roomUiAsset("room_tools_background_asset_id")!.url} mime={roomUiAsset("room_tools_background_asset_id")!.mime} alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-fill" />}
+          <div className="grid grid-cols-4 gap-y-3 px-3 pt-2">
+            {tools.map((t) => (
+              <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
+                <span className="tool-tile relative grid h-12 w-12 place-items-center overflow-hidden rounded-full">{roomUiAsset("room_tool_circle_asset_id") ? <Media src={roomUiAsset("room_tool_circle_asset_id")!.url} mime={roomUiAsset("room_tool_circle_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : t.n === "قفل المقاعد" && roomUiAsset("seat_lock_asset_id") ? <Media src={roomUiAsset("seat_lock_asset_id")!.url} mime={roomUiAsset("seat_lock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : t.n === "فتح المقاعد" && roomUiAsset("seat_unlock_asset_id") ? <Media src={roomUiAsset("seat_unlock_asset_id")!.url} mime={roomUiAsset("seat_unlock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : <t.i className="h-5 w-5 text-ice drop-shadow" />}</span>
+                <span className="text-[10.5px]">{t.n}</span>
             </button>
-          ))}
+            ))}
+          </div>
         </div>
       </Sheet>
 
@@ -1886,9 +1890,7 @@ function GiftBanner({ b, leaving, barAsset }: { b: Banner; leaving?: boolean; ba
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
-  // The existing banner designs are intentionally swapped: luxury gets the current lucky design,
-  // while lucky gets the current luxury design. Fixed gifts never call GiftBanner.
-  const style = b.kind === "luxury" ? "lucky" : "luxury";
+  const style = b.kind;
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
