@@ -67,7 +67,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [cloud?.settings]);
   const roomUiAsset = (key: string) => {
     const id = String(roomUiAssetConfig[key] ?? "");
-    const asset = id ? cloud?.assets?.find((a: { id: string; url?: string; mime?: string }) => a.id === id) : undefined;
+    const asset = id ? cloud?.assets?.find(a => a.id === id) : undefined;
     return asset?.url ? { url: asset.url, mime: asset.mime ?? undefined } : null;
   };
   const meU: User = findUser("me", profile) ?? {
@@ -422,7 +422,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         let giftOffset = 0;
         let giftError: { message: string } | null = null;
         for (;;) {
-          const { data, error } = await supabase.from("room_gift_events")
+          const { data, error } = await (supabase as any).from("room_gift_events")
             .select("id,total_price").eq("room_id", roomDbId)
             .range(giftOffset, giftOffset + 499);
           if (error) { giftError = error; break; }
@@ -1387,7 +1387,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <input value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-night-foreground/55" />
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow"><Send className="h-3.5 w-3.5 -scale-x-100" /></button>}
           </div>
-          <button onClick={() => { setSheet(null); setExitMenu(false); void nav({ to: "/roulette" }); }} aria-label="الألعاب" className="dock-btn">{roomUiAsset("dock_games") ? <Media src={roomUiAsset("dock_games")!.url} mime={roomUiAsset("dock_games")!.mime} className="h-6 w-6 object-contain" /> : <Gamepad2 className="h-[18px] w-[18px]" />}</button>
+          <button onClick={() => { setSheet(null); setExitMenu(false); void nav({ to: "/roulette" as any }); }} aria-label="الألعاب" className="dock-btn">{roomUiAsset("dock_games") ? <Media src={roomUiAsset("dock_games")!.url} mime={roomUiAsset("dock_games")!.mime} className="h-6 w-6 object-contain" /> : <Gamepad2 className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("dock_mic") ? <Media src={roomUiAsset("dock_mic")!.url} mime={roomUiAsset("dock_mic")!.mime} className="h-6 w-6 object-contain" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn">{roomUiAsset("dock_emoji") ? <Media src={roomUiAsset("dock_emoji")!.url} mime={roomUiAsset("dock_emoji")!.mime} className="h-6 w-6 object-contain" /> : <Smile className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => {
