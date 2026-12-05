@@ -261,15 +261,41 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
   useEffect(() => {
+    let cancelled = false;
+    const applyMegaphoneEvent = (event: { id?: string; sender_id?: string; message?: string; vip_level?: number; expires_at?: string }) => {
+      if (!event.id || !event.sender_id || !event.message?.trim()) return;
+      const expiresAt = event.expires_at || new Date(Date.now() + 12000).toISOString();
+      if (Date.parse(expiresAt) <= Date.now()) return;
+      const state = readCloud();
+      const sender = event.sender_id === state.profile?.id ? state.profile : state.profiles.find(row => row.id === event.sender_id);
+      const next = { id: event.id, message: event.message.trim(), senderId: event.sender_id, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt };
+      setServerMegaphone(current => current && Date.parse(current.expiresAt) > Date.parse(next.expiresAt) ? current : next);
+    };
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
-        const event = payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string };
-        const state = readCloud();
-        const sender = event.sender_id === state.profile?.id ? state.profile : state.profiles.find(row => row.id === event.sender_id);
-        setServerMegaphone({ id: event.id, message: event.message, senderId: event.sender_id, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
+        applyMegaphoneEvent(payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string });
       })
-      .subscribe();
-    return () => { if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current); rouletteWinTimerRef.current = undefined; rouletteWinQueueRef.current = []; void supabase.removeChannel(channel); };
+      .subscribe(status => {
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.warn("[megaphone] realtime subscription:", status);
+      });
+    // Recover a still-active message if this room connects just after the broadcast was sent.
+    void (supabase as any).from("server_megaphone_events")
+      .select("id,sender_id,message,vip_level,expires_at")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .then(({ data, error }: { data: Array<{ id: string; sender_id: string; message: string; vip_level: number; expires_at: string }> | null; error: { message: string } | null }) => {
+        if (cancelled) return;
+        if (error) { console.warn("[megaphone] active message lookup:", error.message); return; }
+        if (data?.[0]) applyMegaphoneEvent(data[0]);
+      });
+    return () => {
+      cancelled = true;
+      if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+      rouletteWinTimerRef.current = undefined;
+      rouletteWinQueueRef.current = [];
+      void supabase.removeChannel(channel);
+    };
   }, [cloud?.profile?.id]);
   useEffect(() => {
     if (!serverMegaphone) return;
@@ -952,8 +978,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!message || !canSendServerMegaphone || megaphoneSending) return;
     setMegaphoneSending(true);
     try {
-      const { error } = await (supabase as any).rpc("send_server_megaphone", { p_message: message });
+      const { data, error } = await (supabase as any).rpc("send_server_megaphone", { p_message: message });
       if (error) throw new Error(error.message);
+      // Render immediately for the sender; other active rooms receive the same persisted event via Realtime.
+      const state = readCloud();
+      const eventId = String((data as any)?.id ?? "");
+      if (eventId && state.profile?.id) {
+        setServerMegaphone({
+          id: eventId,
+          message,
+          senderId: state.profile.id,
+          senderName: state.profile.name || "عضو VIP",
+          vipLevel: Number(state.profile.vip ?? 1) || 1,
+          expiresAt: new Date(Date.now() + 12000).toISOString(),
+        });
+      }
       setText("");
       broadcastTyping(false);
       toast("تم إرسال رسالة بوق الخادم إلى جميع الغرف");
