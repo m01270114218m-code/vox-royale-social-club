@@ -19,6 +19,14 @@ function Me() {
   const {data}=useCloud();
   const p = useProfile();
   const u = meAsUser(p);
+  const vipRootRaw = data?.settings.find(row => row.key === 'vip_tiers')?.value;
+  const vipRoot = vipRootRaw && typeof vipRootRaw === 'object' && !Array.isArray(vipRootRaw) ? vipRootRaw as Record<string, unknown> : {};
+  const vipTiers = vipRoot['tiers'] && typeof vipRoot['tiers'] === 'object' && !Array.isArray(vipRoot['tiers']) ? vipRoot['tiers'] as Record<string, unknown> : {};
+  const myVipTierRaw = vipTiers[String(u.vip)];
+  const myVipTier = myVipTierRaw && typeof myVipTierRaw === 'object' && !Array.isArray(myVipTierRaw) ? myVipTierRaw as Record<string, unknown> : {};
+  const myVipActive = u.vip > 0 && (!data?.profile?.vip_until || Date.parse(data.profile.vip_until) > Date.now());
+  const profileCardId = myVipActive ? String(myVipTier['profile_card_asset_id'] ?? '') : '';
+  const profileCard = profileCardId ? data?.assets.find(asset => asset.id === profileCardId && asset.url) : undefined;
   const grid = [{ l: "المتجر", i: icons.shop, to: "/store" }, { l: "الشارات", i: icons.badge, to: "/badges" }, { l: "المستوى", i: icons.level, to: "/level" }, { l: "ID مميز", i: icons.id, to: "/store" }] as const;
   const menu = [
     { l: "المحفظة", i: icons.wallet, to: "/wallet", extra: true },
@@ -34,8 +42,9 @@ function Me() {
   return (
     <div>
       <div className="relative min-h-[220px] pb-5">
-        <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/20 to-background" />
+        {profileCard?.url
+          ? <img src={profileCard.url} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+          : <><img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" /><div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/20 to-background" /></>}
         <div className="relative flex justify-end gap-1 px-3 pt-3">
           <Link to="/settings" aria-label="الإعدادات" className="press grid h-8 w-8 place-items-center rounded-full bg-secondary/70 text-navy backdrop-blur"><Settings className="h-4 w-4" /></Link>
         </div>
