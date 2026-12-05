@@ -378,7 +378,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const selectedEntry = user(next).entry;
     const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : vipEntryFor(next);
     const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
-    const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
+    const entryAssetId = entryCatalog && "asset_id" in entryCatalog ? entryCatalog.asset_id : undefined;
+    const presentation = entryAssetId ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryAssetId) : undefined;
     const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
     const fallbackDuration = isEntryVideo ? 18000 : 8000;
     const duration = configuredDuration > 0 ? Math.max(1500, Math.min(60000, configuredDuration)) : fallbackDuration;
