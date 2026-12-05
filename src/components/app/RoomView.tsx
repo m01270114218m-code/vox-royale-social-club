@@ -373,6 +373,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const gameBarAsset = gameBarAssetId ? cloud?.assets?.find(asset => asset.id === gameBarAssetId) : undefined;
   const gameFrameAssetId = String(gameBarConfig["game_frame_asset_id"] ?? "");
   const gameFrameAsset = gameFrameAssetId ? cloud?.assets?.find(asset => asset.id === gameFrameAssetId) : undefined;
+  const gameOutcomeAssets = {
+    melon: cloud?.assets?.find(asset => asset.id === String(gameBarConfig["game_melon_asset_id"] ?? "")),
+    olive: cloud?.assets?.find(asset => asset.id === String(gameBarConfig["game_olive_asset_id"] ?? "")),
+    seven: cloud?.assets?.find(asset => asset.id === String(gameBarConfig["game_77_asset_id"] ?? "")),
+  };
   // Admin can tune the global game-win ticker threshold and visibility time.
   // Defaults: announce wins of 1,000,000+ coins for five seconds in every room.
   const gameBarMinPayout = Math.max(0, Number(gameBarConfig["game_bar_min_payout"] ?? 1000000) || 0);
@@ -1248,13 +1253,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           // Use the exact outcome symbols used by the roulette game itself.
           const outcomeIcon = outcome === "melon" ? "🍉" : outcome === "grape" || outcome === "olive" ? "🫒" : outcome === "seven" || outcome === "77" ? "77" : "🎮";
           const outcomeName = outcome === "melon" ? "بطيخ" : outcome === "grape" || outcome === "olive" ? "زيتون" : outcome === "seven" || outcome === "77" ? "77" : "مكسب اللعبة";
+          const outcomeAsset = outcome === "melon" ? gameOutcomeAssets.melon : outcome === "grape" || outcome === "olive" ? gameOutcomeAssets.olive : outcome === "seven" || outcome === "77" ? gameOutcomeAssets.seven : undefined;
           return (
             <div key={gameWinner.id} role="status" aria-live="polite" className="relative z-40 mx-3 mt-2 flex min-h-11 items-center gap-2 overflow-hidden rounded-full border border-gold/70 bg-gradient-to-r from-[#142b58]/95 to-[#0e477f]/95 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg">
               {gameBarAsset?.url && <Media src={gameBarAsset.url} mime={gameBarAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
               {gameFrameAsset?.url && <Media src={gameFrameAsset.url} mime={gameFrameAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
               <img src={gameWinner.avatar_url} alt="" className="relative h-8 w-8 shrink-0 rounded-full border border-gold object-cover" />
               <span className="relative min-w-0 flex-1 truncate">فوز {gameWinner.user_name} · <b className="text-gold">{outcomeName}</b></span>
-              <span className="relative flex shrink-0 items-center gap-1.5 text-gold"><b className="text-base leading-none">{outcomeIcon}</b>{Number(gameWinner.payout).toLocaleString("en")} عملة</span>
+              <span className="relative flex shrink-0 items-center gap-1.5 text-gold">{outcomeAsset?.url ? <Media src={outcomeAsset.url} mime={outcomeAsset.mime} className="h-7 w-7 object-contain" /> : <b className="text-base leading-none">{outcomeIcon}</b>}{Number(gameWinner.payout).toLocaleString("en")} عملة</span>
             </div>
           );
         })()}
