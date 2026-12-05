@@ -50,7 +50,8 @@ function Badges() {
       if (!catalog) return [];
       const expires = item.expires_at ? Date.parse(item.expires_at) : Number.POSITIVE_INFINITY;
       if (expires <= Date.now()) return [];
-      return [{ item, catalog }];
+      const asset = catalog.asset_id ? data?.assets?.find(entry => entry.id === catalog.asset_id) : undefined;
+      return [{ item, catalog, asset }];
     });
 
   const achievements: Achievement[] = [
@@ -79,14 +80,14 @@ function Badges() {
           <div className="vip-card mb-3 flex items-center justify-between rounded-2xl border border-gold/50 px-4 py-3">
             <div><p className="text-gold-grad text-[26px] font-black leading-none">{ownedBadges.length}</p><p className="mt-1 text-[11px] opacity-80">شارة فعلية في حسابك</p></div>
             <div className="flex -space-x-2 space-x-reverse">
-              {ownedBadges.slice(0, 4).map(({ item, catalog }) => <span key={item.id} className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-night-foreground/10 p-1">{catalog.url ? <Media src={catalog.url} mime={catalog.mime} alt={catalog.name} className="h-full w-full object-contain" /> : <span className="text-[9px] font-bold">{catalog.name}</span>}</span>)}
+              {ownedBadges.slice(0, 4).map(({ item, catalog, asset }) => <span key={item.id} className="grid h-10 w-10 place-items-center overflow-hidden rounded-full bg-night-foreground/10 p-1">{catalog.url || asset?.url ? <Media src={catalog.url || asset!.url} mime={catalog.mime || asset?.mime} alt={catalog.name} className="h-full w-full object-contain" /> : <span className="text-[9px] font-bold">{catalog.name}</span>}</span>)}
             </div>
           </div>
           {ownedBadges.length ? (
             <div className="grid grid-cols-3 gap-2.5">
-              {ownedBadges.map(({ item, catalog }) => (
+              {ownedBadges.map(({ item, catalog, asset }) => (
                 <div key={item.id} className="flex min-w-0 flex-col items-center rounded-2xl border border-gold/50 bg-gold/10 px-1 py-3 text-center">
-                  <div className="grid h-14 w-full place-items-center">{catalog.url ? <Media src={catalog.url} mime={catalog.mime} alt={catalog.name} className="h-14 w-full object-contain" /> : <span className="text-[11px] font-bold">{catalog.name}</span>}</div>
+                  <div className="grid h-14 w-full place-items-center">{catalog.url || asset?.url ? <Media src={catalog.url || asset!.url} mime={catalog.mime || asset?.mime} alt={catalog.name} className="h-14 w-full object-contain" /> : <span className="text-[11px] font-bold">{catalog.name}</span>}</div>
                   <p className="mt-1.5 w-full truncate text-[12px] font-bold">{catalog.name}</p>
                   <p className="text-[9.5px] opacity-65">{item.expires_at ? "شارة مؤقتة" : "شارة دائمة"}</p>
                 </div>
