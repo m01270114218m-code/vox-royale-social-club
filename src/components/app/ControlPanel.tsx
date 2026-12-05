@@ -1102,7 +1102,7 @@ function AssetSounds({ d, save }: P) {
 function UIAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('app_ui_assets');
-  const media = p.d.assets.filter(a => String(a.mime ?? '').startsWith('image/') || String(a.mime ?? '').startsWith('video/') || /svga/i.test(String(a.mime ?? '')));
+  const media = p.d.assets.filter(a => String(a.mime ?? '').startsWith('image/'));
   const groups = [
     { title: 'الشريط السفلي', items: [['bottom_home_asset_id','أيقونة الرئيسية'],['bottom_messages_asset_id','أيقونة الرسائل'],['bottom_profile_asset_id','أيقونة الملف الشخصي']] },
     { title: 'أزرار الغرفة', items: [['room_mic_asset_id','زر الميك'],['room_games_asset_id','زر الألعاب'],['room_menu_asset_id','زر القائمة'],['room_gift_asset_id','زر صندوق الهدايا'],['room_send_asset_id','زر إرسال الرسالة'],['room_megaphone_asset_id','زر البوق'],['seat_lock_asset_id','أيقونة قفل المقعد']] },
