@@ -78,6 +78,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     id: uid, uid, name: "جارٍ التحقق", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
   });
+  // Timers and realtime callbacks must read the newest cloud/profile snapshot,
+  // not the empty values captured during the room's first render.
+  const userRef = useRef(user);
+  userRef.current = user;
+  const cloudRef = useRef(cloud);
+  cloudRef.current = cloud;
 
   const myRole: Role = room.ownerId === cloud?.profile?.id || room.hostId === "me" ? "owner" : cloud?.roles.includes("admin") ? "admin" : "member";
   // rooms owned by real users have no simulated guests
@@ -201,15 +207,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Give every room member's client three seconds to fetch/decode the selected entry asset.
     entryTimer.current = setTimeout(() => {
       setEntry({ k: Date.now(), uid: next });
-      const selectedEntry = user(next).entry;
-      const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-      const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
-      const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
+      const selectedEntry = userRef.current(next).entry;
+      if (!selectedEntry) {
+        entryBusy.current = false;
+        setEntry(null);
+        if (entryQ.current.length) entryTimer.current = setTimeout(playEntry, 0);
+        return;
+      }
+      const latestCloud = cloudRef.current;
+      const entryCatalog = selectedEntry.startsWith("cloud-") ? latestCloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
+      const presentation = entryCatalog?.asset_id ? latestCloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      if (configuredDuration > 0 || !isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60110, configuredDuration)) : 4500);
+      const extension = selectedEntry.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "";
+      const nativeAnimation = /^video\//i.test(entryCatalog?.mime ?? "") || /^(gif|svga|apng|mp4|webm|mov|m4v|ogv)$/.test(extension) || /^(video\/|image\/gif|image\/apng|application\/x-svga)/i.test(entryCatalog?.mime ?? "");
+      if (configuredDuration > 0 || !nativeAnimation) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60110, configuredDuration)) : 6000);
     }, 3000);
   };
-  const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
+  // Queue first and resolve the equipped entry when the display starts. Cloud
+  // profile/equipped-item data often arrives after the membership event.
+  const enqueueEntry = (uid: string) => { entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
   // Gift sequence: original in the center -> 2-second shrink/copy phase -> slow copies
   // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
@@ -342,7 +358,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   useEffect(() => {
-    const t0 = setTimeout(() => { sys("دخل الغرفة", "me"); enqueueEntry("me"); }, 500);
+    const t0 = setTimeout(() => { sys("دخل الغرفة", "me"); enqueueEntry("me"); }, 900);
     return () => clearTimeout(t0);
   }, []);
 
