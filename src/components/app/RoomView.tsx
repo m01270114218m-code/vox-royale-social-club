@@ -1878,11 +1878,11 @@ function GiftBanner({ b, leaving, barConfig }: { b: Banner; leaving?: boolean; b
   return (
     <div className="pointer-events-none absolute inset-x-0 z-30" style={{ top: barConfig.position === "center" ? "50%" : barConfig.position === "bottom" ? "auto" : "76px", bottom: barConfig.position === "bottom" ? "76px" : "auto", transform: barConfig.position === "center" ? "translateY(-50%)" : undefined, height: barConfig.height + 24 }}>
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barConfig.width, height: barConfig.height, transform: `scale(${Math.max(0.1, Math.min(10, bannerScale * 0.86))})` }}>
+      <div className={`gift-banner relative mx-auto mt-2 overflow-hidden rounded-[20px] transition-transform duration-200 ease-in-out ${barAsset.url ? "border-0 bg-transparent shadow-none" : `gb gb-${tier} gb-style-${style}`} ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barConfig.width, height: barConfig.height, transform: `scale(${Math.max(0.1, Math.min(10, bannerScale * 0.86))})` }}>
         {barAsset.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         {!barAsset.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
-        <div className={`gb-frame absolute inset-0 rounded-[20px] p-[2px] ${barAsset.url ? "bg-transparent shadow-none" : ""}`} style={barAsset.url ? { background: "transparent", boxShadow: "none" } : undefined}>
-          <div className={`gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1 ${barAsset.url ? "!bg-transparent !shadow-none" : ""}`}>
+        <div className={`absolute inset-0 rounded-[20px] p-[2px] ${barAsset.url ? "border-0 bg-transparent shadow-none" : "gb-frame"}`} style={barAsset.url ? { background: "transparent", backgroundImage: "none", border: 0, boxShadow: "none" } : undefined}>
+          <div className={`relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1 ${barAsset.url ? "border-0 bg-transparent shadow-none" : "gb-plate"}`} style={barAsset.url ? { background: "transparent", backgroundImage: "none", border: 0, boxShadow: "none" } : undefined}>
             <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[11px] font-black">{b.from.name}</p>
@@ -1896,7 +1896,7 @@ function GiftBanner({ b, leaving, barConfig }: { b: Banner; leaving?: boolean; b
               <Avatar img={b.to.avatar} frame={b.to.frame} size={26} />
               <span className="max-w-[54px] truncate text-[9px] font-bold">{b.to.name}</span>
             </div>}
-            <span className="gb-gloss" />
+            {!barAsset.url && <span className="gb-gloss" />}
           </div>
         </div>
         <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
@@ -1913,7 +1913,7 @@ function GiftBanner({ b, leaving, barConfig }: { b: Banner; leaving?: boolean; b
           />
           {!lucky && <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>}
         </div>
-        {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
+        {!barAsset.url && [8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
     </div>
   );
