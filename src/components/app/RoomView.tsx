@@ -946,8 +946,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!message || !canSendServerMegaphone || megaphoneSending) return;
     setMegaphoneSending(true);
     try {
-      const { error } = await (supabase as any).rpc("send_server_megaphone", { p_message: message });
+      const { data: sent, error } = await (supabase as any).rpc("send_server_megaphone", { p_message: message });
       if (error) throw new Error(error.message);
+      if (sent?.id && cloud?.profile?.id) {
+        const duration = Math.max(3, Math.min(60, Number(sent.duration_seconds ?? 12) || 12));
+        setServerMegaphone({ id: String(sent.id), message, senderId: cloud.profile.id, senderName: cloud.profile.name || "عضو VIP", vipLevel: Number(cloud.profile.vip) || 1, expiresAt: new Date(Date.now() + duration * 1000).toISOString() });
+      }
       setText("");
       broadcastTyping(false);
       toast("تم إرسال رسالة بوق الخادم إلى جميع الغرف");
