@@ -71,7 +71,7 @@ function Me() {
         <Link to="/vip" aria-label="دخول قسم VIP" className={vipBannerAsset?.url ? "me-vip-section press block min-h-[72px] overflow-hidden rounded-2xl" : "vip-banner me-vip-section press relative flex min-h-[72px] items-center justify-between overflow-visible rounded-2xl border border-ice px-4 py-3 shadow-lg"}>
           {vipBannerAsset?.url ? <img src={vipBannerAsset.url} alt="VIP" className="block h-[72px] w-full object-fill" /> : <>
             <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
-            <img src={meAsset("vip_banner", badgeArt.gift)} alt="" className="h-14 w-14 drop-shadow-lg" />
+            <img src={meAsset("vip_icon", badgeArt.gift)} alt="" className="h-14 w-14 drop-shadow-lg" />
           </>}
         </Link>
         <div className="surface grid grid-cols-4 py-3">
