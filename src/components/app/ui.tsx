@@ -1,0 +1,420 @@
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { X } from "lucide-react";
+import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameKey } from "./data";
+import { useCloudState } from './cloud-state';
+import type { Role } from "./permissions";
+import { pushBack } from './back';
+
+/** Avatar with an optional decorative frame drawn around it. */
+export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
+  const { catalog, settings } = useCloudState();
+  const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
+  const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
+  const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
+  const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
+  const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
+  const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
+  const actualSize = size * avatarScale;
+  const fs = Math.round(actualSize * 1.42 * frameScale);
+  return (
+    <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
+      <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
+        <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
+      </span>
+      {frameImage && <img src={frameImage} alt="" loading="lazy" decoding="sync" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
+    </span>
+  );
+}
+
+/** Detect how an uploaded asset should be shown. */
+export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'pdf'|'image'|'file'{
+  const m=(mime??'').toLowerCase(); const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
+  if(m.includes('svga')||ext==='svga')return 'svga';
+  if(m.includes('pdf')||ext==='pdf')return 'pdf';
+  if(m.startsWith('video')||['mp4','webm','mov','m4v','ogv','mkv','avi','mpeg','mpg','3gp','flv','ts'].includes(ext))return 'video';
+  if(m.startsWith('audio')||['mp3','wav','ogg','m4a','aac','flac','opus','wma','aiff','aif','amr','mid','midi','caf','ac3'].includes(ext))return 'audio';
+  if(m.startsWith('image')||['png','jpg','jpeg','gif','webp','svg','avif','apng','bmp','tif','tiff','heic','heif'].includes(ext)||src.startsWith('data:image'))return 'image';
+  return m&&!m.startsWith('image')?'file':'image';
+}
+/** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
+function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined}){
+  const ref=useRef<HTMLCanvasElement>(null);
+  const ended=useRef(onEnded); ended.current=onEnded;
+  useEffect(()=>{
+    let dead=false; let stop:(()=>void)|undefined;
+    void (async()=>{
+      const {Parser,Player}=await import('svga');
+      const parser=new Parser();
+      const video=await parser.load(src);
+      if(dead||!ref.current){parser.destroy();return;}
+      const player=new Player({container:ref.current,loop:loop?0:1});
+      await player.mount(video);
+      player.onEnd=()=>ended.current?.();
+      player.start();
+      stop=()=>{player.destroy();parser.destroy();};
+      if(dead)stop();
+    })().catch(()=>{});
+    return ()=>{dead=true;stop?.();};
+  },[src,loop]);
+  return <canvas ref={ref} className={`object-contain ${className}`}/>;
+}
+/** Removes a selected solid color from static raster assets without changing the uploaded original. */
+function ChromaImage({src,alt,className,color,tolerance}:{src:string;alt:string;className:string;color:string;tolerance:number}){
+  const [processed,setProcessed]=useState<string | null>(null);
+  useEffect(()=>{
+    let dead=false;
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>{
+      if(dead)return;
+      const canvas=document.createElement('canvas');
+      canvas.width=img.naturalWidth; canvas.height=img.naturalHeight;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});
+      if(!ctx){setProcessed(null);return;}
+      ctx.drawImage(img,0,0);
+      const hex=color.replace('#','');
+      const cr=parseInt(hex.slice(0,2),16), cg=parseInt(hex.slice(2,4),16), cb=parseInt(hex.slice(4,6),16);
+      const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+      const px=data.data; const limit=Math.max(0,tolerance)*Math.max(0,tolerance);
+      for(let i=0;i<px.length;i+=4){
+        const dr=px[i]! - cr, dg=px[i+1]! - cg, db=px[i+2]! - cb;
+        if(dr*dr+dg*dg+db*db<=limit) px[i+3]=0;
+      }
+      ctx.putImageData(data,0,0);
+      if(!dead)setProcessed(canvas.toDataURL('image/png'));
+    };
+    img.onerror=()=>{if(!dead)setProcessed(null);};
+    img.src=src;
+    return ()=>{dead=true;};
+  },[src,color,tolerance]);
+  return <img src={processed || src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
+}
+
+/** Plays one natural GIF cycle and reports its original frame-duration total. */
+function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number }) {
+  const ended = useRef(onEnded);
+  const [renderSrc, setRenderSrc] = useState(src);
+  ended.current = onEnded;
+  useEffect(() => {
+    let dead = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let objectUrl: string | undefined;
+    setRenderSrc(src);
+    // Keep the original media visible while metadata is fetched. A stalled or
+    // CORS-blocked fetch must not leave a blank slot in the room.
+    timer = setTimeout(() => ended.current?.(), 15000);
+    void fetch(src).then(response => {
+      if (!response.ok) throw new Error("GIF asset request failed");
+      return response.arrayBuffer();
+    }).then(buffer => {
+      if (dead) return;
+      const bytes = new Uint8Array(buffer);
+      const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
+      let totalMs = 0;
+      for (let i = 0; i + 7 < bytes.length; i++) {
+        if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 0x04) {
+          const originalDelay = bytes[i + 4]! | (bytes[i + 5]! << 8);
+          const adjustedDelay = Math.max(2, Math.min(65535, Math.round(Math.max(2, originalDelay) / rate)));
+          bytes[i + 4] = adjustedDelay & 0xff;
+          bytes[i + 5] = (adjustedDelay >> 8) & 0xff;
+          totalMs += adjustedDelay * 10;
+          i += 7;
+        }
+      }
+      if (!dead) {
+        if (timer) clearTimeout(timer);
+        objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+        setRenderSrc(objectUrl);
+        timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs > 0 ? totalMs : 4200));
+      }
+    }).catch(() => {
+      // If cross-origin fetching is unavailable, retain the original image URL.
+      if (!dead) {
+        setRenderSrc(src);
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => ended.current?.(), 4200);
+      }
+    });
+    return () => { dead = true; if (timer) clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [src, playbackRate]);
+  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} /> : <span aria-hidden="true" className={`block ${className}`} />;
+}
+
+/** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
+const loadedAssetCache = new Map<string, Promise<void>>();
+
+// Download and decode complete media before it is attached to a visible element.
+// The service worker keeps the fetched response in the device's private cache.
+async function preloadImageOnce(src: string): Promise<Blob> {
+  const response = await fetch(src);
+  if (!response.ok) throw new Error("asset image download failed");
+  const blob = await response.blob();
+  if (!blob.size) throw new Error("asset image is empty");
+  const probeUrl = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = probeUrl;
+    if (typeof image.decode === "function") await image.decode();
+    else await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("asset image decode failed")); });
+  } finally {
+    URL.revokeObjectURL(probeUrl);
+  }
+  return blob;
+}
+
+function preloadFullAssetOnce(src: string, kind: "audio") {
+  const key = kind + ":" + src;
+  let promise = loadedAssetCache.get(key);
+  if (!promise) {
+    promise = fetch(src).then(async response => {
+      if (!response.ok) throw new Error("asset download failed");
+      await response.blob();
+    });
+    promise = promise.catch(error => {
+      loadedAssetCache.delete(key);
+      throw error;
+    });
+    loadedAssetCache.set(key, promise);
+  }
+  return promise;
+}
+
+function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: string; className: string; onEnded?: (() => void) | undefined; autoPlay?: boolean }) {
+  const [ready, setReady] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    void preloadFullAssetOnce(src, "audio").then(() => alive && setReady(true)).catch(() => { /* Keep audio hidden until its full file is available. */ });
+    return () => { alive = false; };
+  }, [src]);
+  if (!ready) return <span aria-hidden="true" className={className} />;
+  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} className={className} onEnded={onEnded} />;
+}
+
+function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement> }) {
+  const [preparedSrc, setPreparedSrc] = useState<string | null>(src);
+  useEffect(() => {
+    let alive = true;
+    let objectUrl: string | undefined;
+    setPreparedSrc(src);
+    void preloadImageOnce(src).then(blob => {
+      objectUrl = URL.createObjectURL(blob);
+      if (alive) setPreparedSrc(objectUrl);
+      else URL.revokeObjectURL(objectUrl);
+    }).catch(error => {
+      console.warn("[media] complete image preload failed:", error);
+      if (alive) setPreparedSrc(src);
+    });
+    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [src]);
+  if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
+  return <img src={preparedSrc} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onError={onError} />;
+}
+
+function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number }) {
+  const [preparedSrc, setPreparedSrc] = useState<string | null>(src);
+  const [started, setStarted] = useState(false);
+  useEffect(() => {
+    // Stream videos from their signed source URL instead of waiting for a full
+    // download into a Blob; otherwise Android WebView can leave the effect blank.
+    setPreparedSrc(src);
+    setStarted(false);
+  }, [src]);
+  if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
+  const startAfterIntro = (el: HTMLVideoElement) => {
+    const duration = Number.isFinite(el.duration) ? el.duration : 0;
+    const skipTo = Math.min(Math.max(0, introSkipSeconds), Math.max(0, duration - 0.05));
+    const begin = () => {
+      setStarted(true);
+      void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
+    };
+    if (skipTo > 0.05 && el.currentTime < skipTo) {
+      el.addEventListener('seeked', begin, { once: true });
+      el.currentTime = skipTo;
+    } else {
+      begin();
+    }
+  };
+  return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+}
+
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean}){
+  if(!src)return null;
+  const k=mediaKind(src,mime);
+  if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded}/>;
+  if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" />;
+  if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds}/>
+  if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
+  if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
+  const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
+  const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
+  if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))}/>;
+  if (ext === 'gif' && onEnded) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} />;
+  return <LoadedAssetImage src={src} alt={alt} className={className} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.mascot; } }} />;
+}
+
+/** Color the admin set for a user's ID / name. */
+export function useUserColors(uid:string){
+  const {profiles,profile}=useCloudState();
+  const row=uid==='me'?profile:profiles.find(p=>String(p.uid)===uid||p.id===uid||p.special_id===uid);
+  return {name:row?.name_color??null,id:row?.id_color??null};
+}
+/** User name painted with the admin-selected color. */
+export function UserName({uid,name,className=''}:{uid:string;name:string;className?:string}){
+  const c=useUserColors(uid);
+  const {profiles,settings,profile:currentProfile}=useCloudState();
+  const profile=uid==='me'?currentProfile:profiles.find(row=>String(row.uid)===uid||row.id===uid||row.special_id===uid);
+  const vipLevel=Math.max(0,Number(profile?.vip??0));
+  const vipActive=!!profile&&vipLevel>0&&(!profile.vip_until||Date.parse(profile.vip_until)>Date.now());
+  const rootRaw=settings.find(row=>row.key==='vip_tiers')?.value;
+  const root=rootRaw&&typeof rootRaw==='object'&&!Array.isArray(rootRaw)?rootRaw as Record<string,unknown>:{};
+  const tiers=root['tiers']&&typeof root['tiers']==='object'&&!Array.isArray(root['tiers'])?root['tiers'] as Record<string,unknown>:{};
+  const tierRaw=tiers[String(vipLevel)];
+  const tier=tierRaw&&typeof tierRaw==='object'&&!Array.isArray(tierRaw)?tierRaw as Record<string,unknown>:{};
+  const vipColor=vipActive&&typeof tier['vip_name_color']==='string'?tier['vip_name_color'] as string:'';
+  const color=vipColor||c.name||'';
+  return <span className={`${color?'name-tinted':''} ${className}`} style={color?{['--nc' as string]:color,color}:undefined}>{name}</span>;
+}
+
+/** User ID; transparent glass chip tinted with the admin color, special IDs animated. */
+export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: string | null; className?: string }) {
+  const colors=useUserColors(uid);
+  const { settings, assets, profiles, catalog, profile: currentProfile } = useCloudState();
+  const row = uid === 'me' ? currentProfile : profiles.find(p => String(p.uid) === uid || p.id === uid || p.special_id === uid);
+  const vipCfgRaw = settings.find(s => s.key === 'vip_protection')?.value;
+  const vipCfg = vipCfgRaw && typeof vipCfgRaw === 'object' && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
+  const minVip = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
+  const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
+  const tiersRoot = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
+  const tiers = tiersRoot['tiers'] && typeof tiersRoot['tiers'] === 'object' && !Array.isArray(tiersRoot['tiers']) ? tiersRoot['tiers'] as Record<string, unknown> : {};
+  const tier = Math.max(0, Number(row?.vip ?? 0));
+  const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === 'object' && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
+  const vipActive = !!row && tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
+  const tierHasIdAsset = !!(tierCfg['vip_id_frame_asset_id'] || tierCfg['vip_id_color'] || tierCfg['vip_name_color'] || tierCfg['sid_catalog_id']);
+  const vipIdEnabled = tierCfg['force_special_id'] === undefined
+    ? (tier >= minVip || tierHasIdAsset) && vipCfg['force_special_id'] !== false
+    : tierCfg['force_special_id'] !== false;
+  const vipIdColor = tierCfg['vip_id_color'] ?? tierCfg['vip_name_color'] ?? vipCfg['vip_id_color'];
+  const styleColor = vipActive && vipIdEnabled && typeof vipIdColor === 'string' ? String(vipIdColor) : colors.id;
+  const style=styleColor?{['--idc' as string]:styleColor}:undefined;
+  const value = sid || uid;
+  const frameSetting = settings.find(s => s.key === 'special_id_frame')?.value;
+  const configuredVipFrame = tierCfg['vip_id_frame_asset_id'] ?? vipCfg['vip_id_frame_asset_id'];
+  const frameAssetId = vipActive && vipIdEnabled && configuredVipFrame
+    ? String(configuredVipFrame)
+    : frameSetting && typeof frameSetting === 'object' && !Array.isArray(frameSetting)
+      ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
+  const frameAsset = assets.find(a => a.id === frameAssetId || a.asset_key === frameAssetId);
+  const vipSidId = vipActive && vipIdEnabled ? String(tierCfg['sid_catalog_id'] ?? '') : '';
+  const vipSidAsset = vipSidId ? catalog.find(item => item.id === vipSidId && item.kind === 'sid' && item.enabled && item.url) : undefined;
+  const globalBadgeSetting = settings.find(s => s.key === 'special_id_badge')?.value;
+  const globalBadgeObj = globalBadgeSetting && typeof globalBadgeSetting === 'object' && !Array.isArray(globalBadgeSetting)
+    ? globalBadgeSetting as Record<string, unknown> : {};
+  const globalBadgeId = String(globalBadgeObj['asset_id'] ?? '');
+  const globalBadgeUrl = typeof globalBadgeObj['url'] === 'string' ? String(globalBadgeObj['url']) : '';
+  const globalBadgeMime = typeof globalBadgeObj['mime'] === 'string' ? String(globalBadgeObj['mime']) : '';
+  const globalIdBadge = globalBadgeId
+    ? assets.find(a => (a.id === globalBadgeId || a.asset_key === globalBadgeId) && a.url)
+    : undefined;
+  const resolvedGlobalBadgeUrl = globalIdBadge?.url || globalBadgeUrl;
+  return (
+    <span className="inline-flex max-w-full items-center gap-1" dir="ltr">
+      {resolvedGlobalBadgeUrl
+        ? <img src={resolvedGlobalBadgeUrl} alt="شارة ID العامة" title="شارة ID العامة" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="global" />
+        : vipSidAsset?.url && <img src={vipSidAsset.url} alt="شارة ID المميز" title="شارة ID المميز" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="vip" />}
+      <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} title={sid ? "ID مميز" : "ID"}>
+        {frameAsset?.url && <img src={frameAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
+        <span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
+      </span>
+    </span>
+  );
+}
+
+export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; className?: string }) {
+  if (role === "member") return null;
+  return <img src={roleImg[role]} loading="lazy" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
+}
+
+/** Level badge — restore the original individual artwork for every level number. */
+export function LevelChip({ level }: { level: number }) {
+  const {catalog,assets,settings} = useCloudState();
+  const lv=Math.min(100,Math.max(1,level));
+  const custom=catalog.find(c=>c.kind==='level'&&c.rank===lv&&c.enabled);
+  const levelArtRaw=settings.find(s=>s.key==='level_art')?.value;
+  const levelArt=levelArtRaw&&typeof levelArtRaw==='object'&&!Array.isArray(levelArtRaw)?levelArtRaw as Record<string,unknown>:{};
+  const selectedId=String(levelArt[String(lv)]??'');
+  const selected=selectedId?assets.find(a=>a.id===selectedId&&a.url):undefined;
+  const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
+  const tier=Math.min(5,Math.floor((lv-1)/20));
+  return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
+    <img src={selected?.url || custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=custom?.url || original || icons.level;}else{el.style.visibility='hidden';}}}/>
+    <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
+  </span>;
+}
+/** VIP badge — restore the original numbered VIP artwork and color tiers. */
+/** Active VIP membership badge using the newly isolated VIP artwork and admin-selected tier asset. */
+export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
+  const {settings,assets,profiles,profile:currentProfile} = useCloudState();
+  const profile = uid === 'me' ? currentProfile : uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : currentProfile;
+  const level = Math.min(6,Math.max(0,Number(profile ? profile.vip : vip)));
+  if (level <= 0) return null;
+  const active = !!profile && (!profile.vip_until || Date.parse(profile.vip_until) > Date.now());
+  if (!active) return null;
+  const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
+  const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
+  const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
+  const tierCfg = tiers[String(level)] && typeof tiers[String(level)] === 'object' && !Array.isArray(tiers[String(level)]) ? tiers[String(level)] as Record<string, unknown> : {};
+  const titleAssetId = String(tierCfg['title_asset_id'] ?? '');
+  const titleAsset = titleAssetId ? assets.find(asset => (asset.id === titleAssetId || asset.asset_key === titleAssetId) && asset.url) : undefined;
+  const packageTitle = assets.find(asset => asset.asset_key === `vip-package/vip${level}/title.webp` && asset.url);
+  const titleUrl = titleAsset?.url || packageTitle?.url || `/vip-new/vip${level}/title.webp`;
+  return <span title={`VIP ${level}`} aria-label={`VIP ${level}`} dir="ltr" className="inline-flex h-[20px] max-w-[76px] shrink-0 items-center">
+    <Media src={titleUrl} mime={titleAsset?.mime} alt={`لقب VIP ${level}`} className="h-[20px] max-w-[76px] object-contain" />
+  </span>;
+}
+/** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
+export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
+  const {catalog,items}=useCloudState();
+  const owned=new Set(items.filter(i=>i.user_id===userId).map(i=>i.catalog_id));
+  const list=catalog.filter(c=>c.kind==='badge'&&c.enabled&&c.url&&owned.has(c.id));
+  if(!userId||!list.length)return null;
+  return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden" style={{height:size,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px]"/></span>)}</div>;
+}
+export function GenderChip({ g }: { g: "m" | "f" }) {
+  return <span className={`rounded-full px-1.5 text-[9.5px] font-bold leading-4 ${g === "m" ? "bg-primary text-primary-foreground" : "bg-badge text-primary-foreground"}`}>{g === "m" ? "♂" : "♀"}</span>;
+}
+
+/** Android bottom sheet. */
+export function Sheet({ open, onClose, children, dark, title }: { open: boolean; onClose: () => void; children: ReactNode; dark?: boolean; title?: string }) {
+  const close=useRef(onClose); close.current=onClose;
+  useEffect(()=>open?pushBack(()=>close.current()):undefined,[open]);
+  if (!open) return null;
+  return (
+    <div className="sheet-backdrop fixed inset-0 z-[60] mx-auto flex max-w-[440px] flex-col justify-end" onClick={onClose}>
+      <div className={`sheet-up max-h-[85%] overflow-y-auto rounded-t-[20px] pb-4 ${dark ? "sheet-dark text-night-foreground" : "bg-popover text-foreground"}`} onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/30" />
+        {title && (
+          <div className="flex items-center justify-between px-4 pb-1 pt-2">
+            <p className="text-[14px] font-extrabold">{title}</p>
+            <button onClick={onClose} aria-label="إغلاق" className="grid h-7 w-7 place-items-center rounded-full opacity-60"><X className="h-4 w-4" /></button>
+          </div>
+        )}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/** Android-style action list inside a sheet. */
+export function ActionList({ items, onClose }: { items: { label: string; danger?: boolean; onClick: () => void }[]; onClose: () => void }) {
+  return (
+    <div className="px-3 pt-2">
+      <div className="overflow-hidden rounded-2xl bg-secondary">
+        {items.map((it) => (
+          <button key={it.label} onClick={() => { it.onClick(); onClose(); }} className={`press block w-full border-b border-border/60 py-3 text-center text-[14px] font-bold last:border-0 ${it.danger ? "text-destructive" : "text-navy"}`}>{it.label}</button>
+        ))}
+      </div>
+      <button onClick={onClose} className="press mt-2 block w-full rounded-2xl bg-secondary py-3 text-center text-[14px] font-bold text-muted-foreground">إلغاء</button>
+    </div>
+  );
+}
