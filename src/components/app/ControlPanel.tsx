@@ -336,6 +336,7 @@ function GiftBarsSettings(p: P) {
 function RoomAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_ui_assets');
+  const meCfg = read('me_ui_assets');
   const media = p.d.assets.filter((a: any) => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
   const groups = [
     { title: 'الشريط السفلي للغرفة', items: [
@@ -373,6 +374,15 @@ function RoomAssetsSettings(p: P) {
       <p className="text-[11px] text-muted-foreground">إعداد موجات الصوت موجود ضمن «مظهر الأصول والحركة» ويُستخدم عند ظهور حالة التحدث على المايك في الغرف.</p>
       <Button variant="outline" className="w-full" onClick={() => p.go('asset_display')}>فتح إعداد موجات الصوت</Button>
     </Block>
+    <Block title="أصول قسم أنا">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">اختر أصلًا من مكتبة Supabase لكل بطاقة وزر في صفحة أنا. ينعكس التغيير على جميع المستخدمين في الصفحة.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {[
+          ["vip_banner","بطاقة VIP"],["shop","المتجر"],["badges","الشارات"],["level","المستوى"],["special_id","ID مميز"],["inventory","حقيبتي"],["recharge_agent","وكيل الشحن"],["host_agent","وكيل المضيفين"],["daily_reward","هدية الدخول اليومي"],["wallet","المحفظة"],["host_center","مركز المضيف"],["admin_panel","لوحة التحكم"],
+        ].map(([key,label]) => <Field key={key} label={label}><select className={fieldClass} value={String(meCfg[key] ?? "")} onChange={e => void update("me_ui_assets",{[key]:e.target.value || null})}><option value="">الأصل الافتراضي</option>{media.map((asset:any)=><option key={asset.id} value={asset.id}>{asset.section} · {asset.name}</option>)}</select></Field>)}
+      </div>
+    </Block>
+
   </>;
 }
 
