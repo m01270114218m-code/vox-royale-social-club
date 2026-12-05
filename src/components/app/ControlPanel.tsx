@@ -356,7 +356,7 @@ function RoomAssetsSettings(p: P) {
     { title: 'الشريط السفلي للغرفة', items: [
       ['dock_gift', 'زر صندوق الهدايا'], ['dock_tools', 'زر أدوات الغرفة'], ['dock_mic', 'زر الميكروفون'], ['dock_emoji', 'زر الإيموجي'],
     ] },
-    { title: 'إعادة إرسال الهدية', items: [['combo_repeat', 'زر ×1 / ×2 / ×3']] },
+    { title: 'إعادة إرسال الهدية', items: [['combo_repeat', 'أصل زر إعادة إرسال الهدية']] },
     { title: 'أدوات الغرفة', items: [
       ['tool_songs', 'الأغاني'], ['tool_members', 'المتواجدون'], ['tool_banned', 'المطرودون'], ['tool_messages', 'الرسائل'],
       ['tool_share', 'مشاركة'], ['tool_edit', 'تعديل الغرفة'], ['tool_clear_chat', 'مسح الدردشة'],
@@ -1081,21 +1081,21 @@ function AssetDisplay({ d, save, refresh }: P) {
           <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['frame_scale'] ?? 1)}
             onBlur={e => setGiftDisplay({ frame_scale: Number(e.target.value) || 1 })} />
         </Field>
-        <Field label="مدة عرض الهدية بالمللي ثانية (0 = مدة الأصل)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
-            onBlur={e => setGiftDisplay({ gift_duration_ms: Number(e.target.value) || 0 })} />
+        <Field label="مدة عرض الهدية (ثانية · 0 = مدة الأصل)">
+          <Input dir="ltr" inputMode="decimal" type="number" min="0" max="60.11" step="0.1" className={fieldClass} defaultValue={String(Number(giftDisplay['gift_duration_ms'] ?? 0) / 1000)}
+            onBlur={e => setGiftDisplay({ gift_duration_ms: Math.round(Math.max(0, Math.min(60.11, Number(e.target.value) || 0)) * 1000) })} />
         </Field>
-        <Field label="مدة التصغير ونسخ الهدية قبل التوزيع (ms)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_shrink_ms'] ?? 2000)}
-            onBlur={e => setGiftDisplay({ gift_shrink_ms: Number(e.target.value) || 0 })} />
+        <Field label="مدة التصغير ونسخ الهدية قبل التوزيع (ثانية)">
+          <Input dir="ltr" inputMode="decimal" type="number" min="0" max="60.11" step="0.1" className={fieldClass} defaultValue={String(Number(giftDisplay['gift_shrink_ms'] ?? 2000) / 1000)}
+            onBlur={e => setGiftDisplay({ gift_shrink_ms: Math.round(Math.max(0, Math.min(60.11, Number(e.target.value) || 0)) * 1000) })} />
         </Field>
-        <Field label="مدة التوزيع إلى صور المستلمين (ms)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 2500)}
-            onBlur={e => setGiftDisplay({ gift_fly_ms: Number(e.target.value) || 0 })} />
+        <Field label="مدة التوزيع إلى صور المستلمين (ثانية)">
+          <Input dir="ltr" inputMode="decimal" type="number" min="0" max="60.11" step="0.1" className={fieldClass} defaultValue={String(Number(giftDisplay['gift_fly_ms'] ?? 2500) / 1000)}
+            onBlur={e => setGiftDisplay({ gift_fly_ms: Math.round(Math.max(0, Math.min(60.11, Number(e.target.value) || 0)) * 1000) })} />
         </Field>
-        <Field label="مدة ظهور الهدية فوق صورة المستلم (ms)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_avatar_ms'] ?? 2000)}
-            onBlur={e => setGiftDisplay({ gift_avatar_ms: Number(e.target.value) || 0 })} />
+        <Field label="مدة ظهور الهدية فوق صورة المستلم (ثانية)">
+          <Input dir="ltr" inputMode="decimal" type="number" min="0" max="60.11" step="0.1" className={fieldClass} defaultValue={String(Number(giftDisplay['gift_avatar_ms'] ?? 2000) / 1000)}
+            onBlur={e => setGiftDisplay({ gift_avatar_ms: Math.round(Math.max(0, Math.min(60.11, Number(e.target.value) || 0)) * 1000) })} />
         </Field>
         <Field label="سرعة تشغيل ملف الهدية">
           <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_speed'] ?? 1)}
