@@ -1803,6 +1803,13 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const vipProfile = cloudState.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id);
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
   const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
+  const profileCardId = vipActive ? String(vipTierCfg['profile_card_asset_id'] ?? '') : '';
+  const profileCardAsset = profileCardId ? cloudState.assets.find(asset => asset.id === profileCardId && asset.url) : undefined;
+  const appUiRaw = cloudState.settings.find(row => row.key === 'app_ui_assets')?.value;
+  const appUi = appUiRaw && typeof appUiRaw === 'object' && !Array.isArray(appUiRaw) ? appUiRaw as Record<string, unknown> : {};
+  const globalCardId = typeof appUi['vip_card_asset_id'] === 'string' ? String(appUi['vip_card_asset_id']) : '';
+  const globalCardAsset = globalCardId ? cloudState.assets.find(asset => asset.id === globalCardId && asset.url) : undefined;
+  const profileCardUrl = profileCardAsset?.url || globalCardAsset?.url;
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
   const protectedKick = tierProtect('protect_kick') || tierProtect('protect_ban');
@@ -1814,7 +1821,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   ];
   const allowed = acts.filter((a) => a.ok);
   return (
-    <div className="px-4">
+    <div className="px-4" style={profileCardUrl ? { background: `url("${profileCardUrl}") center / cover no-repeat` } : undefined}>
       <div className="flex items-start gap-3 pt-3">
         <Avatar img={u.avatar} frame={u.frame} size={72} className="m-3" />
         <div className="min-w-0 flex-1 pt-2">
