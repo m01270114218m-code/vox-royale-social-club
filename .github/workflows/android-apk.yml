@@ -9,6 +9,7 @@ on:
       - release-apk-final
       - native-migration
       - restore-original-design-preserve-vip-1203
+      - fix/room-effects-assets-2026-12-05
   workflow_dispatch:
 
 permissions:
