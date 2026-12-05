@@ -1137,6 +1137,7 @@ function AssetDisplay({ d, save, refresh }: P) {
   const [entrySize, setEntrySize] = useState('1');
   const [waveSize, setWaveSize] = useState('1');
   const [speed, setSpeed] = useState('1');
+  const [durationSeconds, setDurationSeconds] = useState('5');
   const [color, setColor] = useState('#000000');
   const [tolerance, setTolerance] = useState('18');
   const [overlay, setOverlay] = useState('');
@@ -1152,6 +1153,7 @@ function AssetDisplay({ d, save, refresh }: P) {
     setEntrySize(String(row?.entry_size ?? 1));
     setWaveSize(String(row?.wave_size ?? 1));
     setSpeed(String(row?.animation_speed ?? 1));
+    setDurationSeconds(String(row?.duration_ms ? Number(row.duration_ms) / 1000 : 5));
     setColor(String(row?.transparent_color ?? '#000000'));
     setTolerance(String(row?.color_tolerance ?? 18));
     setOverlay(String(row?.overlay_text ?? ''));
@@ -1166,6 +1168,7 @@ function AssetDisplay({ d, save, refresh }: P) {
       asset_id: assetId,
       display_scale: Number(frameSize) || 1,
       animation_speed: Math.max(.25, Math.min(3, Number(speed) || 1)),
+      duration_ms: Math.round(Math.max(1.1, Math.min(60, Number(durationSeconds) || 1.1)) * 1000),
       frame_size: Math.max(.5, Math.min(2.5, Number(frameSize) || 1)),
       entry_size: Math.max(.5, Math.min(2.5, Number(entrySize) || 1)),
       wave_size: Math.max(.5, Math.min(2.5, Number(waveSize) || 1)),
@@ -1292,6 +1295,7 @@ function AssetDisplay({ d, save, refresh }: P) {
         <Field label="حجم الدخولية"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={entrySize} onChange={e => setEntrySize(e.target.value)} /></Field>
         <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={waveSize} onChange={e => setWaveSize(e.target.value)} /></Field>
         <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} value={speed} onChange={e => setSpeed(e.target.value)} /></Field>
+        <Field label="مدة عرض الأصل (ثانية)"><Input type="number" min="1.1" max="60" step=".1" className={fieldClass} value={durationSeconds} onChange={e => setDurationSeconds(e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="اللون الذي يُعامل كشفاف"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={color} onChange={e => setColor(e.target.value)} /></Field>
@@ -1304,7 +1308,7 @@ function AssetDisplay({ d, save, refresh }: P) {
         <Field label="حجم النص"><Input type="number" min=".5" max="3" step=".1" className={fieldClass} value={overlayScale} onChange={e => setOverlayScale(e.target.value)} /></Field>
       </div>
       <Button className="h-11 w-full font-black" disabled={!assetId} onClick={() => void saveAsset()}>حفظ إعدادات الأصل</Button>
-      <p className="text-[10.5px] text-muted-foreground">إعدادات اللون والتسامح تُحفظ مع الأصل لاستخدامها عند معالجة نسخة شفافة منه؛ لا يتم تغيير التصميم الحالي أو استبدال الأصل الأصلي تلقائياً.</p>
+      <p className="text-[10.5px] text-muted-foreground">مدة العرض تقبل الكسور من 1.1 إلى 60 ثانية، وتُطبق على الهدايا والدخوليات المرتبطة بهذا الأصل. إعدادات اللون والتسامح لا تغيّر الملف الأصلي.</p>
     </Block>
   </>;
 }
