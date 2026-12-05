@@ -458,6 +458,12 @@ function VipProtectionSettings(p: P) {
   const assetList = p.d.assets.filter(a => a.is_active !== false);
   return <>
     <Block title="صلاحيات VIP العامة">
+      <Field label="أصل بطاقة الملف الشخصي لـ VIP" hint="تظهر خلف بيانات صاحب الحساب عند فتح ملفه من الغرفة.">
+        <select className={fieldClass} value={String(cfg['vip_profile_card_asset_id'] ?? '')} onChange={e => void update('vip_protection',{vip_profile_card_asset_id:e.target.value || null})}>
+          <option value="">التصميم الافتراضي</option>
+          {assetList.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.title}</option>)}
+        </select>
+      </Field>
       <Field label="أقل مستوى VIP للحماية">
         <Input type="number" min="1" max="100" className={fieldClass} value={minVip} onChange={e => setMinVip(e.target.value)} onBlur={saveNum} />
       </Field>
