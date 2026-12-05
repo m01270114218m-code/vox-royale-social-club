@@ -320,7 +320,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const entryMeta = entryCatalog?.metadata && typeof entryCatalog.metadata === "object" && !Array.isArray(entryCatalog.metadata) ? entryCatalog.metadata as Record<string, unknown> : {};
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0) || Number(entryMeta["duration_ms"] ?? 0);
-      const sourceDuration = Number(entryMeta["source_duration_ms"] ?? 0);
+      const sourceDuration = Number(entryMeta["source_duration_ms"] ?? 5000);
       const requestedRepeat = Math.max(1, Math.min(10, Math.floor(Number(entryMeta["repeat_count"] ?? 1) || 1)));
       const automaticRepeat = sourceDuration > 0 && configuredDuration > sourceDuration ? Math.ceil(configuredDuration / sourceDuration) : 1;
       const repeatCount = Math.max(1, Math.min(10, requestedRepeat > 1 ? requestedRepeat : automaticRepeat));
