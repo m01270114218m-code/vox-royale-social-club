@@ -311,7 +311,7 @@ function TypographySettings(p: P) {
 function GiftBarsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_gift_bars');
-  const media = p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('image/') || String(a.mime ?? '').startsWith('video/') || /svga/i.test(String(a.mime ?? '')));
+  const media = p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('image/'));
   const sounds = p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('audio/'));
   const selectAsset = (key: string, label: string) => <Field label={label}><select className={fieldClass} value={String(cfg[key] ?? '')} onChange={e => void update('room_gift_bars', { [key]: e.target.value || null })}><option value="">استخدم التصميم الحالي</option>{media.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>;
   const numberField = (label: string, key: string, min: number, max: number, step = 1) => <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} defaultValue={String(cfg[key] ?? (key.includes('height') ? 104 : key.includes('width') ? 260 : key.includes('speed') ? 1 : 76))} onBlur={e => void update('room_gift_bars', { [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })}/></Field>;
@@ -353,7 +353,7 @@ function RoomAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_ui_assets');
   const meCfg = read('me_ui_assets');
-  const media = p.d.assets.filter((a: any) => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const media = p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('image/'));
   const groups = [
     { title: 'الشريط السفلي للغرفة', items: [
       ['dock_games', 'زر الألعاب'], ['dock_gift', 'زر صندوق الهدايا'], ['dock_tools', 'زر أدوات الغرفة'], ['dock_mic', 'زر الميكروفون'], ['dock_emoji', 'زر الإيموجي'],
