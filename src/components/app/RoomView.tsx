@@ -391,8 +391,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [roomTotalCoins, setRoomTotalCoins] = useState(0);
   const [roomInteractionPercent, setRoomInteractionPercent] = useState(0);
 
-  // Room header statistics are room-wide: gift spend and heart reactions,
-  // never the current user's wallet or per-seat gift animation counters.
+  // Room header statistics are room-wide. Gift totals are loaded once and then
+  // incremented from INSERT events; never rescan the full gift history per tap.
   useEffect(() => {
     if (!live || !roomDbId) {
       setRoomTotalCoins(0);
@@ -400,20 +400,52 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       return;
     }
     let cancelled = false;
-    const refreshRoomStats = async () => {
-      let giftTotal = 0;
-      let giftOffset = 0;
-      let giftError: { message: string } | null = null;
-      for (;;) {
-        const { data, error } = await supabase.from("room_gift_events")
-          .select("total_price").eq("room_id", roomDbId)
-          .range(giftOffset, giftOffset + 499);
-        if (error) { giftError = error; break; }
-        const page = data ?? [];
-        giftTotal += page.reduce((sum, row) => sum + Math.max(0, Number(row.total_price) || 0), 0);
-        if (page.length < 500) break;
-        giftOffset += 500;
-      }
+    let giftStatsReady = false;
+    let giftLoading = false;
+    let giftReloadQueued = false;
+    const pendingGiftEvents = new Map<string, number>();
+    const loadedGiftEventIds = new Set<string>();
+
+    const loadGiftTotal = async () => {
+      if (giftLoading) { giftReloadQueued = true; return; }
+      giftLoading = true;
+      do {
+        giftReloadQueued = false;
+        giftStatsReady = false;
+        pendingGiftEvents.clear();
+        loadedGiftEventIds.clear();
+        let giftTotal = 0;
+        let giftOffset = 0;
+        let giftError: { message: string } | null = null;
+        for (;;) {
+          const { data, error } = await supabase.from("room_gift_events")
+            .select("id,total_price").eq("room_id", roomDbId)
+            .range(giftOffset, giftOffset + 499);
+          if (error) { giftError = error; break; }
+          const page = data ?? [];
+          for (const row of page) {
+            loadedGiftEventIds.add(row.id);
+            giftTotal += Math.max(0, Number(row.total_price) || 0);
+          }
+          if (page.length < 500) break;
+          giftOffset += 500;
+        }
+        if (cancelled) break;
+        if (giftError) console.warn("[room] gift total unavailable:", giftError.message);
+        let pendingTotal = 0;
+        for (const [eventId, price] of pendingGiftEvents) {
+          if (!loadedGiftEventIds.has(eventId)) {
+            loadedGiftEventIds.add(eventId);
+            pendingTotal += price;
+          }
+        }
+        giftStatsReady = true;
+        setRoomTotalCoins(giftError ? pendingTotal : giftTotal + pendingTotal);
+      } while (giftReloadQueued && !cancelled);
+      giftLoading = false;
+    };
+
+    const refreshInteractionStats = async () => {
       const [reactionsResult, visitorsResult] = await Promise.all([
         (supabase as any).from("chat_message_reactions")
           .select("message_id, chat_messages!inner(room_id)", { count: "exact", head: true })
@@ -422,8 +454,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         supabase.from("room_members").select("user_id", { count: "exact", head: true }).eq("room_id", roomDbId),
       ]);
       if (cancelled) return;
-      if (giftError) console.warn("[room] gift total unavailable:", giftError.message);
-      else setRoomTotalCoins(giftTotal);
       if (reactionsResult.error || visitorsResult.error) {
         console.warn("[room] interaction percentage unavailable:", reactionsResult.error?.message || visitorsResult.error?.message);
         setRoomInteractionPercent(0);
@@ -433,12 +463,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setRoomInteractionPercent(visitors > 0 ? Math.round((heartsCount / visitors) * 100) : 0);
       }
     };
-    void refreshRoomStats();
+
     const channel = supabase.channel(`room-header-stats:${roomDbId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "room_gift_events", filter: `room_id=eq.${roomDbId}` }, () => { void refreshRoomStats(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "chat_message_reactions" }, () => { void refreshRoomStats(); })
-      .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: `room_id=eq.${roomDbId}` }, () => { void refreshRoomStats(); })
-      .subscribe();
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_gift_events", filter: `room_id=eq.${roomDbId}` }, (payload) => {
+        const event = payload.new as { id?: string; total_price?: number };
+        if (!event.id || loadedGiftEventIds.has(event.id)) return;
+        const price = Math.max(0, Number(event.total_price) || 0);
+        if (!giftStatsReady) pendingGiftEvents.set(event.id, price);
+        else {
+          loadedGiftEventIds.add(event.id);
+          setRoomTotalCoins(current => current + price);
+        }
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "chat_message_reactions" }, () => { void refreshInteractionStats(); })
+      .on("postgres_changes", { event: "*", schema: "public", table: "room_members", filter: `room_id=eq.${roomDbId}` }, () => { void refreshInteractionStats(); })
+      .subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          void loadGiftTotal();
+          void refreshInteractionStats();
+        }
+      });
     return () => { cancelled = true; void supabase.removeChannel(channel); };
   }, [live, roomDbId]);
   useEffect(() => {
