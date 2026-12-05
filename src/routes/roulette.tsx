@@ -59,10 +59,11 @@ function RoulettePage() {
   const state = stateQuery.data;
   const elapsed = state ? Math.max(0, (now - stateQuery.dataUpdatedAt) / 1000) : 0;
   const secondsLeft = state ? Math.max(0, Math.ceil((Date.parse(state.locks_at) - Date.parse(state.server_now)) / 1000 - elapsed)) : 0;
-  const enabled = !!state && state.game_settings?.["enabled"] !== false && secondsLeft > 0;
+  const balanceReady = !!cloud.data?.profile?.id;
+  const enabled = !!state && balanceReady && state.game_settings?.["enabled"] !== false && secondsLeft > 0;
   // profiles.coins is the balance used by gifts, recharge and the visible app wallet.
-  // The roulette state RPC also returns a legacy wallets mirror that may lag after gifts.
-  const balance = Number(cloud.data?.profile?.coins ?? state?.balance ?? 0);
+  // Never fall back to the legacy wallets mirror, which may lag after gifts.
+  const balance = Number(cloud.data?.profile?.coins ?? 0);
   const betAmount = Number(amount);
   const multipliers = {
     melon: Math.max(1, Number(state?.game_settings?.["payout_melon"] ?? 2)),
