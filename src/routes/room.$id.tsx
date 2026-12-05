@@ -269,7 +269,7 @@ function RoomPage() {
       .on("postgres_changes", { event: "*", schema: "public", table: "gift_categories" }, () => { void refreshGiftCatalog(); })
       .subscribe();
     return () => { active = false; void supabase.removeChannel(channel); void supabase.removeChannel(globalLuckyChannel); };
-  }, [id]);
+  }, [id, luckyBarConfig.enabled, luckyBarConfig.global_min_reward, luckyBarConfig.duration_ms]);
 
   useEffect(() => {
     if (!room) return;
