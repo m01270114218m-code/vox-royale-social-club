@@ -63,7 +63,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [cloud?.settings]);
   const roomUiAsset = (key: string) => {
     const id = String(roomUiAssetConfig[key] ?? "");
-    const asset = id ? cloud?.assets?.find((a: { id: string; url?: string; mime?: string }) => a.id === id) : undefined;
+    const asset = id ? (cloud?.assets as unknown as Array<{ id: string; url?: string; mime?: string | null }> | undefined)?.find(a => a.id === id) : undefined;
     return asset?.url ? { url: asset.url, mime: asset.mime ?? undefined } : null;
   };
   const meU: User = findUser("me", profile) ?? {
@@ -418,7 +418,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         let giftOffset = 0;
         let giftError: { message: string } | null = null;
         for (;;) {
-          const { data, error } = await supabase.from("room_gift_events")
+          const { data, error } = await (supabase as any).from("room_gift_events")
             .select("id,total_price").eq("room_id", roomDbId)
             .range(giftOffset, giftOffset + 499);
           if (error) { giftError = error; break; }
