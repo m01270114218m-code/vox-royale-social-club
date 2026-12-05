@@ -444,7 +444,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         entryQ.current.unshift(next);
       }
       const cycleDuration = sourceDuration > 0 ? sourceDuration : repeatCount > 1 && configuredDuration > 0 ? Math.ceil(configuredDuration / repeatCount) : configuredDuration;
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, cycleDuration > 0 ? Math.max(100, Math.min(60000, cycleDuration)) : 4500);
+      if (!isEntryVideo || configuredDuration > 0) entryTimer.current = setTimeout(playEntry, cycleDuration > 0 ? Math.max(1100, Math.min(60000, cycleDuration)) : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
