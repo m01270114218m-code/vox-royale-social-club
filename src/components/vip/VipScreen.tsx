@@ -96,7 +96,7 @@ export function VipScreen() {
     setMegaphoneSending(true);
     setMegaphoneResult("");
     try {
-      const { error } = await supabase.rpc("send_server_megaphone", { p_message: message });
+      const { error } = await (supabase as any).rpc("send_server_megaphone", { p_message: message });
       if (error) throw error;
       setMegaphoneMessage("");
       setMegaphoneResult("تم إرسال البوق وسيظهر في جميع الغرف المفتوحة.");
