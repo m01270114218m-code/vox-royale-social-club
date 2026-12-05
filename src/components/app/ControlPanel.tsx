@@ -17,10 +17,10 @@ import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Emp
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
-  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
+  { n: 'المالية', items: [{ k: 'recharge_packages', n: 'فئات شحن الرصيد', i: Wallet }, { k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'daily_rewards', n: 'مكافآت الدخول اليومي', i: Gift }, { k: 'room_assets', n: 'أصول الغرفة والأزرار', i: ImageIcon }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
-  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
+  { n: 'واجهة التطبيق', items: [{ k: 'page_assets', n: 'أصول الواجهات والأزرار', i: ImageIcon }, { k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -71,7 +71,9 @@ export function ControlPanel() {
       {section === 'account_requests' && <AccountRequests />}
       {section === 'grants' && <><DirectSend {...p} /><SpecialIdSend {...p} /><Levels {...p} /></>}
       {section === 'coins' && <CoinsSec {...p} />}
+      {section === 'recharge_packages' && <RechargePackages {...p} />}
       {section === 'recharge_requests' && <Recharge {...p} />}
+      {section === 'page_assets' && <PageAssetsSettings {...p} />}
       {section === 'recharge' && <RoleToggle role="recharge_agent" title="تفعيل وكالة شحن للمستخدم" {...p} />}
       {section === 'roles' && <Roles {...p} />}
       {section === 'style' && <Style {...p} />}
@@ -916,6 +918,89 @@ function CoinsSec({ d, action, uid, setUid }: P) {
       <div className="grid grid-cols-4 gap-1.5">{[10000, 50000, 100000, 1000000].map(n => <button type="button" key={n} onClick={() => setAmount(String(n))} className={`chip press justify-center ${Number(amount) === n ? 'chip-active' : ''}`}>{n >= 1000000 ? `${n / 1000000}M` : `${n / 1000}K`}</button>)}</div>
       <Button disabled={!user || Number(amount) <= 0} className="h-11 w-full font-black" onClick={() => { if (window.confirm(`شحن ${Number(amount).toLocaleString('en')} عملة إلى ${user?.name}؟`)) void action('credit', { uid, amount: Number(amount) }); }}>إضافة العملات</Button></Block>
     <Block title="آخر حركات العملات">{d.ledger.map(t => <div key={t.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><span className="min-w-0"><b className="block truncate text-navy">{d.profiles.find(x => x.id === t.recipient_id)?.name ?? 'مستخدم'}</b><span className="text-muted-foreground">{label[t.kind] ?? t.kind} · {when(t.created_at)}</span></span><Coin n={t.amount} className="text-navy" /></div>)}{!d.ledger.length && <Empty text="لا توجد حركات" />}</Block>
+  </>;
+}
+
+
+type RechargePackage = { id: string; coins: number; price: string; bonus?: string; enabled: boolean; asset_id?: string | null };
+function RechargePackages(p: P) {
+  const { read, update } = useSetting(p);
+  const config = read('recharge_packages');
+  const defaults: RechargePackage[] = [
+    { id: 'pack-8000', coins: 8000, price: '$1', enabled: true },
+    { id: 'pack-42000', coins: 42000, price: '$5', bonus: '+5%', enabled: true },
+    { id: 'pack-88000', coins: 88000, price: '$10', bonus: '+10%', enabled: true },
+    { id: 'pack-450000', coins: 450000, price: '$50', bonus: '+12%', enabled: true },
+    { id: 'pack-920000', coins: 920000, price: '$100', bonus: '+15%', enabled: true },
+    { id: 'pack-1900000', coins: 1900000, price: '$200', bonus: '+20%', enabled: true },
+  ];
+  const configured = Array.isArray(config['items']) ? config['items'] as unknown as RechargePackage[] : defaults;
+  const [items, setItems] = useState<RechargePackage[]>(configured);
+  useEffect(() => setItems(configured), [config['items']]);
+  const media = p.d.assets.filter((a: any) => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const patch = (id: string, values: Partial<RechargePackage>) => setItems(current => current.map(item => item.id === id ? { ...item, ...values } : item));
+  const saveItems = () => {
+    const clean = items.map((item, index) => ({
+      id: item.id || `pack-${index + 1}`,
+      coins: Math.max(1, Math.min(100000000, Math.floor(Number(item.coins) || 0))),
+      price: String(item.price ?? '').trim().slice(0, 40),
+      bonus: String(item.bonus ?? '').trim().slice(0, 20),
+      enabled: item.enabled !== false,
+      asset_id: item.asset_id || null,
+    })).filter(item => item.coins > 0 && item.price);
+    if (!clean.length) { toast('يجب نشر فئة شحن واحدة على الأقل'); return; }
+    void update('recharge_packages', { items: clean as unknown as Json });
+  };
+  return <>
+    <Block title="إدارة فئات شحن الرصيد">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">تُحفظ الفئات في Supabase وتظهر للمستخدمين بعد النشر. حذف فئة لا يحذف طلبات الشحن القديمة أو سجل المعاملات.</p>
+      {items.map((item, index) => <div key={item.id} className="space-y-2 rounded-xl border border-border p-3">
+        <div className="flex items-center justify-between"><b className="text-[12px] text-navy">فئة الشحن {index + 1}</b><button type="button" className="text-[11px] font-bold text-destructive" onClick={() => setItems(current => current.filter(x => x.id !== item.id))}>حذف الفئة</button></div>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="عدد العملات"><Input type="number" min="1" max="100000000" className={fieldClass} value={String(item.coins)} onChange={e => patch(item.id, { coins: Number(e.target.value) })} /></Field>
+          <Field label="السعر"><Input className={fieldClass} value={item.price} onChange={e => patch(item.id, { price: e.target.value })} placeholder="$5" /></Field>
+          <Field label="شارة العرض (اختياري)"><Input className={fieldClass} value={item.bonus ?? ''} onChange={e => patch(item.id, { bonus: e.target.value })} placeholder="+10%" /></Field>
+          <Field label="حالة النشر"><select className={fieldClass} value={String(item.enabled)} onChange={e => patch(item.id, { enabled: e.target.value === 'true' })}><option value="true">منشورة</option><option value="false">مخفية</option></select></Field>
+        </div>
+        <Field label="أصل بطاقة الفئة (اختياري)"><select className={fieldClass} value={item.asset_id ?? ''} onChange={e => patch(item.id, { asset_id: e.target.value || null })}><option value="">التصميم الأصلي</option>{media.map((asset: any) => <option key={asset.id} value={asset.id}>{asset.section} · {asset.name}</option>)}</select></Field>
+      </div>)}
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="outline" onClick={() => setItems(current => [...current, { id: crypto.randomUUID(), coins: 10000, price: '$1', bonus: '', enabled: true }])}>إضافة فئة جديدة</Button>
+        <Button disabled={p.busy} onClick={saveItems}>حفظ ونشر الفئات</Button>
+      </div>
+    </Block>
+  </>;
+}
+
+type PageAssetSlot = { key: string; label: string; section: string };
+const PAGE_ASSET_GROUPS: { title: string; slots: PageAssetSlot[] }[] = [
+  { title: 'الرئيسية', slots: [{ key: 'home.background', label: 'خلفية الرأس', section: 'general' }, { key: 'home.destination_bar', label: 'شريط الوجهات', section: 'banner' }, { key: 'home.room_card', label: 'بطاقة الغرفة', section: 'general' }] },
+  { title: 'الغرف', slots: [{ key: 'room.background', label: 'خلفية الغرفة', section: 'room_frame' }, { key: 'room.dock', label: 'شريط أزرار الغرفة', section: 'general' }, { key: 'room.gift_button', label: 'زر الهدايا', section: 'general' }, { key: 'room.mic_button', label: 'زر الميكروفون', section: 'seat' }] },
+  { title: 'الرسائل', slots: [{ key: 'messages.background', label: 'خلفية الرسائل', section: 'general' }, { key: 'messages.card', label: 'بطاقة المحادثة', section: 'general' }, { key: 'messages.icon', label: 'أيقونة الرسائل', section: 'general' }] },
+  { title: 'أنا والملف الشخصي', slots: [{ key: 'me.background', label: 'خلفية صفحة أنا', section: 'general' }, { key: 'profile.background', label: 'خلفية الملف الشخصي', section: 'general' }, { key: 'me.service_card', label: 'بطاقات الخدمات', section: 'general' }, { key: 'me.wallet_button', label: 'زر المحفظة', section: 'general' }] },
+  { title: 'المحفظة والشحن', slots: [{ key: 'wallet.background', label: 'خلفية المحفظة', section: 'general' }, { key: 'wallet.balance_card', label: 'بطاقة الرصيد', section: 'general' }, { key: 'wallet.recharge_card', label: 'بطاقة فئة الشحن', section: 'general' }, { key: 'wallet.destination_bar', label: 'شريط أعلى المحفظة', section: 'banner' }] },
+  { title: 'المتجر والمستوى والشارات', slots: [{ key: 'store.background', label: 'خلفية المتجر', section: 'general' }, { key: 'store.card', label: 'بطاقة المتجر', section: 'general' }, { key: 'level.background', label: 'خلفية المستوى', section: 'general' }, { key: 'badges.background', label: 'خلفية الشارات', section: 'general' }] },
+];
+function PageAssetsSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('page_ui_assets');
+  const media = p.d.assets.filter((a: any) => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const selected = (key: string) => String(cfg[key] ?? '');
+  return <>
+    <Block title="استبدال أصول الواجهات والعناصر">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">اختيار الأصل لا يغيّر مقاسات العنصر أو مكانه أو وظيفة الزر. يُستبدل المحتوى المرئي داخل نفس المساحة. لا يُحذف الأصل الأصلي من المكتبة عند إلغاء الاختيار.</p>
+      {PAGE_ASSET_GROUPS.map(group => <section key={group.title} className="space-y-2 border-b border-border/60 pb-3 last:border-0">
+        <h3 className="text-[12px] font-black text-navy">{group.title}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {group.slots.map(slot => <Field key={slot.key} label={slot.label}>
+            <select className={fieldClass} value={selected(slot.key)} onChange={e => void update('page_ui_assets', { [slot.key]: e.target.value || null })}>
+              <option value="">الأصل الافتراضي</option>
+              {media.filter((a: any) => a.section === slot.section || slot.section === 'general').map((asset: any) => <option key={asset.id} value={asset.id}>{asset.section} · {asset.name}</option>)}
+            </select>
+          </Field>)}
+        </div>
+      </section>)}
+    </Block>
   </>;
 }
 
