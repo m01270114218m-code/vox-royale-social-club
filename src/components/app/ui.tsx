@@ -403,8 +403,10 @@ export function VipChip({ vip }: { vip: number }) {
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
   const {catalog,items}=useCloudState();
-  const owned=new Set(items.filter(i=>i.user_id===userId).map(i=>i.catalog_id));
-  const list=catalog.filter(c=>c.kind==='badge'&&c.enabled&&c.url&&owned.has(c.id));
+  const now=Date.now();
+  const owned=new Set(items.filter(i=>i.user_id===userId&&(!i.expires_at||Date.parse(i.expires_at)>now)).map(i=>i.catalog_id));
+  // Keep showing a badge already owned even if the administrator later unpublishes it.
+  const list=catalog.filter(c=>c.kind==='badge'&&c.url&&owned.has(c.id));
   if(!userId||!list.length)return null;
   return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden" style={{height:size,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px]"/></span>)}</div>;
 }
