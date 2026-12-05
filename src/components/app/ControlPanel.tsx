@@ -19,7 +19,7 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'room_assets', n: 'أصول الغرفة والأزرار', i: ImageIcon }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -61,6 +61,7 @@ export function ControlPanel() {
       {section === 'overview' && <Overview {...p} />}
       {section === 'assets' && <Assets {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
+      {section === 'room_assets' && <RoomAssetsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
       {section === 'policy' && <PolicySettings {...p} />}
       {section === 'asset_sounds' && <AssetSounds {...p} />}
@@ -326,6 +327,49 @@ function GiftBarsSettings(p: P) {
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
     </Block>
     <p className="px-1 text-[10.5px] leading-relaxed text-muted-foreground">يظهر الشريط في واجهات التطبيق كلها، بينما صوت الشريط يُشغّل فقط للمستخدم الموجود في نفس الغرفة التي أُرسلت منها الهدية. يمكن رفع صور وفيديو وصوت الشريط من مكتبة الأصول.</p>
+  </>;
+}
+
+function RoomAssetsSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('room_ui_assets');
+  const media = p.d.assets.filter((a: any) => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const groups = [
+    { title: 'الشريط السفلي للغرفة', items: [
+      ['dock_gift', 'زر صندوق الهدايا'], ['dock_tools', 'زر أدوات الغرفة'], ['dock_mic', 'زر الميكروفون'], ['dock_emoji', 'زر الإيموجي'],
+    ] },
+    { title: 'إعادة إرسال الهدية', items: [['combo_repeat', 'زر ×1 / ×2 / ×3']] },
+    { title: 'أدوات الغرفة', items: [
+      ['tool_songs', 'الأغاني'], ['tool_members', 'المتواجدون'], ['tool_banned', 'المطرودون'], ['tool_messages', 'الرسائل'],
+      ['tool_share', 'مشاركة'], ['tool_edit', 'تعديل الغرفة'], ['tool_clear_chat', 'مسح الدردشة'],
+      ['tool_lock_seats', 'قفل المقاعد'], ['tool_unlock_seats', 'فتح المقاعد'],
+      ['tool_mute_all', 'كتم الجميع'], ['tool_unmute_all', 'إلغاء الكتم'],
+    ] },
+  ] as const;
+  const preview = (id: string) => {
+    const a = p.d.assets.find((x: any) => x.id === id);
+    return a ? <div className="mt-1 flex items-center gap-2 rounded-lg bg-muted p-2"><Media src={a.url} mime={a.mime} className="h-10 w-10 object-contain" /><span className="min-w-0 truncate text-[10px] text-muted-foreground">{a.name}</span></div> : null;
+  };
+  return <>
+    <Block title="تبديل أصول أزرار الغرفة">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">ارفع الأصول أولاً من مكتبة الأصول، ثم اختر أصلاً لكل زر. الأصل المختار يُستخدم في كل الغرف وكل موضع يعرض الزر نفسه. ترك الاختيار فارغاً يعيد الأيقونة الافتراضية.</p>
+      {groups.map(group => <section key={group.title} className="space-y-2 border-b border-border/60 pb-3 last:border-0">
+        <h3 className="text-[12px] font-black text-navy">{group.title}</h3>
+        <div className="grid grid-cols-2 gap-2">
+          {group.items.map(([key, label]) => <Field key={key} label={label}>
+            <select className={fieldClass} value={String(cfg[key] ?? '')} onChange={e => void update('room_ui_assets', { [key]: e.target.value || null })}>
+              <option value="">الأصل الافتراضي</option>
+              {media.map((a: any) => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+            </select>
+            {preview(String(cfg[key] ?? ''))}
+          </Field>)}
+        </div>
+      </section>)}
+    </Block>
+    <Block title="موجات الصوت">
+      <p className="text-[11px] text-muted-foreground">إعداد موجات الصوت موجود ضمن «مظهر الأصول والحركة» ويُستخدم عند ظهور حالة التحدث على المايك في الغرف.</p>
+      <Button variant="outline" className="w-full" onClick={() => p.go('asset_display')}>فتح إعداد موجات الصوت</Button>
+    </Block>
   </>;
 }
 
