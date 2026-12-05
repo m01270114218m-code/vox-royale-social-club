@@ -1027,6 +1027,9 @@ function AssetDisplay({ d, save, refresh }: P) {
   const [assetId, setAssetId] = useState('');
   const [frameSize, setFrameSize] = useState('1');
   const [entrySize, setEntrySize] = useState('1');
+  const [entryDuration, setEntryDuration] = useState('0');
+  const [entryRepeatCount, setEntryRepeatCount] = useState('1');
+  const [entryAudioAssetId, setEntryAudioAssetId] = useState('');
   const [waveSize, setWaveSize] = useState('1');
   const [speed, setSpeed] = useState('1');
   const [color, setColor] = useState('#000000');
@@ -1042,6 +1045,9 @@ function AssetDisplay({ d, save, refresh }: P) {
     const row = d.assetPresentation?.find((x: any) => x.asset_id === id) as any;
     setFrameSize(String(row?.frame_size ?? 1));
     setEntrySize(String(row?.entry_size ?? 1));
+    setEntryDuration(String(Number(row?.duration_ms ?? 0) / 1000));
+    setEntryRepeatCount(String(row?.repeat_count ?? 1));
+    setEntryAudioAssetId(String(row?.audio_asset_id ?? ''));
     setWaveSize(String(row?.wave_size ?? 1));
     setSpeed(String(row?.animation_speed ?? 1));
     setColor(String(row?.transparent_color ?? '#000000'));
@@ -1060,6 +1066,9 @@ function AssetDisplay({ d, save, refresh }: P) {
       animation_speed: Math.max(.25, Math.min(3, Number(speed) || 1)),
       frame_size: Math.max(.5, Math.min(2.5, Number(frameSize) || 1)),
       entry_size: Math.max(.5, Math.min(2.5, Number(entrySize) || 1)),
+      duration_ms: Math.round(Math.max(0, Math.min(60, Number(entryDuration) || 0)) * 1000),
+      repeat_count: Math.max(1, Math.min(100, Math.trunc(Number(entryRepeatCount) || 1))),
+      audio_asset_id: entryAudioAssetId || null,
       wave_size: Math.max(.5, Math.min(2.5, Number(waveSize) || 1)),
       transparent_color: color || null,
       color_tolerance: Math.max(0, Math.min(80, Number(tolerance) || 18)),
@@ -1185,6 +1194,16 @@ function AssetDisplay({ d, save, refresh }: P) {
         <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={waveSize} onChange={e => setWaveSize(e.target.value)} /></Field>
         <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} value={speed} onChange={e => setSpeed(e.target.value)} /></Field>
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="مدة عرض الدخولية (ثانية · 0 = مدة الأصل)"><Input dir="ltr" type="number" min="0" max="60" step=".1" className={fieldClass} value={entryDuration} onChange={e => setEntryDuration(e.target.value)} /></Field>
+        <Field label="عدد تكرار الدخولية"><Input dir="ltr" type="number" min="1" max="100" step="1" className={fieldClass} value={entryRepeatCount} onChange={e => setEntryRepeatCount(e.target.value)} /></Field>
+      </div>
+      <Field label="صوت الدخولية (يعمل عند دخول الغرفة فقط)">
+        <select className={fieldClass} value={entryAudioAssetId} onChange={e => setEntryAudioAssetId(e.target.value)}>
+          <option value="">بدون صوت</option>
+          {d.assets.filter(a => String(a.mime ?? '').startsWith('audio/')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+        </select>
+      </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="اللون الذي يُعامل كشفاف"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={color} onChange={e => setColor(e.target.value)} /></Field>
         <Field label="درجة التسامح"><Input type="number" min="0" max="80" className={fieldClass} value={tolerance} onChange={e => setTolerance(e.target.value)} /></Field>
