@@ -14,7 +14,7 @@ const KIND_LABEL: Record<string, string> = {
   vip: 'VIP',
 };
 
-export function Wardrobe() {
+export function Wardrobe({ iconSrc }: { iconSrc?: string }) {
   const { data } = useCloud();
   const act = useCloudActions();
   const [open, setOpen] = useState(false);
@@ -69,7 +69,7 @@ export function Wardrobe() {
     } finally { setBusy(null); }
   };
   return (
-    <><button type="button" onClick={() => setOpen(true)} className="surface press flex w-full items-center justify-between px-3.5 py-3 text-right"><span><span className="block text-[15px] font-black text-navy">حقيبتي</span><span className="block text-[11px] text-muted-foreground">اضغط لعرض مقتنياتك وإدارة تفعيلها</span></span><span className="flex items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{inventory.length} عنصر</span><span className="text-muted-foreground">›</span></span></button><Sheet open={open} onClose={() => setOpen(false)} title="حقيبتي"><section className="surface overflow-hidden">
+    <><button type="button" onClick={() => setOpen(true)} className="surface press flex w-full items-center justify-between px-3.5 py-3 text-right"><span className="flex min-w-0 flex-1 items-center gap-3">{iconSrc && <img src={iconSrc} alt="" className="h-9 w-9 shrink-0 object-contain" />}<span><span className="block text-[15px] font-black text-navy">حقيبتي</span><span className="block text-[11px] text-muted-foreground">اضغط لعرض مقتنياتك وإدارة تفعيلها</span></span></span><span className="flex items-center gap-2"><span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{inventory.length} عنصر</span><span className="text-muted-foreground">›</span></span></button><Sheet open={open} onClose={() => setOpen(false)} title="حقيبتي"><section className="surface overflow-hidden">
       <div className="flex items-center justify-between px-3.5 py-3">
         <div><h2 className="text-[15px] font-black text-navy">حقيبتي</h2><p className="text-[11px] text-muted-foreground">كل العناصر التي امتلكها وإدارة تفعيلها</p></div>
         <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">{inventory.length} عنصر</span>
