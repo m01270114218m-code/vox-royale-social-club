@@ -240,14 +240,27 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
   useEffect(() => {
+    const applyMegaphoneEvent = (event: { id: string; sender_id: string; message: string; vip_level: number; expires_at: string }) => {
+      if (!event.id || !event.expires_at || Date.parse(event.expires_at) <= Date.now()) return;
+      const state = readCloud();
+      const sender = event.sender_id === state.profile?.id ? state.profile : state.profiles.find(row => row.id === event.sender_id);
+      setServerMegaphone({ id: event.id, message: event.message, senderId: event.sender_id, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
+    };
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
-        const event = payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string };
-        const state = readCloud();
-        const sender = event.sender_id === state.profile?.id ? state.profile : state.profiles.find(row => row.id === event.sender_id);
-        setServerMegaphone({ id: event.id, message: event.message, senderId: event.sender_id, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
+        applyMegaphoneEvent(payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string });
       })
       .subscribe();
+    // Catch a message that was sent just before this room view mounted.
+    void (async () => {
+      const { data, error } = await (supabase as any).from("server_megaphone_events")
+        .select("id,sender_id,message,vip_level,expires_at")
+        .gt("expires_at", new Date().toISOString())
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!error && data) applyMegaphoneEvent(data);
+    })();
     return () => { void supabase.removeChannel(channel); };
   }, [cloud?.profile?.id]);
   useEffect(() => {
