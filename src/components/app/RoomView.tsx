@@ -1450,7 +1450,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
+      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} barAsset={banner.kind === "lucky" ? giftBarConfig.lucky : giftBarConfig.luxury} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
           <div
@@ -1697,7 +1697,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
+function GiftBanner({ b, leaving, barAsset }: { b: Banner; leaving?: boolean; barAsset: { url: string; mime: string } }) {
   const { data: cloudData } = useCloud();
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
@@ -1713,9 +1713,10 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
       <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
-        <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
-        <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
+        {barAsset.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+        {!barAsset.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
+        <div className={`gb-frame absolute inset-0 rounded-[20px] p-[2px] ${barAsset.url ? "bg-transparent shadow-none" : ""}`} style={barAsset.url ? { background: "transparent", boxShadow: "none" } : undefined}>
+          <div className={`gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1 ${barAsset.url ? "!bg-transparent !shadow-none" : ""}`}>
             <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
@@ -1738,7 +1739,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
           />
-          <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>
+          {!lucky && <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>}
         </div>
         {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
