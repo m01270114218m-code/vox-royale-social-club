@@ -1897,7 +1897,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm"><UserName className="max-w-[180px] truncate text-white" uid={u.uid} name={u.name}/></span>
-          <VipChip vip={u.vip} uid={u.uid} />
+          <VipChip vip={u.vip} />
         </div>
       </div>
       <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>
