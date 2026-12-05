@@ -1579,7 +1579,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow">{roomUiAsset("room_send_asset_id") ? <Media src={roomUiAsset("room_send_asset_id")!.url} mime={roomUiAsset("room_send_asset_id")!.mime} alt="" className="h-3.5 w-3.5 object-contain" /> : <Send className="h-3.5 w-3.5 -scale-x-100" />}</button>}
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
-          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("room_mic_asset_id") ? <Media src={roomUiAsset("room_mic_asset_id")!.url} mime={roomUiAsset("room_mic_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
+          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={roomUiAsset("room_mic_asset_id") ? "dock-btn relative overflow-hidden !border-0 !bg-transparent !shadow-none" : `dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("room_mic_asset_id") ? <Media src={roomUiAsset("room_mic_asset_id")!.url} mime={roomUiAsset("room_mic_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
           <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn relative overflow-hidden">{roomUiAsset("room_games_asset_id") ? <Media src={roomUiAsset("room_games_asset_id")!.url} mime={roomUiAsset("room_games_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : <Dices className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative overflow-hidden">{roomUiAsset("room_menu_asset_id") ? <Media src={roomUiAsset("room_menu_asset_id")!.url} mime={roomUiAsset("room_menu_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : <LayoutGrid className="h-[18px] w-[18px]" />}<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full text-navy">
@@ -1613,7 +1613,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} barAsset={banner.kind === "lucky" ? giftBarConfig.lucky : giftBarConfig.luxury} />}
+      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} barConfig={banner.kind === "lucky" ? giftBarConfig.lucky : giftBarConfig.luxury} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
           <div
@@ -1700,7 +1700,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       <Sheet open={sheet?.kind === "games"} onClose={() => setSheet(null)} dark title="الألعاب">
         <div className="grid grid-cols-3 gap-3 px-3 py-3">
           <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="flex flex-col items-center gap-2 rounded-xl border border-primary/30 bg-night-foreground/5 p-2 text-center">
-            <span className="relative grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md">
+            <span className={`relative grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl ${roomUiAsset("games_card_background_asset_id") ? "border-0 bg-transparent shadow-none" : "border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md"}`}>
               {roomUiAsset("games_card_background_asset_id") && <Media src={roomUiAsset("games_card_background_asset_id")!.url} mime={roomUiAsset("games_card_background_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" />}
               {roomUiAsset("games_roulette_asset_id") ? <Media src={roomUiAsset("games_roulette_asset_id")!.url} mime={roomUiAsset("games_roulette_asset_id")!.mime} alt="" className="relative z-[1] h-full w-full object-contain" /> : <Dices className="relative z-[1] h-10 w-10" />}
             </span>
@@ -1780,35 +1780,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
         <div className="gift-tray-anim">
-        <div className="px-3 pb-2 pt-1">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-[12px] font-black text-night-foreground">إرسال الهدية إلى</span>
-              <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{selectedGiftTargets.length} محدد</span>
-            </div>
-            <button type="button" disabled={!giftTargets.length} onClick={() => setGiftMulti(selectedGiftTargets.length === giftTargets.length ? [] : giftTargets)} className="shrink-0 rounded-full border border-primary/40 px-2.5 py-1 text-[10px] font-bold text-primary disabled:opacity-40">
-              {selectedGiftTargets.length === giftTargets.length && giftTargets.length > 0 ? "إلغاء تحديد الكل" : "تحديد الكل"}
-            </button>
-          </div>
-          <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-1">
-            {giftTargets.map((uid) => {
-              const target = user(uid);
-              const si = seats.findIndex((s) => s.uid === uid);
-              const selected = selectedGiftTargets.includes(uid);
-              return (
-                <button type="button" key={uid} aria-pressed={selected} aria-label={`تحديد ${target.name} لإرسال الهدية`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex w-14 shrink-0 flex-col items-center gap-1">
-                  <span className="relative">
-                    <img src={target.avatar} alt="" className={`h-10 w-10 rounded-full border-2 object-cover transition ${selected ? "gold-ring border-primary" : "border-transparent opacity-65"}`} />
-                    {selected && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-[9px] text-navy"><Check className="h-3 w-3" /></span>}
-                  </span>
-                  <span className="w-full truncate text-center text-[9px] font-bold text-night-foreground">{target.name}</span>
-                  {si >= 0 && <span className="text-[8px] text-night-foreground/55">{si === 0 ? "مضيف" : `مقعد ${si + 1}`}</span>}
-                </button>
-              );
-            })}
-            {!giftTargets.length && <span className="py-3 text-[11px] text-night-foreground/65">لا يوجد أعضاء حاليون في الغرفة</span>}
-          </div>
-        </div>
         <div className="flex items-center justify-between px-3">
           <div className="gift-tabs my-1.5 flex gap-1 rounded-full p-1">
             {giftTabs.map((t) => (
@@ -1864,7 +1835,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function GiftBanner({ b, leaving, barAsset }: { b: Banner; leaving?: boolean; barAsset: { url: string; mime: string } }) {
+function GiftBanner({ b, leaving, barConfig }: { b: Banner; leaving?: boolean; barConfig: { url: string; mime: string; width: number; height: number; position: string; speed: number } }) {
+  const barAsset = barConfig;
   const { data: cloudData } = useCloud();
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
@@ -1875,9 +1847,9 @@ function GiftBanner({ b, leaving, barAsset }: { b: Banner; leaving?: boolean; ba
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
+    <div className="pointer-events-none absolute inset-x-0 z-30" style={{ top: barConfig.position === "center" ? "50%" : barConfig.position === "bottom" ? "auto" : "76px", bottom: barConfig.position === "bottom" ? "76px" : "auto", transform: barConfig.position === "center" ? "translateY(-50%)" : undefined, height: barConfig.height + 24 }}>
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barConfig.width, height: barConfig.height, transform: `scale(${Math.max(0.1, Math.min(10, bannerScale * 0.86))})` }}>
         {barAsset.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         {!barAsset.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         <div className={`gb-frame absolute inset-0 rounded-[20px] p-[2px] ${barAsset.url ? "bg-transparent shadow-none" : ""}`} style={barAsset.url ? { background: "transparent", boxShadow: "none" } : undefined}>
