@@ -1433,8 +1433,9 @@ function RouletteSettings(p: P) {
   </>;
 }
 
-function Notify({ d, action, uid, setUid }: P) {
+function Notify({ d, action, uid, setUid, save }: P) {
   const [kind, setKind] = useState<'notification' | 'official' | 'reward'>('official');
+  const [clearKind, setClearKind] = useState<'notification' | 'official' | 'reward' | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [coins, setCoins] = useState('');
@@ -1447,5 +1448,16 @@ function Notify({ d, action, uid, setUid }: P) {
     <Field label="نص الرسالة"><textarea className={`${fieldClass} h-24 py-2`} maxLength={600} value={body} onChange={e => setBody(e.target.value)} /></Field>
     {kind === 'reward' && <Field label="عملات مع المكافأة (اختياري)" hint="تُضاف لرصيد المستخدم المحدد فقط."><Input type="number" min="0" inputMode="numeric" className={fieldClass} value={coins} onChange={e => setCoins(e.target.value)} /></Field>}
     <Button disabled={!title.trim() || !body.trim() || (!!uid && !user) || (Number(coins) > 0 && !user)} className="h-11 w-full font-black" onClick={() => void send()}>{uid ? `إرسال إلى ${user?.name ?? '…'}` : 'إرسال للجميع'}</Button></Block>
+    <Block title="مسح رسائل الأقسام">
+      <div className="space-y-2">{kindNames.map(k => {
+        const count = d.notifications.filter(n => n.kind === k.k).length;
+        return <div key={k.k} className="flex items-center gap-2 rounded-xl border border-border/60 px-3 py-2">
+          <span className="min-w-0 flex-1 text-[12px] font-bold text-navy">{k.n} · {count}</span>
+          {clearKind === k.k
+            ? <><Button size="sm" variant="destructive" onClick={() => void save(() => (supabase as any).rpc('admin_delete_app_notifications', { p_kind: k.k }), `تم مسح رسائل ${k.n}`).then(ok => { if (ok) setClearKind(null); })}>تأكيد المسح</Button><Button size="sm" variant="ghost" onClick={() => setClearKind(null)}>إلغاء</Button></>
+            : <Button size="sm" variant="outline" disabled={!count} onClick={() => setClearKind(k.k)}>مسح القسم</Button>}
+        </div>;
+      })}</div>
+    </Block>
     <Block title="المرسلة سابقًا">{d.notifications.map(n => { const to = d.profiles.find(x => x.id === n.user_id); return <div key={n.id} className="border-b border-border/60 py-2 text-[11.5px] last:border-0"><div className="flex items-center gap-1.5"><span className="rounded-full bg-primary/10 px-1.5 text-[9.5px] font-bold text-primary">{kindNames.find(k => k.k === n.kind)?.n ?? 'رسمي'}</span><b className="min-w-0 flex-1 truncate text-navy">{n.title}</b></div><p className="mt-0.5 text-navy/80">{n.body}</p><p className="text-[10.5px] text-muted-foreground">{n.user_id ? `إلى ${to?.name ?? 'مستخدم'} · ID ${to?.uid ?? ''}` : 'للجميع'} · {when(n.created_at)}</p></div>; })}{!d.notifications.length && <Empty text="لا توجد رسائل مرسلة" />}</Block></>;
 }
