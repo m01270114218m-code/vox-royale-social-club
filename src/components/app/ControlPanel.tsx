@@ -19,7 +19,7 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'room_assets', n: 'أصول الغرفة والأزرار', i: ImageIcon }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'daily_rewards', n: 'مكافآت الدخول اليومي', i: Gift }, { k: 'room_assets', n: 'أصول الغرفة والأزرار', i: ImageIcon }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -61,6 +61,7 @@ export function ControlPanel() {
       {section === 'overview' && <Overview {...p} />}
       {section === 'assets' && <Assets {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
+      {section === 'daily_rewards' && <DailyRewardsSettings {...p} />}
       {section === 'room_assets' && <RoomAssetsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
       {section === 'policy' && <PolicySettings {...p} />}
@@ -397,6 +398,40 @@ function RoomAssetsSettings(p: P) {
     </Block>
 
   </>;
+}
+
+function DailyRewardsSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('daily_rewards');
+  const defaults = [
+    { coins: 15000, vip: 0, vip_days: 1, frame_id: '', entry_id: '' },
+    { coins: 20000, vip: 0, vip_days: 1, frame_id: '', entry_id: '' },
+    { coins: 0, vip: 2, vip_days: 1, frame_id: '', entry_id: '' },
+    { coins: 0, vip: 3, vip_days: 1, frame_id: '', entry_id: '' },
+    { coins: 15000, vip: 3, vip_days: 1, frame_id: '', entry_id: '' },
+    { coins: 0, vip: 5, vip_days: 1, frame_id: '', entry_id: '' },
+    { coins: 20000, vip: 5, vip_days: 1, frame_id: '', entry_id: '' },
+  ];
+  const configured = Array.isArray(cfg['days']) ? cfg['days'] as any[] : [];
+  const [days, setDays] = useState(defaults.map((d, i) => ({ ...d, ...(configured[i] ?? {}) })));
+  useEffect(() => setDays(defaults.map((d, i) => ({ ...d, ...(configured[i] ?? {}) }))), [cfg['days']]);
+  const frames = p.d.catalog.filter((x: any) => x.kind === 'frame' && x.enabled);
+  const entries = p.d.catalog.filter((x: any) => x.kind === 'entry' && x.enabled);
+  const patch = (index: number, values: Record<string, unknown>) => setDays(current => current.map((day, i) => i === index ? { ...day, ...values } : day));
+  return <Block title="مكافآت الدخول اليومي · 7 أيام">
+    <p className="text-[11px] leading-relaxed text-muted-foreground">حدد لكل يوم العملات أو مستوى VIP ومدته، ويمكن إضافة إطار أو دخولية من المتجر. يتم منح المكافأة من الخادم مرة واحدة كل 24 ساعة.</p>
+    {days.map((day: any, i) => <div key={i} className="space-y-2 rounded-xl border border-border p-3">
+      <p className="text-[12px] font-black text-navy">اليوم {i + 1}</p>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="العملات"><Input dir="ltr" type="number" min="0" step="1" className={fieldClass} value={String(day.coins ?? 0)} onChange={e => patch(i,{coins:Math.max(0,Number(e.target.value)||0)})} /></Field>
+        <Field label="مستوى VIP"><Input dir="ltr" type="number" min="0" max="6" step="1" className={fieldClass} value={String(day.vip ?? 0)} onChange={e => patch(i,{vip:Math.max(0,Math.min(6,Number(e.target.value)||0))})} /></Field>
+        <Field label="مدة VIP بالأيام"><Input dir="ltr" type="number" min="1" max="365" step="1" className={fieldClass} value={String(day.vip_days ?? 1)} onChange={e => patch(i,{vip_days:Math.max(1,Math.min(365,Number(e.target.value)||1))})} /></Field>
+      </div>
+      <Field label="إطار المكافأة"><select className={fieldClass} value={String(day.frame_id ?? '')} onChange={e=>patch(i,{frame_id:e.target.value})}><option value="">بدون إطار</option>{frames.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+      <Field label="الدخولية"><select className={fieldClass} value={String(day.entry_id ?? '')} onChange={e=>patch(i,{entry_id:e.target.value})}><option value="">بدون دخولية</option>{entries.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+    </div>)}
+    <Button className="w-full" disabled={p.busy} onClick={()=>void update('daily_rewards',{days})}>حفظ مكافآت الأيام السبعة</Button>
+  </Block>;
 }
 
 function LuckySettings(p: P) {
