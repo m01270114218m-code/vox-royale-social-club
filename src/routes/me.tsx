@@ -73,7 +73,7 @@ function Me() {
         <div className="surface grid grid-cols-4 py-3">
           {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={meAsset(g.k, g.i)} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
         </div>
-        <Wardrobe />
+        <Wardrobe iconSrc={meAsset("inventory", icons.shop)} />
         <div className="grid grid-cols-2 gap-2.5">
           {agents.map((g) => (
             <Link key={g.l} to={g.to} className="agent-tile press relative flex flex-col items-center gap-1 overflow-hidden rounded-2xl px-2 py-3 text-center">
