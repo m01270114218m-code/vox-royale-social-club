@@ -38,7 +38,8 @@ function WalletPage() {
   const [exchangeBusy, setExchangeBusy] = useState(false);
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
-  const pack = packs[Math.min(sel, Math.max(0, packs.length - 1))] ?? defaultPacks[1]!;
+  const selectedIndex = Math.min(sel, Math.max(0, packs.length - 1));
+  const pack = packs[selectedIndex] ?? defaultPacks[1]!;
   const request = async () => {
     setBusy(true);
     if (await act("recharge_request", { coins: pack.c, price: pack.p, note: note.trim() }, "تم إرسال طلب الشحن للإدارة")) { setNote(""); setTab(1); }
@@ -88,7 +89,7 @@ function WalletPage() {
               {packs.map((p, i) => {
                 const cardAssetId = p.asset_id || String(pageAssetConfig['wallet.recharge_card'] ?? '');
                 const cardAsset = cardAssetId ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === cardAssetId)?.url : '';
-                return <button key={p.id || p.c} onClick={() => setSel(i)} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
+                return <button key={p.id || p.c} onClick={() => setSel(i)} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${selectedIndex === i ? "border-primary shadow-md" : "border-transparent"}`}>
                   {cardAsset && <img src={cardAsset} alt="" className="pointer-events-none absolute inset-0 h-full w-full rounded-[inherit] object-cover" />}
                   {p.b && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b}</span>}
                   <img src={ui.coin} alt="" className="relative h-9 w-9" />
