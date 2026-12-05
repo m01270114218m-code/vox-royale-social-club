@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute("/store")({
   validateSearch: (search: Record<string, unknown>): { kind?: StoreKind } => ({
-    kind: storeCats.some(category => category.k !== "all" && category.k === search.kind) ? search.kind as StoreKind : undefined,
+    ...(storeCats.some(category => category.k !== "all" && category.k === search["kind"]) && typeof search["kind"] === "string" ? { kind: search["kind"] as StoreKind } : {}),
   }),
   head: () => ({ meta: [{ title: "المتجر | صدى شات" }, { name: "description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:title", content: "المتجر | صدى شات" }, { property: "og:description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Store,
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/store")({
 function Store() {
   const {data}=useCloud();
   const search = Route.useSearch();
-  const [k, setK] = useState<StoreKind | "all">(search.kind ?? "all");
+  const [k, setK] = useState<StoreKind | "all">(search["kind"] ?? "all");
   useEffect(() => setK(search.kind ?? "all"), [search.kind]);
   return (
     <div>
