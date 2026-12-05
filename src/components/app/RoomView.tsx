@@ -1550,7 +1550,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <p className="whitespace-nowrap text-[12px] font-black">ربح {gameWinBar.amount.toLocaleString("en")} عملة · {gameWinBar.symbol === "seven" ? "77" : gameWinBar.symbol === "melon" ? "بطيخ" : "زيتون"}</p>
           </div>
         </div>
-      </div>
+      </div>}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
           <div
