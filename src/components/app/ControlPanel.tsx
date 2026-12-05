@@ -1298,7 +1298,7 @@ function Notify({ d, action, uid, setUid, refresh }: P) {
           const count = d.notifications.filter(note => note.kind === item.k).length;
           return <div key={item.k} className="flex items-center gap-2 rounded-xl border border-border/60 p-2.5">
             <div className="min-w-0 flex-1"><b className="block text-[12px] text-navy">{item.n}</b><span className="text-[10.5px] text-muted-foreground">{count.toLocaleString('en')} رسالة ظاهرة في آخر تحميل</span></div>
-            <Button size="sm" variant="outline" disabled={!!deleting || count === 0} onClick={() => void deleteKind(item.k)}>{deleting === item.k ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} مسح القسم</Button>
+            <Button size="sm" variant="outline" disabled={!!deleting} onClick={() => void deleteKind(item.k)}>{deleting === item.k ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} مسح القسم</Button>
           </div>;
         })}
       </div>
