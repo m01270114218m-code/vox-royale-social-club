@@ -37,7 +37,7 @@ function Me() {
   const agents = [
     { l: "وكيل الشحن", k: "recharge_agent", d: "بيع العملات للمستخدمين", i: icons.recharge, to: "/recharge-agent" as const },
     { l: "وكيل المضيفين", k: "host_agent", d: "إدارة وكالتك ومضيفيك", i: icons.hostAgent, to: "/agent" },
-    ...(data?.roles.includes('bd') ? [{ l: "مركز BD", d: "إنشاء وكالات جديدة", i: icons.bd, to: "/bd" as const }] : []),
+    ...(data?.roles.includes('bd') ? [{ l: "مركز BD", k: "bd_center", d: "إنشاء وكالات جديدة", i: icons.bd, to: "/bd" as const }] : []),
   ] as const;
   return (
     <div>
