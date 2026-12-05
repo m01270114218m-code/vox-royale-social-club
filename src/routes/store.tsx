@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute("/store")({
   validateSearch: (search: Record<string, unknown>): { kind?: StoreKind } => {
-    const kind = storeCats.find(category => category.k !== "all" && category.k === search["kind"])?.k;
-    return kind ? { kind } : {};
+    const category = storeCats.find(item => item.k === search["kind"]);
+    return category && category.k !== "all" ? { kind: category.k } : {};
   },
   head: () => ({ meta: [{ title: "المتجر | صدى شات" }, { name: "description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:title", content: "المتجر | صدى شات" }, { property: "og:description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Store,
