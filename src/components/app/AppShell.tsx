@@ -46,8 +46,15 @@ export function Badge({ n, className = "" }: { n: number; className?: string }) 
   return <span className={`absolute -top-1 -right-1 grid h-[18px] min-w-[18px] place-items-center rounded-full border-2 border-secondary bg-badge px-1 text-[10px] font-bold leading-none text-primary-foreground ${className}`}>{n}</span>;
 }
 
+export function formatCompactCurrency(value: number | string) {
+  const amount = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(amount)) return String(value);
+  if (Math.abs(amount) < 1000) return amount.toLocaleString("en");
+  return new Intl.NumberFormat("en", { notation: "compact", compactDisplay: "short", maximumFractionDigits: 1 }).format(amount);
+}
+
 export function Coin({ n, gem = false, className = "" }: { n: number | string; gem?: boolean; className?: string }) {
-  return <span className={`inline-flex items-center gap-1 font-bold ${className}`}><img src={gem ? ui.gem : ui.coin} alt="" className="h-4 w-4" />{typeof n === "number" ? n.toLocaleString("en") : n}</span>;
+  return <span className={`inline-flex items-center gap-1 font-bold ${className}`}><img src={gem ? ui.gem : ui.coin} alt="" className="h-4 w-4" />{typeof n === "number" ? formatCompactCurrency(n) : n}</span>;
 }
 
 const MAIN = ["/", "/mine", "/events", "/messages", "/me"];
