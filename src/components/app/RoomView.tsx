@@ -41,7 +41,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomOv = profile.roomMedia[id];
   const live = !!room.cloud;
   const roomCover = live ? room.img : roomOv?.cover || room.img;
-  const roomBg = live ? (room.bg || images.room) : (roomOv?.bg || images.room);
+  const pageAssetConfigRaw = cloud?.settings?.find((setting: { key?: string }) => setting.key === "page_ui_assets")?.value;
+  const pageAssetConfig = pageAssetConfigRaw && typeof pageAssetConfigRaw === "object" && !Array.isArray(pageAssetConfigRaw) ? pageAssetConfigRaw as Record<string, unknown> : {};
+  const roomBackgroundAssetId = String(pageAssetConfig["room.background"] ?? "");
+  const globalRoomBackground = roomBackgroundAssetId ? cloud?.assets?.find((asset: { id: string; url?: string }) => asset.id === roomBackgroundAssetId)?.url : "";
+  const roomBg = live ? (globalRoomBackground || room.bg || images.room) : (roomOv?.bg || globalRoomBackground || images.room);
   const roomControl = live ? (cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) as { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string; } | undefined) : undefined;
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
     const voiceWaveConfig = useMemo(() => {
