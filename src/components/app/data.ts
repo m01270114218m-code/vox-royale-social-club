@@ -94,7 +94,7 @@ const userRooms = new Map<string, Room>();
 export function installRooms(list: readonly Room[]) { userRooms.clear(); for (const r of list) userRooms.set(r.id, r); }
 export const liveRooms = (): Room[] => [...userRooms.values()];
 export const roomExists = (id: string) => userRooms.has(id) || rooms.some((r) => r.id === id);
-export const roomCover = cEagle;
+export let roomCover = cEagle;
 /** Ready-made room pictures offered when creating a room. */
 export const roomCovers = [cEagle, cHoney, cWolf, cDesert, cCafe, cParis];
 export const roomById = (id: string) => userRooms.get(id) ?? rooms.find((r) => r.id === id) ?? rooms[0]!;
@@ -219,7 +219,7 @@ export function installAssetOverrides(rows: readonly { asset_key?: string | null
   const avatarKeys = ['a1','a2','a3','a4','a5','a6','a7','a8'];
   avatarKeys.forEach((key, i) => set(`project/avatars/${key}.webp`, url => { avatars[i] = url; }));
   const coverKeys = ['eagle','honey','wolf','desert','cafe','paris'];
-  coverKeys.forEach((key, i) => set(`project/covers/${key}.webp`, url => { roomCovers[i] = url; }));
+  coverKeys.forEach((key, i) => set(`project/covers/${key}.webp`, url => { roomCovers[i] = url; if (i === 0) roomCover = url; }));
   const iconKeys: Record<string, keyof typeof icons> = { wallet:'wallet',host:'host',task:'task',rewards:'rewards',recharge:'recharge',hostagent:'hostAgent',bd:'bd',shop:'shop',level:'level',badge:'badge',idcard:'id' };
   for (const [file,key] of Object.entries(iconKeys)) set(`project/icons/${file}.webp`, url => { icons[key] = url; });
   const uiKeys = ['coin','gem','seat','castle','mail','wealth','room','charm'] as const;
