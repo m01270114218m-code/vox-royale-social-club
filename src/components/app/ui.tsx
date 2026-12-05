@@ -29,7 +29,9 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
         <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && (frameKind === "svga" || frameKind === "video" ? (
-        <Media key={frameImage} src={frameImage} mime={frameMime} loop className="pointer-events-none absolute z-20 max-w-none object-contain" />
+        <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none overflow-visible" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
+          <Media src={frameImage} mime={frameMime} loop className="h-full w-full object-contain" />
+        </span>
       ) : frameKind === "image" ? (
         <img key={frameImage} src={frameImage} alt="" loading="lazy" decoding="async" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
       ) : null)}
