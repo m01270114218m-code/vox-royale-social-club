@@ -643,6 +643,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         typingTimers.current.delete(userId);
       }
     });
+    .on("broadcast", { event: "emoji" }, ({ payload }) => {
+      const userId = String((payload as { user_id?: unknown })?.user_id ?? "");
+      const img = String((payload as { img?: unknown })?.img ?? "");
+      if (!userId || userId === cloud.profile?.id || !roomMemberIds.includes(userId) || !emojis.some(item => item.img === img)) return;
+      showEmoji(userId, img);
+    });
     void supabase.realtime.setAuth().then(() => {
       if (!cancelled) channel.subscribe();
     }).catch(error => console.warn("[room] typing channel auth failed:", error));
@@ -878,7 +884,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const sendEmoji = (img: string) => {
     setSheet(null);
     if (mySeat < 0) { toast("اصعد على المايك لإرسال الإيموجي"); return; }
+    if (!emojis.some(item => item.img === img)) return;
     showEmoji("me", img);
+    const userId = cloud?.profile?.id;
+    const channel = typingChannelRef.current;
+    if (live && membershipReady && userId && channel) {
+      void channel.send({ type: "broadcast", event: "emoji", payload: { user_id: userId, img } });
+    }
   };
 
   const cloudGifts: ShopGift[] = useMemo(() => cloudState.catalog
