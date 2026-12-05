@@ -14,7 +14,7 @@ import { Sheet, Media, SpecialId, UserName } from './ui';
 import { remainingLabel } from './daily';
 import { SupervisorPanel } from './SupervisorPanel';
 import { SPLASH_SECONDS } from './splash';
-import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset } from './admin-kit';
+import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset, replaceAsset } from './admin-kit';
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
@@ -204,6 +204,9 @@ function Assets({ d, busy, save, refresh }: P) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [working, setWorking] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [replaceId, setReplaceId] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState(false);
+  const replaceInput = useRef<HTMLInputElement>(null);
   const [preScale, setPreScale] = useState("1");
   const [preSpeed, setPreSpeed] = useState("1");
   const input = useRef<HTMLInputElement>(null);
@@ -238,6 +241,17 @@ function Assets({ d, busy, save, refresh }: P) {
   const shown = d.assets.filter(a => (filter === 'all' || a.section === filter) && (type === 'all' || assetType(a.mime ?? '') === type));
   const count = (k: string) => d.assets.filter(a => k === 'all' || a.section === k).length;
   return <>
+    <input ref={replaceInput} type="file" className="sr-only" accept={ACCEPT} onChange={e => {
+      const file = e.target.files?.[0];
+      const targetAsset = d.assets.find(asset => asset.id === replaceId);
+      e.target.value = '';
+      if (!file || !targetAsset) return;
+      setReplacing(true);
+      void replaceAsset(file, targetAsset, d.profile?.id ?? '')
+        .then(async () => { await refresh(); toast.success('تم استبدال الأصل في مكانه مع الاحتفاظ بروابطه ومقاساته'); })
+        .catch(error => toast(error instanceof Error ? error.message : 'تعذّر استبدال الأصل'))
+        .finally(() => { setReplacing(false); setReplaceId(null); });
+    }} />
     <Block title="رفع ملفات جديدة">
       <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => setTarget(e.target.value)}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
       <div className="grid grid-cols-2 gap-2">
@@ -258,9 +272,10 @@ function Assets({ d, busy, save, refresh }: P) {
       <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted"><Media src={a.url} mime={a.mime} alt={a.name} controls={['audio','video'].includes(assetType(a.mime ?? ''))} className="max-h-28 w-full" /></div>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
-      <div className="grid grid-cols-[1fr_auto] gap-1.5">
-        <select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
-        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
+      <div className="grid grid-cols-[1fr_auto_auto] gap-1.5">
+        <select aria-label={`قسم ${a.name}`} disabled={busy || replacing} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
+        <Button variant="outline" size="sm" className="h-8 px-2 text-[10px]" disabled={busy || replacing} onClick={() => { setReplaceId(a.id); replaceInput.current?.click(); }}>{replacing && replaceId === a.id ? 'جارٍ' : 'استبدال'}</Button>
+        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy || replacing} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
       </div>
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {!shown.length && <Empty text="لا توجد أصول في هذا القسم" />}
@@ -1339,7 +1354,9 @@ function Development(p: P) {
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
-  const [form, setForm] = useState({
+  const [gameTitle, setGameTitle] = useState(String(cfg['title'] ?? 'روليت 77'));
+  const [gameAssetId, setGameAssetId] = useState(String(cfg['asset_id'] ?? ''));
+  const [form, setForm] = useState({}
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
     spin_seconds: String(cfg['spin_seconds'] ?? 4.5),
@@ -1351,6 +1368,8 @@ function RouletteSettings(p: P) {
     payout_grape: String(cfg['payout_grape'] ?? 2),
   });
   useEffect(() => {
+    setGameTitle(String(cfg['title'] ?? 'روليت 77'));
+    setGameAssetId(String(cfg['asset_id'] ?? ''));
     setForm({
       enabled: cfg['enabled'] !== false,
       bet_seconds: String(cfg['bet_seconds'] ?? 15),
@@ -1362,12 +1381,12 @@ function RouletteSettings(p: P) {
       payout_melon: String(cfg['payout_melon'] ?? 2),
       payout_grape: String(cfg['payout_grape'] ?? 2),
     });
-  }, [cfg['enabled'], cfg['bet_seconds'], cfg['spin_seconds'], cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape'], cfg['payout_seven'], cfg['payout_melon'], cfg['payout_grape']]);
+  }, [cfg['title'], cfg['asset_id'], cfg['enabled'], cfg['bet_seconds'], cfg['spin_seconds'], cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape'], cfg['payout_seven'], cfg['payout_melon'], cfg['payout_grape']]);
   const total = Number(form.chance_seven) + Number(form.chance_melon) + Number(form.chance_grape);
   const saveAll = () => {
     if (total !== 100) { toast('يجب أن يكون مجموع نسب النتائج 100٪'); return; }
     const numbers = ['bet_seconds','spin_seconds','chance_seven','chance_melon','chance_grape','payout_seven','payout_melon','payout_grape'] as const;
-    const values: Record<string, Json> = { enabled: form.enabled };
+    const values: Record<string, Json> = { enabled: form.enabled, title: gameTitle.trim() || 'روليت 77', asset_id: gameAssetId || null };
     for (const key of numbers) {
       const value = Number(form[key]);
       if (!Number.isFinite(value)) { toast('تحقق من القيم المدخلة'); return; }
@@ -1386,6 +1405,8 @@ function RouletteSettings(p: P) {
     <Block title="تشغيل لعبة روليت 77">
       <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>السماح باللعب والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(current => ({ ...current, enabled }))} /></div>
       <p className="text-[11px] text-muted-foreground">الرصيد والرهانات والنتائج تُسجّل على خادم التطبيق ومحفظة المستخدم الحقيقية، وتظهر الجولة نفسها لكل اللاعبين.</p>
+      <Field label="اسم اللعبة الذي يظهر داخل الغرفة"><Input className={fieldClass} maxLength={40} value={gameTitle} onChange={e => setGameTitle(e.target.value)} /></Field>
+      <Field label="صورة اللعبة"><AssetPicker assets={p.d.assets} section="game" value={gameAssetId || null} onChange={id => setGameAssetId(id ?? '')} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>
       <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة',1,10,.5)}</div>
     </Block>
     <Block title="نسب النتائج">
