@@ -1257,10 +1257,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       {giftQuick && !sheet && quickGift && (
         <button
           onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
-          aria-label={`كومبو ×${Math.max(1, comboCount)}`}
-          className="absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center rounded-full gold-bg px-3 text-[14px] font-black text-navy shadow-xl ring-2 ring-gold/30"
+          aria-label="إعادة إرسال الهدية"
+          className="absolute bottom-[76px] right-3 z-30 grid h-11 w-11 place-items-center rounded-full shadow-xl ring-2 ring-gold/30"
         >
-          {roomUiAsset("combo_repeat") ? <span className="relative grid h-10 w-10 place-items-center"><Media src={roomUiAsset("combo_repeat")!.url} mime={roomUiAsset("combo_repeat")!.mime} className="h-10 w-10 object-contain" /><span className="absolute inset-x-0 bottom-0 rounded-full bg-black/55 text-center text-[10px] font-black text-white">×{Math.max(1, comboCount)}</span></span> : <>×{Math.max(1, comboCount)}</>}
+          {roomUiAsset("combo_repeat") ? <Media src={roomUiAsset("combo_repeat")!.url} mime={roomUiAsset("combo_repeat")!.mime} className="h-11 w-11 object-contain" /> : <span className="grid h-11 w-11 place-items-center rounded-full gold-bg text-[14px] font-black text-navy">↻</span>}
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
@@ -1487,13 +1487,20 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
   // Respect the original banner style saved on each gift in the catalog.
   const style = b.gift.bannerStyle ?? "luxury";
+  const barsRow = cloudData?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
+  const bars = barsRow?.value && typeof barsRow.value === "object" && !Array.isArray(barsRow.value) ? barsRow.value as Record<string, unknown> : {};
+  const selectedBarId = String(bars[lucky ? "lucky_bar_asset_id" : "luxury_bar_asset_id"] ?? "");
+  const selectedFrameId = String(bars[lucky ? "lucky_frame_asset_id" : "luxury_frame_asset_id"] ?? "");
+  const selectedBar = cloudData?.assets?.find((a: { id: string }) => a.id === selectedBarId);
+  const selectedFrame = cloudData?.assets?.find((a: { id: string }) => a.id === selectedFrameId);
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] overflow-hidden transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
+        {selectedBar?.url && <Media src={selectedBar.url} mime={selectedBar.mime} className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
@@ -1502,12 +1509,8 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
               {lucky ? (
                 <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
-                  <p className="truncate"><b>{b.gift.n} ×{b.qty}</b></p>
-                  <p className="flex min-w-0 items-center gap-1 whitespace-nowrap">
-                    {Number(b.win ?? 0) > 0
-                      ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span>· ربح ×{x}</span></>
-                      : <span>· لم يتحقق الربح</span>}
-                  </p>
+                  <p className="truncate">أرسل <b>{b.gift.n} ×{b.qty}</b></p>
+                  <p className="truncate opacity-90">إلى <b>{b.to.name}</b></p>
                 </div>
               ) : (
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
@@ -1516,6 +1519,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
             <span className="gb-gloss" />
           </div>
         </div>
+        {selectedFrame?.url && <Media src={selectedFrame.url} mime={selectedFrame.mime} className="pointer-events-none absolute inset-0 z-20 h-full w-full object-fill" />}
         <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
           <Media
