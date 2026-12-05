@@ -1420,7 +1420,7 @@ function Development(p: P) {
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
-  const winBarCfg = read('room_gift_bars');
+  const winBarMedia = p.d.assets.filter((asset: any) => asset.is_active !== false && (/^(image|video)\\//i.test(String(asset.mime ?? '')) || /\\.(gif|svga)(\\?|$)/i.test(String(asset.url ?? ''))));
   const [form, setForm] = useState({
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
@@ -1478,12 +1478,27 @@ function RouletteSettings(p: P) {
       <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف الزيتون',1,50)}</div>
       <Button className="h-11 w-full font-black" disabled={p.busy || total !== 100} onClick={saveAll}>حفظ إعدادات اللعبة</Button>
     </Block>
-     <Block title="شريط مكاسب الروليت في كل الغرف">
-       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب</span><Switch checked={winBarCfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
-       <Field label="أقل مبلغ ربح يظهر في الشريط" hint="أي مكسب أقل من هذا الرقم لن يظهر. الافتراضي 10 آلاف عملة.">
-         <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_min_coins'] ?? 10000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||10000)))})}/>
+     <Block title="شريط مكاسب الروليت الذي يمر في جميع الغرف">
+       <p className="text-[11px] text-muted-foreground">هذا هو الشريط العام الذي يمر عبر شاشة كل غرفة عند فوز لاعب بالمبلغ المحدد، ويستبدل الأصل المختار التصميم القديم.</p>
+       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب العام</span><Switch checked={cfg['win_bar_enabled'] !== false} onCheckedChange={v => void update('roulette_game',{win_bar_enabled:v})}/></div>
+       <Field label="أصل شريط مكاسب اللعبة من مكتبة الأصول">
+         <select className={fieldClass} value={String(cfg['win_bar_asset_id'] ?? '')} onChange={e => void update('roulette_game',{win_bar_asset_id:e.target.value || null})}>
+           <option value="">التصميم الافتراضي</option>
+           {winBarMedia.map((asset:any)=><option key={asset.id} value={asset.id}>{asset.name}</option>)}
+         </select>
        </Field>
-       <p className="text-[10.5px] text-muted-foreground">يعرض صورة الفائز واسمه ومبلغ المكسب، ويختصر العملات تلقائيًا مثل 1K و1M و1B. يظهر الشريط في جميع الغرف المتصلة بنفس التصميم الحالي.</p>
+       <Field label="يبدأ مرور الشريط عند مكسب (عملة)" hint="الافتراضي مليون عملة؛ أي مكسب أقل من الحد لن يظهر.">
+         <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(cfg['win_bar_min_coins'] ?? 1000000)} onBlur={e => void update('roulette_game',{win_bar_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||1000000)))})}/>
+       </Field>
+       <div className="grid grid-cols-2 gap-2">
+         <Field label="تأخير بداية العرض (ثانية)">
+           <Input type="number" min="0" max="30" step=".5" className={fieldClass} defaultValue={String(Number(cfg['win_bar_start_delay_ms'] ?? 0)/1000)} onBlur={e => void update('roulette_game',{win_bar_start_delay_ms:Math.max(0,Math.min(30000,(Number(e.target.value)||0)*1000))})}/>
+         </Field>
+         <Field label="سرعة مرور الشريط (×)">
+           <Input type="number" min=".25" max="4" step=".25" className={fieldClass} defaultValue={String(cfg['win_bar_speed'] ?? 1)} onBlur={e => void update('roulette_game',{win_bar_speed:Math.max(.25,Math.min(4,Number(e.target.value)||1))})}/>
+         </Field>
+       </div>
+       <p className="text-[10.5px] text-muted-foreground">السرعة 1× متوسطة، ويمكن ضبطها من 0.25× إلى 4×. يتضمن الشريط اسم الفائز وصورته ونتيجة اللعبة وقيمة المكسب.</p>
      </Block>
   </>;
 }
