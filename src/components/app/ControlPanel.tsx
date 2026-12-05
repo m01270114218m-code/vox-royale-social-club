@@ -14,16 +14,15 @@ import { Sheet, Media, SpecialId, UserName } from './ui';
 import { remainingLabel } from './daily';
 import { SupervisorPanel } from './SupervisorPanel';
 import { SPLASH_SECONDS } from './splash';
-import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset } from './admin-kit';
+import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset, replaceAsset } from './admin-kit';
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
-  { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
+  { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
 const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
@@ -89,7 +88,6 @@ export function ControlPanel() {
       {section === 'supervisor_notifications' && supervisor && supervisorPermissions['send_notifications'] && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
       {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
-      {section === 'room_games' && <RoomGamesSettings {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
@@ -199,44 +197,6 @@ function Overview({ d, go }: P) {
 }
 
 type QueueItem = { name: string; state: 'wait' | 'up' | 'ok' | 'err'; error?: string };
-function RoomGamesSettings({ d, busy, save, refresh }: P) {
-  const cfg = obj(d.settings.find(row => row.key === 'room_games')?.value);
-  const [name, setName] = useState(String(cfg['name'] ?? 'روليت 77'));
-  const [enabled, setEnabled] = useState(cfg['enabled'] !== false);
-  const [imageId, setImageId] = useState(String(cfg['image_asset_id'] ?? ''));
-  const [backgroundId, setBackgroundId] = useState(String(cfg['background_asset_id'] ?? ''));
-  useEffect(() => {
-    setName(String(cfg['name'] ?? 'روليت 77'));
-    setEnabled(cfg['enabled'] !== false);
-    setImageId(String(cfg['image_asset_id'] ?? ''));
-    setBackgroundId(String(cfg['background_asset_id'] ?? ''));
-  }, [d.settings]);
-  const imagesOnly = d.assets.filter(asset => asset.is_active !== false && /^image\//i.test(String(asset.mime ?? '')));
-  const preview = imagesOnly.find(asset => asset.id === imageId);
-  const background = imagesOnly.find(asset => asset.id === backgroundId);
-  const persist = () => save(() => supabase.from('app_settings').upsert({
-    key: 'room_games', setting_key: 'room_games',
-    value: { name: name.trim() || 'روليت 77', enabled, image_asset_id: imageId || null, background_asset_id: backgroundId || null },
-  } as any), 'تم تحديث بطاقة الألعاب');
-  return <Block title="إعداد بطاقة الألعاب في الغرفة">
-    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر اسم اللعبة وصورتها وخلفية البطاقة من مكتبة أصول Supabase. التغييرات تظهر داخل نافذة الألعاب في الغرف دون تحديث التطبيق.</p>
-    <Field label="اسم اللعبة"><Input value={name} onChange={e => setName(e.target.value)} placeholder="روليت 77" /></Field>
-    <Field label="صورة اللعبة"><select className={fieldClass} value={imageId} onChange={e => setImageId(e.target.value)}><option value="">أيقونة افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
-    <Field label="خلفية بطاقة اللعبة"><select className={fieldClass} value={backgroundId} onChange={e => setBackgroundId(e.target.value)}><option value="">خلفية افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
-    <label className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2 text-[12px] font-bold"><span>إظهار اللعبة داخل الغرف</span><Switch checked={enabled} onCheckedChange={setEnabled} /></label>
-    <div className="flex items-center justify-center gap-3 rounded-xl bg-slate-950 p-3">
-      <div className="w-36 rounded-xl border border-primary/40 bg-slate-900 p-2 text-center">
-        <div className="relative aspect-square overflow-hidden rounded-lg" style={background?.url ? { backgroundImage: `url("${background.url}")`, backgroundSize: 'cover' } : undefined}>
-          {preview?.url ? <img src={preview.url} alt="" className="h-full w-full object-cover" /> : <div className="grid h-full place-items-center text-3xl text-primary">🎲</div>}
-        </div>
-        <p className="mt-2 truncate text-xs font-black text-white">{name || 'روليت 77'}</p>
-      </div>
-    </div>
-    <Button disabled={busy || !name.trim()} className="w-full" onClick={() => void persist()}>حفظ بطاقة اللعبة</Button>
-    <p className="text-[10px] text-muted-foreground">لرفع صورة جديدة: افتح «مكتبة الأصول»، وارفعها ضمن قسم عام أو بنرات، ثم اخترها هنا.</p>
-  </Block>;
-}
-
 function Assets({ d, busy, save, refresh }: P) {
   const [target, setTarget] = useState('gift');
   const [filter, setFilter] = useState('all');
@@ -244,6 +204,9 @@ function Assets({ d, busy, save, refresh }: P) {
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [working, setWorking] = useState(false);
   const [drag, setDrag] = useState(false);
+  const [replaceId, setReplaceId] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState(false);
+  const replaceInput = useRef<HTMLInputElement>(null);
   const [preScale, setPreScale] = useState("1");
   const [preSpeed, setPreSpeed] = useState("1");
   const input = useRef<HTMLInputElement>(null);
@@ -258,8 +221,8 @@ function Assets({ d, busy, save, refresh }: P) {
         const assetId = await uploadAsset(file, target, d.profile?.id ?? '');
         await (supabase as any).from('asset_presentation_controls').upsert({
           asset_id: assetId,
-          display_scale: Math.max(.5, Math.min(5, Number(preScale) || 1)),
-          animation_speed: Math.max(.25, Math.min(5, Number(preSpeed) || 1)),
+          display_scale: Math.max(0.1, Math.min(60, Number(preScale) || 1)),
+          animation_speed: Math.max(0.1, Math.min(60, Number(preSpeed) || 1)),
           updated_by: d.profile?.id ?? null,
         });
         ok++;
@@ -278,6 +241,17 @@ function Assets({ d, busy, save, refresh }: P) {
   const shown = d.assets.filter(a => (filter === 'all' || a.section === filter) && (type === 'all' || assetType(a.mime ?? '') === type));
   const count = (k: string) => d.assets.filter(a => k === 'all' || a.section === k).length;
   return <>
+    <input ref={replaceInput} type="file" className="sr-only" accept={ACCEPT} onChange={e => {
+      const file = e.target.files?.[0];
+      const targetAsset = d.assets.find(asset => asset.id === replaceId);
+      e.target.value = '';
+      if (!file || !targetAsset) return;
+      setReplacing(true);
+      void replaceAsset(file, targetAsset, d.profile?.id ?? '')
+        .then(async () => { await refresh(); toast.success('تم استبدال الأصل في مكانه مع الاحتفاظ بروابطه ومقاساته'); })
+        .catch(error => toast(error instanceof Error ? error.message : 'تعذّر استبدال الأصل'))
+        .finally(() => { setReplacing(false); setReplaceId(null); });
+    }} />
     <Block title="رفع ملفات جديدة">
       <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => setTarget(e.target.value)}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
       <div className="grid grid-cols-2 gap-2">
@@ -298,9 +272,10 @@ function Assets({ d, busy, save, refresh }: P) {
       <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted"><Media src={a.url} mime={a.mime} alt={a.name} controls={['audio','video'].includes(assetType(a.mime ?? ''))} className="max-h-28 w-full" /></div>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
-      <div className="grid grid-cols-[1fr_auto] gap-1.5">
-        <select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
-        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
+      <div className="grid grid-cols-[1fr_auto_auto] gap-1.5">
+        <select aria-label={`قسم ${a.name}`} disabled={busy || replacing} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
+        <Button variant="outline" size="sm" className="h-8 px-2 text-[10px]" disabled={busy || replacing} onClick={() => { setReplaceId(a.id); replaceInput.current?.click(); }}>{replacing && replaceId === a.id ? 'جارٍ' : 'استبدال'}</Button>
+        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy || replacing} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
       </div>
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {!shown.length && <Empty text="لا توجد أصول في هذا القسم" />}
@@ -311,18 +286,18 @@ function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: strin
   const current = asset.presentation ?? {};
   const [scale, setScale] = useState(String(current.display_scale ?? 1));
   const [speed, setSpeed] = useState(String(current.animation_speed ?? 1));
-  const [duration, setDuration] = useState(String(current.duration_ms ?? 0));
+  const [duration, setDuration] = useState(String(Number(current.duration_ms ?? 0) / 1000));
   const [frame, setFrame] = useState(String(current.frame_size ?? 1));
   const [entry, setEntry] = useState(String(current.entry_size ?? 1));
-  const commit = (key: string, raw: string, min = 0.1, max = 10) => void save(asset.id, { [key]: Math.max(min, Math.min(max, Number(raw) || 1)) });
+  const commit = (key: string, raw: string, min = 0.1, max = 60) => void save(asset.id, { [key]: key === "duration_ms" ? Math.round(Math.max(0, Math.min(60, Number(raw) || 0)) * 1000) : Math.max(min, Math.min(max, Number(raw) || 1)) });
   return <div className="rounded-xl bg-secondary/60 p-2">
     <p className="mb-1 text-[10px] font-black text-navy">حجم · مدة · سرعة · الإطار · الدخولية</p>
     <div className="grid grid-cols-2 gap-1.5">
-      <label className="text-[9px] font-bold text-muted-foreground">الحجم<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={scale} onChange={e=>setScale(e.target.value)} onBlur={()=>commit('display_scale',scale)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">السرعة<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={speed} onChange={e=>setSpeed(e.target.value)} onBlur={()=>commit('animation_speed',speed)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">المدة ms<input type="number" step="100" min="0" max="60000" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={()=>commit('duration_ms',duration,0,60000)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">حجم الإطار<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={frame} onChange={e=>setFrame(e.target.value)} onBlur={()=>commit('frame_size',frame)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">الحجم<input type="number" step="0.1" min="0.1" max="60" className={fieldClass} value={scale} onChange={e=>setScale(e.target.value)} onBlur={()=>commit('display_scale',scale)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">السرعة<input type="number" step="0.1" min="0.1" max="60" className={fieldClass} value={speed} onChange={e=>setSpeed(e.target.value)} onBlur={()=>commit('animation_speed',speed)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">مدة العرض بالثواني<input type="number" step="0.1" min="0" max="60" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={()=>commit('duration_ms',duration,0,60)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">حجم الإطار<input type="number" step="0.1" min="0.1" max="60" className={fieldClass} value={frame} onChange={e=>setFrame(e.target.value)} onBlur={()=>commit('frame_size',frame)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="60" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry)} /></label>
     </div>
   </div>;
 }
@@ -396,7 +371,6 @@ function GiftBarsSettings(p: P) {
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
     </Block>
-    
     <p className="px-1 text-[10.5px] leading-relaxed text-muted-foreground">يظهر الشريط في واجهات التطبيق كلها، بينما صوت الشريط يُشغّل فقط للمستخدم الموجود في نفس الغرفة التي أُرسلت منها الهدية. يمكن رفع صور وفيديو وصوت الشريط من مكتبة الأصول.</p>
   </>;
 }
@@ -1380,7 +1354,8 @@ function Development(p: P) {
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
-  const winBarCfg = read('room_gift_bars');
+  const [gameTitle, setGameTitle] = useState(String(cfg['title'] ?? 'روليت 77'));
+  const [gameAssetId, setGameAssetId] = useState(String(cfg['asset_id'] ?? ''));
   const [form, setForm] = useState({
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
@@ -1391,8 +1366,13 @@ function RouletteSettings(p: P) {
     payout_seven: String(cfg['payout_seven'] ?? 8),
     payout_melon: String(cfg['payout_melon'] ?? 2),
     payout_grape: String(cfg['payout_grape'] ?? 2),
+    win_bar_enabled: cfg['win_bar_enabled'] !== false,
+    win_bar_min_amount: String(cfg['win_bar_min_amount'] ?? 1000000),
+    win_bar_duration_ms: String(cfg['win_bar_duration_ms'] ?? 3000),
   });
   useEffect(() => {
+    setGameTitle(String(cfg['title'] ?? 'روليت 77'));
+    setGameAssetId(String(cfg['asset_id'] ?? ''));
     setForm({
       enabled: cfg['enabled'] !== false,
       bet_seconds: String(cfg['bet_seconds'] ?? 15),
@@ -1403,21 +1383,26 @@ function RouletteSettings(p: P) {
       payout_seven: String(cfg['payout_seven'] ?? 8),
       payout_melon: String(cfg['payout_melon'] ?? 2),
       payout_grape: String(cfg['payout_grape'] ?? 2),
+      win_bar_enabled: cfg['win_bar_enabled'] !== false,
+      win_bar_min_amount: String(cfg['win_bar_min_amount'] ?? 1000000),
+      win_bar_duration_ms: String(cfg['win_bar_duration_ms'] ?? 3000),
     });
-  }, [cfg['enabled'], cfg['bet_seconds'], cfg['spin_seconds'], cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape'], cfg['payout_seven'], cfg['payout_melon'], cfg['payout_grape']]);
+  }, [cfg['title'], cfg['asset_id'], cfg['enabled'], cfg['bet_seconds'], cfg['spin_seconds'], cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape'], cfg['payout_seven'], cfg['payout_melon'], cfg['payout_grape'], cfg['win_bar_enabled'], cfg['win_bar_min_amount'], cfg['win_bar_duration_ms']]);
   const total = Number(form.chance_seven) + Number(form.chance_melon) + Number(form.chance_grape);
   const saveAll = () => {
     if (total !== 100) { toast('يجب أن يكون مجموع نسب النتائج 100٪'); return; }
-    const numbers = ['bet_seconds','spin_seconds','chance_seven','chance_melon','chance_grape','payout_seven','payout_melon','payout_grape'] as const;
-    const values: Record<string, Json> = { enabled: form.enabled };
+    const numbers = ['bet_seconds','spin_seconds','chance_seven','chance_melon','chance_grape','payout_seven','payout_melon','payout_grape','win_bar_min_amount','win_bar_duration_ms'] as const;
+    const values: Record<string, Json> = { enabled: form.enabled, title: gameTitle.trim() || 'روليت 77', asset_id: gameAssetId || null, win_bar_enabled: form.win_bar_enabled };
     for (const key of numbers) {
       const value = Number(form[key]);
       if (!Number.isFinite(value)) { toast('تحقق من القيم المدخلة'); return; }
       values[key] = value;
     }
-    if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 6 || Number(form.spin_seconds) > 60 ||
+    if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 1 || Number(form.spin_seconds) > 10 ||
         [form.payout_seven, form.payout_melon, form.payout_grape].some(x => Number(x) < 1 || Number(x) > 50) ||
-        [form.chance_seven, form.chance_melon, form.chance_grape].some(x => Number(x) < 0 || Number(x) > 100)) {
+        [form.chance_seven, form.chance_melon, form.chance_grape].some(x => Number(x) < 0 || Number(x) > 100) ||
+        Number(form.win_bar_min_amount) < 0 || Number(form.win_bar_min_amount) > 1000000000000000 ||
+        Number(form.win_bar_duration_ms) < 1000 || Number(form.win_bar_duration_ms) > 10000) {
       toast('القيم خارج الحدود المسموح بها'); return;
     }
     void update('roulette_game', values);
@@ -1428,23 +1413,23 @@ function RouletteSettings(p: P) {
     <Block title="تشغيل لعبة روليت 77">
       <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>السماح باللعب والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(current => ({ ...current, enabled }))} /></div>
       <p className="text-[11px] text-muted-foreground">الرصيد والرهانات والنتائج تُسجّل على خادم التطبيق ومحفظة المستخدم الحقيقية، وتظهر الجولة نفسها لكل اللاعبين.</p>
-      <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة (6 إلى 60 ثانية)',6,60,.5)}</div>
+      <Field label="اسم اللعبة الذي يظهر داخل الغرفة"><Input className={fieldClass} maxLength={40} value={gameTitle} onChange={e => setGameTitle(e.target.value)} /></Field>
+      <Field label="صورة اللعبة"><AssetPicker assets={p.d.assets} section="game" value={gameAssetId || null} onChange={id => setGameAssetId(id ?? '')} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>
+      <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة',1,10,.5)}</div>
+      <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>شريط مكاسب اللعبة في جميع الغرف</span><Switch checked={form.win_bar_enabled} onCheckedChange={win_bar_enabled => setForm(current => ({ ...current, win_bar_enabled }))} /></div>
+        <div className="grid grid-cols-2 gap-2">{field('win_bar_min_amount','أقل مكسب لإظهار الشريط',0,1000000000000000)}{field('win_bar_duration_ms','مدة الشريط بالمللي ثانية',1000,10000,500)}</div>
+        <p className="text-[10.5px] text-muted-foreground">يعرض صورة اللاعب وصورة نتيجة اللعبة (بطيخ أو زيتون أو 77) فقط عندما يصل المكسب إلى الحد المحدد.</p>
+      </div>
     </Block>
     <Block title="نسب النتائج">
-      <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','زيتون ٪',0,100)}</div>
+      <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','عنب ٪',0,100)}</div>
       <p className={`text-[11px] font-bold ${total === 100 ? 'text-primary' : 'text-destructive'}`}>مجموع النسب: {Number.isFinite(total) ? total : 0}٪ — يجب أن يساوي 100٪.</p>
     </Block>
     <Block title="مضاعفات المكسب">
-      <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف الزيتون',1,50)}</div>
+      <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف العنب',1,50)}</div>
       <Button className="h-11 w-full font-black" disabled={p.busy || total !== 100} onClick={saveAll}>حفظ إعدادات اللعبة</Button>
     </Block>
-     <Block title="شريط مكاسب الروليت في كل الغرف">
-       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب</span><Switch checked={winBarCfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
-       <Field label="أقل مبلغ ربح يظهر في الشريط" hint="أي مكسب أقل من هذا الرقم لن يظهر. الافتراضي 10 آلاف عملة.">
-         <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_min_coins'] ?? 10000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||10000)))})}/>
-       </Field>
-       <p className="text-[10.5px] text-muted-foreground">يعرض صورة الفائز واسمه ومبلغ المكسب، ويختصر العملات تلقائيًا مثل 1K و1M و1B. يظهر الشريط في جميع الغرف المتصلة بنفس التصميم الحالي.</p>
-     </Block>
   </>;
 }
 

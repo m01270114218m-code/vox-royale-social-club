@@ -15,7 +15,7 @@ export const ASSET_SECTIONS: readonly { k: string; n: string }[] = [
   { k: 'emoji', n: 'الإيموجي المتحرك' }, { k: 'gift', n: 'الهدايا' }, { k: 'entry', n: 'الدخوليات' }, { k: 'frame', n: 'الإطارات' }, { k: 'bubble', n: 'الفقاعات' },
   { k: 'seat', n: 'المايكات' }, { k: 'badge', n: 'الشارات' }, { k: 'sid', n: 'الأرقام المميزة' }, { k: 'vip', n: 'VIP' },
   { k: 'level', n: 'المستويات' }, { k: 'banner', n: 'البنرات' }, { k: 'event', n: 'الفعاليات' }, { k: 'welcome', n: 'الترحيب' },
-  { k: 'room_frame', n: 'إطارات الغرف' }, { k: 'music', n: 'الأغاني' }, { k: 'splash', n: 'إعلان الفتح' }, { k: 'font', n: 'الخطوط' }, { k: 'bar_lucky', n: 'شريط الحظ' }, { k: 'bar_luxury', n: 'شريط الهدايا الفاخرة' }, { k: 'general', n: 'عام' },
+  { k: 'room_frame', n: 'إطارات الغرف' }, { k: 'music', n: 'الأغاني' }, { k: 'splash', n: 'إعلان الفتح' }, { k: 'game', n: 'أيقونة اللعبة' }, { k: 'font', n: 'الخطوط' }, { k: 'bar_lucky', n: 'شريط الحظ' }, { k: 'bar_luxury', n: 'شريط الهدايا الفاخرة' }, { k: 'general', n: 'عام' },
 ];
 export const sectionName = (k: string) => ASSET_SECTIONS.find(s => s.k === k)?.n ?? k;
 /** Kinds a user can own (buy, receive, wear). */
@@ -106,6 +106,26 @@ export async function uploadAsset(file: File, section: string, userId: string, n
   return data.id;
 }
 
+/** Replace the object behind an existing asset row while preserving its ID and asset_key. */
+export async function replaceAsset(file: File, asset: AssetRow, userId: string) {
+  if (!userId) throw new Error('سجّل الدخول بحساب المسؤول أولاً');
+  if (!file.size) throw new Error('الملف فارغ');
+  if (file.size > MAX_UPLOAD_MB * 1024 * 1024) throw new Error(`الحجم أكبر من ${MAX_UPLOAD_MB}MB`);
+  const section = String(asset.section || 'general').toLowerCase().replace(/[^a-z0-9_-]/g, '-') || 'general';
+  const ext = (file.name.includes('.') ? file.name.split('.').at(-1)! : 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+  const mime = assetMime(file.name, file.type);
+  const path = `library/${section}/${crypto.randomUUID()}.${ext}`;
+  const { error: uploadError } = await supabase.storage.from('app-assets').upload(path, file, { contentType: mime, cacheControl: '31536000', upsert: false });
+  if (uploadError) throw new Error(uploadError.message);
+  const oldPath = String((asset as any).path || (asset as any).storage_path || '');
+  const oldMeta = (asset as any).metadata && typeof (asset as any).metadata === 'object' && !Array.isArray((asset as any).metadata) ? (asset as any).metadata : {};
+  const { error: updateError } = await (supabase as any).from('app_assets').update({ storage_path: path, path, mime_type: mime, mime, metadata: { ...oldMeta, source: 'admin-replacement', original_name: file.name, replaced_at: new Date().toISOString() } }).eq('id', asset.id).select('id').single();
+  if (updateError) { await supabase.storage.from('app-assets').remove([path]); throw new Error(updateError.message); }
+  if (oldPath && oldPath !== path && !oldPath.startsWith('bundled/')) {
+    const { error } = await supabase.storage.from('app-assets').remove([oldPath]);
+    if (error) console.warn('[assets] previous object could not be removed:', error.message);
+  }
+}
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   const id = useId();
   return <div className="space-y-1"><label htmlFor={id} className="block text-[11.5px] font-bold text-navy">{label}</label>{isValidElement<{ id?: string }>(children) ? cloneElement(children, { id }) : children}{hint && <p className="text-[10.5px] text-muted-foreground">{hint}</p>}</div>;

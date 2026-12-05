@@ -23,7 +23,6 @@ type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean };
-type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven" };
 
 const QTYS = [1, 10, 66, 99, 520];
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -54,7 +53,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return {
       url: asset?.url || "",
       mime: asset?.mime || "",
-      size: Math.max(0.35, Math.min(0.75, Number(v["size"] ?? 0.55))),
+      size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -125,7 +124,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [showGiftBag, setShowGiftBag] = useState(false);
   const [rouletteOpen, setRouletteOpen] = useState(false);
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
-  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-voice-play.vercel.app");
+  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-mu.vercel.app");
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
@@ -138,16 +137,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
-  const roomGamesRaw = cloudState.settings.find(row => row.key === "room_games")?.value;
-  const roomGamesConfig = roomGamesRaw && typeof roomGamesRaw === "object" && !Array.isArray(roomGamesRaw)
-    ? roomGamesRaw as Record<string, unknown> : {};
-  const rouletteCardName = String(roomGamesConfig["name"] ?? "روليت 77");
-  const rouletteCardImageId = String(roomGamesConfig["image_asset_id"] ?? "");
-  const rouletteCardBgId = String(roomGamesConfig["background_asset_id"] ?? "");
-  const rouletteCardImage = cloudState.assets.find(asset => asset.id === rouletteCardImageId && asset.url);
-  const rouletteCardBackground = cloudState.assets.find(asset => asset.id === rouletteCardBgId && asset.url);
-  const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
-
+  const rouletteRaw = cloudState.settings.find(row => row.key === 'roulette_game')?.value;
+  const rouletteConfig = rouletteRaw && typeof rouletteRaw === 'object' && !Array.isArray(rouletteRaw) ? rouletteRaw as Record<string, unknown> : {};
+  const rouletteTitle = typeof rouletteConfig['title'] === 'string' && rouletteConfig['title'].trim() ? rouletteConfig['title'].trim() : 'روليت 77';
+  const rouletteAssetId = typeof rouletteConfig['asset_id'] === 'string' ? rouletteConfig['asset_id'] : '';
+  const rouletteAsset = cloudState.assets.find(asset => asset.id === rouletteAssetId && asset.url);
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
   const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -188,20 +182,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [emo, setEmo] = useState<Record<string, { k: number; img: string; mime?: string | null }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
-  const [rouletteWinBanner, setRouletteWinBanner] = useState<RouletteWinEvent | null>(null);
-  const rouletteWinTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const rouletteWinPumpActiveRef = useRef(false);
-  const rouletteWinQueueRef = useRef<RouletteWinEvent[]>([]);
-  const rouletteWinSeenRef = useRef<Set<string>>(new Set());
-  const rouletteWinActiveRef = useRef<RouletteWinEvent | null>(null);
-  useEffect(() => () => {
-    if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
-    rouletteWinTimerRef.current = undefined;
-    rouletteWinQueueRef.current = [];
-    rouletteWinActiveRef.current = null;
-  }, []);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
+  const [gameWinBar, setGameWinBar] = useState<{ id: string; name: string; avatar: string; amount: number; symbol: string; symbolImage: string; gameName: string } | null>(null);
+  const gameWinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const seenGameWins = useRef<Set<string>>(new Set());
   const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
     const { data, error } = await supabase.auth.getSession();
     if (error || !data.session?.access_token) { toast("سجّل الدخول أولاً لفتح اللعبة"); return; }
@@ -209,8 +194,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       type: "VOX_ROULETTE_AUTH",
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
-      supabaseUrl: import.meta.env["VITE_SUPABASE_URL"],
-      publishableKey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
+      supabaseUrl: import.meta.env['VITE_SUPABASE_URL'],
+      publishableKey: import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'],
       user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
     }, targetOrigin);
   };
@@ -220,7 +205,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       try {
         const origin = new URL(event.origin);
         trustedGameOrigin = origin.protocol === "https:" &&
-          (origin.hostname === "vox-royale-roulette-77-voice-play.vercel.app" ||
+          (origin.hostname === "vox-royale-roulette-77-mu.vercel.app" ||
            (origin.hostname.startsWith("vox-royale-roulette-77-") && origin.hostname.endsWith("-voice-play.vercel.app")));
       } catch {}
       if (event.source !== rouletteFrameRef.current?.contentWindow || !trustedGameOrigin) return;
@@ -232,6 +217,38 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (event.data?.type === "VOX_OPEN_WALLET") {
         setRouletteOpen(false);
         void nav({ to: "/wallet" });
+      }
+      if (event.data?.type === "VOX_ROULETTE_WIN") {
+        const winner = event.data?.winner;
+        const amount = Math.floor(Number(winner?.win) || 0);
+        const roundNo = String(event.data?.round_no ?? "");
+        const userId = String(winner?.user_id ?? winner?.name ?? "winner");
+        const symbol = String(event.data?.symbol ?? "");
+        const imageValue = String(event.data?.symbol_image ?? "");
+        let symbolImage = "";
+        try {
+          const imageUrl = new URL(imageValue, event.origin);
+          if (imageUrl.origin === event.origin && /^https:$/.test(imageUrl.protocol)) symbolImage = imageUrl.href;
+        } catch {}
+        const current = readCloud();
+        const configRow = current.settings.find((row: any) => row.key === "roulette_game")?.value;
+        const config = configRow && typeof configRow === "object" && !Array.isArray(configRow) ? configRow as Record<string, unknown> : {};
+        const threshold = Math.max(0, Number(config["win_bar_min_amount"] ?? 1000000) || 0);
+        if (config["win_bar_enabled"] !== false && amount >= threshold && amount > 0 && roundNo && symbolImage && ["melon", "grape", "seven"].includes(symbol)) {
+          const id = `${roundNo}:${userId}`;
+          const payload = {
+            id, roundNo, name: String(winner?.name ?? "لاعب"),
+            avatar: String(winner?.avatar ?? ""), amount, symbol, symbolImage,
+            gameName: String(config["title"] ?? "روليت 77"),
+          };
+          const duration = Math.max(1000, Math.min(10000, Number(config["win_bar_duration_ms"] ?? 3000) || 3000));
+          setGameWinBar(payload);
+          if (gameWinTimer.current) clearTimeout(gameWinTimer.current);
+          gameWinTimer.current = setTimeout(() => setGameWinBar(null), duration);
+          const channel = supabase.channel("global-roulette-win-bars");
+          void channel.send({ type: "broadcast", event: "win", payload }).finally(() => { void supabase.removeChannel(channel); });
+        }
+        return;
       }
     };
     window.addEventListener("message", handleGameMessage);
@@ -246,13 +263,43 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         type: "VOX_ROULETTE_AUTH",
         accessToken: session.access_token,
         refreshToken: session.refresh_token,
-        supabaseUrl: import.meta.env["VITE_SUPABASE_URL"],
-        publishableKey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
+        supabaseUrl: import.meta.env['VITE_SUPABASE_URL'],
+        publishableKey: import.meta.env['VITE_SUPABASE_PUBLISHABLE_KEY'],
         user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
       }, rouletteGameOriginRef.current);
     });
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
+  useEffect(() => {
+    const channel = supabase.channel("global-roulette-win-bars")
+      .on("broadcast", { event: "win" }, (message: any) => {
+        const payload = message?.payload ?? {};
+        const id = String(payload.id ?? "");
+        const amount = Math.floor(Number(payload.amount) || 0);
+        const current = readCloud();
+        const configRow = current.settings.find((row: any) => row.key === "roulette_game")?.value;
+        const config = configRow && typeof configRow === "object" && !Array.isArray(configRow) ? configRow as Record<string, unknown> : {};
+        const threshold = Math.max(0, Number(config["win_bar_min_amount"] ?? 1000000) || 0);
+        if (config["win_bar_enabled"] === false || !id || amount < threshold || amount <= 0 || !String(payload.symbolImage ?? "").startsWith("https://")) return;
+        if (seenGameWins.current.has(id)) return;
+        seenGameWins.current.add(id);
+        if (seenGameWins.current.size > 300) seenGameWins.current.delete(seenGameWins.current.values().next().value as string);
+        setGameWinBar({
+          id, name: String(payload.name ?? "لاعب"), avatar: String(payload.avatar ?? ""),
+          amount, symbol: String(payload.symbol ?? ""), symbolImage: String(payload.symbolImage),
+          gameName: String(payload.gameName ?? "روليت 77"),
+        });
+        if (gameWinTimer.current) clearTimeout(gameWinTimer.current);
+        const duration = Math.max(1000, Math.min(10000, Number(config["win_bar_duration_ms"] ?? 3000) || 3000));
+        gameWinTimer.current = setTimeout(() => setGameWinBar(null), duration);
+      })
+      .subscribe();
+    return () => {
+      if (gameWinTimer.current) clearTimeout(gameWinTimer.current);
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
   useEffect(() => {
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
@@ -262,7 +309,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setServerMegaphone({ id: event.id, message: event.message, senderId: event.sender_id, senderName: sender?.name || "عضو VIP", vipLevel: Number(event.vip_level) || 1, expiresAt: event.expires_at });
       })
       .subscribe();
-    return () => { if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current); rouletteWinTimerRef.current = undefined; rouletteWinQueueRef.current = []; void supabase.removeChannel(channel); };
+    return () => { void supabase.removeChannel(channel); };
   }, [cloud?.profile?.id]);
   useEffect(() => {
     if (!serverMegaphone) return;
@@ -304,25 +351,41 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setTimeout(() => setEmo((e) => { if (e[uid]?.k !== k) return e; const n = { ...e }; delete n[uid]; return n; }), 2600);
   };
 
+  const vipEntryFor = (uid: string) => {
+    const member = user(uid);
+    const profileRow = cloud?.profiles?.find((row: any) => row.id === member.id || String(row.uid) === String(member.uid));
+    const level = Math.max(0, Number(profileRow?.vip ?? member.vip ?? 0));
+    if (!level || (profileRow?.vip_until && Date.parse(profileRow.vip_until) <= Date.now())) return undefined;
+    const rootRaw = cloud?.settings?.find((row: any) => row.key === "vip_tiers")?.value;
+    const root = rootRaw && typeof rootRaw === "object" && !Array.isArray(rootRaw) ? rootRaw as Record<string, unknown> : {};
+    const tiers = root["tiers"] && typeof root["tiers"] === "object" && !Array.isArray(root["tiers"]) ? root["tiers"] as Record<string, unknown> : {};
+    const raw = tiers[String(Math.min(6, level))];
+    const cfg = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+    const entryId = String(cfg["entry_catalog_id"] ?? "");
+    const assigned = entryId ? cloud?.catalog?.find((item: any) => item.id === entryId && item.kind === "entry" && item.enabled && item.url) : undefined;
+    return assigned || cloud?.assets?.find((asset: any) => asset.asset_key === `vip-package/vip${Math.min(6, level)}/entry.webp` && asset.url);
+  };
+
   // entry show queue
   const playEntry = () => {
     const next = entryQ.current.shift();
     if (!next) { entryBusy.current = false; setEntry(null); return; }
     entryBusy.current = true;
-    setEntry(null);
-    clearTimeout(entryTimer.current);
-    // Give every room member's client three seconds to fetch/decode the selected entry asset.
-    entryTimer.current = setTimeout(() => {
-      setEntry({ k: Date.now(), uid: next });
-      const selectedEntry = user(next).entry;
-      const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-      const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
-      const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
-    }, 3000);
+    if (entryTimer.current) clearTimeout(entryTimer.current);
+    // Start immediately; never leave the entry hidden behind a fixed preload delay.
+    // A fallback deadline also advances videos when Android WebView omits onEnded.
+    setEntry({ k: Date.now(), uid: next });
+    const selectedEntry = user(next).entry;
+    const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : vipEntryFor(next);
+    const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
+    const entryAssetId = entryCatalog && "asset_id" in entryCatalog ? entryCatalog.asset_id : undefined;
+    const presentation = entryAssetId ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryAssetId) : undefined;
+    const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
+    const fallbackDuration = isEntryVideo ? 18000 : 8000;
+    const duration = configuredDuration > 0 ? Math.max(1500, Math.min(60000, configuredDuration)) : fallbackDuration;
+    entryTimer.current = setTimeout(playEntry, duration);
   };
-  const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
+  const enqueueEntry = (uid: string) => { if (!user(uid).entry && !vipEntryFor(uid)) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
   // Gift sequence: original in the center -> 2-second shrink/copy phase -> slow copies
   // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
@@ -1043,7 +1106,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         };
         const gift = cloudGifts.find((item) => item.id === event.catalog_id);
         if (!gift) {
-          void qc.invalidateQueries({ queryKey: ["cloud"] });
+          window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
           return;
         }
         const senderId = event.sender_id === cloud?.profile?.id ? "me" : event.sender_id;
@@ -1120,7 +1183,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         } else if (gift.animated) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
-        if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
+        if (senderId === "me") window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
       })
       .subscribe();
     giftLiveChannelRef.current = channel;
@@ -1129,98 +1192,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       void supabase.removeChannel(channel);
     };
   }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats, assetDisplay]);
-
-  // Roulette wins are announced globally in every active room. The database
-  // trigger creates one event only after a bet is settled as a win.
-  useEffect(() => {
-    if (!live || !membershipReady) return;
-    const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "room_gift_bars");
-    const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
-      ? cfgRow.value as Record<string, unknown> : {};
-    if (cfg["roulette_win_bar_enabled"] === false) return;
-    let cancelled = false;
-    const channel = supabase.channel(`global-roulette-wins:${id}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
-        const event = payload.new as RouletteWinEvent;
-        const payout = Math.max(0, Number(event.payout) || 0);
-        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
-        if (!event.id || !event.user_id || payout < minimumPayout || !["melon", "grape", "seven"].includes(event.outcome)) return;
-        // Exactly one ticker per winner per round. If several winning bets
-        // settle for the same player, combine their payouts instead of
-        // displaying duplicate banners.
-        const winnerKey = `${event.round_id || event.id}:${event.user_id}`;
-        if (rouletteWinSeenRef.current.has(winnerKey)) {
-          const queuedIndex = rouletteWinQueueRef.current.findIndex(item =>
-            `${item.round_id || item.id}:${item.user_id}` === winnerKey
-          );
-          if (queuedIndex >= 0) {
-            const queued = rouletteWinQueueRef.current[queuedIndex];
-            if (queued) rouletteWinQueueRef.current[queuedIndex] = { ...queued, payout: Number(queued.payout || 0) + payout };
-          } else if (rouletteWinActiveRef.current &&
-            `${rouletteWinActiveRef.current.round_id || rouletteWinActiveRef.current.id}:${rouletteWinActiveRef.current.user_id}` === winnerKey) {
-            const combined = { ...rouletteWinActiveRef.current, payout: Number(rouletteWinActiveRef.current.payout || 0) + payout };
-            rouletteWinActiveRef.current = combined;
-            setRouletteWinBanner(combined);
-          }
-          return;
-        }
-        rouletteWinSeenRef.current.add(winnerKey);
-        if (rouletteWinSeenRef.current.size > 600) {
-          const oldest = rouletteWinSeenRef.current.values().next().value;
-          if (oldest) rouletteWinSeenRef.current.delete(oldest);
-        }
-        rouletteWinQueueRef.current.push({ ...event, payout });
-
-        // The database settles wallet entries before the visual wheel finishes.
-        // Gate the global ticker on the shared server phase, so every room waits
-        // until the spin is actually over instead of announcing during rotation.
-        const showNextWinner = async () => {
-          if (cancelled) return;
-          const next = rouletteWinQueueRef.current.shift();
-          if (!next) {
-            rouletteWinActiveRef.current = null;
-            setRouletteWinBanner(null);
-            rouletteWinTimerRef.current = undefined;
-            rouletteWinPumpActiveRef.current = false;
-            return;
-          }
-          const { data: cycle, error } = await (supabase as any).rpc("roulette_get_cycle_state");
-          if (cancelled) {
-            rouletteWinQueueRef.current.unshift(next);
-            rouletteWinPumpActiveRef.current = false;
-            return;
-          }
-          if (error || !cycle || String(cycle.phase) === "spin") {
-            rouletteWinQueueRef.current.unshift(next);
-            rouletteWinTimerRef.current = setTimeout(() => {
-              rouletteWinTimerRef.current = undefined;
-              void showNextWinner();
-            }, 400);
-            return;
-          }
-          rouletteWinActiveRef.current = next;
-          setRouletteWinBanner(next);
-          rouletteWinTimerRef.current = setTimeout(() => {
-            setRouletteWinBanner(null);
-            rouletteWinActiveRef.current = null;
-            rouletteWinTimerRef.current = undefined;
-            void showNextWinner();
-          }, 2000);
-        };
-        if (!rouletteWinPumpActiveRef.current) {
-          rouletteWinPumpActiveRef.current = true;
-          void showNextWinner();
-        }
-      })
-      .subscribe();
-    return () => {
-      cancelled = true;
-      if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
-      rouletteWinTimerRef.current = undefined;
-      rouletteWinPumpActiveRef.current = false;
-      void supabase.removeChannel(channel);
-    };
-  }, [live, membershipReady, id, cloud?.settings]);
 
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
@@ -1267,7 +1238,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const targetIds = [targetId === "me" ? cloud?.profile?.id : targetId].filter((id): id is string => !!id);
       const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
       finishGiftQuick(g, targetId, quantity);
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
     } finally {
@@ -1289,7 +1260,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const targetIds = uniqueTargets.map(uid => uid === "me" ? cloud?.profile?.id : uid).filter((id): id is string => !!id);
       const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
     } finally {
@@ -1312,11 +1283,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (error) throw new Error(error.message);
         sent++;
       }
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
       setSheet(null);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
       toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
     } finally { setGiftSending(false); }
   };
@@ -1454,7 +1425,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   <span className="seat-shadow" />
                   {speaking && (voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
-                      <span style={{ width: `${32 * voiceWaveConfig.size}px`, height: `${32 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
+                      <span style={{ width: `${68 * voiceWaveConfig.size}px`, height: `${68 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
                         <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-contain" />
                       </span>
                     </span>
@@ -1571,8 +1542,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {rouletteWinBanner && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} />}
-      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
+      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} config={banner.kind === "lucky" ? giftBarConfig.lucky : giftBarConfig.luxury} />}
+      {gameWinBar && <div key={gameWinBar.id} className="pointer-events-none absolute inset-x-0 top-[132px] z-[65] flex justify-center px-3 animate-in fade-in slide-in-from-top-2">
+        <div className="flex max-w-[94%] items-center gap-2 rounded-full border border-amber-300/70 bg-black/90 px-3 py-2 text-white shadow-xl">
+          <Avatar img={gameWinBar.avatar} size={34} />
+          <img src={gameWinBar.symbolImage} alt="" className="h-9 w-9 shrink-0 object-contain" />
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[10px] font-bold text-amber-200">{gameWinBar.gameName} · {gameWinBar.name}</p>
+            <p className="whitespace-nowrap text-[12px] font-black">ربح {gameWinBar.amount.toLocaleString("en")} عملة · {gameWinBar.symbol === "seven" ? "77" : gameWinBar.symbol === "melon" ? "بطيخ" : "زيتون"}</p>
+          </div>
+        </div>
+      </div>}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
           <div
@@ -1657,15 +1637,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
 
       <Sheet open={sheet?.kind === "games"} onClose={() => setSheet(null)} dark title="الألعاب">
-        <div className="grid grid-cols-2 gap-3 px-3 py-3">
-          {rouletteCardEnabled && <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-primary/35 bg-night-foreground/5 p-2 text-center shadow-lg active:scale-[.98]">
-            <span className="relative block aspect-square w-full overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/90 shadow-inner" style={rouletteCardBackground?.url ? { backgroundImage: `linear-gradient(180deg,rgba(5,8,20,.12),rgba(5,8,20,.62)),url("${rouletteCardBackground.url}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
-              {rouletteCardImage?.url ? <img src={rouletteCardImage.url} alt={rouletteCardName} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-primary"><Dices className="h-12 w-12" /></span>}
-              <span className="absolute inset-x-1 bottom-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-black text-white">العب الآن</span>
-            </span>
-            <span className="truncate text-[12px] font-black text-night-foreground">{rouletteCardName}</span>
-          </button>}
-          {!rouletteCardEnabled && <p className="col-span-2 py-5 text-center text-xs text-night-foreground/60">لا توجد ألعاب متاحة حالياً</p>}
+        <div className="grid grid-cols-3 gap-3 px-3 py-3">
+          <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="flex flex-col items-center gap-2 rounded-xl border border-primary/30 bg-night-foreground/5 p-2 text-center">
+            <span className="grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md">{rouletteAsset?.url ? <Media src={rouletteAsset.url} mime={rouletteAsset.mime} alt={rouletteTitle} className="h-full w-full object-cover" /> : <Dices className="h-10 w-10" />}</span>
+            <span className="text-[11px] font-black text-night-foreground">{rouletteTitle}</span>
+          </button>
         </div>
       </Sheet>
 
@@ -1722,7 +1698,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 const { error } = await (supabase as any).rpc("save_room_settings", { p_name: n, p_notice: t, p_cover_url: uploadedCover, p_background_url: uploadedBackground, p_mic_count: micCount });
                 if (error) throw new Error(error.message || "تعذّر حفظ إعدادات الغرفة");
                 setRoomName(n);
-                await qc.invalidateQueries({ queryKey: ["cloud"] });
+                window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
               } else {
                 setRoomName(n);
                 setRoomMedia(id, { name: n, notice: t, cover, bg });
@@ -1784,7 +1760,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
-                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
+                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={(g as ShopGift).cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${(g as ShopGift).cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
                   <Media src={g.img} mime={g.mime} alt={g.n} className={`h-11 w-11 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
@@ -1810,7 +1786,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
           ref={rouletteFrameRef}
-          src="https://vox-royale-roulette-77-voice-play.vercel.app/?embed=room"
+          src="https://vox-royale-roulette-77-mu.vercel.app/?embed=room"
           title="Roulette 77"
           allow="autoplay; fullscreen"
           onLoad={() => { void sendRouletteAuth(); }}
@@ -1823,39 +1799,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; gameImageUrl?: string | undefined }) {
-  const amount = Number(event.payout) || 0;
-  const fruit = event.outcome === "melon" ? "🍉" : "7️⃣";
-  const fruitName = event.outcome === "melon" ? "البطيخ" : event.outcome === "grape" ? "الزيتون" : "77";
-  const compact = (value: number) => {
-    if (value >= 1_000_000_000) return `${(value / 1_000_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}B`;
-    if (value >= 1_000_000) return `${(value / 1_000_000).toLocaleString("en", { maximumFractionDigits: 1 })}M`;
-    if (value >= 1_000) return `${(value / 1_000).toLocaleString("en", { maximumFractionDigits: 1 })}K`;
-    return value.toLocaleString("en");
-  };
-  return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
-      <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
-      <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] items-center" style={{ animation: "rouletteTickerIn 450ms ease-out both" }}>
-        <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
-        <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
-            <img src={gameImageUrl || "/avatar.webp"} alt="اللعبة" className="h-[30px] w-[30px] shrink-0 rounded-lg border border-amber-200/80 object-cover" />
-            <div className="min-w-0 flex-1 text-center leading-tight">
-              <p className="truncate text-[11px] font-black">{event.user_name || "لاعب"} <span className="text-amber-100/90">· مكاسب {fruitName} {event.outcome === "grape" ? <img src="data:image/webp;base64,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" alt="الزيتون" className="inline-block h-[18px] w-[18px] align-middle object-contain" /> : fruit}</span></p>
-              <p className="truncate text-[11px] font-black text-amber-100">+{compact(amount)} عملة</p>
-            </div>
-            <img src={event.avatar_url || "/avatar.webp"} alt={event.user_name || "الفائز"} className="h-[34px] w-[34px] shrink-0 rounded-full border-2 border-amber-200 object-cover" />
-            <span className="gb-gloss" />
-          </div>
-        </div>
-        {[8, 26, 47, 63, 81, 94].map((left, index) => <i key={left} className="gb-spark" style={{ left: `${left}%`, top: index % 2 ? "-6px" : "58px", animationDelay: `${index * 0.25}s` }} />)}
-      </div>
-    </div>
-  );
-}
-
-function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
+function GiftBanner({ b, leaving, config }: { b: Banner; leaving?: boolean; config?: { url: string; mime: string; height: number; width: number; speed: number; position: string } }) {
   const { data: cloudData } = useCloud();
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
@@ -1868,12 +1812,13 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
+    <div className="pointer-events-none absolute inset-x-0 z-30" style={{ top: config?.position === "center" ? "42%" : config?.position === "bottom" ? "auto" : "76px", bottom: config?.position === "bottom" ? "86px" : "auto", height: Math.max(36, Math.min(260, Number(config?.height ?? 104))) }}>
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
-        <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
-        <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
+      <div className={`gift-banner ${config?.url ? "relative" : `gb gb-${tier} gb-style-${style} relative`} mx-auto mt-2 overflow-hidden transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: Math.max(120, Math.min(420, Number(config?.width ?? 260))), height: config?.url ? Math.max(36, Math.min(260, Number(config.height ?? 104))) : 46, background: config?.url ? "transparent" : undefined, boxShadow: config?.url ? "none" : undefined, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})` }}>
+        {config?.url && <Media src={config.url} mime={config.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" />}
+        {!config?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
+        <div className={`absolute inset-0 rounded-[20px] p-[2px] ${config?.url ? "bg-transparent" : "gb-frame"}`}>
+          <div className={`relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1 ${config?.url ? "bg-transparent" : "gb-plate"}`}>
             <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
@@ -1891,7 +1836,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
               )}
             </div>
-            <span className="gb-gloss" />
+            {!config?.url && <span className="gb-gloss" />}
           </div>
         </div>
         <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
@@ -1908,7 +1853,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
           />
           <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>
         </div>
-        {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
+        {!config?.url && [8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
     </div>
   );
@@ -2042,21 +1987,35 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const {catalog, assets, settings, profiles}=useCloudState();
   const {data:cloudData}=useCloud();
+  const localVipEntry = typeof u.entry === "string" && (u.entry.startsWith("/") || u.entry.startsWith("http")) ? u.entry : null;
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
-  const presentation = (cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined) as any;
-  const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
+  const vipLevelForEntry = Math.max(0, Number(u.vip) || 0);
+  const vipProfile=profiles.find(profile=>String(profile.uid)===String(u.uid) || profile.id===u.id || profile.special_id===String(u.uid));
+  const vipActive=vipLevelForEntry>0&&(!vipProfile?.vip_until||Date.parse(vipProfile.vip_until)>Date.now());
+  const vipTierRootRaw = settings.find(item=>item.key==="vip_tiers")?.value;
+  const vipTierRoot = vipTierRootRaw && typeof vipTierRootRaw==="object" && !Array.isArray(vipTierRootRaw) ? vipTierRootRaw as Record<string,unknown> : {};
+  const vipTierMap = vipTierRoot["tiers"] && typeof vipTierRoot["tiers"]==="object" && !Array.isArray(vipTierRoot["tiers"]) ? vipTierRoot["tiers"] as Record<string,unknown> : {};
+  const vipTierValue = vipTierMap[String(Math.min(6, Math.max(1, vipLevelForEntry)))];
+  const vipTierConfig = vipTierValue && typeof vipTierValue==="object" && !Array.isArray(vipTierValue) ? vipTierValue as Record<string,unknown> : {};
+  const vipEntryId = String(vipTierConfig["entry_catalog_id"] ?? "");
+  const vipEntry = !cloud && !localVipEntry && vipActive ? catalog.find(item=>item.id===vipEntryId && item.kind==="entry" && item.enabled && item.url) : undefined;
+  const vipPackageEntry = !cloud && !localVipEntry && !vipEntry && vipActive ? assets.find(asset=>asset.asset_key===`vip-package/vip${Math.min(6, Math.max(1, vipLevelForEntry))}/entry.webp` && asset.url) : undefined;
+  const activeEntry = cloud || vipEntry;
+  const entryUrl = cloud?.url || localVipEntry || vipEntry?.url || vipPackageEntry?.url || "";
+  const entryMime = cloud?.mime ?? (localVipEntry ? "" : vipEntry?.mime ?? vipPackageEntry?.mime ?? "");
+  const presentation = (activeEntry?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === activeEntry.asset_id) : undefined) as any;
+  const meta=(activeEntry?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=cloudData?.assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
-  const vipProfile=profiles.find(profile=>String(profile.uid)===String(u.uid) || profile.id===u.id || profile.special_id===String(u.uid));
-  const vipActive=Number(u.vip)>0&&(!vipProfile?.vip_until||Date.parse(vipProfile.vip_until)>Date.now());
   const vipRootRaw=settings.find(item=>item.key==="vip_tiers")?.value;
   const vipRoot=vipRootRaw&&typeof vipRootRaw==="object"&&!Array.isArray(vipRootRaw)?vipRootRaw as Record<string,unknown>:{};
   const vipTiers=vipRoot["tiers"]&&typeof vipRoot["tiers"]==="object"&&!Array.isArray(vipRoot["tiers"])?vipRoot["tiers"] as Record<string,unknown>:{};
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
-  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
-  const isVideo = /^video\//i.test(cloud?.mime ?? "");
+  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url
+    || (vipActive ? assets.find(asset=>asset.asset_key===`vip-package/vip${Math.min(6, Math.max(1, Number(u.vip)||1))}/entry_bar.webp` && asset.url)?.url : undefined);
+  const isVideo = /^video\//i.test(entryMime);
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
@@ -2066,16 +2025,16 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   }, [sound]);
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
-      {cloud?.url ? <span
+      {entryUrl ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
         <Media
-          src={cloud.url}
-          mime={cloud.mime}
+          src={entryUrl}
+          mime={entryMime}
           alt=""
           controls={false}
-          muted={Boolean(sound)}
+          muted={false}
           loop={!isVideo}
           onEnded={isVideo ? onSkip : undefined}
           className="h-full w-full object-contain"
@@ -2085,7 +2044,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        {entryBar && <img src={entryBar} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" onError={e=>{e.currentTarget.src=`/vip-new/vip${Math.min(6,Math.max(1,Number(u.vip)||1))}/entry_bar.webp`;}} />}
+        {entryBar && <img src={entryBar} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" onError={e=>{e.currentTarget.style.display="none"; e.currentTarget.parentElement?.classList.add(u.vip >= 5 ? "entry-strip-gold" : "entry-strip");}} />}
         <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm">
