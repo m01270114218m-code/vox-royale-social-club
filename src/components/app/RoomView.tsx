@@ -974,7 +974,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftQuick(true);
     setQuickGift({ g, to: targetId, qty: quantity });
     setComboCount(current => {
-      const next = current + 1;
+      const next = Math.min(3, current + 1);
       clearTimeout(comboTimer.current);
       comboTimer.current = setTimeout(() => setComboCount(0), 2200);
       return next;
