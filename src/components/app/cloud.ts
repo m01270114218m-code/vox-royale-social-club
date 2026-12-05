@@ -169,10 +169,12 @@ export function useCloud() {
   return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 10000, refetchInterval: 20000, retry: 1 });
 }
 const LIVE_APP_TABLES = [
-  "profiles", "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "follows",
+  // High-volume user-owned tables are subscribed below with per-user filters.
+  // Listening to every profile, ledger and inbox row made each room gift trigger
+  // a full cloud refresh on every active device.
+  "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "follows",
   "rooms", "room_controls", "asset_presentation_controls", "agencies", "agency_hosts", "agency_members",
-  "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
-  "gift_transactions", "room_members", "room_seats",
+  "recharge_requests", "user_vips", "vip_packages", "gift_transactions", "room_members", "room_seats",
 ] as const;
 
 export function CloudBridge() {
@@ -238,20 +240,30 @@ export function CloudBridge() {
     const timer = window.setInterval(heartbeat, 30000);
     return () => window.clearInterval(timer);
   }, [data?.profile?.id]);
+  const ownProfileId = data?.profile?.id;
   useEffect(() => {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 250);
+      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 500);
     };
     let channel = supabase.channel("sada-app-live-data");
     for (const table of LIVE_APP_TABLES) {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     }
+    if (ownProfileId) {
+      // Wallet, profile and inbox changes only refresh the account that owns
+      // the row. A gift sent to one person must not reload every user's cloud.
+      channel = channel
+        .on("postgres_changes", { event: "*", schema: "public", table: "profiles", filter: `id=eq.${ownProfileId}` }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "coin_ledger", filter: `sender_id=eq.${ownProfileId}` }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "coin_ledger", filter: `recipient_id=eq.${ownProfileId}` }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "app_notifications", filter: `user_id=eq.${ownProfileId}` }, refresh)
+        .on("postgres_changes", { event: "*", schema: "public", table: "app_notifications", filter: "user_id=is.null" }, refresh);
+    }
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") {
-        // Reconcile a fresh snapshot after every successful connection/reconnection;
-        // this also catches changes made while this device was offline.
+        // Reconcile a fresh snapshot after every successful connection/reconnection.
         refresh();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.warn("[cloud] live data subscription:", status);
@@ -270,7 +282,7 @@ export function CloudBridge() {
       window.removeEventListener("online", onOnline);
       void supabase.removeChannel(channel);
     };
-  }, [queryClient]);
+  }, [queryClient, ownProfileId]);
   return null;
 }
 export function useCloudActions() {
