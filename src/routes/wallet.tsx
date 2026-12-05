@@ -48,7 +48,7 @@ function WalletPage() {
   };
   return (
     <div style={pageAsset("wallet.background") ? { backgroundImage: "url(" + pageAsset("wallet.background") + ")", backgroundSize: "cover", backgroundPosition: "center", backgroundRepeat: "no-repeat" } : undefined}>
-      <SubHeader title="المحفظة" />
+      <SubHeader title="المحفظة" assetSlot="wallet.destination_bar" />
       <div className="space-y-3 px-3.5 pb-6">
         <div className="vip-card relative overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-lg">
           {pageAsset('wallet.balance_card') && <img src={pageAsset('wallet.balance_card')} alt="" className="absolute inset-0 h-full w-full object-cover" />}
