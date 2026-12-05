@@ -377,14 +377,16 @@ export function LevelChip({ level }: { level: number }) {
   const {catalog,assets} = useCloudState();
   const lv=Math.min(100,Math.max(1,level));
   const custom=catalog.find(c=>c.kind==='level'&&c.rank===lv&&c.enabled);
-  const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
+  const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`);
   const tier=Math.min(5,Math.floor((lv-1)/20));
+  const src=custom?.url || original?.url || rankArt.level[lv-1];
+  const mime=custom?.mime || original?.mime;
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
+    <Media src={src} mime={mime} alt="" className="rank-pill-icon" />
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
-/** VIP badge — restore the original numbered VIP artwork and color tiers. */
+/** VIP badge — resolve the configured admin upload before falling back to numbered artwork. */
 export function VipChip({ vip }: { vip: number }) {
   const {catalog,assets,settings} = useCloudState();
   if (!vip) return null;
@@ -396,9 +398,12 @@ export function VipChip({ vip }: { vip: number }) {
   const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
   const badgeAssetId = String(tierCfg['vip_badge_asset_id'] ?? '');
   const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.asset_id===badgeAssetId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
-  const original=assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
+  const configuredAsset = badgeAssetId ? assets.find(a=>a.id===badgeAssetId || a.asset_key===badgeAssetId) : undefined;
+  const original = assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`);
+  const src = custom?.url || configuredAsset?.url || original?.url || rankArt.vip[n-1];
+  const mime = custom?.mime || configuredAsset?.mime || original?.mime;
   const tier=n<=3?0:n<=6?1:n<=9?2:3;
-  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
+  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><Media src={src} mime={mime} alt="" className="rank-pill-icon"/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
