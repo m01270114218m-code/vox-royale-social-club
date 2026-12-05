@@ -335,6 +335,11 @@ function GiftBarsSettings(p: P) {
     <Block title="شريط نتائج الألعاب">
       {selectAsset('game_bar_asset_id','أصل خلفية شريط نتائج الألعاب')}
       {selectAsset('game_frame_asset_id','أصل إطار شريط نتائج الألعاب')}
+      <div className="grid grid-cols-3 gap-2">
+        {selectAsset('game_melon_asset_id','صورة البطيخ')}
+        {selectAsset('game_olive_asset_id','صورة الزيتون')}
+        {selectAsset('game_77_asset_id','صورة 77')}
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <Field label="الحد الأدنى للمكسب لعرض الشريط (عملة)">
           <Input dir="ltr" inputMode="numeric" type="number" min="0" step="100000" className={fieldClass} defaultValue={String(cfg['game_bar_min_payout'] ?? 1000000)} onBlur={e => void update('room_gift_bars', { game_bar_min_payout: Math.max(0, Math.min(1000000000000, Number(e.target.value) || 0)) })} />
