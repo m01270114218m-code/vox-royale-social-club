@@ -5,7 +5,7 @@ import type { Database, Json } from '@/integrations/supabase/types';
 import { publishCloud, type CatalogItem } from './cloud-state';
 import { useAuth } from './session';
 import { toast } from './toast';
-import { installCatalog, installRooms, bundledAssets, type Room } from './data';
+import { installAssetOverrides, installCatalog, installRooms, bundledAssets, type Room } from './data';
 import { stillValid } from './daily';
 
 export async function cloudAction(action: string, payload: Record<string, Json>) {
@@ -158,7 +158,7 @@ export async function fetchCloud() {
   });
   const myRoom = roomList.find(r => r.ownerId === id) ?? null;
   // install before returning so the first render with this data already resolves rooms and art
-  installCatalog(list); installRooms(roomList);
+  installAssetOverrides(art); installCatalog(list); installRooms(roomList);
   return { profile, roles: ownRoles, catalog: list, assetsSyncReady, assets: art.map(a => ({ ...a, presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
