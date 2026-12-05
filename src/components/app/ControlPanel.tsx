@@ -354,12 +354,12 @@ function RoomAssetsSettings(p: P) {
   const media = p.d.assets.filter((a: any) => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
   const groups = [
     { title: 'الشريط السفلي للغرفة', items: [
-      ['dock_gift', 'زر صندوق الهدايا'], ['dock_tools', 'زر أدوات الغرفة'], ['dock_mic', 'زر الميكروفون'], ['dock_emoji', 'زر الإيموجي'],
+      ['dock_games', 'زر الألعاب'], ['dock_gift', 'زر صندوق الهدايا'], ['dock_tools', 'زر أدوات الغرفة'], ['dock_mic', 'زر الميكروفون'], ['dock_emoji', 'زر الإيموجي'],
     ] },
     { title: 'إعادة إرسال الهدية', items: [['combo_repeat', 'أصل زر إعادة إرسال الهدية']] },
     { title: 'أدوات الغرفة', items: [
       ['tool_songs', 'الأغاني'], ['tool_members', 'المتواجدون'], ['tool_banned', 'المطرودون'], ['tool_messages', 'الرسائل'],
-      ['tool_share', 'مشاركة'], ['tool_edit', 'تعديل الغرفة'], ['tool_clear_chat', 'مسح الدردشة'],
+      ['tool_menu', 'قائمة أدوات الغرفة'], ['tool_share', 'مشاركة'], ['tool_edit', 'تعديل الغرفة'], ['tool_clear_chat', 'مسح الدردشة'],
       ['tool_lock_seats', 'قفل المقاعد'], ['tool_unlock_seats', 'فتح المقاعد'],
       ['tool_mute_all', 'كتم الجميع'], ['tool_unmute_all', 'إلغاء الكتم'],
     ] },
