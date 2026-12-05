@@ -21,6 +21,15 @@ function UserPage() {
   const p = useProfile();
   const u = findUser(id, p);
   if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">المستخدم غير موجود</p></div>;
+  const profileRow = data?.profiles.find(row => row.id === u.id) ?? (data?.profile?.id === u.id ? data.profile : undefined);
+  const vipRootRaw = data?.settings.find(row => row.key === 'vip_tiers')?.value;
+  const vipRoot = vipRootRaw && typeof vipRootRaw === 'object' && !Array.isArray(vipRootRaw) ? vipRootRaw as Record<string, unknown> : {};
+  const vipTiers = vipRoot['tiers'] && typeof vipRoot['tiers'] === 'object' && !Array.isArray(vipRoot['tiers']) ? vipRoot['tiers'] as Record<string, unknown> : {};
+  const profileVipTierRaw = vipTiers[String(u.vip)];
+  const profileVipTier = profileVipTierRaw && typeof profileVipTierRaw === 'object' && !Array.isArray(profileVipTierRaw) ? profileVipTierRaw as Record<string, unknown> : {};
+  const profileVipActive = u.vip > 0 && (!profileRow?.vip_until || Date.parse(profileRow.vip_until) > Date.now());
+  const profileCardId = profileVipActive ? String(profileVipTier['profile_card_asset_id'] ?? '') : '';
+  const profileCard = profileCardId ? data?.assets.find(asset => asset.id === profileCardId && asset.url) : undefined;
   const self = id === "me";
   const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
   const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? data?.catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
@@ -33,8 +42,9 @@ function UserPage() {
   return (
     <div className="pb-20">
       <div className="relative h-[190px]">
-        <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
+        {profileCard?.url
+          ? <img src={profileCard.url} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+          : <><img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" /><div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" /></>}
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
       <div className="-mt-20 flex flex-col items-center px-4 text-center">
