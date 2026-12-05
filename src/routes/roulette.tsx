@@ -86,7 +86,7 @@ function RoulettePage() {
   const placeBet = (selection: Selection) => {
     if (!state) return;
     if (!enabled) { toast(state.game_settings?.["enabled"] === false ? "اللعبة متوقفة حالياً" : "انتهى وقت الرهان"); return; }
-    if (!Number.isSafeInteger(betAmount) || betAmount <= 0 || betAmount > 1_000_000) { toast("أدخل مبلغاً صحيحاً من 1 إلى 1,000,000"); return; }
+    if (!Number.isSafeInteger(betAmount) || betAmount <= 0) { toast("أدخل مبلغاً صحيحاً أكبر من صفر"); return; }
     if (betAmount > balance) { toast("رصيدك لا يكفي لهذا الرهان"); return; }
     betMutation.mutate({ selection, value: betAmount });
   };
@@ -109,7 +109,7 @@ function RoulettePage() {
         <section className="surface p-3.5">
           <div className="mb-3 flex items-center justify-between"><h2 className="text-[14px] font-black text-navy">اختر النتيجة</h2><Coin n={balance} /></div>
           <label className="mb-2 block text-[11px] font-bold text-muted-foreground">قيمة الرهان</label>
-          <input aria-label="قيمة الرهان" inputMode="numeric" type="number" min="1" max="1000000" value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, "").slice(0, 7))} className="h-11 w-full rounded-xl bg-secondary px-3 text-[15px] font-black text-navy outline-none" />
+          <input aria-label="قيمة الرهان" inputMode="numeric" type="number" min="1" value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ""))} className="h-11 w-full rounded-xl bg-secondary px-3 text-[15px] font-black text-navy outline-none" />
           <div className="mt-2 grid grid-cols-4 gap-1.5">
             {[100, 500, 1000, 5000].map(value => <Button key={value} size="sm" variant={betAmount === value ? "default" : "secondary"} onClick={() => setAmount(String(value))}>{value.toLocaleString("en")}</Button>)}
           </div>
