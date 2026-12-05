@@ -354,10 +354,10 @@ function AppUiAssetsSettings(p: P) {
   const media = p.d.assets.filter((a: any) => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
   const groups = [
     { title: 'الصفحة الرئيسية والغرف', key: 'home_ui_assets', items: [
-      ['background','خلفية الصفحة الرئيسية'],['rank_wealth','أيقونة ترتيب الثروة'],['rank_room','أيقونة ترتيب الغرف'],['rank_charm','أيقونة ترتيب الكاريزما'],['tab_mine','تبويب ملكي'],['tab_party','تبويب الحفلات'],['tab_events','تبويب الفعاليات'],['search','زر البحث'],
+      ['background','خلفية الصفحة الرئيسية'],['rank_wealth','أيقونة ترتيب الثروة'],['rank_room','أيقونة ترتيب الغرف'],['rank_charm','أيقونة ترتيب الكاريزما'],
     ] },
     { title: 'صفحة الرسائل', key: 'messages_ui_assets', items: [
-      ['tab_messages','تبويب الرسائل'],['tab_friends','تبويب الأصدقاء'],['notification','قسم إشعارات النظام'],['official','قسم الإشعارات الرسمية'],['reward','قسم المكافآت'],['empty','صورة صندوق الرسائل الفارغ'],
+      ['notification','قسم إشعارات النظام'],['official','قسم الإشعارات الرسمية'],['reward','قسم المكافآت'],
     ] },
     { title: 'الشريط السفلي الرئيسي', key: 'bottom_nav_assets', items: [
       ['party','زر الحفلة'],['messages','زر الرسائل'],['me','زر أنا'],['active_background','خلفية الزر المحدد'],
@@ -401,9 +401,7 @@ function RoomAssetsSettings(p: P) {
       ['tool_menu', 'قائمة أدوات الغرفة'], ['tool_share', 'مشاركة'], ['tool_edit', 'تعديل الغرفة'], ['tool_clear_chat', 'مسح الدردشة'],
       ['tool_lock_seats', 'قفل المقاعد'], ['tool_unlock_seats', 'فتح المقاعد'],
       ['tool_mute_all', 'كتم الجميع'], ['tool_unmute_all', 'إلغاء الكتم'],
-      ['room_top_strip', 'الشريط الأزرق العلوي للغرفة'], ['room_vip_entry', 'زر دخول VIP الأزرق داخل الغرفة'],
-      ['gift_box', 'صندوق الهدايا'], ['gift_tab_games', 'تبويب الألعاب داخل الصندوق'], ['gift_tab_mic', 'تبويب الميك داخل الصندوق'], ['gift_tab_emoji', 'تبويب الإيموجي داخل الصندوق'], ['gift_tab_repeat', 'تبويب الإرسال المتكرر داخل الصندوق'],
-      ['tool_open_gift', 'زر فتح الهدايا'], ['tool_open_games', 'زر فتح الألعاب'], ['tool_open_lucky', 'زر الحظ'], ['tool_open_luxury', 'زر الفخامة'],
+      ['room_top_strip', 'الشريط الأزرق العلوي للغرفة'], ['gift_box', 'صندوق الهدايا (يُستخدم بدل زر الهدايا الافتراضي)'],
     ] },
   ] as const;
   const preview = (id: string) => {
