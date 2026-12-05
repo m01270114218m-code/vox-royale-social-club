@@ -147,10 +147,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteCardImage = cloudState.assets.find(asset => asset.id === rouletteCardImageId && asset.url);
   const rouletteCardBackground = cloudState.assets.find(asset => asset.id === rouletteCardBgId && asset.url);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
-  const giftBarSettingsRaw = cloudState.settings.find(row => row.key === "room_gift_bars")?.value;
-  const giftBarSettings = giftBarSettingsRaw && typeof giftBarSettingsRaw === "object" && !Array.isArray(giftBarSettingsRaw) ? giftBarSettingsRaw as Record<string, unknown> : {};
-  const rouletteWinBarAssetId = String(giftBarSettings["roulette_win_bar_asset_id"] ?? "");
+  const rouletteWinBarAssetId = String(roomGamesConfig["win_bar_asset_id"] ?? "");
   const rouletteWinBarAsset = cloudState.assets.find(asset => asset.id === rouletteWinBarAssetId && asset.url);
+  const rouletteWinBarEnabled = roomGamesConfig["win_bar_enabled"] !== false;
+  const rouletteWinMinimum = Math.max(1, Number(roomGamesConfig["win_bar_min_coins"] ?? 1000000) || 1000000);
+  const rouletteWinSpeed = Math.max(0.25, Math.min(4, Number(roomGamesConfig["win_bar_speed"] ?? 1) || 1));
+  const rouletteWinStartDelay = Math.max(0, Math.min(30000, Number(roomGamesConfig["win_bar_start_delay_ms"] ?? 0) || 0));
 
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
@@ -1149,16 +1151,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // trigger creates one event only after a bet is settled as a win.
   useEffect(() => {
     if (!live || !membershipReady) return;
-    const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "room_gift_bars");
+    const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "room_games");
     const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
       ? cfgRow.value as Record<string, unknown> : {};
-    if (cfg["roulette_win_bar_enabled"] === false) return;
+    if (cfg["win_bar_enabled"] === false) return;
     let cancelled = false;
     const channel = supabase.channel(`global-roulette-wins:${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
         const event = payload.new as RouletteWinEvent;
         const payout = Math.max(0, Number(event.payout) || 0);
-        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
+        const minimumPayout = Math.max(1, Number(cfg["win_bar_min_coins"] ?? 1000000) || 1000000);
         if (!event.id || !event.user_id || payout < minimumPayout || !["melon", "grape", "seven"].includes(event.outcome)) return;
         // Exactly one ticker per winner per round. If several winning bets
         // settle for the same player, combine their payouts instead of
@@ -1213,14 +1215,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             }, 400);
             return;
           }
-          rouletteWinActiveRef.current = next;
-          setRouletteWinBanner(next);
+          const startDelay = Math.max(0, Math.min(30000, Number(cfg["win_bar_start_delay_ms"] ?? 0) || 0));
           rouletteWinTimerRef.current = setTimeout(() => {
-            setRouletteWinBanner(null);
-            rouletteWinActiveRef.current = null;
-            rouletteWinTimerRef.current = undefined;
-            void showNextWinner();
-          }, 3000);
+            if (cancelled) return;
+            rouletteWinActiveRef.current = next;
+            setRouletteWinBanner(next);
+            const speed = Math.max(0.25, Math.min(4, Number(cfg["win_bar_speed"] ?? 1) || 1));
+            const passDuration = Math.max(3000, Math.min(30000, 12000 / speed));
+            rouletteWinTimerRef.current = setTimeout(() => {
+              setRouletteWinBanner(null);
+              rouletteWinActiveRef.current = null;
+              rouletteWinTimerRef.current = undefined;
+              void showNextWinner();
+            }, passDuration);
+          }, startDelay);
         };
         if (!rouletteWinPumpActiveRef.current) {
           rouletteWinPumpActiveRef.current = true;
@@ -1586,7 +1594,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {rouletteWinBanner && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarAsset} />}
+      {rouletteWinBanner && rouletteWinBarEnabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarAsset} speed={rouletteWinSpeed} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
@@ -1838,7 +1846,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function RouletteWinBanner({ event, gameImageUrl, barAsset }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url: string; mime?: string | null } | undefined }) {
+function RouletteWinBanner({ event, gameImageUrl, barAsset, speed = 1 }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url: string; mime?: string | null } | undefined; speed?: number }) {
   const amount = Number(event.payout) || 0;
   const fruit = event.outcome === "melon" ? "🍉" : "7️⃣";
   const fruitName = event.outcome === "melon" ? "البطيخ" : event.outcome === "grape" ? "الزيتون" : "77";
@@ -1849,9 +1857,9 @@ function RouletteWinBanner({ event, gameImageUrl, barAsset }: { event: RouletteW
     return value.toLocaleString("en");
   };
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
-      <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
-      <div className="relative mx-auto mt-1 flex h-[58px] w-[min(94vw,380px)] items-center overflow-hidden" style={{ animation: "rouletteTickerIn 450ms ease-out both" }}>
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px] overflow-hidden">
+      <style>{`@keyframes rouletteTickerPass { from { transform: translateX(105vw); opacity: 1; } 4% { opacity: 1; } 96% { opacity: 1; } to { transform: translateX(-105%); opacity: 1; } }`}</style>
+      <div className="relative mt-1 flex h-[58px] w-[min(94vw,380px)] items-center overflow-hidden" style={{ animation: `rouletteTickerPass ${Math.max(3, Math.min(30, 12 / Math.max(0.25, speed)))}s linear both` }}>
         {barAsset?.url ? <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 h-full w-full object-fill" loop={false} /> : <div className="absolute inset-0 rounded-[18px] border border-amber-200/70 bg-gradient-to-r from-amber-950 via-amber-700 to-amber-950 shadow-xl" />}
         <div className="relative z-10 flex h-full w-full items-center gap-2 rounded-[16px] bg-black/30 px-3 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.95)]">
           <img src={gameImageUrl || "/avatar.webp"} alt="اللعبة" className="h-[34px] w-[34px] shrink-0 rounded-lg border border-amber-200/80 object-cover" />
@@ -1893,7 +1901,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
             <Avatar img={b.from.avatar} frame={b.from.frame} size={Math.min(42, Math.max(28, barHeight * 0.38))} />
             <div className="min-w-0 flex-1 rounded-lg bg-black/45 px-1.5 py-1 text-center leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.95)]">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
-              {lucky ? <><p className="truncate text-[11px] font-bold">{b.gift.n} ×{b.qty}</p><p className="truncate text-[11px] font-black"><span className="rounded-full bg-amber-300 px-2 py-0.5 text-black">نسبة المردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span> · {Number(b.win ?? 0) > 0 ? `+${Number(b.win).toLocaleString("en")} عملة · ×${x}` : "لم يتحقق الربح"}</p></> : <p className="truncate text-[11px] font-bold">أرسل {b.gift.n} إلى {b.to.name} ×{b.qty}</p>}
+              {lucky ? <><p className="truncate text-[11px] font-bold">{b.gift.n} ×{b.qty}</p><p className="truncate text-[11px] font-black">{Number(b.win ?? 0) > 0 ? `+${Number(b.win).toLocaleString("en")} عملة · ×${x}` : "لم يتحقق الربح"}</p></> : <p className="truncate text-[11px] font-bold">أرسل {b.gift.n} إلى {b.to.name} ×{b.qty}</p>}
             </div>
             <Media src={b.gift.img} mime={b.gift.mime} alt="" className="h-[min(72%,76px)] w-[min(24%,76px)] shrink-0 object-contain" loop={false} />
           </div>
@@ -1915,10 +1923,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
               {lucky ? (
                 <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
                   <p className="truncate"><b>{b.gift.n} ×{b.qty}</b></p>
-                  <p className="flex min-w-0 items-center gap-1 whitespace-nowrap">
-                    <span className="rounded-full bg-white/25 px-1.5 py-0.5 font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span>
-                    {Number(b.win ?? 0) > 0 ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span>· ربح ×{x}</span></> : <span>· لم يتحقق الربح</span>}
-                  </p>
+                  <p className="truncate text-[10px]">{Number(b.win ?? 0) > 0 ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span> · ربح ×{x}</span></> : <span>· لم يتحقق الربح</span>}</p>
                 </div>
               ) : (
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
