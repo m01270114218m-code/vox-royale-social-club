@@ -419,7 +419,7 @@ export function Sheet({ open, onClose, children, dark, title, background, replac
   if (!open) return null;
   return (
     <div className="sheet-backdrop fixed inset-0 z-[60] mx-auto flex max-w-[440px] flex-col justify-end" onClick={onClose}>
-      <div className={`sheet-up relative isolate max-h-[85%] overflow-y-auto rounded-t-[20px] pb-4 ${replaceSurface && background ? "!border-0 !bg-transparent !shadow-none backdrop-blur-0" : dark ? "sheet-dark text-night-foreground" : "bg-popover text-foreground"}`} onClick={(e) => e.stopPropagation()}>
+      <div style={replaceSurface && background ? { background: "transparent", backgroundImage: "none", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined} className={`sheet-up relative isolate max-h-[85%] overflow-y-auto rounded-t-[20px] pb-4 ${replaceSurface && background ? "text-night-foreground" : dark ? "sheet-dark text-night-foreground" : "bg-popover text-foreground"}`} onClick={(e) => e.stopPropagation()}>
         {background && <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-t-[20px]">{background}</div>}
         <div className="relative z-10">
           <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/30" />
