@@ -52,7 +52,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return {
       url: asset?.url || "",
       mime: asset?.mime || "",
-      size: Math.max(0.35, Math.min(0.75, Number(v["size"] ?? 0.55))),
+      size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
