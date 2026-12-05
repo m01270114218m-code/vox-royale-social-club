@@ -338,7 +338,8 @@ function GiftBarsSettings(p: P) {
   const fields = [{k:'gift_image',n:'صورة الهدية'},{k:'sender',n:'اسم المرسل'},{k:'gift_count',n:'عدد الهدايا'}];
   const toggles = (key: string) => {
     const current = Array.isArray(cfg[key]) ? (cfg[key] as Json[]).filter((x): x is string => typeof x === 'string' && (key.includes('lucky') ? x !== 'lucky_percent' && x !== 'gift_count' : true)) : ['gift_image','sender',...(key.includes('lucky')?[]:['gift_count'])];
-    return <div className="grid grid-cols-2 gap-2">{fields.map(f => <label key={f.k} className="flex items-center gap-2 rounded-lg bg-muted px-2 py-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={current.includes(f.k)} onChange={e => { const next = e.target.checked ? [...current,f.k] : current.filter(x=>x!==f.k); void update('room_gift_bars',{[key]:next}); }}/>{f.n}</label>)}</div>;
+    const visibleFields = key.includes('lucky') ? fields.filter(f => f.k !== 'gift_count') : fields;
+    return <div className="grid grid-cols-2 gap-2">{visibleFields.map(f => <label key={f.k} className="flex items-center gap-2 rounded-lg bg-muted px-2 py-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={current.includes(f.k)} onChange={e => { const next = e.target.checked ? [...current,f.k] : current.filter(x=>x!==f.k); void update('room_gift_bars',{[key]:next}); }}/>{f.n}</label>)}</div>;
   };
   return <>
     <Block title="شريط هدايا الحظ">
