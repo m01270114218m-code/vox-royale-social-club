@@ -344,6 +344,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // A single database membership row prevents the same account from appearing twice.
   const roomDbId = room.dbId ?? cloud?.roomList.find((r) => r.id === id)?.dbId;
   const [serverMegaphone, setServerMegaphone] = useState<{ id: string; sender_id: string; message: string; vip_level: number; expires_at: string } | null>(null);
+  const [gameWinner, setGameWinner] = useState<{ id: string; user_name: string; avatar_url: string; payout: number; outcome: string | null; created_at: string } | null>(null);
+  const gameBarSettings = cloud?.settings?.find((setting: { key?: string }) => setting.key === "room_gift_bars")?.value;
+  const gameBarConfig = gameBarSettings && typeof gameBarSettings === "object" && !Array.isArray(gameBarSettings) ? gameBarSettings as Record<string, unknown> : {};
+  const gameBarAssetId = String(gameBarConfig["game_bar_asset_id"] ?? "");
+  const gameBarAsset = gameBarAssetId ? cloud?.assets?.find(asset => asset.id === gameBarAssetId) : undefined;
   useEffect(() => {
     if (!live) { setServerMegaphone(null); return; }
     const channel = supabase.channel(`global-server-megaphone:${id}`)
@@ -355,6 +360,24 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [live, id]);
+  useEffect(() => {
+    if (!live) { setGameWinner(null); return; }
+    const channel = supabase.channel(`global-game-winners:${id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, (payload) => {
+        const event = payload.new as { id: string; user_name: string; avatar_url: string; payout: number; outcome: string | null; created_at: string };
+        if (!event.id || !event.user_name) return;
+        setGameWinner(event);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [live, id]);
+  useEffect(() => {
+    if (!gameWinner) return;
+    const remaining = Math.max(0, 12000 - (Date.now() - Date.parse(gameWinner.created_at)));
+    if (!remaining) { setGameWinner(null); return; }
+    const timer = window.setTimeout(() => setGameWinner(current => current?.id === gameWinner.id ? null : current), remaining);
+    return () => window.clearTimeout(timer);
+  }, [gameWinner]);
   useEffect(() => {
     if (!serverMegaphone) return;
     const remaining = Date.parse(serverMegaphone.expires_at) - Date.now();
@@ -1111,6 +1134,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <span className="min-w-0 flex-1 truncate">{sender.name}: {serverMegaphone.message}</span>
           </div>
         ); })()}
+        {gameWinner && (() => (
+          <div key={gameWinner.id} role="status" aria-live="polite" className="relative z-40 mx-3 mt-2 flex min-h-11 items-center gap-2 overflow-hidden rounded-full border border-gold/70 bg-gradient-to-r from-[#142b58]/95 to-[#0e477f]/95 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg">
+            {gameBarAsset?.url && <Media src={gameBarAsset.url} mime={gameBarAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+            <img src={gameWinner.avatar_url} alt="" className="relative h-8 w-8 shrink-0 rounded-full border border-gold object-cover" />
+            <span className="relative min-w-0 flex-1 truncate">الفائز {gameWinner.user_name} · {gameWinner.outcome || "فاز في اللعبة"}</span>
+            <span className="relative shrink-0 text-gold">{Number(gameWinner.payout).toLocaleString("en")} عملة</span>
+          </div>
+        ))()}
         {/* top bar */}
         <div className="flex items-center justify-between gap-2 px-3 pt-3">
           <div className="room-pill flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 ps-0.5">
