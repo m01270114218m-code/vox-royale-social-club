@@ -56,6 +56,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return {
       url: asset?.url || "",
       mime: asset?.mime || "",
+      enabled: v["enabled"] !== false && Boolean(asset?.url),
       size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
     };
@@ -372,6 +373,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const gameBarAsset = gameBarAssetId ? cloud?.assets?.find(asset => asset.id === gameBarAssetId) : undefined;
   const gameFrameAssetId = String(gameBarConfig["game_frame_asset_id"] ?? "");
   const gameFrameAsset = gameFrameAssetId ? cloud?.assets?.find(asset => asset.id === gameFrameAssetId) : undefined;
+  // Admin can tune the global game-win ticker threshold and visibility time.
+  // Defaults: announce wins of 1,000,000+ coins for five seconds in every room.
+  const gameBarMinPayout = Math.max(0, Number(gameBarConfig["game_bar_min_payout"] ?? 1000000) || 0);
+  const gameBarDuration = Math.max(1500, Math.min(60000, Number(gameBarConfig["game_bar_duration_ms"] ?? 5000) || 5000));
   useEffect(() => {
     if (!live) { setServerMegaphone(null); return; }
     const channel = supabase.channel(`global-server-megaphone:${id}`)
@@ -389,18 +394,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, (payload) => {
         const event = payload.new as { id: string; user_name: string; avatar_url: string; payout: number; outcome: string | null; created_at: string };
         if (!event.id || !event.user_name) return;
+        if (Number(event.payout) < gameBarMinPayout) return;
         setGameWinner(event);
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [live, id]);
+  }, [live, id, gameBarMinPayout]);
   useEffect(() => {
     if (!gameWinner) return;
-    const remaining = Math.max(0, 12000 - (Date.now() - Date.parse(gameWinner.created_at)));
+    const remaining = Math.max(0, gameBarDuration - (Date.now() - Date.parse(gameWinner.created_at)));
     if (!remaining) { setGameWinner(null); return; }
     const timer = window.setTimeout(() => setGameWinner(current => current?.id === gameWinner.id ? null : current), remaining);
     return () => window.clearTimeout(timer);
-  }, [gameWinner]);
+  }, [gameWinner, gameBarDuration]);
   useEffect(() => {
     if (!serverMegaphone) return;
     const remaining = Date.parse(serverMegaphone.expires_at) - Date.now();
@@ -1237,15 +1243,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <span className="min-w-0 flex-1 truncate">{sender.name}: {serverMegaphone.message}</span>
           </div>
         ); })()}
-        {gameWinner && (() => (
-          <div key={gameWinner.id} role="status" aria-live="polite" className="relative z-40 mx-3 mt-2 flex min-h-11 items-center gap-2 overflow-hidden rounded-full border border-gold/70 bg-gradient-to-r from-[#142b58]/95 to-[#0e477f]/95 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg">
-            {gameBarAsset?.url && <Media src={gameBarAsset.url} mime={gameBarAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
-            {gameFrameAsset?.url && <Media src={gameFrameAsset.url} mime={gameFrameAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
-            <img src={gameWinner.avatar_url} alt="" className="relative h-8 w-8 shrink-0 rounded-full border border-gold object-cover" />
-            <span className="relative min-w-0 flex-1 truncate">الفائز {gameWinner.user_name} · {gameWinner.outcome || "فاز في اللعبة"}</span>
-            <span className="relative shrink-0 text-gold">{Number(gameWinner.payout).toLocaleString("en")} عملة</span>
-          </div>
-        ))()}
+        {gameWinner && (() => {
+          const outcome = String(gameWinner.outcome || "").toLowerCase();
+          // Use the exact outcome symbols used by the roulette game itself.
+          const outcomeIcon = outcome === "melon" ? "🍉" : outcome === "grape" || outcome === "olive" ? "🫒" : outcome === "seven" || outcome === "77" ? "77" : "🎮";
+          const outcomeName = outcome === "melon" ? "بطيخ" : outcome === "grape" || outcome === "olive" ? "زيتون" : outcome === "seven" || outcome === "77" ? "77" : "مكسب اللعبة";
+          return (
+            <div key={gameWinner.id} role="status" aria-live="polite" className="relative z-40 mx-3 mt-2 flex min-h-11 items-center gap-2 overflow-hidden rounded-full border border-gold/70 bg-gradient-to-r from-[#142b58]/95 to-[#0e477f]/95 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg">
+              {gameBarAsset?.url && <Media src={gameBarAsset.url} mime={gameBarAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+              {gameFrameAsset?.url && <Media src={gameFrameAsset.url} mime={gameFrameAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+              <img src={gameWinner.avatar_url} alt="" className="relative h-8 w-8 shrink-0 rounded-full border border-gold object-cover" />
+              <span className="relative min-w-0 flex-1 truncate">فوز {gameWinner.user_name} · <b className="text-gold">{outcomeName}</b></span>
+              <span className="relative flex shrink-0 items-center gap-1.5 text-gold"><b className="text-base leading-none">{outcomeIcon}</b>{Number(gameWinner.payout).toLocaleString("en")} عملة</span>
+            </div>
+          );
+        })()}
         {/* top bar */}
         <div className="flex items-center justify-between gap-2 px-3 pt-3">
           <div className="room-pill flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 ps-0.5">
@@ -1312,9 +1324,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
                 <span data-gift-target-avatar={s.uid ?? undefined} data-gift-target-seat={i} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
-                  {speaking && (voiceWaveConfig.url ? (
+                  {speaking && (voiceWaveConfig.enabled && voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
-                      <span style={{ width: `${32 * voiceWaveConfig.size}px`, height: `${32 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
+                      <span
+                        style={{
+                          width: `${32 * voiceWaveConfig.size}px`,
+                          height: `${32 * voiceWaveConfig.size}px`,
+                          animation: `voiceAssetWave ${1.2 / voiceWaveConfig.speed}s ease-in-out infinite alternate`,
+                          transform: `scale(${0.85 + Math.min(1, speakingLevel / 100) * 0.25})`,
+                          transformOrigin: "center",
+                        }}
+                        className="block"
+                      >
                         <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-contain" />
                       </span>
                     </span>
