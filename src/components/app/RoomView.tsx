@@ -440,7 +440,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           }
         }
         giftStatsReady = true;
-        setRoomTotalCoins(giftError ? pendingTotal : giftTotal + pendingTotal);
+        setRoomTotalCoins(giftTotal + pendingTotal);
       } while (giftReloadQueued && !cancelled);
       giftLoading = false;
     };
