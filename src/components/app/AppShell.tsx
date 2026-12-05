@@ -16,10 +16,10 @@ import { toast } from './toast';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 
-export function IceHeader({ children, tall = false }: { children: ReactNode; tall?: boolean }) {
+export function IceHeader({ children, tall = false, background }: { children: ReactNode; tall?: boolean; background?: string }) {
   return (
     <div className="relative">
-      <img src={images.ice} alt="" className={`absolute inset-x-0 top-0 -z-10 w-full object-cover object-top ${tall ? "h-52" : "h-36"}`} />
+      <img src={background || images.ice} alt="" className={`absolute inset-x-0 top-0 -z-10 w-full object-cover object-top ${tall ? "h-52" : "h-36"}`} />
       <div className={`absolute inset-x-0 top-0 -z-10 bg-gradient-to-b from-transparent via-background/10 to-background ${tall ? "h-52" : "h-36"}`} />
       <div className="relative px-3.5 pt-4">{children}</div>
     </div>
@@ -208,10 +208,16 @@ export function AppShell({ children }: { children: ReactNode }) {
   const party = path === "/" || path === "/mine" || path === "/events";
   const counts = unreadByKind(cloud?.notifications ?? [], cloud?.profile?.id, seen);
   const unread = counts.notification + counts.official + counts.reward;
+  const navRaw = cloud?.settings?.find((s: { key?: string }) => s.key === "bottom_nav_assets")?.value;
+  const navCfg = navRaw && typeof navRaw === "object" && !Array.isArray(navRaw) ? navRaw as Record<string, unknown> : {};
+  const navAsset = (key: string, fallback: string) => {
+    const id = String(navCfg[key] ?? "");
+    return (id ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === id)?.url : "") || fallback;
+  };
   const tabs = [
-    { to: "/", label: "حفلة", active: party, img: ui.castle, badge: 0 },
-    { to: "/messages", label: "رسالة", active: path === "/messages", img: ui.mail, badge: unread },
-    { to: "/me", label: "أنا", active: path === "/me", img: profileAvatar(profile), badge: 0, round: true },
+    { to: "/", label: "حفلة", active: party, img: navAsset("party", ui.castle), badge: 0 },
+    { to: "/messages", label: "رسالة", active: path === "/messages", img: navAsset("messages", ui.mail), badge: unread },
+    { to: "/me", label: "أنا", active: path === "/me", img: navAsset("me", profileAvatar(profile)), badge: 0, round: true },
   ];
   return (
     <div dir="rtl" onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => event.preventDefault()} className={`relative isolate mx-auto min-h-screen max-w-[440px] bg-background ${showNav ? "pb-[76px]" : ""}`}>
