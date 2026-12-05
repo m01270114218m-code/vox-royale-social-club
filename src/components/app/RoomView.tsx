@@ -1224,13 +1224,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     beginGiftSend();
     let sent = 0;
     try {
-      for (const uid of uniqueTargets) {
+      const results = await Promise.allSettled(uniqueTargets.map(async uid => {
         const recipient = user(uid);
         const { error } = await (supabase as any).rpc("send_owned_catalog_gift", { p_catalog_id: gift.id, p_receiver_id: recipient.id, p_room_id: roomDbId, p_quantity: eachQuantity });
         if (error) throw new Error(error.message);
-        sent++;
-      }
+      }));
+      sent = results.filter(result => result.status === "fulfilled").length;
+      const failed = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
       await qc.invalidateQueries({ queryKey: ["cloud"] });
+      if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال بعض الهدايا");
       setSheet(null);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
