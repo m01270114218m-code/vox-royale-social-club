@@ -1233,7 +1233,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {room.hostId !== "me" && <button onClick={() => { setFollow((f) => !f); toast(follow ? "تم إلغاء متابعة الغرفة" : "تمت متابعة الغرفة"); }} aria-label="متابعة" className="press grid h-6 w-6 shrink-0 place-items-center rounded-full gold-bg text-navy">{follow ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}</button>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button onClick={() => setSheet({ kind: "menu" })} aria-label="أدوات الغرفة" className="press grid h-8 w-8 place-items-center rounded-full night-glass"><LayoutGrid className="h-4 w-4" /></button>
+            <button onClick={() => setSheet({ kind: "menu" })} aria-label="أدوات الغرفة" className="press grid h-8 w-8 place-items-center rounded-full night-glass">{roomUiAsset("tool_menu") ? <Media src={roomUiAsset("tool_menu")!.url} mime={roomUiAsset("tool_menu")!.mime} className="h-5 w-5 object-contain" /> : <LayoutGrid className="h-4 w-4" />}</button>
             <button onClick={() => setSheet({ kind: "members" })} className="flex items-center gap-1" aria-label="المتواجدون">
               <span className="flex -space-x-2 space-x-reverse">{present.slice(-3).map((u) => <img key={u} src={user(u).avatar} alt="" className="h-6 w-6 rounded-full border border-night object-cover" />)}</span>
               <span className="rounded-full night-glass px-2 py-0.5 text-[11px] font-bold">{onlineCount}</span>
