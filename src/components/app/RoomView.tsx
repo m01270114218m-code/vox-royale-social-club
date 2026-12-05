@@ -1140,36 +1140,32 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (cfg["roulette_win_bar_enabled"] === false) return;
     let cancelled = false;
     const channel = supabase.channel(`global-roulette-wins:${id}`)
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, async payload => {
         const event = payload.new as RouletteWinEvent;
-        const payout = Math.max(0, Number(event.payout) || 0);
-        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
-        if (!event.id || !event.user_id || payout < minimumPayout || !["melon", "grape", "seven"].includes(event.outcome)) return;
-        // Exactly one ticker per winner per round. If several winning bets
-        // settle for the same player, combine their payouts instead of
-        // displaying duplicate banners.
-        const winnerKey = `${event.round_id || event.id}:${event.user_id}`;
-        if (rouletteWinSeenRef.current.has(winnerKey)) {
-          const queuedIndex = rouletteWinQueueRef.current.findIndex(item =>
-            `${item.round_id || item.id}:${item.user_id}` === winnerKey
-          );
-          if (queuedIndex >= 0) {
-            const queued = rouletteWinQueueRef.current[queuedIndex];
-            if (queued) rouletteWinQueueRef.current[queuedIndex] = { ...queued, payout: Number(queued.payout || 0) + payout };
-          } else if (rouletteWinActiveRef.current &&
-            `${rouletteWinActiveRef.current.round_id || rouletteWinActiveRef.current.id}:${rouletteWinActiveRef.current.user_id}` === winnerKey) {
-            const combined = { ...rouletteWinActiveRef.current, payout: Number(rouletteWinActiveRef.current.payout || 0) + payout };
-            rouletteWinActiveRef.current = combined;
-            setRouletteWinBanner(combined);
-          }
-          return;
-        }
+        if (!event.id || !event.user_id || !event.round_id || !["melon", "grape", "seven"].includes(event.outcome)) return;
+
+        // Aggregate every winning bet for this player in this round. The
+        // win-event table is readable to authenticated room members.
+        const winnerKey = `${event.round_id}:${event.user_id}`;
+        if (rouletteWinSeenRef.current.has(winnerKey)) return;
         rouletteWinSeenRef.current.add(winnerKey);
         if (rouletteWinSeenRef.current.size > 600) {
           const oldest = rouletteWinSeenRef.current.values().next().value;
           if (oldest) rouletteWinSeenRef.current.delete(oldest);
         }
-        rouletteWinQueueRef.current.push({ ...event, payout });
+
+        const { data: roundWins, error: aggregateError } = await supabase
+          .from("roulette_win_events")
+          .select("payout")
+          .eq("round_id", event.round_id)
+          .eq("user_id", event.user_id);
+        if (cancelled || aggregateError || !roundWins?.length) return;
+
+        const payout = roundWins.reduce((total, row) => total + Math.max(0, Number(row.payout) || 0), 0);
+        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
+        if (payout < minimumPayout) return;
+
+        rouletteWinQueueRef.current.push({ ...event, id: winnerKey, payout });
 
         // The database settles wallet entries before the visual wheel finishes.
         // Gate the global ticker on the shared server phase, so every room waits
