@@ -1062,9 +1062,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     try {
       const { data: sent, error } = await (supabase as any).rpc("send_server_megaphone", { p_message: message });
       if (error) throw new Error(error.message);
-      if (sent?.id && cloud?.profile?.id) {
-        const duration = Math.max(3, Math.min(60, Number(sent.duration_seconds ?? 12) || 12));
-        setServerMegaphone({ id: String(sent.id), message, senderId: cloud.profile.id, senderName: cloud.profile.name || "عضو VIP", vipLevel: Number(cloud.profile.vip) || 1, expiresAt: new Date(Date.now() + duration * 1000).toISOString() });
+      if (cloud?.profile?.id) {
+        const duration = Math.max(1.1, Math.min(60, Number(sent?.duration_seconds ?? 12) || 12));
+        setServerMegaphone({ id: String(sent?.id ?? `local-${Date.now()}`), message, senderId: cloud.profile.id, senderName: cloud.profile.name || "عضو VIP", vipLevel: Number(cloud.profile.vip) || 1, expiresAt: new Date(Date.now() + duration * 1000).toISOString() });
       }
       setText("");
       broadcastTyping(false);
@@ -1601,7 +1601,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'min-h-[82px] rounded-none bg-transparent shadow-none' : 'min-h-[82px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`relative z-10 flex min-h-[30px] items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}>{roomUiAsset("room_megaphone_asset_id") ? <Media src={roomUiAsset("room_megaphone_asset_id")!.url} mime={roomUiAsset("room_megaphone_asset_id")!.mime} alt="" className="h-4 w-4 shrink-0 object-contain" /> : <Volume2 className="h-4 w-4 shrink-0 text-amber-200" />}<b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
-        <p dir="auto" className="relative z-20 mx-3 mt-1 whitespace-pre-wrap break-words text-center text-[13px] font-black leading-5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,1)]">{serverMegaphone.message}</p>
+        <p dir="auto" className="relative z-20 mx-3 mt-1 block whitespace-pre-wrap break-words text-center text-[13px] font-black leading-5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,1)]">{serverMegaphone.message}</p>
       </div>}
       {giftQuick && !sheet && quickGift && (
         <button
