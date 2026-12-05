@@ -77,7 +77,7 @@ import eCarriage from "@/assets/entries/carriage.webp";
 import { vipArtwork, levelsArtwork } from "./rank-art";
 
 export const appName = "الوحدة العربية";
-export const brandLogo = uCastle;
+export let brandLogo = uCastle;
 export const images = { ice, room, mascot, brand: uCastle };
 export const avatars = [a1, a2, a3, a4, a5, a6, a7, a8];
 export const avatarAt = (i: number) => avatars[((i % 8) + 8) % 8]!;
@@ -237,7 +237,11 @@ export function installAssetOverrides(rows: readonly { asset_key?: string | null
   set('project/icons/idcard.webp', url => { badgeArt.id = url; });
   set('project/ui/wealth.webp', url => { badgeArt.wealth = url; });
   set('project/ui/charm.webp', url => { badgeArt.charm = url; });
+  set('project/ui/castle.webp', url => { brandLogo = url; images.brand = url; });
   set('project/login-poster.jpg', url => { loginMedia.poster = url; });
+  for (const id of ['8888','777','1000','520','66666']) {
+    set(`sid/${id}`, url => { const item = storeItems.find(value => value.key === `sid:${id}`); if (item) item.img = url; badgeArt.id = url; });
+  }
 }
 export function installCatalog(list: readonly {id:string;kind:string;name:string;url:string;price:number;enabled:boolean;description:string;mime?:string;metadata?:unknown}[]) {
   // The room/store UI is cloud-authoritative. Local bundled catalog entries are never
