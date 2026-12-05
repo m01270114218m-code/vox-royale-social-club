@@ -164,8 +164,6 @@ export interface FileRoutesByFullPath {
   '/mine': typeof MineRoute
   '/rankings': typeof RankingsRoute
   '/roulette': typeof RouletteRoute
-  '/roulette': typeof RouletteRoute
-  '/roulette': typeof RouletteRoute
   '/recharge-agent': typeof RechargeAgentRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -190,6 +188,7 @@ export interface FileRoutesByTo {
   '/messages': typeof MessagesRoute
   '/mine': typeof MineRoute
   '/rankings': typeof RankingsRoute
+  '/roulette': typeof RouletteRoute
   '/recharge-agent': typeof RechargeAgentRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -242,8 +241,6 @@ export interface FileRouteTypes {
     | '/mine'
     | '/rankings'
     | '/roulette'
-    | '/roulette'
-    | '/roulette'
     | '/recharge-agent'
     | '/search'
     | '/settings'
@@ -268,6 +265,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/mine'
     | '/rankings'
+    | '/roulette'
     | '/recharge-agent'
     | '/search'
     | '/settings'
