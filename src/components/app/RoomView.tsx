@@ -1106,7 +1106,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         };
         const gift = cloudGifts.find((item) => item.id === event.catalog_id);
         if (!gift) {
-          void qc.invalidateQueries({ queryKey: ["cloud"] });
+          window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
           return;
         }
         const senderId = event.sender_id === cloud?.profile?.id ? "me" : event.sender_id;
@@ -1183,7 +1183,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         } else if (gift.animated) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
-        if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
+        if (senderId === "me") window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
       })
       .subscribe();
     giftLiveChannelRef.current = channel;
@@ -1238,7 +1238,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const targetIds = [targetId === "me" ? cloud?.profile?.id : targetId].filter((id): id is string => !!id);
       const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
       finishGiftQuick(g, targetId, quantity);
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
     } finally {
@@ -1260,7 +1260,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const targetIds = uniqueTargets.map(uid => uid === "me" ? cloud?.profile?.id : uid).filter((id): id is string => !!id);
       const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
     } finally {
@@ -1283,11 +1283,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (error) throw new Error(error.message);
         sent++;
       }
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
       setSheet(null);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
       toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
     } finally { setGiftSending(false); }
   };
@@ -1698,7 +1698,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 const { error } = await (supabase as any).rpc("save_room_settings", { p_name: n, p_notice: t, p_cover_url: uploadedCover, p_background_url: uploadedBackground, p_mic_count: micCount });
                 if (error) throw new Error(error.message || "تعذّر حفظ إعدادات الغرفة");
                 setRoomName(n);
-                await qc.invalidateQueries({ queryKey: ["cloud"] });
+                window.setTimeout(() => { void qc.invalidateQueries({ queryKey: ["cloud"] }); }, 1200);
               } else {
                 setRoomName(n);
                 setRoomMedia(id, { name: n, notice: t, cover, bg });
@@ -2034,7 +2034,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           mime={entryMime}
           alt=""
           controls={false}
-          muted={true}
+          muted={false}
           loop={!isVideo}
           onEnded={isVideo ? onSkip : undefined}
           className="h-full w-full object-contain"
