@@ -415,11 +415,19 @@ function DailyRewardsSettings(p: P) {
   const configured = Array.isArray(cfg['days']) ? cfg['days'] as any[] : [];
   const [days, setDays] = useState(defaults.map((d, i) => ({ ...d, ...(configured[i] ?? {}) })));
   useEffect(() => setDays(defaults.map((d, i) => ({ ...d, ...(configured[i] ?? {}) }))), [cfg['days']]);
-  const frames = p.d.catalog.filter((x: any) => x.kind === 'frame' && x.enabled);
-  const entries = p.d.catalog.filter((x: any) => x.kind === 'entry' && x.enabled);
+  const configuredFrameIds = new Set(days.map((day: any) => String(day.frame_id ?? '')).filter(Boolean));
+  const configuredEntryIds = new Set(days.map((day: any) => String(day.entry_id ?? '')).filter(Boolean));
+  const frames = p.d.catalog.filter((x: any) => x.kind === 'frame' && (x.enabled || configuredFrameIds.has(x.id)));
+  const entries = p.d.catalog.filter((x: any) => x.kind === 'entry' && (x.enabled || configuredEntryIds.has(x.id)));
+  const hasDisabledReward = days.some((day: any) => [day.frame_id, day.entry_id].some(id => {
+    if (!id) return false;
+    const item = p.d.catalog.find((entry: any) => entry.id === id);
+    return !item || !item.enabled;
+  }));
   const patch = (index: number, values: Record<string, unknown>) => setDays(current => current.map((day, i) => i === index ? { ...day, ...values } : day));
   return <Block title="مكافآت الدخول اليومي · 7 أيام">
     <p className="text-[11px] leading-relaxed text-muted-foreground">حدد لكل يوم العملات أو مستوى VIP ومدته، ويمكن إضافة إطار أو دخولية من المتجر. يتم منح المكافأة من الخادم مرة واحدة كل 24 ساعة.</p>
+    {hasDisabledReward && <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-[11px] font-bold text-destructive">يوجد إطار أو دخولية موقوفة ضمن المكافآت الحالية. استبدلها أو أزلها؛ الخادم لن يمنح مكافأة مرتبطة بأصل موقوف.</p>}
     {days.map((day: any, i) => <div key={i} className="space-y-2 rounded-xl border border-border p-3">
       <p className="text-[12px] font-black text-navy">اليوم {i + 1}</p>
       <div className="grid grid-cols-3 gap-2">
@@ -427,7 +435,7 @@ function DailyRewardsSettings(p: P) {
         <Field label="مستوى VIP"><Input dir="ltr" type="number" min="0" max="6" step="1" className={fieldClass} value={String(day.vip ?? 0)} onChange={e => patch(i,{vip:Math.max(0,Math.min(6,Number(e.target.value)||0))})} /></Field>
         <Field label="مدة VIP بالأيام"><Input dir="ltr" type="number" min="1" max="365" step="1" className={fieldClass} value={String(day.vip_days ?? 1)} onChange={e => patch(i,{vip_days:Math.max(1,Math.min(365,Number(e.target.value)||1))})} /></Field>
       </div>
-      <Field label="إطار المكافأة"><select className={fieldClass} value={String(day.frame_id ?? '')} onChange={e=>patch(i,{frame_id:e.target.value})}><option value="">بدون إطار</option>{frames.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+      <Field label="إطار المكافأة"><select className={fieldClass} value={String(day.frame_id ?? '')} onChange={e=>patch(i,{frame_id:e.target.value})}><option value="">بدون إطار</option>{frames.map((x:any)=><option key={x.id} value={x.id}>{x.name}{x.enabled ? '' : ' (موقوف - أزل من المكافأة)'}</option>)}</select></Field>
       <Field label="الدخولية"><select className={fieldClass} value={String(day.entry_id ?? '')} onChange={e=>patch(i,{entry_id:e.target.value})}><option value="">بدون دخولية</option>{entries.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
     </div>)}
     <Button className="w-full" disabled={p.busy} onClick={()=>void update('daily_rewards',{days})}>حفظ مكافآت الأيام السبعة</Button>
