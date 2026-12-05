@@ -1477,8 +1477,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           onClick={() => { void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
           aria-label={`كومبو ×${Math.max(1, comboCount)}`}
           className="absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center rounded-full gold-bg px-3 text-[14px] font-black text-navy shadow-xl ring-2 ring-gold/30"
+          style={roomUiAsset("giftbox_repeat_asset_id") ? { background: `url("${roomUiAsset("giftbox_repeat_asset_id")!.url}") center / 100% 100% no-repeat`, borderColor: "transparent" } : undefined}
         >
-          {roomUiAsset("giftbox_repeat_asset_id") ? <Media src={roomUiAsset("giftbox_repeat_asset_id")!.url} mime={roomUiAsset("giftbox_repeat_asset_id")!.mime} alt="" className="h-7 w-7 object-contain" /> : `×${Math.max(1, comboCount)}`}
+          ×{Math.max(1, comboCount)}
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} barAsset={banner.kind === "lucky" ? giftBarConfig.lucky : giftBarConfig.luxury} />}
