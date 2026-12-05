@@ -201,7 +201,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
+      if (configuredDuration > 0 || !isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
@@ -298,7 +298,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
     const configuredDuration = Number((next.gift as any).duration_ms ?? 0);
     const duration = configuredDuration > 0
-      ? Math.min(2600, Math.max(1200, configuredDuration))
+      ? Math.max(100, Math.min(60000, configuredDuration))
       : next.kind === "lucky" ? 2200 : 1700;
     setTimeout(playBanner, duration);
   };
@@ -1339,8 +1339,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               introSkipSeconds={2}
               className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
-              onEnded={bigGift.onEnd}
-              loop={false}
+              onEnded={bigGift.durationMs > 0 ? undefined : bigGift.onEnd}
+              loop={bigGift.durationMs > 0}
             />
           </div>
         </div>
@@ -1587,7 +1587,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
             mime={b.gift.mime}
             alt=""
             className="banner-gift relative h-[44px] w-[44px] object-contain"
-            loop={false}
+            loop={Number(b.gift.duration_ms ?? 0) > 0}
             introSkipSeconds={2}
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
@@ -1744,8 +1744,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isVideo}
-          onEnded={isVideo ? onSkip : undefined}
+          loop={!isVideo || Number(presentation?.duration_ms ?? 0) > 0}
+          onEnded={isVideo && Number(presentation?.duration_ms ?? 0) <= 0 ? onSkip : undefined}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
