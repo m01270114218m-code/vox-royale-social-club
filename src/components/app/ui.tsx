@@ -9,7 +9,7 @@ import { pushBack } from './back';
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
   const { catalog, assets, settings } = useCloudState();
-  const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
+  const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame") : undefined;
   // Resolve every equipped frame through its own catalog asset_id first. This avoids
   // reusing a stale catalog URL and prevents a broken upload from silently showing
   // the same generic fallback frame for every user.
