@@ -205,24 +205,13 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
   const [enabled, setEnabled] = useState(cfg['enabled'] !== false);
   const [imageId, setImageId] = useState(String(cfg['image_asset_id'] ?? ''));
   const [backgroundId, setBackgroundId] = useState(String(cfg['background_asset_id'] ?? ''));
-  const [winBarEnabled, setWinBarEnabled] = useState(cfg['win_bar_enabled'] !== false);
-  const [winBarAssetId, setWinBarAssetId] = useState(String(cfg['win_bar_asset_id'] ?? ''));
-  const [winBarMinimum, setWinBarMinimum] = useState(String(cfg['win_bar_min_coins'] ?? 1000000));
-  const [winBarDelay, setWinBarDelay] = useState(String(cfg['win_bar_start_delay_ms'] ?? 0));
-  const [winBarSpeed, setWinBarSpeed] = useState(String(cfg['win_bar_speed'] ?? 1));
   useEffect(() => {
     setName(String(cfg['name'] ?? 'روليت 77'));
     setEnabled(cfg['enabled'] !== false);
     setImageId(String(cfg['image_asset_id'] ?? ''));
     setBackgroundId(String(cfg['background_asset_id'] ?? ''));
-    setWinBarEnabled(cfg['win_bar_enabled'] !== false);
-    setWinBarAssetId(String(cfg['win_bar_asset_id'] ?? ''));
-    setWinBarMinimum(String(cfg['win_bar_min_coins'] ?? 1000000));
-    setWinBarDelay(String(cfg['win_bar_start_delay_ms'] ?? 0));
-    setWinBarSpeed(String(cfg['win_bar_speed'] ?? 1));
   }, [d.settings]);
   const imagesOnly = d.assets.filter(asset => asset.is_active !== false && /^image\//i.test(String(asset.mime ?? '')));
-  const tickerAssets = d.assets.filter(asset => asset.is_active !== false && (/^(image|video)\//i.test(String(asset.mime ?? '')) || /\.(gif|svga)(\?|$)/i.test(String(asset.url ?? ''))));
   const preview = imagesOnly.find(asset => asset.id === imageId);
   const background = imagesOnly.find(asset => asset.id === backgroundId);
   const persist = () => save(() => supabase.from('app_settings').upsert({
@@ -250,29 +239,7 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
         <p className="mt-2 truncate text-xs font-black text-white">{name || 'روليت 77'}</p>
       </div>
     </div>
-    <Block title="شريط مكاسب اللعبة الذي يمر في جميع الغرف">
-      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">هذا هو الشريط العام الذي يظهر في كل الغرف عند فوز لاعب بالمبلغ المحدد، ويستبدل الأصل المختار تصميم الشريط القديم بالكامل.</p>
-      <label className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2 text-[12px] font-bold"><span>تفعيل شريط المكاسب العام</span><Switch checked={winBarEnabled} onCheckedChange={setWinBarEnabled}/></label>
-      <Field label="أصل شريط مكاسب اللعبة من مكتبة الأصول">
-        <select className={fieldClass} value={winBarAssetId} onChange={e => setWinBarAssetId(e.target.value)}>
-          <option value="">التصميم الافتراضي</option>
-          {tickerAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
-        </select>
-      </Field>
-      <Field label="يبدأ عرض الشريط عند مكسب (عملة)">
-        <Input type="number" min="1" max="1000000000000" className={fieldClass} value={winBarMinimum} onChange={e => setWinBarMinimum(e.target.value)}/>
-      </Field>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="تأخير بداية العرض (ثانية)">
-          <Input type="number" min="0" max="30" step="0.5" className={fieldClass} value={String(Number(winBarDelay)/1000)} onChange={e => setWinBarDelay(String(Math.max(0,Math.min(30,Number(e.target.value)||0)*1000)))}/>
-        </Field>
-        <Field label="سرعة مرور الشريط (×)">
-          <Input type="number" min="0.25" max="4" step="0.25" className={fieldClass} value={winBarSpeed} onChange={e => setWinBarSpeed(e.target.value)}/>
-        </Field>
-      </div>
-      <p className="text-[10px] text-muted-foreground">القيمة الافتراضية لبدء العرض مليون عملة. السرعة 1× تعني مرورًا متوسطًا؛ يمكن ضبطها من 0.25× إلى 4×.</p>
-    </Block>
-    <Button disabled={busy || !name.trim()} className="w-full" onClick={() => void persist()}>حفظ إعدادات اللعبة والشريط</Button>
+    <Button disabled={busy || !name.trim()} className="w-full" onClick={() => void persist()}>حفظ بطاقة اللعبة</Button>
     <p className="text-[10px] text-muted-foreground">لرفع صورة جديدة: افتح «مكتبة الأصول»، وارفعها ضمن قسم عام أو بنرات، ثم اخترها هنا.</p>
   </Block>;
 }
