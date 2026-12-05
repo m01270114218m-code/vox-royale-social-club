@@ -1,4 +1,5 @@
 name: Sada Chat CI and APK
+# Test build enabled for the roulette-77 recovery branch
 
 on:
   push:
