@@ -40,7 +40,7 @@ function UserPage() {
     cloudFrame?.url ? { l: "إطار", img: cloudFrame.url, mime: cloudFrame.mime, n: cloudFrame.name } : u.frame && (u.frame.startsWith("/") || u.frame.startsWith("http")) ? { l: "إطار VIP", img: u.frame, mime: undefined, n: "VIP" + u.vip } : u.frame && frames[u.frame] && { l: "إطار", img: frames[u.frame]?.img ?? '', mime: undefined, n: frames[u.frame]?.n ?? '' },
     cloudEntry?.url ? { l: "دخولية", img: cloudEntry.url, mime: cloudEntry.mime, n: cloudEntry.name } : u.entry && (u.entry.startsWith("/") || u.entry.startsWith("http")) ? { l: "دخولية VIP", img: u.entry, mime: undefined, n: "VIP" + u.vip } : u.entry && entries[u.entry] && { l: "دخولية", img: entries[u.entry]?.img ?? '', mime: undefined, n: entries[u.entry]?.n ?? '' },
     cloudBubble?.url ? { l: "فقاعة", img: cloudBubble.url, mime: cloudBubble.mime, n: cloudBubble.name } : typeof u.bubble === "string" && (u.bubble.startsWith("/") || u.bubble.startsWith("http")) ? { l: "فقاعة VIP", img: u.bubble, mime: undefined, n: "VIP" + u.vip } : u.bubble !== "none" && bubbles[u.bubble] && { l: "فقاعة", img: bubbles[u.bubble]?.img ?? '', mime: undefined, n: bubbles[u.bubble]?.n ?? '' },
-  ].filter((x): x is { l: string; img: string; mime?: string; n: string } => !!x);
+  ].filter(Boolean) as Array<{ l: string; img: string; mime?: string; n: string }>;
   return (
     <div className="pb-20">
       <div className="relative h-[190px]">
