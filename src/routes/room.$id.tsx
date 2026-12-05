@@ -225,7 +225,7 @@ function RoomPage() {
       setLuckyBarConfig({
         enabled: data.enabled !== false,
         position: data.position ?? "top",
-        duration_ms: 3000,
+        duration_ms: Math.max(1500, Math.min(120000, Number(data.duration_ms ?? 5000))),
         width_px: Number(data.width_px ?? 390),
         gift_size_px: Number(data.gift_size_px ?? 48),
         show_name: data.show_name !== false,
@@ -257,10 +257,10 @@ function RoomPage() {
       .on("broadcast", { event: "lucky_global" }, async ({ payload }) => {
         const event = payload as { reward?: number; spentCoins?: number; rewardPercent?: number };
         const reward = Number(event.reward ?? 0);
-        if (reward <= 0 || reward < Number(luckyBarConfig.global_min_reward ?? 10000)) return;
+        if (luckyBarConfig.enabled === false || reward <= 0 || reward < Number(luckyBarConfig.global_min_reward ?? 10000)) return;
         const bannerId = Date.now();
         setLuckyRewardBanner({ id: bannerId, reward, percent: Number(event.rewardPercent ?? (event.spentCoins ? reward / event.spentCoins * 100 : 0)) });
-        window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), 3000);
+        window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), Math.max(1500, Math.min(120000, Number(luckyBarConfig.duration_ms ?? 5000))));
       })
       .subscribe();
 
@@ -320,31 +320,14 @@ function RoomPage() {
     if (data) setSeats(normalizeSeats(data as Seat[]));
   }, [id]);
   async function playEntryFor(userId: string) {
-    // Only play a room entrance that the user currently owns and has equipped
-    // from the store. Never substitute a generic/default animation.
+    // equipped_entry is the authoritative equipped selection. Do not block the
+    // entrance animation on an optional RPC or a second store_items lookup:
+    // those checks can fail even while the equipped asset is valid.
     const { data: profile } = await supabase.from("profiles")
       .select("display_name,avatar_url,level,vip_level,equipped_entry")
       .eq("id", userId).maybeSingle();
-    const equippedKey = profile?.equipped_entry;
-    if (!equippedKey) return;
-
-    const { data: directActive } = await supabase.rpc("get_active_direct_asset", {
-      _user: userId,
-      _asset_type: "entry",
-      _asset_key: equippedKey,
-    });
-
-    let assetKey = equippedKey;
-    if (directActive !== true) {
-      const { data: storeItem } = await supabase.from("store_items")
-         .select("*")
-        .eq("asset_key", equippedKey)
-        .eq("kind", "entry")
-        .maybeSingle();
-      const storeExpiry = (storeItem as unknown as { expires_at?: string | null } | null)?.expires_at;
-      if (!storeItem?.id || storeItem.asset_key !== equippedKey || (storeExpiry && new Date(storeExpiry).getTime() <= Date.now())) return;
-      assetKey = storeItem.asset_key;
-    }
+    const assetKey = profile?.equipped_entry;
+    if (!assetKey) return;
 
     const src = await getAdminAssetUrl(assetKey);
     if (!src) return;
@@ -450,25 +433,26 @@ function RoomPage() {
             event.receiverId ? supabase.from("profiles").select("display_name").eq("id", event.receiverId).maybeSingle() : Promise.resolve({ data: null }),
             event.giftId ? supabase.from("gifts").select("name,asset_key,asset_url").eq("id", event.giftId).maybeSingle() : Promise.resolve({ data: null }),
           ]);
-          const giftAsset = normalGift?.asset_key ? await getAdminAssetUrl(normalGift.asset_key) : (normalGift?.asset_url ? await getAdminAssetUrl(normalGift.asset_url) : null);
+          const giftAsset = (normalGift?.asset_key ? await getAdminAssetUrl(normalGift.asset_key) : null) || (normalGift?.asset_url ? await getAdminAssetUrl(normalGift.asset_url) : null);
           const bannerId = Date.now();
           setGift99Banner({ id: bannerId, senderName: sender?.display_name || "مرسل", receiverName: receiver?.display_name || "مستلم", assetUrl: giftAsset, giftName: normalGift?.name || "هدية", quantity: Number(event.quantity || 99) });
-          window.setTimeout(() => setGift99Banner((current) => current?.id === bannerId ? null : current), 3000);
-          return;
+          window.setTimeout(() => setGift99Banner((current) => current?.id === bannerId ? null : current), Math.max(2500, Math.min(120000, Number(luckyBarConfig.duration_ms ?? 5000))));
+          // Continue below so the large-gift strip and the full gift animation
+          // are both shown to every room member.
         }
         if (event.lucky) {
-          const { data: lucky } = await supabase.from("lucky_gifts").select("name,asset_key").eq("id", event.giftId).maybeSingle();
-          const image = lucky?.asset_key ? await getAdminAssetUrl(lucky.asset_key) : null;
-          const settings = await getAssetPlaybackSettings(lucky?.asset_key);
+          const { data: lucky } = await supabase.from("lucky_gifts").select("name,asset_key,asset_url").eq("id", event.giftId).maybeSingle();
+          const image = (lucky?.asset_key ? await getAdminAssetUrl(lucky.asset_key) : null) || (lucky?.asset_url ? await getAdminAssetUrl(lucky.asset_url) : null);
+          const settings = await getAssetPlaybackSettings(lucky?.asset_key || lucky?.asset_url);
           if (image) showGiftAnimation(image, { style: settings.animation_style, speed: settings.playback_speed, playbackSpeed: settings.playback_speed, duration: settings.display_duration_ms, width: settings.display_width, height: settings.display_height, audioEnabled: settings.audio_enabled });
-          if (event.won && Number(event.reward) > 0 && Number(event.reward) < Number(luckyBarConfig.global_min_reward ?? 10000)) {
+          if (luckyBarConfig.enabled !== false && event.won && Number(event.reward) > 0 && Number(event.reward) < Number(luckyBarConfig.global_min_reward ?? 10000)) {
             const reward = Number(event.reward);
             const spentCoins = Number(event.spentCoins ?? 0);
             const bannerId = Date.now();
             const delay = Math.max(500, Math.min(120000, Number(settings.display_duration_ms ?? 2600)));
             window.setTimeout(() => {
               setLuckyRewardBanner({ id: bannerId, reward, percent: Number(event.rewardPercent ?? (spentCoins > 0 ? reward / spentCoins * 100 : 0)) });
-              window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), 3000);
+              window.setTimeout(() => setLuckyRewardBanner((current) => current?.id === bannerId ? null : current), Math.max(1500, Math.min(120000, Number(luckyBarConfig.duration_ms ?? 5000))));
             }, delay);
           }
           return;
