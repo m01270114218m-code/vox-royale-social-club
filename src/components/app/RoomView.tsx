@@ -22,7 +22,7 @@ import { useAgoraRoom } from './voice';
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
-type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean; durationMs?: number };
+type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean; durationMs?: number };
 type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven" };
 
 const QTYS = [1, 10, 66, 99, 520];
@@ -1023,7 +1023,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
       soundUrl: sound("lucky_bar_sound_asset_key"),
       luxurySoundUrl: sound("luxury_bar_sound_asset_key"),
-      lucky: { ...asset("lucky_bar_asset_id"), durationSeconds: Math.max(1, Math.min(60, Number(v["lucky_bar_duration_seconds"] ?? 5))), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender", "lucky_percent"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
+      lucky: { ...asset("lucky_bar_asset_id"), durationSeconds: Math.max(1, Math.min(60, Number(v["lucky_bar_duration_seconds"] ?? 5))), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
       luxury: { ...asset("luxury_bar_asset_id"), enabled: v["luxury_bar_enabled"] !== false, durationSeconds: Math.max(1, Math.min(60, Number(v["luxury_bar_duration_seconds"] ?? 5))), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
@@ -1135,7 +1135,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           // Use the percentage saved with the actual gift event, so the bar always
           // shows the exact return rate used for that gift, even if the admin changes
           // the setting later. The setting is read from Supabase without an app update.
-          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent, win, sound: String(event.room_id) === String(roomDbId) });
+          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: String(event.room_id) === String(roomDbId) });
         } else if (gift.animated && giftBarConfig.luxury.enabled) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
@@ -1863,6 +1863,7 @@ function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; g
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
       <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] items-center" style={{ animation: "rouletteTickerIn 450ms ease-out both" }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
+        {barAsset?.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" onReady={notifyReady} />}
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
             <img src={gameImageUrl || "/avatar.webp"} alt="اللعبة" className="h-[30px] w-[30px] shrink-0 rounded-lg border border-amber-200/80 object-cover" />
@@ -1894,6 +1895,10 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   const style = b.kind === "luxury" ? "lucky" : "luxury";
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
+  const barsRaw = cloudData?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars")?.value;
+  const bars = barsRaw && typeof barsRaw === "object" && !Array.isArray(barsRaw) ? barsRaw as Record<string, unknown> : {};
+  const barAssetId = String(bars[lucky ? "lucky_bar_asset_id" : "luxury_bar_asset_id"] ?? "");
+  const barAsset = cloudData?.assets?.find((asset: { id: string; url?: string }) => asset.id === barAssetId && asset.url);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
@@ -1909,7 +1914,7 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
                 <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
                   <p className="truncate"><b>{b.gift.n} ×{b.qty}</b></p>
                   <p className="flex min-w-0 items-center gap-1 whitespace-nowrap">
-                    <span className="font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span>
+                    
                     {Number(b.win ?? 0) > 0
                       ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span>· ربح ×{x}</span></>
                       : <span>· لم يتحقق الربح</span>}
