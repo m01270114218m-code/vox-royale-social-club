@@ -13,13 +13,19 @@ import { SplashAd } from './SplashAd';
 import { backStep, hasBack, popBack } from './back';
 import { unreadByKind, useInboxRead } from './inbox';
 import { toast } from './toast';
+import { useCloudState } from './cloud-state';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 
-export function IceHeader({ children, tall = false }: { children: ReactNode; tall?: boolean }) {
+export function IceHeader({ children, tall = false, assetSlot = 'home.background' }: { children: ReactNode; tall?: boolean; assetSlot?: string }) {
+  const cloudState = useCloudState();
+  const configRow = cloudState.settings.find(item => item.key === 'page_ui_assets');
+  const config = configRow?.value && typeof configRow.value === 'object' && !Array.isArray(configRow.value) ? configRow.value as Record<string, unknown> : {};
+  const assetId = String(config[assetSlot] ?? '');
+  const headerImage = (assetId ? cloudState.assets.find(asset => asset.id === assetId)?.url : '') || images.ice;
   return (
     <div className="relative">
-      <img src={images.ice} alt="" className={`absolute inset-x-0 top-0 -z-10 w-full object-cover object-top ${tall ? "h-52" : "h-36"}`} />
+      <img src={headerImage} alt="" className={`absolute inset-x-0 top-0 -z-10 w-full object-cover object-top ${tall ? "h-52" : "h-36"}`} />
       <div className={`absolute inset-x-0 top-0 -z-10 bg-gradient-to-b from-transparent via-background/10 to-background ${tall ? "h-52" : "h-36"}`} />
       <div className="relative px-3.5 pt-4">{children}</div>
     </div>
