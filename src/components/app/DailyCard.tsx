@@ -22,6 +22,10 @@ export function DailyCard() {
   const [auto, setAuto] = useState(false);
   const [busy, setBusy] = useState(false);
   const p = data?.profile;
+  const dailyUiRaw = data?.settings?.find((s: { key?: string }) => s.key === "me_ui_assets")?.value;
+  const dailyUi = dailyUiRaw && typeof dailyUiRaw === "object" && !Array.isArray(dailyUiRaw) ? dailyUiRaw as Record<string, unknown> : {};
+  const dailyCardAssetId = String(dailyUi["daily_card_asset_id"] ?? "");
+  const dailyCardAsset = dailyCardAssetId ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === dailyCardAssetId) : undefined;
   const id = p?.id;
   const lastAt = p?.daily_at ?? null;
   useEffect(() => {
@@ -60,7 +64,7 @@ export function DailyCard() {
       <div className="daily-card pop-in relative w-full overflow-hidden rounded-[26px] p-4 text-night-foreground shadow-2xl">
         <button type="button" onClick={close} aria-label="إغلاق" className="press absolute left-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full night-glass"><X className="h-4 w-4" /></button>
         <div className="text-center">
-          <img src={ui.castle} alt="" className="mx-auto h-14 w-14 object-contain drop-shadow-lg" />
+          <img src={dailyCardAsset?.url || ui.castle} alt="" className="mx-auto h-14 w-14 object-contain drop-shadow-lg" />
           <h2 className="text-gold-grad mt-1 text-[21px] font-black leading-tight">هدية الدخول اليومي</h2>
           <p className="mt-0.5 text-[11.5px] opacity-80">ادخل كل يوم واستلم مكافأة أكبر</p>
         </div>
