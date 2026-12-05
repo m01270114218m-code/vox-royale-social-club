@@ -286,6 +286,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setTimeout(() => setEmo((e) => { if (e[uid]?.k !== k) return e; const n = { ...e }; delete n[uid]; return n; }), 2600);
   };
 
+  const vipEntryFor = (uid: string) => {
+    const member = user(uid);
+    const profileRow = cloud?.profiles?.find((row: any) => row.id === member.id || String(row.uid) === String(member.uid));
+    const level = Math.max(0, Number(profileRow?.vip ?? member.vip ?? 0));
+    if (!level || (profileRow?.vip_until && Date.parse(profileRow.vip_until) <= Date.now())) return undefined;
+    const rootRaw = cloud?.settings?.find((row: any) => row.key === "vip_tiers")?.value;
+    const root = rootRaw && typeof rootRaw === "object" && !Array.isArray(rootRaw) ? rootRaw as Record<string, unknown> : {};
+    const tiers = root["tiers"] && typeof root["tiers"] === "object" && !Array.isArray(root["tiers"]) ? root["tiers"] as Record<string, unknown> : {};
+    const raw = tiers[String(Math.min(6, level))];
+    const cfg = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
+    const entryId = String(cfg["entry_catalog_id"] ?? "");
+    return entryId ? cloud?.catalog?.find((item: any) => item.id === entryId && item.kind === "entry" && item.enabled && item.url) : undefined;
+  };
+
   // entry show queue
   const playEntry = () => {
     const next = entryQ.current.shift();
@@ -296,7 +310,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // A fallback deadline also advances videos when Android WebView omits onEnded.
     setEntry({ k: Date.now(), uid: next });
     const selectedEntry = user(next).entry;
-    const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
+    const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : vipEntryFor(next);
     const isEntryVideo = /^video\\//i.test(entryCatalog?.mime ?? "");
     const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
     const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
@@ -304,7 +318,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const duration = configuredDuration > 0 ? Math.max(1500, Math.min(60000, configuredDuration)) : fallbackDuration;
     entryTimer.current = setTimeout(playEntry, duration);
   };
-  const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
+  const enqueueEntry = (uid: string) => { if (!user(uid).entry && !vipEntryFor(uid)) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
   // Gift sequence: original in the center -> 2-second shrink/copy phase -> slow copies
   // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
@@ -1723,7 +1737,7 @@ function GiftBanner({ b, leaving, config }: { b: Banner; leaving?: boolean; conf
   return (
     <div className="pointer-events-none absolute inset-x-0 z-30" style={{ top: config?.position === "center" ? "42%" : config?.position === "bottom" ? "auto" : "76px", bottom: config?.position === "bottom" ? "86px" : "auto", height: Math.max(36, Math.min(260, Number(config?.height ?? 104))) }}>
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 overflow-hidden transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: Math.max(120, Math.min(420, Number(config?.width ?? 260))), height: Math.max(36, Math.min(260, Number(config?.height ?? 104)) * 0.44), transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})` }}>
+      <div className={`gift-banner ${config?.url ? "relative" : `gb gb-${tier} gb-style-${style} relative`} mx-auto mt-2 overflow-hidden transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: Math.max(120, Math.min(420, Number(config?.width ?? 260))), height: config?.url ? Math.max(36, Math.min(260, Number(config.height ?? 104))) : 46, background: config?.url ? "transparent" : undefined, boxShadow: config?.url ? "none" : undefined, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})` }}>
         {config?.url && <Media src={config.url} mime={config.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" />}
         {!config?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         <div className={`absolute inset-0 rounded-[20px] p-[2px] ${config?.url ? "bg-transparent" : "gb-frame"}`}>
@@ -1762,7 +1776,7 @@ function GiftBanner({ b, leaving, config }: { b: Banner; leaving?: boolean; conf
           />
           <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>
         </div>
-        {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
+        {!config?.url && [8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
     </div>
   );
@@ -1897,8 +1911,17 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const {catalog, assets, settings, profiles}=useCloudState();
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
-  const presentation = (cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined) as any;
-  const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
+  const vipLevelForEntry = Math.max(0, Number(u.vip) || 0);
+  const vipTierRootRaw = settings.find(item=>item.key==="vip_tiers")?.value;
+  const vipTierRoot = vipTierRootRaw && typeof vipTierRootRaw==="object" && !Array.isArray(vipTierRootRaw) ? vipTierRootRaw as Record<string,unknown> : {};
+  const vipTierMap = vipTierRoot["tiers"] && typeof vipTierRoot["tiers"]==="object" && !Array.isArray(vipTierRoot["tiers"]) ? vipTierRoot["tiers"] as Record<string,unknown> : {};
+  const vipTierValue = vipTierMap[String(Math.min(6, Math.max(1, vipLevelForEntry)))];
+  const vipTierConfig = vipTierValue && typeof vipTierValue==="object" && !Array.isArray(vipTierValue) ? vipTierValue as Record<string,unknown> : {};
+  const vipEntryId = String(vipTierConfig["entry_catalog_id"] ?? "");
+  const vipEntry = !cloud && vipLevelForEntry > 0 ? catalog.find(item=>item.id===vipEntryId && item.kind==="entry" && item.enabled && item.url) : undefined;
+  const activeEntry = cloud || vipEntry;
+  const presentation = (activeEntry?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === activeEntry.asset_id) : undefined) as any;
+  const meta=(activeEntry?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=cloudData?.assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
   const vipProfile=profiles.find(profile=>String(profile.uid)===String(u.uid) || profile.id===u.id || profile.special_id===String(u.uid));
@@ -1920,13 +1943,13 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   }, [sound]);
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
-      {cloud?.url ? <span
+      {entryUrl ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
         <Media
-          src={cloud.url}
-          mime={cloud.mime}
+          src={entryUrl}
+          mime={entryMime}
           alt=""
           controls={false}
           muted={Boolean(sound)}
