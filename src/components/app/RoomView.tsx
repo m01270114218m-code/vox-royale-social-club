@@ -1783,7 +1783,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
         <div className="gift-tray-anim">
         <div className="px-3 pb-2 pt-1">
-        <div className="px-3 pb-2 pt-1">
           <div className="mb-2 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-[12px] font-black text-night-foreground">إرسال الهدية إلى</span>
