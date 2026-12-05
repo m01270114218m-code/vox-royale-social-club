@@ -27,6 +27,14 @@ function Me() {
   const myVipActive = u.vip > 0 && (!data?.profile?.vip_until || Date.parse(data.profile.vip_until) > Date.now());
   const profileCardId = myVipActive ? String(myVipTier['profile_card_asset_id'] ?? '') : '';
   const profileCard = profileCardId ? data?.assets.find(asset => asset.id === profileCardId && asset.url) : undefined;
+  const uiAssetsRaw = data?.settings.find(row => row.key === 'app_ui_assets')?.value;
+  const uiAssets = uiAssetsRaw && typeof uiAssetsRaw === 'object' && !Array.isArray(uiAssetsRaw) ? uiAssetsRaw as Record<string, unknown> : {};
+  const uiAsset = (key: string) => {
+    const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
+    return id ? data?.assets.find(asset => asset.id === id && asset.url) : undefined;
+  };
+  const vipEntryButton = uiAsset('vip_entry_button_asset_id');
+  const vipIcon = uiAsset('vip_icon_asset_id');
   const grid = [{ l: "المتجر", i: icons.shop, to: "/store" }, { l: "الشارات", i: icons.badge, to: "/badges" }, { l: "المستوى", i: icons.level, to: "/level" }, { l: "ID مميز", i: icons.id, to: "/store" }] as const;
   const menu = [
     { l: "المحفظة", i: icons.wallet, to: "/wallet", extra: true },
@@ -70,9 +78,9 @@ function Me() {
             <div key={l as string} className="border-l last:border-0"><p className="text-[17px] font-black text-navy">{v}</p><p className="text-[11.5px] text-muted-foreground">{l}</p></div>
           ))}
         </div>
-        <Link to="/vip" className="vip-card press relative flex items-center justify-between overflow-hidden rounded-2xl border border-ice px-4 py-3 shadow-lg">
+        <Link to="/vip" className="vip-card press relative flex items-center justify-between overflow-hidden rounded-2xl border border-ice px-4 py-3 shadow-lg" style={vipEntryButton?.url ? { background: `url("${vipEntryButton.url}") center / 100% 100% no-repeat`, borderColor: 'transparent' } : undefined}>
           <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
-          <img src={badgeArt.gift} alt="" className="h-14 w-14 drop-shadow-lg" />
+          <img src={vipIcon?.url || badgeArt.gift} alt="" className="h-14 w-14 drop-shadow-lg object-contain" />
         </Link>
         <div className="surface grid grid-cols-4 py-3">
           {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={g.i} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
