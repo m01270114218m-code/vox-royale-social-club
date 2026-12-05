@@ -25,11 +25,6 @@ function UserPage() {
   const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
   const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? data?.catalog.find(item => item.id === value.slice(6) && item.kind === kind) : undefined;
   const cloudFrame = cloudItem(u.frame, "frame"), cloudEntry = cloudItem(u.entry, "entry"), cloudBubble = cloudItem(u.bubble, "bubble");
-  const entryMeta = (cloudEntry?.metadata ?? {}) as Record<string, unknown>;
-  const entryPresentation = cloudEntry?.asset_id ? data?.assetPresentation?.find((item: { asset_id: string | null }) => item.asset_id === cloudEntry.asset_id) : undefined;
-  const entryAudioKey = typeof entryMeta["audio_asset_key"] === "string" ? entryMeta["audio_asset_key"] : "";
-  const entrySoundUrl = data?.assets?.find((asset: { id: string }) => asset.id === (entryPresentation as any)?.audio_asset_id)?.url
-    || data?.assets?.find((asset: { asset_key?: string }) => asset.asset_key === entryAudioKey)?.url;
   const vipProtectionRaw = data?.settings?.find((setting: { key?: string }) => setting.key === "vip_protection")?.value;
   const vipProtection = vipProtectionRaw && typeof vipProtectionRaw === "object" && !Array.isArray(vipProtectionRaw) ? vipProtectionRaw as Record<string, unknown> : {};
   const vipCardId = String(vipProtection["vip_profile_card_asset_id"] ?? "");
@@ -68,7 +63,7 @@ function UserPage() {
         </div>
         <div className="surface p-2.5">
           <p className="mb-2 text-[13px] font-extrabold text-navy">المقتنيات</p>
-          {items.length ? <div className="grid grid-cols-3 gap-2">{items.map((d) => <div key={d.l} className="flex flex-col items-center rounded-xl bg-gradient-to-b from-accent/60 to-transparent py-1.5">{d.mime ? <Media src={d.img} mime={d.mime} controls={d.l === "دخولية" && /^video\//i.test(d.mime)} className="h-11 w-14 object-contain" /> : <img src={d.img} alt="" className="h-11 w-14 object-contain" />}{d.l === "دخولية" && entrySoundUrl && <button type="button" onClick={() => { const audio = new Audio(entrySoundUrl); audio.volume = 0.9; void audio.play().catch(() => toast("تعذّر تشغيل صوت الدخولية")); }} className="mt-1 rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">تشغيل الصوت</button>}<span className="text-[10px] text-muted-foreground">{d.l}</span><span className="w-full truncate px-1 text-[11px] font-bold text-navy">{d.n}</span></div>)}</div> : <p className="text-center text-[12px] text-muted-foreground">لا توجد مقتنيات بعد</p>}
+          {items.length ? <div className="grid grid-cols-3 gap-2">{items.map((d) => <div key={d.l} className="flex flex-col items-center rounded-xl bg-gradient-to-b from-accent/60 to-transparent py-1.5">{d.mime ? <Media src={d.img} mime={d.mime} controls={d.l === "دخولية" && /^video\//i.test(d.mime)} className="h-11 w-14 object-contain" /> : <img src={d.img} alt="" className="h-11 w-14 object-contain" />}<span className="text-[10px] text-muted-foreground">{d.l}</span><span className="w-full truncate px-1 text-[11px] font-bold text-navy">{d.n}</span></div>)}</div> : <p className="text-center text-[12px] text-muted-foreground">لا توجد مقتنيات بعد</p>}
         </div>
       </div>
       <div className="fixed bottom-0 left-1/2 z-40 grid w-full max-w-[440px] -translate-x-1/2 grid-cols-3 gap-2 border-t bg-background/95 px-3 py-2.5 backdrop-blur">
