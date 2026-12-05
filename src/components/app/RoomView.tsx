@@ -56,6 +56,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
+  const roomUiAssetConfig = useMemo(() => {
+    const row = cloud?.settings?.find((x: { key?: string }) => x.key === "room_ui_assets");
+    const value = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    return value;
+  }, [cloud?.settings]);
+  const roomUiAsset = (key: string) => {
+    const id = String(roomUiAssetConfig[key] ?? "");
+    const asset = id ? cloud?.assets?.find((a: { id: string; url?: string; mime?: string }) => a.id === id) : undefined;
+    return asset?.url ? { url: asset.url, mime: asset.mime ?? undefined } : null;
+  };
   const meU: User = findUser("me", profile) ?? {
     id: "", uid: "", name: "", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
@@ -1047,13 +1057,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const tools = [
-    {n:'الأغاني',i:Music2,ok:true,f:()=>setSheet({kind:'music'})},
-    { n: "المتواجدون", i: Users, ok: true, f: () => setSheet({ kind: "members" }) },
-    { n: "المطرودون", i: Users, ok: myRole === "owner" || myRole === "admin" || can(myRole, "kickFromRoom"), f: () => { if (!roomDbId) { toast("بيانات الغرفة غير جاهزة"); return; } void (supabase as any).rpc("list_room_bans", { p_room_id: roomDbId }).then(({ data, error }: { data: { user_id: string; created_at: string }[] | null; error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(data ?? []); setSheet({ kind: "bans" }); }); } },
-    { n: "الرسائل", i: Mail, ok: true, f: () => { setSheet(null); setExitMenu(false); void nav({ to: "/messages", replace: true }); } },
-    { n: "مشاركة", i: Share2, ok: true, f: () => { setSheet(null); toast("تم نسخ رابط الغرفة"); } },
-    { n: "تعديل الغرفة", i: Pencil, ok: can(myRole, "editRoom"), f: () => setSheet({ kind: "edit" }) },
-    { n: "مسح الدردشة", i: Trash2, ok: can(myRole, "clearChat"), f: () => {
+    {n:'الأغاني',i:Music2,assetKey:'tool_songs',ok:true,f:()=>setSheet({kind:'music'})},
+    { n: "المتواجدون", i: Users, assetKey: "tool_members", ok: true, f: () => setSheet({ kind: "members" }) },
+    { n: "المطرودون", i: Users, assetKey: "tool_banned", ok: myRole === "owner" || myRole === "admin" || can(myRole, "kickFromRoom"), f: () => { if (!roomDbId) { toast("بيانات الغرفة غير جاهزة"); return; } void (supabase as any).rpc("list_room_bans", { p_room_id: roomDbId }).then(({ data, error }: { data: { user_id: string; created_at: string }[] | null; error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(data ?? []); setSheet({ kind: "bans" }); }); } },
+    { n: "الرسائل", i: Mail, assetKey: "tool_messages", ok: true, f: () => { setSheet(null); setExitMenu(false); void nav({ to: "/messages", replace: true }); } },
+    { n: "مشاركة", i: Share2, assetKey: "tool_share", ok: true, f: () => { setSheet(null); toast("تم نسخ رابط الغرفة"); } },
+    { n: "تعديل الغرفة", i: Pencil, assetKey: "tool_edit", ok: can(myRole, "editRoom"), f: () => setSheet({ kind: "edit" }) },
+    { n: "مسح الدردشة", i: Trash2, assetKey: "tool_clear_chat", ok: can(myRole, "clearChat"), f: () => {
       if (!live || !roomDbId) { toast("الدردشة السحابية غير متاحة الآن"); return; }
       void (supabase as any).rpc("clear_room_chat", { p_room_id: roomDbId }).then(({ error }: { error: { message: string } | null }) => {
         if (error) { toast(error.message || "تعذّر مسح الدردشة"); return; }
@@ -1063,10 +1073,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         toast("تم مسح الدردشة للجميع");
       });
     } },
-    { n: "قفل المقاعد", i: Lock, ok: can(myRole, "lockSeat"), f: () => { commitSeats((a) => a.map((s, i) => (i && !s.uid ? { ...s, locked: true } : s))); setSheet(null); toast("تم قفل كل المقاعد الفارغة"); } },
-    { n: "فتح المقاعد", i: UserPlus, ok: can(myRole, "lockSeat"), f: () => { commitSeats((a) => a.map((s) => ({ ...s, locked: false }))); setSheet(null); toast("تم فتح المقاعد"); } },
-    { n: "كتم الجميع", i: VolumeX, ok: can(myRole, "muteAll"), f: () => { commitSeats((a) => a.map((s) => (s.uid && s.uid !== "me" ? { ...s, muted: true } : s))); setSheet(null); sys("قام المالك بكتم جميع المايكات"); } },
-    { n: "إلغاء الكتم", i: Volume2, ok: can(myRole, "muteAll"), f: () => { commitSeats((a) => a.map((s) => ({ ...s, muted: false }))); setSheet(null); sys("تم إلغاء كتم الجميع"); } },
+    { n: "قفل المقاعد", i: Lock, assetKey: "tool_lock_seats", ok: can(myRole, "lockSeat"), f: () => { commitSeats((a) => a.map((s, i) => (i && !s.uid ? { ...s, locked: true } : s))); setSheet(null); toast("تم قفل كل المقاعد الفارغة"); } },
+    { n: "فتح المقاعد", i: UserPlus, assetKey: "tool_unlock_seats", ok: can(myRole, "lockSeat"), f: () => { commitSeats((a) => a.map((s) => ({ ...s, locked: false }))); setSheet(null); toast("تم فتح المقاعد"); } },
+    { n: "كتم الجميع", i: VolumeX, assetKey: "tool_mute_all", ok: can(myRole, "muteAll"), f: () => { commitSeats((a) => a.map((s) => (s.uid && s.uid !== "me" ? { ...s, muted: true } : s))); setSheet(null); sys("قام المالك بكتم جميع المايكات"); } },
+    { n: "إلغاء الكتم", i: Volume2, assetKey: "tool_unmute_all", ok: can(myRole, "muteAll"), f: () => { commitSeats((a) => a.map((s) => ({ ...s, muted: false }))); setSheet(null); sys("تم إلغاء كتم الجميع"); } },
   ].filter((t) => t.ok);
 
   return (
@@ -1235,11 +1245,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <input value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-night-foreground/55" />
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow"><Send className="h-3.5 w-3.5 -scale-x-100" /></button>}
           </div>
-          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
-          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
-          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
+          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn">{roomUiAsset("dock_emoji") ? <Media src={roomUiAsset("dock_emoji")!.url} mime={roomUiAsset("dock_emoji")!.mime} className="h-6 w-6 object-contain" /> : <Smile className="h-[18px] w-[18px]" />}</button>
+          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("dock_mic") ? <Media src={roomUiAsset("dock_mic")!.url} mime={roomUiAsset("dock_mic")!.mime} className="h-6 w-6 object-contain" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
+          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative">{roomUiAsset("dock_tools") ? <Media src={roomUiAsset("dock_tools")!.url} mime={roomUiAsset("dock_tools")!.mime} className="h-6 w-6 object-contain" /> : <LayoutGrid className="h-[18px] w-[18px]" />}<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
-            <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
+            {roomUiAsset("dock_gift") ? <Media src={roomUiAsset("dock_gift")!.url} mime={roomUiAsset("dock_gift")!.mime} className="h-7 w-7 object-contain" /> : <GiftIcon className="h-5 w-5" strokeWidth={2.4} />}
           </button>
         </div>
       </div>
@@ -1250,7 +1260,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           aria-label={`كومبو ×${Math.max(1, comboCount)}`}
           className="absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center rounded-full gold-bg px-3 text-[14px] font-black text-navy shadow-xl ring-2 ring-gold/30"
         >
-          ×{Math.max(1, comboCount)}
+          {roomUiAsset("combo_repeat") ? <span className="relative grid h-10 w-10 place-items-center"><Media src={roomUiAsset("combo_repeat")!.url} mime={roomUiAsset("combo_repeat")!.mime} className="h-10 w-10 object-contain" /><span className="absolute inset-x-0 bottom-0 rounded-full bg-black/55 text-center text-[10px] font-black text-white">×{Math.max(1, comboCount)}</span></span> : <>×{Math.max(1, comboCount)}</>}
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
@@ -1338,7 +1348,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="grid grid-cols-4 gap-y-3 px-3 pt-2">
           {tools.map((t) => (
             <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
-              <span className="tool-tile grid h-12 w-12 place-items-center rounded-2xl"><t.i className="h-5 w-5 text-ice drop-shadow" /></span>
+              <span className="tool-tile grid h-12 w-12 place-items-center rounded-2xl">{t.assetKey && roomUiAsset(t.assetKey) ? <Media src={roomUiAsset(t.assetKey)!.url} mime={roomUiAsset(t.assetKey)!.mime} className="h-8 w-8 object-contain" /> : <t.i className="h-5 w-5 text-ice drop-shadow" />}</span>
               <span className="text-[10.5px]">{t.n}</span>
             </button>
           ))}
