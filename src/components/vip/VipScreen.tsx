@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/
 import { EntryArtwork } from "./EntryArtwork";
 import { FullScreenEntry } from "./FullScreenEntry";
 import { useEntryPreview } from "./useEntryPreview";
+import { useCloud } from "@/components/app/cloud";
 import { DEMO_SESSION, EXTRA_PRIVILEGES, VIP_LEVELS, activeVip, daysLeft, privilegeMinLevel, purchaseKind, type ExtraPrivilegeKey, type PurchaseResponse } from "@/vip-sdk/source";
 import { useVipSession } from "@/vip-sdk/sourceVipSession";
 import goldCoin from "@/assets/vip-coin.webp";
@@ -81,6 +82,7 @@ export function VipScreen() {
   const [level, setLevel] = useState(6);
   const { entry, playEntry, clearEntry } = useEntryPreview();
   const { session, mode, purchase, close, openRecharge, tierConfigs } = useVipSession();
+  const { data: cloudData } = useCloud();
   const [bought, setBought] = useState(false);
   const [buying, setBuying] = useState(false);
   const [failure, setFailure] = useState<Extract<PurchaseResponse, { ok: false }> | null>(null);
@@ -177,7 +179,7 @@ export function VipScreen() {
               </Item>
               <Item label="بطاقة مميزة" level={level}>
                 <div className="vip-card shine">
-                  <img src={art(level, "card")} alt="" className="vip-card-bg" loading="lazy" />
+                  <img src={cloudData?.assets?.find((asset: { id: string }) => asset.id === String(tierConfigs[String(level)]?.["card_asset_id"] ?? ""))?.url || art(level, "card")} alt="" className="vip-card-bg" loading="lazy" />
                   <img src={tier.emblem} alt="" className="vip-card-crest" loading="lazy" />
                   <span className="vip-card-name vip-name">{user.name}</span><span className="vip-card-id">ID {displayId}</span>
                 </div>
