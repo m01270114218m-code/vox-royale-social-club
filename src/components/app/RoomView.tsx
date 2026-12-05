@@ -1891,9 +1891,9 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
           <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 h-full w-full object-fill" loop={false} />
           <div className="absolute inset-0 z-10 flex items-center gap-2 px-3 py-2">
             <Avatar img={b.from.avatar} frame={b.from.frame} size={Math.min(42, Math.max(28, barHeight * 0.38))} />
-            <div className="min-w-0 flex-1 text-center leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.95)]">
+            <div className="min-w-0 flex-1 rounded-lg bg-black/45 px-1.5 py-1 text-center leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.95)]">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
-              {lucky ? <><p className="truncate text-[11px] font-bold">{b.gift.n} ×{b.qty}</p><p className="truncate text-[10px] font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}% · {Number(b.win ?? 0) > 0 ? `+${Number(b.win).toLocaleString("en")} عملة · ×${x}` : "لم يتحقق الربح"}</p></> : <p className="truncate text-[11px] font-bold">أرسل {b.gift.n} إلى {b.to.name} ×{b.qty}</p>}
+              {lucky ? <><p className="truncate text-[11px] font-bold">{b.gift.n} ×{b.qty}</p><p className="truncate text-[11px] font-black"><span className="rounded-full bg-amber-300 px-2 py-0.5 text-black">نسبة المردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span> · {Number(b.win ?? 0) > 0 ? `+${Number(b.win).toLocaleString("en")} عملة · ×${x}` : "لم يتحقق الربح"}</p></> : <p className="truncate text-[11px] font-bold">أرسل {b.gift.n} إلى {b.to.name} ×{b.qty}</p>}
             </div>
             <Media src={b.gift.img} mime={b.gift.mime} alt="" className="h-[min(72%,76px)] w-[min(24%,76px)] shrink-0 object-contain" loop={false} />
           </div>
