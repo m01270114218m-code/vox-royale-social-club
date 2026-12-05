@@ -1475,8 +1475,8 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
-  // Restore each banner to its matching original artwork. Fixed gifts never call GiftBanner.
-  const style = lucky ? "lucky" : "luxury";
+  // Respect the original banner style saved on each gift in the catalog.
+  const style = b.gift.bannerStyle ?? "luxury";
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
