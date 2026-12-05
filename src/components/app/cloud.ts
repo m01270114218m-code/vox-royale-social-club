@@ -170,7 +170,7 @@ const LIVE_APP_TABLES = [
   "profiles", "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "asset_presentation_controls", "agencies", "agency_hosts", "agency_members",
   "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
-  "gift_transactions", "room_members", "room_seats",
+  "room_members", "room_seats",
 ] as const;
 
 export function CloudBridge() {
@@ -240,7 +240,7 @@ export function CloudBridge() {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 250);
+      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 900);
     };
     let channel = supabase.channel("sada-app-live-data");
     for (const table of LIVE_APP_TABLES) {
