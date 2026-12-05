@@ -436,7 +436,7 @@ function DailyRewardsSettings(p: P) {
         <Field label="مدة VIP بالأيام"><Input dir="ltr" type="number" min="1" max="365" step="1" className={fieldClass} value={String(day.vip_days ?? 1)} onChange={e => patch(i,{vip_days:Math.max(1,Math.min(365,Number(e.target.value)||1))})} /></Field>
       </div>
       <Field label="إطار المكافأة"><select className={fieldClass} value={String(day.frame_id ?? '')} onChange={e=>patch(i,{frame_id:e.target.value})}><option value="">بدون إطار</option>{frames.map((x:any)=><option key={x.id} value={x.id}>{x.name}{x.enabled ? '' : ' (موقوف - أزل من المكافأة)'}</option>)}</select></Field>
-      <Field label="الدخولية"><select className={fieldClass} value={String(day.entry_id ?? '')} onChange={e=>patch(i,{entry_id:e.target.value})}><option value="">بدون دخولية</option>{entries.map((x:any)=><option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
+      <Field label="الدخولية"><select className={fieldClass} value={String(day.entry_id ?? '')} onChange={e=>patch(i,{entry_id:e.target.value})}><option value="">بدون دخولية</option>{entries.map((x:any)=><option key={x.id} value={x.id}>{x.name}{x.enabled ? '' : ' (موقوف - أزل من المكافأة)'}</option>)}</select></Field>
     </div>)}
     <Button className="w-full" disabled={p.busy} onClick={()=>void update('daily_rewards',{days})}>حفظ مكافآت الأيام السبعة</Button>
   </Block>;
