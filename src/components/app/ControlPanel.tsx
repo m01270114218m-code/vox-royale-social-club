@@ -1103,7 +1103,7 @@ function UIAssetsSettings(p: P) {
   const cfg = read('app_ui_assets');
   const media = p.d.assets.filter(a => String(a.mime ?? '').startsWith('image/') || String(a.mime ?? '').startsWith('video/') || /svga/i.test(String(a.mime ?? '')));
   const groups = [
-    { title: 'الشريط السفلي', items: [['bottom_home_asset_id','أيقونة الرئيسية'],['bottom_messages_asset_id','أيقونة الرسائل']] },
+    { title: 'الشريط السفلي', items: [['bottom_home_asset_id','أيقونة الرئيسية'],['bottom_messages_asset_id','أيقونة الرسائل'],['bottom_profile_asset_id','أيقونة الملف الشخصي']] },
     { title: 'أزرار الغرفة', items: [['room_mic_asset_id','زر الميك'],['room_games_asset_id','زر الألعاب'],['room_menu_asset_id','زر القائمة'],['room_gift_asset_id','زر صندوق الهدايا']] },
     { title: 'VIP والدخول اليومي', items: [['vip_blue_bar_asset_id','الشريط الأزرق أعلى واجهة VIP'],['vip_button_asset_id','زر VIP الأزرق'],['vip_icon_asset_id','أيقونة VIP'],['vip_entry_button_asset_id','زر دخول قسم VIP'],['vip_card_asset_id','بطاقة VIP للملف الشخصي'],['daily_card_asset_id','بطاقة الدخول اليومي']] },
     { title: 'مربعات صندوق الهدايا', items: [['giftbox_games_asset_id','مربع الألعاب'],['giftbox_mic_asset_id','مربع الميك'],['giftbox_emoji_asset_id','مربع الإيموجي'],['giftbox_repeat_asset_id','مربع الإرسال المتكرر']] },
