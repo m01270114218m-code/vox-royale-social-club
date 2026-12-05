@@ -1235,7 +1235,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
         // Keep the existing banner eligibility, appearance and timed dismissal;
         // only its audience changes from this room to every active room.
-        if (gift.lucky && giftBarConfig.enabled) {
+        if (gift.lucky && giftBarConfig.luckyEnabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
           if (win <= 0) return;
@@ -1251,7 +1251,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (giftLiveChannelRef.current === channel) giftLiveChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.soundUrl, seats, assetDisplay]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.luckyEnabled, giftBarConfig.soundUrl, seats, assetDisplay]);
 
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
@@ -1578,7 +1578,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-300 text-amber-950 shadow disabled:opacity-50">{roomUiAsset("room_megaphone_asset_id") ? <Media src={roomUiAsset("room_megaphone_asset_id")!.url} mime={roomUiAsset("room_megaphone_asset_id")!.mime} alt="" className="h-3.5 w-3.5 object-contain" /> : <Volume2 className="h-3.5 w-3.5" />}</button>}
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow">{roomUiAsset("room_send_asset_id") ? <Media src={roomUiAsset("room_send_asset_id")!.url} mime={roomUiAsset("room_send_asset_id")!.mime} alt="" className="h-3.5 w-3.5 object-contain" /> : <Send className="h-3.5 w-3.5 -scale-x-100" />}</button>}
           </div>
-          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn">{roomUiAsset("giftbox_emoji_asset_id") ? <Media src={roomUiAsset("giftbox_emoji_asset_id")!.url} mime={roomUiAsset("giftbox_emoji_asset_id")!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : <Smile className="h-[18px] w-[18px]" />}</button>
+          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("room_mic_asset_id") ? <Media src={roomUiAsset("room_mic_asset_id")!.url} mime={roomUiAsset("room_mic_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
           <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn relative overflow-hidden">{roomUiAsset("room_games_asset_id") ? <Media src={roomUiAsset("room_games_asset_id")!.url} mime={roomUiAsset("room_games_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : <Dices className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative overflow-hidden">{roomUiAsset("room_menu_asset_id") ? <Media src={roomUiAsset("room_menu_asset_id")!.url} mime={roomUiAsset("room_menu_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : <LayoutGrid className="h-[18px] w-[18px]" />}<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
