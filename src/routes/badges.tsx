@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { SubHeader } from "@/components/app/AppShell";
 import { badgeArt } from "@/components/app/data";
-import { useProfile } from "@/components/app/profile";
 import { useCloud } from "@/components/app/cloud";
 import { Media } from "@/components/app/ui";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +14,6 @@ export const Route = createFileRoute("/badges")({
 type Achievement = { k: string; n: string; img: string; how: string; earned: boolean };
 
 function Badges() {
-  const p = useProfile();
   const { data } = useCloud();
   const profile = data?.profile;
   const profileId = profile?.id;
