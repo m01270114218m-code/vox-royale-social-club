@@ -37,9 +37,10 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   return m&&!m.startsWith('image')?'file':'image';
 }
 /** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
-function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined}){
+function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
+  const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
     let dead=false; let stop:(()=>void)|undefined;
     void (async()=>{
@@ -51,15 +52,16 @@ function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boo
       await player.mount(video);
       player.onEnd=()=>ended.current?.();
       player.start();
+      ready.current?.();
       stop=()=>{player.destroy();parser.destroy();};
       if(dead)stop();
-    })().catch(()=>{});
+    })().catch(()=>{ ready.current?.(); });
     return ()=>{dead=true;stop?.();};
   },[src,loop]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
-function ChromaImage({src,alt,className,color,tolerance}:{src:string;alt:string;className:string;color:string;tolerance:number}){
+function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
   const [processed,setProcessed]=useState<string | null>(null);
   useEffect(()=>{
     let dead=false;
@@ -87,14 +89,16 @@ function ChromaImage({src,alt,className,color,tolerance}:{src:string;alt:string;
     img.src=src;
     return ()=>{dead=true;};
   },[src,color,tolerance]);
-  return <img src={processed || src} alt={alt} loading="lazy" decoding="sync" className={`object-contain ${className}`} />;
+  return <img src={processed || src} alt={alt} loading="eager" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={onReady} />;
 }
 
 /** Plays one natural GIF cycle and reports its original frame-duration total. */
-function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number }) {
+function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number; onReady?: (() => void) | undefined }) {
   const ended = useRef(onEnded);
-  const [renderSrc, setRenderSrc] = useState(src);
+  const ready = useRef(onReady);
+  const [renderSrc, setRenderSrc] = useState("");
   ended.current = onEnded;
+  ready.current = onReady;
   useEffect(() => {
     let dead = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -132,7 +136,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: str
     });
     return () => { dead = true; if (timer) clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [src, playbackRate]);
-  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} /> : <span aria-hidden="true" className={`block ${className}`} />;
+  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={() => ready.current?.()} onError={() => ready.current?.()} /> : <span aria-hidden="true" className={`block ${className}`} />;
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
@@ -194,7 +198,7 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: 
   return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} className={className} onEnded={onEnded} />;
 }
 
-function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement> }) {
+function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement>; onReady?: (() => void) | undefined }) {
   const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
@@ -211,12 +215,14 @@ function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: 
     return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [src]);
   if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
-  return <img src={preparedSrc} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onError={onError} />;
+  return <img src={preparedSrc} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { const wasFallback = e.currentTarget.dataset['fallback'] === "1"; onError(e); if (wasFallback) onReady?.(); }} />;
 }
 
-function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number }) {
+function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: (() => void) | undefined }) {
   const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
+  const ready = useRef(onReady);
+  ready.current = onReady;
   useEffect(() => {
     let alive = true;
     let objectUrl: string | undefined;
@@ -242,7 +248,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       probe.src = objectUrl;
       probe.load();
       if (probe.readyState >= 2) ready();
-    })).catch(error => console.warn("[media] complete video preload failed:", error));
+    })).catch(error => { console.warn("[media] complete video preload failed:", error); ready.current?.(); });
     return () => {
       alive = false;
       if (probe) { probe.removeAttribute("src"); probe.load(); }
@@ -255,6 +261,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     const skipTo = Math.min(Math.max(0, introSkipSeconds), Math.max(0, duration - 0.05));
     const begin = () => {
       setStarted(true);
+      ready.current?.();
       void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
     };
     if (skipTo > 0.05 && el.currentTime < skipTo) {
@@ -267,19 +274,19 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:(()=>void)|undefined}){
   if(!src)return null;
   const k=mediaKind(src,mime);
-  if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded}/>;
-  if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" />;
-  if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds}/>
+  if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
+  if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={onReady}/>;
+  if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
-  if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))}/>;
-  if (ext === 'gif' && onEnded) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} />;
-  return <LoadedAssetImage src={src} alt={alt} className={className} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.mascot; } }} />;
+  if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
+  if (ext === 'gif' && onEnded) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} onReady={onReady}/>;
+  return <LoadedAssetImage src={src} alt={alt} className={className} onReady={onReady} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.mascot; } }} />;
 }
 
 /** Color the admin set for a user's ID / name. */
