@@ -208,10 +208,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
     return (id ? cloud?.assets?.find(asset => asset.id === id && asset.url)?.url : undefined) || fallback;
   };
+  const profileTabAssetId = typeof uiAssets['bottom_profile_asset_id'] === 'string' ? String(uiAssets['bottom_profile_asset_id']) : '';
+  const profileTabAsset = profileTabAssetId ? cloud?.assets?.find(asset => asset.id === profileTabAssetId && asset.url)?.url : undefined;
   const tabs = [
     { to: "/", label: "حفلة", active: party, img: configuredUiAsset('bottom_home_asset_id', ui.castle), badge: 0 },
     { to: "/messages", label: "رسالة", active: path === "/messages", img: configuredUiAsset('bottom_messages_asset_id', ui.mail), badge: unread },
-    { to: "/me", label: "أنا", active: path === "/me", img: profileAvatar(profile), badge: 0, round: true },
+    { to: "/me", label: "أنا", active: path === "/me", img: profileTabAsset || profileAvatar(profile), badge: 0, round: !profileTabAsset },
   ];
   return (
     <div dir="rtl" onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => event.preventDefault()} className={`relative isolate mx-auto min-h-screen max-w-[440px] bg-background ${showNav ? "pb-[76px]" : ""}`}>
