@@ -1258,19 +1258,51 @@ function Development(p: P) {
   return <Block title="تشغيل وإيقاف الميزات">{[{ k: 'gifts', n: 'الهدايا' }, { k: 'store', n: 'المتجر' }, { k: 'agency_requests', n: 'طلبات الوكالات' }].map(x => <div key={x.k} className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>{x.n}</span><Switch checked={read('features')[x.k] !== false} onCheckedChange={v => void update('features', { [x.k]: v })} /></div>)}</Block>;
 }
 
-function Notify({ d, action, uid, setUid }: P) {
+function Notify({ d, action, uid, setUid, refresh }: P) {
   const [kind, setKind] = useState<'notification' | 'official' | 'reward'>('official');
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [coins, setCoins] = useState('');
+  const [deleting, setDeleting] = useState<string | null>(null);
   const user = findProfile(d.profiles, uid);
   const send = async () => { if (await action('notify', { ...(uid ? { uid } : {}), title, body, kind, ...(kind === 'reward' && Number(coins) > 0 ? { coins: Number(coins) } : {}) }, uid ? `تم الإرسال إلى ${user?.name ?? ''}` : 'تم الإرسال للجميع')) { setTitle(''); setBody(''); setCoins(''); } };
-  return <><Block title="إرسال رسالة">
-    <Field label="القسم الذي تظهر فيه عند المستخدم"><div className="grid grid-cols-3 gap-1.5">{kindNames.map(k => <button type="button" key={k.k} onClick={() => setKind(k.k)} className={`chip press justify-center ${kind === k.k ? 'chip-active' : ''}`}>{k.n}</button>)}</div></Field>
-    <UserPick uid={uid} setUid={setUid} profiles={d.profiles} label="ID المستخدم · اتركه فارغاً للإرسال للجميع" />
-    <Field label="العنوان"><Input className={fieldClass} maxLength={80} value={title} onChange={e => setTitle(e.target.value)} /></Field>
-    <Field label="نص الرسالة"><textarea className={`${fieldClass} h-24 py-2`} maxLength={600} value={body} onChange={e => setBody(e.target.value)} /></Field>
-    {kind === 'reward' && <Field label="عملات مع المكافأة (اختياري)" hint="تُضاف لرصيد المستخدم المحدد فقط."><Input type="number" min="0" inputMode="numeric" className={fieldClass} value={coins} onChange={e => setCoins(e.target.value)} /></Field>}
-    <Button disabled={!title.trim() || !body.trim() || (!!uid && !user) || (Number(coins) > 0 && !user)} className="h-11 w-full font-black" onClick={() => void send()}>{uid ? `إرسال إلى ${user?.name ?? '…'}` : 'إرسال للجميع'}</Button></Block>
-    <Block title="المرسلة سابقًا">{d.notifications.map(n => { const to = d.profiles.find(x => x.id === n.user_id); return <div key={n.id} className="border-b border-border/60 py-2 text-[11.5px] last:border-0"><div className="flex items-center gap-1.5"><span className="rounded-full bg-primary/10 px-1.5 text-[9.5px] font-bold text-primary">{kindNames.find(k => k.k === n.kind)?.n ?? 'رسمي'}</span><b className="min-w-0 flex-1 truncate text-navy">{n.title}</b></div><p className="mt-0.5 text-navy/80">{n.body}</p><p className="text-[10.5px] text-muted-foreground">{n.user_id ? `إلى ${to?.name ?? 'مستخدم'} · ID ${to?.uid ?? ''}` : 'للجميع'} · {when(n.created_at)}</p></div>; })}{!d.notifications.length && <Empty text="لا توجد رسائل مرسلة" />}</Block></>;
+  const deleteKind = async (targetKind: 'notification' | 'official' | 'reward') => {
+    const label = kindNames.find(item => item.k === targetKind)?.n ?? targetKind;
+    if (!window.confirm(`تأكيد مسح جميع رسائل قسم «${label}» لكل المستخدمين؟ لا يمكن التراجع عن المسح.`)) return;
+    setDeleting(targetKind);
+    try {
+      const { data: result, error } = await (supabase as any).rpc('admin_delete_app_notifications', { p_kind: targetKind });
+      if (error) throw new Error(error.message);
+      await refresh();
+      const deleted = Number((result as { deleted?: number } | null)?.deleted ?? 0);
+      toast.success(`تم مسح ${deleted.toLocaleString('en')} رسالة من قسم ${label}`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'تعذّر مسح الرسائل');
+    } finally {
+      setDeleting(null);
+    }
+  };
+  return <>
+    <Block title="إرسال رسالة">
+      <Field label="القسم الذي تظهر فيه عند المستخدم"><div className="grid grid-cols-3 gap-1.5">{kindNames.map(k => <button type="button" key={k.k} onClick={() => setKind(k.k)} className={`chip press justify-center ${kind === k.k ? 'chip-active' : ''}`}>{k.n}</button>)}</div></Field>
+      <UserPick uid={uid} setUid={setUid} profiles={d.profiles} label="ID المستخدم · اتركه فارغاً للإرسال للجميع" />
+      <Field label="العنوان"><Input className={fieldClass} maxLength={80} value={title} onChange={e => setTitle(e.target.value)} /></Field>
+      <Field label="نص الرسالة"><textarea className={`${fieldClass} h-24 py-2`} maxLength={600} value={body} onChange={e => setBody(e.target.value)} /></Field>
+      {kind === 'reward' && <Field label="عملات مع المكافأة (اختياري)" hint="تُضاف للمستخدم المحدد فقط."><Input type="number" min="0" inputMode="numeric" className={fieldClass} value={coins} onChange={e => setCoins(e.target.value)} /></Field>}
+      <Button disabled={!title.trim() || !body.trim() || (!!uid && !user) || (Number(coins) > 0 && !user)} className="h-11 w-full font-black" onClick={() => void send()}>{uid ? `إرسال إلى ${user?.name ?? '…'}` : 'إرسال للجميع'}</Button>
+    </Block>
+    <Block title="إدارة ومسح الرسائل">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">المسح يحذف رسائل القسم المختار من صندوق جميع المستخدمين، ولا يمس القسمين الآخرين أو أرصدة المكافآت المستلمة سابقًا.</p>
+      <div className="grid grid-cols-1 gap-2">
+        {kindNames.map(item => {
+          const count = d.notifications.filter(note => note.kind === item.k).length;
+          return <div key={item.k} className="flex items-center gap-2 rounded-xl border border-border/60 p-2.5">
+            <div className="min-w-0 flex-1"><b className="block text-[12px] text-navy">{item.n}</b><span className="text-[10.5px] text-muted-foreground">{count.toLocaleString('en')} رسالة ظاهرة في آخر تحميل</span></div>
+            <Button size="sm" variant="outline" disabled={!!deleting || count === 0} onClick={() => void deleteKind(item.k)}>{deleting === item.k ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />} مسح القسم</Button>
+          </div>;
+        })}
+      </div>
+    </Block>
+    <Block title="المرسلة سابقًا">{d.notifications.map(n => { const to = d.profiles.find(x => x.id === n.user_id); return <div key={n.id} className="border-b border-border/60 py-2 text-[11.5px] last:border-0"><div className="flex items-center gap-1.5"><span className="rounded-full bg-primary/10 px-1.5 text-[9.5px] font-bold text-primary">{kindNames.find(k => k.k === n.kind)?.n ?? 'رسمي'}</span><b className="min-w-0 flex-1 truncate text-navy">{n.title}</b></div><p className="mt-0.5 text-navy/80">{n.body}</p><p className="text-[10.5px] text-muted-foreground">{n.user_id ? `إلى ${to?.name ?? 'مستخدم'} · ID ${to?.uid ?? ''}` : 'للجميع'} · {when(n.created_at)}</p></div>; })}{!d.notifications.length && <Empty text="لا توجد رسائل مرسلة" />}</Block>
+  </>;
 }
