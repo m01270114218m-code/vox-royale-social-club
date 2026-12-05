@@ -212,6 +212,10 @@ export const bundledAssets:Record<string,string>={
 /** Rebind the original bundled asset slots to the admin-managed Storage URL by stable asset_key. */
 export function installAssetOverrides(rows: readonly { asset_key?: string | null; url?: string | null }[]) {
   const urls = new Map(rows.filter(row => row.asset_key && row.url).map(row => [String(row.asset_key), String(row.url)]));
+  // Apply every uploaded replacement to the canonical asset registry first.
+  // This prevents the bundled/original file from being rendered behind or in
+  // place of an admin replacement in components that resolve assets by key.
+  for (const [key, url] of urls) bundledAssets[key] = url;
   const set = (key: string, apply: (url: string) => void) => { const url = urls.get(key); if (url) apply(url); };
   set('project/ice-bg.jpg', url => { images.ice = url; });
   set('project/room-bg.jpg', url => { images.room = url; });
