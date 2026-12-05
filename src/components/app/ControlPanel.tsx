@@ -1366,6 +1366,9 @@ function RouletteSettings(p: P) {
     payout_seven: String(cfg['payout_seven'] ?? 8),
     payout_melon: String(cfg['payout_melon'] ?? 2),
     payout_grape: String(cfg['payout_grape'] ?? 2),
+    win_bar_enabled: cfg['win_bar_enabled'] !== false,
+    win_bar_min_amount: String(cfg['win_bar_min_amount'] ?? 1000000),
+    win_bar_duration_ms: String(cfg['win_bar_duration_ms'] ?? 3000),
   });
   useEffect(() => {
     setGameTitle(String(cfg['title'] ?? 'روليت 77'));
@@ -1380,13 +1383,16 @@ function RouletteSettings(p: P) {
       payout_seven: String(cfg['payout_seven'] ?? 8),
       payout_melon: String(cfg['payout_melon'] ?? 2),
       payout_grape: String(cfg['payout_grape'] ?? 2),
+      win_bar_enabled: cfg['win_bar_enabled'] !== false,
+      win_bar_min_amount: String(cfg['win_bar_min_amount'] ?? 1000000),
+      win_bar_duration_ms: String(cfg['win_bar_duration_ms'] ?? 3000),
     });
-  }, [cfg['title'], cfg['asset_id'], cfg['enabled'], cfg['bet_seconds'], cfg['spin_seconds'], cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape'], cfg['payout_seven'], cfg['payout_melon'], cfg['payout_grape']]);
+  }, [cfg['title'], cfg['asset_id'], cfg['enabled'], cfg['bet_seconds'], cfg['spin_seconds'], cfg['chance_seven'], cfg['chance_melon'], cfg['chance_grape'], cfg['payout_seven'], cfg['payout_melon'], cfg['payout_grape'], cfg['win_bar_enabled'], cfg['win_bar_min_amount'], cfg['win_bar_duration_ms']]);
   const total = Number(form.chance_seven) + Number(form.chance_melon) + Number(form.chance_grape);
   const saveAll = () => {
     if (total !== 100) { toast('يجب أن يكون مجموع نسب النتائج 100٪'); return; }
-    const numbers = ['bet_seconds','spin_seconds','chance_seven','chance_melon','chance_grape','payout_seven','payout_melon','payout_grape'] as const;
-    const values: Record<string, Json> = { enabled: form.enabled, title: gameTitle.trim() || 'روليت 77', asset_id: gameAssetId || null };
+    const numbers = ['bet_seconds','spin_seconds','chance_seven','chance_melon','chance_grape','payout_seven','payout_melon','payout_grape','win_bar_min_amount','win_bar_duration_ms'] as const;
+    const values: Record<string, Json> = { enabled: form.enabled, title: gameTitle.trim() || 'روليت 77', asset_id: gameAssetId || null, win_bar_enabled: form.win_bar_enabled };
     for (const key of numbers) {
       const value = Number(form[key]);
       if (!Number.isFinite(value)) { toast('تحقق من القيم المدخلة'); return; }
@@ -1394,7 +1400,9 @@ function RouletteSettings(p: P) {
     }
     if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 1 || Number(form.spin_seconds) > 10 ||
         [form.payout_seven, form.payout_melon, form.payout_grape].some(x => Number(x) < 1 || Number(x) > 50) ||
-        [form.chance_seven, form.chance_melon, form.chance_grape].some(x => Number(x) < 0 || Number(x) > 100)) {
+        [form.chance_seven, form.chance_melon, form.chance_grape].some(x => Number(x) < 0 || Number(x) > 100) ||
+        Number(form.win_bar_min_amount) < 0 || Number(form.win_bar_min_amount) > 1000000000000000 ||
+        Number(form.win_bar_duration_ms) < 1000 || Number(form.win_bar_duration_ms) > 10000) {
       toast('القيم خارج الحدود المسموح بها'); return;
     }
     void update('roulette_game', values);
@@ -1408,6 +1416,11 @@ function RouletteSettings(p: P) {
       <Field label="اسم اللعبة الذي يظهر داخل الغرفة"><Input className={fieldClass} maxLength={40} value={gameTitle} onChange={e => setGameTitle(e.target.value)} /></Field>
       <Field label="صورة اللعبة"><AssetPicker assets={p.d.assets} section="game" value={gameAssetId || null} onChange={id => setGameAssetId(id ?? '')} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>
       <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة',1,10,.5)}</div>
+      <div className="mt-3 space-y-2 border-t border-border/60 pt-3">
+        <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>شريط مكاسب اللعبة في جميع الغرف</span><Switch checked={form.win_bar_enabled} onCheckedChange={win_bar_enabled => setForm(current => ({ ...current, win_bar_enabled }))} /></div>
+        <div className="grid grid-cols-2 gap-2">{field('win_bar_min_amount','أقل مكسب لإظهار الشريط',0,1000000000000000)}{field('win_bar_duration_ms','مدة الشريط بالمللي ثانية',1000,10000,500)}</div>
+        <p className="text-[10.5px] text-muted-foreground">يعرض صورة اللاعب وصورة نتيجة اللعبة (بطيخ أو زيتون أو 77) فقط عندما يصل المكسب إلى الحد المحدد.</p>
+      </div>
     </Block>
     <Block title="نسب النتائج">
       <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','عنب ٪',0,100)}</div>
