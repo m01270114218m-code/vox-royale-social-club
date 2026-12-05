@@ -23,6 +23,7 @@ type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean };
+type GameWinBanner = { id: string; roundId: string; userId: string; name: string; avatar: string; payout: number; outcome: string };
 
 const QTYS = [1, 10, 66, 99, 520];
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -179,6 +180,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [text, setText] = useState("");
   const [megaphoneSending, setMegaphoneSending] = useState(false);
   const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderId: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
+  const [gameWinBanner, setGameWinBanner] = useState<GameWinBanner | null>(null);
+  const gameWinQueueRef = useRef<GameWinBanner[]>([]);
+  const gameWinActiveRef = useRef(false);
+  const gameWinSeenRef = useRef<Set<string>>(new Set());
+  const gameWinPendingRef = useRef<Map<string, GameWinBanner>>(new Map());
+  const gameWinFlushTimerRef = useRef<number | null>(null);
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimers = useRef<Map<string, number>>(new Map());
