@@ -1381,7 +1381,7 @@ function RouletteSettings(p: P) {
     void update('roulette_game', values);
   };
   const field = (key: keyof typeof form, label: string, min: number, max: number, step = 1) =>
-    <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} value={form[key]} onChange={e => setForm(current => ({ ...current, [key]: e.target.value }))} /></Field>;
+    <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} value={String(form[key])} onChange={e => setForm(current => ({ ...current, [key]: e.target.value }))} /></Field>;
   return <>
     <Block title="تشغيل لعبة روليت 77">
       <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>السماح باللعب والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(current => ({ ...current, enabled }))} /></div>
