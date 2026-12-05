@@ -274,10 +274,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
         applyMegaphoneEvent(payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string });
-      })
-      .subscribe(status => {
+      });
+    void supabase.realtime.setAuth().then(() => {
+      if (!cancelled) channel.subscribe(status => {
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.warn("[megaphone] realtime subscription:", status);
       });
+    }).catch(error => console.warn("[megaphone] realtime auth failed:", error));
     // Recover a still-active message if this room connects just after the broadcast was sent.
     void (supabase as any).from("server_megaphone_events")
       .select("id,sender_id,message,vip_level,expires_at")
