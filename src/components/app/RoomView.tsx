@@ -358,9 +358,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const gameBarSettings = cloud?.settings?.find((setting: { key?: string }) => setting.key === "room_gift_bars")?.value;
   const gameBarConfig = gameBarSettings && typeof gameBarSettings === "object" && !Array.isArray(gameBarSettings) ? gameBarSettings as Record<string, unknown> : {};
   const gameBarAssetId = String(gameBarConfig["game_bar_asset_id"] ?? "");
-  const gameBarAsset = gameBarAssetId ? cloud?.assets?.find(asset => asset.id === gameBarAssetId) : undefined;
   const gameFrameAssetId = String(gameBarConfig["game_frame_asset_id"] ?? "");
-  const gameFrameAsset = gameFrameAssetId ? cloud?.assets?.find(asset => asset.id === gameFrameAssetId) : undefined;
+  const gameBarAsset = (gameBarAssetId ? cloud?.assets?.find(asset => asset.id === gameBarAssetId) : undefined)
+    ?? (gameFrameAssetId ? cloud?.assets?.find(asset => asset.id === gameFrameAssetId) : undefined);
   useEffect(() => {
     if (!live) { setServerMegaphone(null); return; }
     const channel = supabase.channel(`global-server-megaphone:${id}`)
