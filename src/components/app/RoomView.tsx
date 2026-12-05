@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Power, Mic, MicOff, Smile, LayoutGrid, Gamepad2, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon } from "lucide-react";
 import { toast } from "./toast";
 import { Coin } from "./AppShell";
@@ -181,11 +181,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const seated = seats.map((s) => s.uid).filter((u): u is string => !!u);
   const push = (m: Omit<Msg, "id">) => setMsgs((a) => [...a.slice(-80), { ...m, id: nid() }]);
   const sys = (t: string, uid?: string) => push({ kind: "sys", t, ...(uid ? { uid } : {}) });
-  const showEmoji = (uid: string, img: string) => {
+  const showEmoji = useCallback((uid: string, img: string) => {
     const k = Date.now() + Math.random();
     setEmo((e) => ({ ...e, [uid]: { k, img } }));
     setTimeout(() => setEmo((e) => { if (e[uid]?.k !== k) return e; const n = { ...e }; delete n[uid]; return n; }), 2600);
-  };
+  }, []);
 
   // entry show queue
   const playEntry = () => {
@@ -661,7 +661,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setTypingUids(new Set());
       void supabase.removeChannel(channel);
     };
-  }, [live, roomDbId, membershipReady, cloud?.profile?.id, roomMemberIds.join("|")]);
+  }, [live, roomDbId, membershipReady, cloud?.profile?.id, roomMemberIds.join("|"), showEmoji]);
 
   // Restore chat history and receive every new room message through Supabase Realtime.
   useEffect(() => {
