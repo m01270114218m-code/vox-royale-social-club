@@ -262,22 +262,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         } else gameWinQueueRef.current.push(winner);
       }
     };
-    const waitUntilWheelStops = async (winners: GameWinBanner[], attempt = 0): Promise<void> => {
+    const waitUntilWheelStops = async (winners: GameWinBanner[]): Promise<void> => {
       if (!active) return;
       let phase = "";
+      let phaseSeconds = 0;
       try {
         const { data, error } = await (supabase as any).rpc("roulette_get_cycle_state");
-        if (!error) phase = String(data?.phase ?? "");
+        if (!error) {
+          phase = String(data?.phase ?? "");
+          phaseSeconds = Math.max(0, Math.min(60, Number(data?.phase_seconds ?? 0) || 0));
+        }
       } catch {}
       if (!active) return;
-      if (phase !== "spin" || attempt >= 60) {
+      if (phase !== "spin" || phaseSeconds <= 0) {
         showWinners(winners);
         return;
       }
       const timer = window.setTimeout(() => {
         pollTimers.delete(timer);
-        void waitUntilWheelStops(winners, attempt + 1);
-      }, 500);
+        showWinners(winners);
+      }, phaseSeconds * 1000 + 250);
       pollTimers.add(timer);
     };
     const flushGameWins = () => {
