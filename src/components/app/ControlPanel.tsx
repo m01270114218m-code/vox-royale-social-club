@@ -21,7 +21,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
-  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
+  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'ui_assets', n: 'استبدال أصول الواجهة', i: ImageIcon }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -105,6 +105,7 @@ export function ControlPanel() {
       {section === 'style' && <Style {...p} />}
       {section === 'agencies' && <Agencies {...p} />}
       {section === 'rooms' && <Rooms {...p} />}
+      {section === 'ui_assets' && <UIAssetsSettings {...p} />}
       {section === 'asset_display' && <AssetDisplay {...p} />}
       {section === 'updates' && <Updates {...p} />}
       {section === 'development' && <Development {...p} />}
@@ -1085,6 +1086,34 @@ function AssetSounds({ d, save }: P) {
           <span className="text-[10px] font-bold text-primary">تعديل</span>
         </button>;
       })}
+    </Block>
+  </>;
+}
+
+function UIAssetsSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('app_ui_assets');
+  const media = p.d.assets.filter(a => String(a.mime ?? '').startsWith('image/') || String(a.mime ?? '').startsWith('video/') || /svga/i.test(String(a.mime ?? '')));
+  const groups = [
+    { title: 'الشريط السفلي', items: [['bottom_home_asset_id','أيقونة الرئيسية'],['bottom_messages_asset_id','أيقونة الرسائل']] },
+    { title: 'أزرار الغرفة', items: [['room_mic_asset_id','زر الميك'],['room_games_asset_id','زر الألعاب'],['room_menu_asset_id','زر القائمة'],['room_gift_asset_id','زر صندوق الهدايا']] },
+    { title: 'VIP والدخول اليومي', items: [['vip_blue_bar_asset_id','الشريط الأزرق أعلى واجهة VIP'],['vip_button_asset_id','زر VIP الأزرق'],['vip_entry_button_asset_id','زر دخول قسم VIP'],['vip_card_asset_id','بطاقة VIP للملف الشخصي'],['daily_card_asset_id','بطاقة الدخول اليومي']] },
+    { title: 'مربعات صندوق الهدايا', items: [['giftbox_games_asset_id','مربع الألعاب'],['giftbox_mic_asset_id','مربع الميك'],['giftbox_emoji_asset_id','مربع الإيموجي'],['giftbox_repeat_asset_id','مربع الإرسال المتكرر']] },
+  ] as const;
+  const choose = (key: string, label: string) => <Field label={label}>
+    <select className={fieldClass} value={String(cfg[key] ?? '')} onChange={e => void update('app_ui_assets', { [key]: e.target.value || null })}>
+      <option value="">استخدم الأصل الحالي</option>
+      {media.map(asset => <option key={asset.id} value={asset.id}>{asset.section} · {asset.name}</option>)}
+    </select>
+  </Field>;
+  return <>
+    <Block title="استبدال الأصول من مكانها">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">كل اختيار يستبدل الأصل المحدد في موضعه الحالي فقط. لا تُضاف طبقة فوق الأصل القديم ولا يتغير ترتيب الأزرار أو وظائفها أو مقاساتها.</p>
+      {groups.map(group => <section key={group.title} className="space-y-2 border-b border-border/60 pb-3 last:border-0">
+        <h3 className="text-[12px] font-black text-navy">{group.title}</h3>
+        <div className="grid grid-cols-2 gap-2">{group.items.map(([key,label]) => <div key={key}>{choose(key,label)}</div>)}</div>
+      </section>)}
+      <p className="text-[10.5px] text-muted-foreground">الأصول تُختار من مكتبة Supabase. ارفع الأصل أولاً في مكتبة الأصول ثم اختره هنا. ترك الاختيار فارغًا يعيد الأصل الافتراضي.</p>
     </Block>
   </>;
 }
