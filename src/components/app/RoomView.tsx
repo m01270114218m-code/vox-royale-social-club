@@ -1585,6 +1585,8 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
   const protectedKick = tierProtect('protect_kick') || tierProtect('protect_ban');
+  const vipProfileCardId = String(vipCfg['vip_profile_card_asset_id'] ?? '');
+  const vipProfileCardAsset = vipProfileCardId ? cloudState.assets.find(asset => asset.id === vipProfileCardId) : undefined;
   const acts: { k: "mute" | "down" | "kick" | "admin"; n: string; ok: boolean; danger?: boolean }[] = self ? [] : [
     { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedMute && myRole !== "admin") },
     { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) && !(protectedDown && myRole !== "admin") },
@@ -1594,9 +1596,10 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const allowed = acts.filter((a) => a.ok);
   return (
     <div className="px-4">
-      <div className="flex items-start gap-3 pt-3">
-        <Avatar img={u.avatar} frame={u.frame} size={72} className="m-3" />
-        <div className="min-w-0 flex-1 pt-2">
+      <div className={`relative flex items-start gap-3 overflow-hidden rounded-2xl pt-3 ${vipActive && vipProfileCardAsset?.url ? "border border-gold/60 bg-navy/10 px-2 pb-2" : ""}`}>
+        {vipActive && vipProfileCardAsset?.url && <Media src={vipProfileCardAsset.url} mime={vipProfileCardAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-90" />}
+        <Avatar img={u.avatar} frame={u.frame} size={72} className="relative z-10 m-3" />
+        <div className="relative z-10 min-w-0 flex-1 pt-2">
           <p className="flex items-center gap-1 text-[16px] font-black text-navy"><UserName className="user-name" uid={u.uid} name={u.name}/><span className="text-[13px]">{u.flag}</span></p>
           <div className="mt-0.5"><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
           <UserBadges userId={self ? readCloud().profile?.id ?? "" : u.id} align="start" size={22} />
