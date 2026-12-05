@@ -626,7 +626,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     let cancelled = false;
     const channel = supabase.channel(`room-activity:${roomDbId}`, { config: { private: true } });
     typingChannelRef.current = channel;
-    channel.on("broadcast", { event: "typing" }, ({ payload }) => {
+    channel
+      .on("broadcast", { event: "typing" }, ({ payload }) => {
       const userId = String((payload as { user_id?: unknown })?.user_id ?? "");
       const active = (payload as { typing?: unknown })?.typing === true;
       if (!userId || userId === cloud.profile?.id || !roomMemberIds.includes(userId)) return;
@@ -642,8 +643,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setTypingUids(current => { const next = new Set(current); next.delete(userId); return next; });
         typingTimers.current.delete(userId);
       }
-    });
-    .on("broadcast", { event: "emoji" }, ({ payload }) => {
+      })
+      .on("broadcast", { event: "emoji" }, ({ payload }) => {
       const userId = String((payload as { user_id?: unknown })?.user_id ?? "");
       const img = String((payload as { img?: unknown })?.img ?? "");
       if (!userId || userId === cloud.profile?.id || !roomMemberIds.includes(userId) || !emojis.some(item => item.img === img)) return;
