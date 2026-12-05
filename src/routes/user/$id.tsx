@@ -33,7 +33,7 @@ function UserPage() {
   const uiAssetsRaw = data?.settings.find(row => row.key === 'app_ui_assets')?.value;
   const uiAssets = uiAssetsRaw && typeof uiAssetsRaw === 'object' && !Array.isArray(uiAssetsRaw) ? uiAssetsRaw as Record<string, unknown> : {};
   const globalProfileCardId = typeof uiAssets['vip_card_asset_id'] === 'string' ? String(uiAssets['vip_card_asset_id']) : '';
-  const profileCard = profileCardTierAsset || (globalProfileCardId ? data?.assets.find(asset => asset.id === globalProfileCardId && asset.url) : undefined);
+  const profileCard = profileVipActive ? profileCardTierAsset || (globalProfileCardId ? data?.assets.find(asset => asset.id === globalProfileCardId && asset.url) : undefined) : undefined;
   const self = id === "me";
   const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
   const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? data?.catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
