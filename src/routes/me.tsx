@@ -27,6 +27,16 @@ function Me() {
   };
   const vipBannerAssetId = String(meAssetConfig["vip_banner"] ?? "");
   const vipBannerAsset = vipBannerAssetId ? data?.assets?.find((asset: { id: string; url?: string; mime?: string | null }) => asset.id === vipBannerAssetId) : undefined;
+  const vipProtectionRaw = data?.settings?.find((s: { key?: string }) => s.key === "vip_protection")?.value;
+  const vipProtection = vipProtectionRaw && typeof vipProtectionRaw === "object" && !Array.isArray(vipProtectionRaw) ? vipProtectionRaw as Record<string, unknown> : {};
+  const vipTierRaw = data?.settings?.find((s: { key?: string }) => s.key === "vip_tiers")?.value;
+  const vipTierRoot = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
+  const vipTiers = vipTierRoot["tiers"] && typeof vipTierRoot["tiers"] === "object" && !Array.isArray(vipTierRoot["tiers"]) ? vipTierRoot["tiers"] as Record<string, unknown> : {};
+  const myVipTierRaw = vipTiers[String(u.vip)];
+  const myVipTier = myVipTierRaw && typeof myVipTierRaw === "object" && !Array.isArray(myVipTierRaw) ? myVipTierRaw as Record<string, unknown> : {};
+  const myVipCardId = myVipTier["profile_card_enabled"] === false ? "" : String(myVipTier["profile_card_asset_id"] ?? vipProtection["vip_profile_card_asset_id"] ?? "");
+  const myVipCardAsset = myVipCardId ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === myVipCardId) : undefined;
+  const myVipActive = u.vip > 0 && (!data?.profile?.vip_until || Date.parse(data.profile.vip_until) > Date.now());
   const grid = [{ l: "المتجر", k: "shop", i: icons.shop, to: "/store" }, { l: "الشارات", k: "badges", i: icons.badge, to: "/badges" }, { l: "المستوى", k: "level", i: icons.level, to: "/level" }, { l: "ID مميز", k: "special_id", i: icons.id, to: "/store" }] as const;
   const menu = [
     { l: "المحفظة", k: "wallet", i: icons.wallet, to: "/wallet", extra: true },
@@ -41,7 +51,7 @@ function Me() {
   return (
     <div>
       <div className="relative min-h-[220px] pb-5">
-        <img src={meAsset("profile_background", images.ice)} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+        <img src={meAsset("profile_background", images.ice)} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />\n        {myVipActive && myVipCardAsset?.url && <img src={myVipCardAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-75" />}
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/20 to-background" />
         <div className="relative flex justify-end gap-1 px-3 pt-3">
           <Link to="/settings" aria-label="الإعدادات" className="press grid h-8 w-8 place-items-center rounded-full bg-secondary/70 text-navy backdrop-blur"><Settings className="h-4 w-4" /></Link>
