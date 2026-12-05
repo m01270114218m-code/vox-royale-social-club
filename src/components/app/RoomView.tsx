@@ -349,6 +349,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const gameBarConfig = gameBarSettings && typeof gameBarSettings === "object" && !Array.isArray(gameBarSettings) ? gameBarSettings as Record<string, unknown> : {};
   const gameBarAssetId = String(gameBarConfig["game_bar_asset_id"] ?? "");
   const gameBarAsset = gameBarAssetId ? cloud?.assets?.find(asset => asset.id === gameBarAssetId) : undefined;
+  const gameFrameAssetId = String(gameBarConfig["game_frame_asset_id"] ?? "");
+  const gameFrameAsset = gameFrameAssetId ? cloud?.assets?.find(asset => asset.id === gameFrameAssetId) : undefined;
   useEffect(() => {
     if (!live) { setServerMegaphone(null); return; }
     const channel = supabase.channel(`global-server-megaphone:${id}`)
@@ -1137,6 +1139,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         {gameWinner && (() => (
           <div key={gameWinner.id} role="status" aria-live="polite" className="relative z-40 mx-3 mt-2 flex min-h-11 items-center gap-2 overflow-hidden rounded-full border border-gold/70 bg-gradient-to-r from-[#142b58]/95 to-[#0e477f]/95 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg">
             {gameBarAsset?.url && <Media src={gameBarAsset.url} mime={gameBarAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+            {gameFrameAsset?.url && <Media src={gameFrameAsset.url} mime={gameFrameAsset.mime} className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
             <img src={gameWinner.avatar_url} alt="" className="relative h-8 w-8 shrink-0 rounded-full border border-gold object-cover" />
             <span className="relative min-w-0 flex-1 truncate">الفائز {gameWinner.user_name} · {gameWinner.outcome || "فاز في اللعبة"}</span>
             <span className="relative shrink-0 text-gold">{Number(gameWinner.payout).toLocaleString("en")} عملة</span>
