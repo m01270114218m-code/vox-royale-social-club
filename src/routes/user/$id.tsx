@@ -30,6 +30,12 @@ function UserPage() {
   const entryAudioKey = typeof entryMeta["audio_asset_key"] === "string" ? entryMeta["audio_asset_key"] : "";
   const entrySoundUrl = data?.assets?.find((asset: { id: string }) => asset.id === (entryPresentation as any)?.audio_asset_id)?.url
     || data?.assets?.find((asset: { asset_key?: string }) => asset.asset_key === entryAudioKey)?.url;
+  const vipProtectionRaw = data?.settings?.find((setting: { key?: string }) => setting.key === "vip_protection")?.value;
+  const vipProtection = vipProtectionRaw && typeof vipProtectionRaw === "object" && !Array.isArray(vipProtectionRaw) ? vipProtectionRaw as Record<string, unknown> : {};
+  const vipCardId = String(vipProtection["vip_profile_card_asset_id"] ?? "");
+  const vipCardAsset = vipCardId ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === vipCardId) : undefined;
+  const profileRow = data?.profiles?.find((row: { id: string }) => row.id === u.id);
+  const vipActive = u.vip > 0 && (!profileRow?.vip_until || Date.parse(profileRow.vip_until) > Date.now());
   const items = [
     cloudFrame?.url ? { l: "إطار", img: cloudFrame.url, n: cloudFrame.name } : u.frame && (u.frame.startsWith("/") || u.frame.startsWith("http")) ? { l: "إطار VIP", img: u.frame, n: "VIP" + u.vip } : u.frame && frames[u.frame] && { l: "إطار", img: frames[u.frame]?.img ?? '', n: frames[u.frame]?.n ?? '' },
     cloudEntry?.url ? { l: "دخولية", img: cloudEntry.url, n: cloudEntry.name } : u.entry && (u.entry.startsWith("/") || u.entry.startsWith("http")) ? { l: "دخولية VIP", img: u.entry, n: "VIP" + u.vip } : u.entry && entries[u.entry] && { l: "دخولية", img: entries[u.entry]?.img ?? '', n: entries[u.entry]?.n ?? '' },
@@ -42,7 +48,7 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <div className="-mt-20 flex flex-col items-center px-4 text-center">
+      <div className={`-mt-20 flex flex-col items-center rounded-2xl px-4 pb-3 text-center ${vipActive && vipCardAsset?.url ? "border border-gold/60" : ""}`} style={vipActive && vipCardAsset?.url ? { backgroundImage: `url("${vipCardAsset.url}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
         <Avatar img={u.avatar} frame={u.frame} size={96} className="mx-6 mb-6 mt-3" ring="border-2 border-secondary shadow-lg" />
         <h1 className="flex items-center gap-1 text-[19px] font-black text-navy"><UserName uid={u.uid} name={u.name}/><span className="text-[14px]">{u.flag}</span></h1>
         <button onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="mt-1 flex items-center gap-1 text-navy"><SpecialId uid={u.uid} sid={u.sid} /><Copy className="h-3.5 w-3.5 opacity-60" /></button>
