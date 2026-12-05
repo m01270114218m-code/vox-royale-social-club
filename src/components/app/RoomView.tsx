@@ -319,7 +319,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const entryMeta = entryCatalog?.metadata && typeof entryCatalog.metadata === "object" && !Array.isArray(entryCatalog.metadata) ? entryCatalog.metadata as Record<string, unknown> : {};
-      const repeatCount = Math.max(1, Math.min(10, Math.floor(Number(entryMeta["repeat_count"] ?? 1) || 1)));
+      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0) || Number(entryMeta["duration_ms"] ?? 0);
+      const sourceDuration = Number(entryMeta["source_duration_ms"] ?? 0);
+      const requestedRepeat = Math.max(1, Math.min(10, Math.floor(Number(entryMeta["repeat_count"] ?? 1) || 1)));
+      const automaticRepeat = sourceDuration > 0 && configuredDuration > sourceDuration ? Math.ceil(configuredDuration / sourceDuration) : 1;
+      const repeatCount = Math.max(1, Math.min(10, requestedRepeat > 1 ? requestedRepeat : automaticRepeat));
       const remaining = entryRepeatRemaining.current.get(next);
       if (remaining === undefined) {
         if (repeatCount > 1) { entryRepeatRemaining.current.set(next, repeatCount - 1); entryQ.current.unshift(next); }
@@ -328,8 +332,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         else entryRepeatRemaining.current.set(next, remaining - 1);
         entryQ.current.unshift(next);
       }
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0) || Number(entryMeta["duration_ms"] ?? 0);
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
+      const cycleDuration = sourceDuration > 0 ? sourceDuration : repeatCount > 1 && configuredDuration > 0 ? Math.ceil(configuredDuration / repeatCount) : configuredDuration;
+      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, cycleDuration > 0 ? Math.max(100, Math.min(60000, cycleDuration)) : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
