@@ -158,7 +158,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
-  const entryQ = useRef<string[]>([]);
+  const entryQ = useRef<Array<{ uid: string; remaining: number }>>([]);
   const entryBusy = useRef(false);
   const entryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const bannerQ = useRef<Banner[]>([]);
@@ -196,12 +196,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     clearTimeout(entryTimer.current);
     // Give every room member's client three seconds to fetch/decode the selected entry asset.
     entryTimer.current = setTimeout(() => {
-      setEntry({ k: Date.now(), uid: next });
-      const selectedEntry = user(next).entry;
+      setEntry({ k: Date.now(), uid: next.uid });
+      const selectedEntry = user(next.uid).entry;
       const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const entryMeta = (entryCatalog?.metadata ?? {}) as Record<string, unknown>;
+      const totalDuration = Math.max(0, Number(entryMeta["entry_total_duration_ms"] ?? (presentation as any)?.duration_ms ?? 0));
+      const configuredRepeats = Math.floor(Number(entryMeta["entry_repeat_count"] ?? 0));
+      const repeatCount = configuredRepeats > 0
+        ? Math.max(1, Math.min(10, configuredRepeats))
+        : totalDuration > 0 ? Math.max(1, Math.min(10, Math.ceil(totalDuration / 5000))) : 1;
+      if (next.remaining === 1 && repeatCount > 1) {
+        entryQ.current.unshift(...Array.from({ length: repeatCount - 1 }, () => ({ uid: next.uid, remaining: 1 })));
+      }
       const audioAssetKey = typeof entryMeta["audio_asset_key"] === "string" ? entryMeta["audio_asset_key"] : "";
       const entrySoundUrl = cloud?.assets?.find((asset: { id: string }) => asset.id === (presentation as any)?.audio_asset_id)?.url
         || cloud?.assets?.find((asset: { asset_key?: string }) => asset.asset_key === audioAssetKey)?.url;
@@ -210,11 +218,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         audio.volume = 0.9;
         void audio.play().catch(() => { /* Entry animation remains visible if autoplay is blocked. */ });
       }
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
+      const configuredDuration = totalDuration > 0
+        ? Math.round(totalDuration / repeatCount)
+        : Number((presentation as any)?.duration_ms ?? 0);
       if (configuredDuration > 0 || !isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60110, configuredDuration)) : 4500);
     }, 3000);
   };
-  const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
+  const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push({ uid, remaining: 1 }); if (!entryBusy.current) playEntry(); };
 
   // Gift sequence: original in the center -> 2-second shrink/copy phase -> slow copies
   // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
