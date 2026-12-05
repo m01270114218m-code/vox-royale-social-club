@@ -1144,56 +1144,58 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const event = payload.new as RouletteWinEvent;
         if (!event.id || !event.user_id || !event.round_id || !["melon", "grape", "seven"].includes(event.outcome)) return;
 
-        // Aggregate every winning bet for this player in this round. The
-        // win-event table is readable to authenticated room members.
-        const winnerKey = `${event.round_id}:${event.user_id}`;
-        if (rouletteWinSeenRef.current.has(winnerKey)) return;
-        rouletteWinSeenRef.current.add(winnerKey);
-        if (rouletteWinSeenRef.current.size > 600) {
-          const oldest = rouletteWinSeenRef.current.values().next().value;
-          if (oldest) rouletteWinSeenRef.current.delete(oldest);
-        }
-
-        // Do not total payouts while settlement is still inserting win events.
-        // Wait for the authoritative round row to become settled, then sum all
-        // winning bet events for this player in that round.
-        let roundSettled = false;
-        for (let attempt = 0; attempt < 40 && !cancelled; attempt += 1) {
-          const { data: roundState, error: roundError } = await supabase
-            .from("roulette_rounds")
-            .select("status")
-            .eq("id", event.round_id)
-            .maybeSingle();
-          if (!roundError && roundState?.status === "settled") {
-            roundSettled = true;
-            break;
-          }
-          await new Promise(resolve => setTimeout(resolve, 250));
-        }
-        if (cancelled || !roundSettled) {
-          rouletteWinSeenRef.current.delete(winnerKey);
-          return;
-        }
+        // A settled round is committed atomically, including every winning bet
+        // and its event. Read the whole round once and group strictly by user_id.
+        const { data: roundState, error: roundError } = await supabase
+          .from("roulette_rounds")
+          .select("status")
+          .eq("id", event.round_id)
+          .maybeSingle();
+        if (cancelled || roundError || roundState?.status !== "settled") return;
 
         const { data: roundWins, error: aggregateError } = await supabase
           .from("roulette_win_events")
-          .select("payout")
-          .eq("round_id", event.round_id)
-          .eq("user_id", event.user_id);
-        if (cancelled || aggregateError || !roundWins?.length) {
-          rouletteWinSeenRef.current.delete(winnerKey);
-          return;
+          .select("id,user_id,user_name,avatar_url,payout,round_id,outcome")
+          .eq("round_id", event.round_id);
+        if (cancelled || aggregateError || !roundWins?.length) return;
+
+        const grouped = new Map<string, { identity: RouletteWinEvent; payout: number }>();
+        for (const row of roundWins) {
+          const uid = String(row.user_id ?? "");
+          if (!uid) continue;
+          const current = grouped.get(uid);
+          const amount = Math.max(0, Number(row.payout) || 0);
+          if (current) current.payout += amount;
+          else grouped.set(uid, {
+            identity: {
+              id: String(row.id),
+              user_id: uid,
+              user_name: String(row.user_name || "لاعب"),
+              avatar_url: String(row.avatar_url || ""),
+              payout: amount,
+              round_id: String(row.round_id || event.round_id),
+              outcome: row.outcome as RouletteWinEvent["outcome"],
+            },
+            payout: amount,
+          });
         }
 
-        const payout = roundWins.reduce((total, row) => total + Math.max(0, Number(row.payout) || 0), 0);
         const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
-        if (payout < minimumPayout) return;
+        for (const [uid, result] of grouped) {
+          const winnerKey = `${event.round_id}:${uid}`;
+          if (rouletteWinSeenRef.current.has(winnerKey)) continue;
+          rouletteWinSeenRef.current.add(winnerKey);
+          if (result.payout < minimumPayout) continue;
+          // Identity and total are built from the same user_id group, never
+          // borrowed from the realtime event that happened to arrive first.
+          rouletteWinQueueRef.current.push({ ...result.identity, id: winnerKey, payout: result.payout });
+        }
+        while (rouletteWinSeenRef.current.size > 600) {
+          const oldest = rouletteWinSeenRef.current.values().next().value;
+          if (!oldest) break;
+          rouletteWinSeenRef.current.delete(oldest);
+        }
 
-        rouletteWinQueueRef.current.push({ ...event, id: winnerKey, payout });
-
-        // The database settles wallet entries before the visual wheel finishes.
-        // Gate the global ticker on the shared server phase, so every room waits
-        // until the spin is actually over instead of announcing during rotation.
         const showNextWinner = async () => {
           if (cancelled) return;
           const next = rouletteWinQueueRef.current.shift();
@@ -1227,7 +1229,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             void showNextWinner();
           }, 2000);
         };
-        if (!rouletteWinPumpActiveRef.current) {
+        if (rouletteWinQueueRef.current.length && !rouletteWinPumpActiveRef.current) {
           rouletteWinPumpActiveRef.current = true;
           void showNextWinner();
         }
