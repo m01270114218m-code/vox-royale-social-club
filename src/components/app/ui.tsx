@@ -379,7 +379,7 @@ export function LevelChip({ level }: { level: number }) {
   const custom=catalog.find(c=>c.kind==='level'&&c.rank===lv&&c.enabled);
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`);
   const tier=Math.min(5,Math.floor((lv-1)/20));
-  const src=custom?.url || original?.url || rankArt.level[lv-1];
+  const src=custom?.url || original?.url || rankArt.level[lv-1] || images.mascot;
   const mime=custom?.mime || original?.mime;
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
     <Media src={src} mime={mime} alt="" className="rank-pill-icon" />
@@ -400,7 +400,7 @@ export function VipChip({ vip }: { vip: number }) {
   const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.asset_id===badgeAssetId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
   const configuredAsset = badgeAssetId ? assets.find(a=>a.id===badgeAssetId || a.asset_key===badgeAssetId) : undefined;
   const original = assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`);
-  const src = custom?.url || configuredAsset?.url || original?.url || rankArt.vip[n-1];
+  const src = custom?.url || configuredAsset?.url || original?.url || rankArt.vip[n-1] || images.mascot;
   const mime = custom?.mime || configuredAsset?.mime || original?.mime;
   const tier=n<=3?0:n<=6?1:n<=9?2:3;
   return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><Media src={src} mime={mime} alt="" className="rank-pill-icon"/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
