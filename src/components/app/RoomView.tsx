@@ -1834,8 +1834,10 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTiers=vipRoot["tiers"]&&typeof vipRoot["tiers"]==="object"&&!Array.isArray(vipRoot["tiers"])?vipRoot["tiers"] as Record<string,unknown>:{};
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
-  const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
-  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
+  const entryBarId=vipActive?String(vipTier["vip_entry_bar_asset_id"]??vipTier["entry_bar_asset_id"]??""):"";
+  // findUser/meAsUser already resolve the VIP entry strip; also support both
+  // the current and legacy setting keys for older tier configurations.
+  const entryBar=u.entryBar || assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
