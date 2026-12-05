@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronRight, HelpCircle, Lock, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EntryArtwork } from "./EntryArtwork";
 import { FullScreenEntry } from "./FullScreenEntry";
@@ -86,6 +87,25 @@ export function VipScreen() {
   const [help, setHelp] = useState(false);
   const [hint, setHint] = useState<{ i: number; n: number } | null>(null);
   const [extraPreview, setExtraPreview] = useState<number | null>(null);
+  const [megaphoneMessage, setMegaphoneMessage] = useState("");
+  const [megaphoneSending, setMegaphoneSending] = useState(false);
+  const [megaphoneResult, setMegaphoneResult] = useState("");
+  const sendMegaphone = async () => {
+    const message = megaphoneMessage.trim();
+    if (!message || megaphoneSending) return;
+    setMegaphoneSending(true);
+    setMegaphoneResult("");
+    try {
+      const { error } = await supabase.rpc("send_server_megaphone", { p_message: message });
+      if (error) throw error;
+      setMegaphoneMessage("");
+      setMegaphoneResult("تم إرسال البوق وسيظهر في جميع الغرف المفتوحة.");
+    } catch (error) {
+      setMegaphoneResult(error instanceof Error ? error.message : "تعذّر إرسال البوق");
+    } finally {
+      setMegaphoneSending(false);
+    }
+  };
   const tier = TIERS.find((t) => t.level === level) ?? TIERS[0];
   if (!tier) return null;
   // Until the member loads (and during server render) the sample member keeps the previews populated.
@@ -243,6 +263,14 @@ export function VipScreen() {
             <div className="vip-perk-enlarged">
               {extraPreview !== null && <img src={EXTRAS[extraPreview]?.icon} alt={EXTRAS[extraPreview]?.label ?? ""} className="vip-extra-preview-art float" />}
             </div>
+            {extraPreview !== null && EXTRAS[extraPreview]?.key === "server_megaphone" && (
+              <div className="mt-3 space-y-2">
+                <p className="text-center text-xs text-vip-ivory/80">اكتب رسالة قصيرة لتظهر في شريط البوق في جميع الغرف المفتوحة. الحد الأقصى 180 حرفًا.</p>
+                <textarea value={megaphoneMessage} onChange={event => setMegaphoneMessage(event.target.value.slice(0,180))} maxLength={180} rows={3} dir="auto" placeholder="اكتب رسالة البوق..." className="w-full rounded-xl border border-gold/40 bg-black/30 p-3 text-sm text-white outline-none placeholder:text-white/45" />
+                <div className="flex items-center justify-between text-[10px] text-vip-ivory/60"><span dir="ltr">{megaphoneMessage.length}/180</span><span>{megaphoneResult}</span></div>
+                <Button type="button" disabled={megaphoneSending || !megaphoneMessage.trim()} onClick={() => void sendMegaphone()} className="w-full">{megaphoneSending ? "جارٍ الإرسال..." : "إرسال البوق للجميع"}</Button>
+              </div>
+            )}
           </DialogContent>
         </Dialog>
 
