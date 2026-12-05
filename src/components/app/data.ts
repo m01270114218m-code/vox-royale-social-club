@@ -209,6 +209,36 @@ export const bundledAssets:Record<string,string>={
   ...Object.fromEntries(Object.entries(entries).map(([key,value])=>[`bundled/entry/${key}`,value.img])),
   'bundled/bubble/gold':sBubbleGold,'bundled/bubble/ice':sBubbleIce,'bundled/seat/throne':sThrone,'bundled/seat/trophy':sTrophy,'bundled/sid':iId,
 };
+/** Rebind the original bundled asset slots to the admin-managed Storage URL by stable asset_key. */
+export function installAssetOverrides(rows: readonly { asset_key?: string | null; url?: string | null }[]) {
+  const urls = new Map(rows.filter(row => row.asset_key && row.url).map(row => [String(row.asset_key), String(row.url)]));
+  const set = (key: string, apply: (url: string) => void) => { const url = urls.get(key); if (url) apply(url); };
+  set('project/ice-bg.jpg', url => { images.ice = url; });
+  set('project/room-bg.jpg', url => { images.room = url; });
+  set('project/mascot.jpg', url => { images.mascot = url; });
+  const avatarKeys = ['a1','a2','a3','a4','a5','a6','a7','a8'];
+  avatarKeys.forEach((key, i) => set(`project/avatars/${key}.webp`, url => { avatars[i] = url; }));
+  const coverKeys = ['eagle','honey','wolf','desert','cafe','paris'];
+  coverKeys.forEach((key, i) => set(`project/covers/${key}.webp`, url => { roomCovers[i] = url; }));
+  const iconKeys: Record<string, keyof typeof icons> = { wallet:'wallet',host:'host',task:'task',rewards:'rewards',recharge:'recharge',hostagent:'hostAgent',bd:'bd',shop:'shop',level:'level',badge:'badge',idcard:'id' };
+  for (const [file,key] of Object.entries(iconKeys)) set(`project/icons/${file}.webp`, url => { icons[key] = url; });
+  const uiKeys = ['coin','gem','seat','castle','mail','wealth','room','charm'] as const;
+  for (const key of uiKeys) set(`project/ui/${key}.webp`, url => { ui[key] = url; });
+  for (const key of ['owner','admin','member','fan'] as const) set(`project/roles/${key}.webp`, url => { roleImg[key] = url; badgeArt[key] = url; });
+  for (const key of Object.keys(frames) as FrameKey[]) set(`frame/${key}`, url => { frames[key].img = url; bundledAssets[`bundled/frame/${key}`] = url; });
+  for (const key of Object.keys(entries) as EntryKey[]) set(`entry/${key}`, url => { entries[key].img = url; bundledAssets[`bundled/entry/${key}`] = url; });
+  set('bubble/gold', url => { bubbles.gold.img = url; bundledAssets['bundled/bubble/gold'] = url; });
+  set('bubble/ice', url => { bubbles.ice.img = url; bundledAssets['bundled/bubble/ice'] = url; });
+  set('seat/throne', url => { const item = storeItems.find(x => x.key === 'seat:throne'); if (item) item.img = url; bundledAssets['bundled/seat/throne'] = url; });
+  set('seat/trophy', url => { const item = storeItems.find(x => x.key === 'seat:trophy'); if (item) item.img = url; bundledAssets['bundled/seat/trophy'] = url; });
+  for (const emoji of emojis) set(`project/emoji/${emoji.k}.webp`, url => { emoji.img = url; bundledAssets[`bundled/emoji/${emoji.k}`] = url; });
+  const giftKeys: Record<string,string> = { rose:'rose',chocolate:'chocolate',diamond:'diamond',crown:'crown',falcon:'falcon',ring:'ring',castle:'castle',rocket:'rocket' };
+  for (const [key,name] of Object.entries(giftKeys)) set(`gift/${key}`, url => { const gift = gifts.find(item => item.n.toLowerCase() === name); if (gift) gift.img = url; });
+  set('project/icons/idcard.webp', url => { badgeArt.id = url; });
+  set('project/ui/wealth.webp', url => { badgeArt.wealth = url; });
+  set('project/ui/charm.webp', url => { badgeArt.charm = url; });
+  set('project/login-poster.jpg', url => { loginMedia.poster = url; });
+}
 export function installCatalog(list: readonly {id:string;kind:string;name:string;url:string;price:number;enabled:boolean;description:string;mime?:string;metadata?:unknown}[]) {
   // The room/store UI is cloud-authoritative. Local bundled catalog entries are never
   // promoted into the live catalog; only rows returned by Supabase can be displayed.
