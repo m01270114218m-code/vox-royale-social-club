@@ -1809,7 +1809,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const appUi = appUiRaw && typeof appUiRaw === 'object' && !Array.isArray(appUiRaw) ? appUiRaw as Record<string, unknown> : {};
   const globalCardId = typeof appUi['vip_card_asset_id'] === 'string' ? String(appUi['vip_card_asset_id']) : '';
   const globalCardAsset = globalCardId ? cloudState.assets.find(asset => asset.id === globalCardId && asset.url) : undefined;
-  const profileCardUrl = profileCardAsset?.url || globalCardAsset?.url;
+  const profileCardUrl = vipActive ? profileCardAsset?.url || globalCardAsset?.url : undefined;
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
   const protectedKick = tierProtect('protect_kick') || tierProtect('protect_ban');
