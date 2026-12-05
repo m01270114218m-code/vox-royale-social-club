@@ -201,7 +201,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      if (configuredDuration > 0 || !isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
+      if (configuredDuration > 0 || !isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60110, configuredDuration)) : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
