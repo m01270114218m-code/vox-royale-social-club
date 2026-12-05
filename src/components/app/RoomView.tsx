@@ -1608,7 +1608,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           onClick={() => { void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
           aria-label={`كومبو ×${Math.max(1, comboCount)}`}
           className="absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center rounded-full gold-bg px-3 text-[14px] font-black text-navy shadow-xl ring-2 ring-gold/30"
-          style={roomUiAsset("giftbox_repeat_asset_id") ? { background: `url("${roomUiAsset("giftbox_repeat_asset_id")!.url}") center / 100% 100% no-repeat`, borderColor: "transparent" } : undefined}
+          
         >
           ×{Math.max(1, comboCount)}
         </button>
@@ -1711,8 +1711,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} dark title="أدوات الغرفة">
         <div className="relative isolate overflow-hidden">
-          {roomUiAsset("room_tools_background_asset_id") && <Media src={roomUiAsset("room_tools_background_asset_id")!.url} mime={roomUiAsset("room_tools_background_asset_id")!.mime} alt="" className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-fill" />}
-          <div className="grid grid-cols-4 gap-y-3 px-3 pt-2">
+          {roomUiAsset("room_tools_background_asset_id") && <Media src={roomUiAsset("room_tools_background_asset_id")!.url} mime={roomUiAsset("room_tools_background_asset_id")!.mime} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
+          <div className="relative z-10 grid grid-cols-4 gap-y-3 px-3 pt-2">
             {tools.map((t) => (
               <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
                 <span className="tool-tile relative grid h-12 w-12 place-items-center overflow-hidden rounded-full">{roomUiAsset("room_tool_circle_asset_id") ? <Media src={roomUiAsset("room_tool_circle_asset_id")!.url} mime={roomUiAsset("room_tool_circle_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : t.n === "قفل المقاعد" && roomUiAsset("seat_lock_asset_id") ? <Media src={roomUiAsset("seat_lock_asset_id")!.url} mime={roomUiAsset("seat_lock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : t.n === "فتح المقاعد" && roomUiAsset("seat_unlock_asset_id") ? <Media src={roomUiAsset("seat_unlock_asset_id")!.url} mime={roomUiAsset("seat_unlock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : <t.i className="h-5 w-5 text-ice drop-shadow" />}</span>
