@@ -58,7 +58,8 @@ export function DailyCard() {
       const res = await cloudAction("daily", {});
       await qc.invalidateQueries({ queryKey: ["cloud"] });
       const coins = Number(res["coins"] ?? 0); const vip = Number(res["vip"] ?? 0);
-      toast(`تم استلام ${[vip ? `VIP${vip}` : "", coins ? `${coins.toLocaleString("en")} عملة` : ""].filter(Boolean).join(" + ")}`);
+      const vipDays = Math.max(1, Number(res["vip_days"] ?? 1));
+      toast(`تم استلام ${[vip ? `VIP${vip} لمدة ${vipDays} يوم` : "", coins ? `${coins.toLocaleString("en")} عملة` : "", res["frame_id"] ? "إطار" : "", res["entry_id"] ? "دخولية" : ""].filter(Boolean).join(" + ")}`);
       close();
     } catch (e) { toast(e instanceof Error ? e.message : "تعذّر الاستلام"); }
     finally { setBusy(false); }
