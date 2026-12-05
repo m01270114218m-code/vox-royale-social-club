@@ -33,7 +33,8 @@ function LevelPage() {
   const xp = Math.max(0, Number((cloud?.profile as { gift_xp?: number } | undefined)?.gift_xp ?? 0));
   const levelConfigRaw = cloud?.settings?.find((setting: { key?: string }) => setting.key === "gift_level_system")?.value;
   const levelConfig = levelConfigRaw && typeof levelConfigRaw === "object" && !Array.isArray(levelConfigRaw) ? levelConfigRaw as Record<string, unknown> : {};
-  const step = Math.max(1, Math.floor(Number(levelConfig["xp_per_level"] ?? 100_000) || 100_000));
+  const configuredStep = Number(levelConfig["xp_per_level"] ?? 100_000);
+  const step = Number.isInteger(configuredStep) && configuredStep > 0 ? configuredStep : 100_000;
   const maxLevel = Math.max(1, Math.min(100, Math.floor(Number(levelConfig["max_level"] ?? 100) || 100)));
   const currentLevel = Math.max(1, Math.min(maxLevel, Number(u.level) || 1));
   // Match apply_gift_xp_level on the server: cumulative thresholds double per level.
