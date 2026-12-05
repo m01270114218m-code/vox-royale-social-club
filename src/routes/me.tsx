@@ -25,6 +25,8 @@ function Me() {
     const id = String(meAssetConfig[key] ?? "");
     return (id ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === id)?.url : "") || fallback;
   };
+  const vipBannerAssetId = String(meAssetConfig["vip_banner"] ?? "");
+  const vipBannerAsset = vipBannerAssetId ? data?.assets?.find((asset: { id: string; url?: string; mime?: string | null }) => asset.id === vipBannerAssetId) : undefined;
   const grid = [{ l: "المتجر", k: "shop", i: icons.shop, to: "/store" }, { l: "الشارات", k: "badges", i: icons.badge, to: "/badges" }, { l: "المستوى", k: "level", i: icons.level, to: "/level" }, { l: "ID مميز", k: "special_id", i: icons.id, to: "/store" }] as const;
   const menu = [
     { l: "المحفظة", k: "wallet", i: icons.wallet, to: "/wallet", extra: true },
@@ -66,9 +68,11 @@ function Me() {
             <div key={l as string} className="border-l last:border-0"><p className="text-[17px] font-black text-navy">{v}</p><p className="text-[11.5px] text-muted-foreground">{l}</p></div>
           ))}
         </div>
-        <Link to="/vip" className="vip-banner me-vip-section press relative flex min-h-[72px] items-center justify-between overflow-visible rounded-2xl border border-ice px-4 py-3 shadow-lg">
-          <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
-          <img src={meAsset("vip_banner", badgeArt.gift)} alt="" className="h-14 w-14 drop-shadow-lg" />
+        <Link to="/vip" aria-label="دخول قسم VIP" className={vipBannerAsset?.url ? "me-vip-section press block min-h-[72px] overflow-hidden rounded-2xl" : "vip-banner me-vip-section press relative flex min-h-[72px] items-center justify-between overflow-visible rounded-2xl border border-ice px-4 py-3 shadow-lg"}>
+          {vipBannerAsset?.url ? <img src={vipBannerAsset.url} alt="VIP" className="block h-[72px] w-full object-fill" /> : <>
+            <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
+            <img src={meAsset("vip_banner", badgeArt.gift)} alt="" className="h-14 w-14 drop-shadow-lg" />
+          </>}
         </Link>
         <div className="surface grid grid-cols-4 py-3">
           {grid.map((g) => <Link key={g.l} to={g.to} search={g.k === "special_id" ? { kind: "sid" } : undefined} className="press flex flex-col items-center gap-1"><img src={meAsset(g.k, g.i)} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
