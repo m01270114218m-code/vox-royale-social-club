@@ -201,6 +201,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
+      const entryMeta = (entryCatalog?.metadata ?? {}) as Record<string, unknown>;
+      const audioAssetKey = typeof entryMeta["audio_asset_key"] === "string" ? entryMeta["audio_asset_key"] : "";
+      const entrySoundUrl = cloud?.assets?.find((asset: { id: string }) => asset.id === (presentation as any)?.audio_asset_id)?.url
+        || cloud?.assets?.find((asset: { asset_key?: string }) => asset.asset_key === audioAssetKey)?.url;
+      if (entrySoundUrl) {
+        const audio = new Audio(entrySoundUrl);
+        audio.volume = 0.9;
+        void audio.play().catch(() => { /* Entry animation remains visible if autoplay is blocked. */ });
+      }
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
       if (configuredDuration > 0 || !isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60110, configuredDuration)) : 4500);
     }, 3000);
