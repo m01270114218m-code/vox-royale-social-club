@@ -119,7 +119,7 @@ export async function replaceAsset(file: File, asset: AssetRow, userId: string) 
   if (uploadError) throw new Error(uploadError.message);
   const oldPath = String((asset as any).path || (asset as any).storage_path || '');
   const oldMeta = (asset as any).metadata && typeof (asset as any).metadata === 'object' && !Array.isArray((asset as any).metadata) ? (asset as any).metadata : {};
-  const { error: updateError } = await (supabase as any).from('app_assets').update({ storage_path: path, path, mime_type: mime, mime, metadata: { ...oldMeta, source: 'admin-replacement', original_name: file.name, replaced_at: new Date().toISOString() } }).eq('id', asset.id);
+  const { error: updateError } = await (supabase as any).from('app_assets').update({ storage_path: path, path, mime_type: mime, mime, metadata: { ...oldMeta, source: 'admin-replacement', original_name: file.name, replaced_at: new Date().toISOString() } }).eq('id', asset.id).select('id').single();
   if (updateError) { await supabase.storage.from('app-assets').remove([path]); throw new Error(updateError.message); }
   if (oldPath && oldPath !== path && !oldPath.startsWith('bundled/')) {
     const { error } = await supabase.storage.from('app-assets').remove([oldPath]);
