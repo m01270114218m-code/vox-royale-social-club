@@ -1025,7 +1025,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         } else if (gift.animated) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
-        if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
+        // Sender and receiver wallets reconcile through their own filtered profile/ledger subscriptions.
       })
       .subscribe();
     giftLiveChannelRef.current = channel;
