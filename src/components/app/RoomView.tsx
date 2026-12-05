@@ -53,7 +53,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return {
       url: asset?.url || "",
       mime: asset?.mime || "",
-      size: Math.max(0.35, Math.min(0.75, Number(v["size"] ?? 0.55))),
+      size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -291,18 +291,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const next = entryQ.current.shift();
     if (!next) { entryBusy.current = false; setEntry(null); return; }
     entryBusy.current = true;
-    setEntry(null);
-    clearTimeout(entryTimer.current);
-    // Give every room member's client three seconds to fetch/decode the selected entry asset.
-    entryTimer.current = setTimeout(() => {
-      setEntry({ k: Date.now(), uid: next });
-      const selectedEntry = user(next).entry;
-      const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-      const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
-      const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
-    }, 3000);
+    if (entryTimer.current) clearTimeout(entryTimer.current);
+    // Start immediately; never leave the entry hidden behind a fixed preload delay.
+    // A fallback deadline also advances videos when Android WebView omits onEnded.
+    setEntry({ k: Date.now(), uid: next });
+    const selectedEntry = user(next).entry;
+    const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
+    const isEntryVideo = /^video\\//i.test(entryCatalog?.mime ?? "");
+    const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
+    const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
+    const fallbackDuration = isEntryVideo ? 18000 : 8000;
+    const duration = configuredDuration > 0 ? Math.max(1500, Math.min(60000, configuredDuration)) : fallbackDuration;
+    entryTimer.current = setTimeout(playEntry, duration);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
@@ -1344,7 +1344,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   <span className="seat-shadow" />
                   {speaking && (voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
-                      <span style={{ width: `${32 * voiceWaveConfig.size}px`, height: `${32 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
+                      <span style={{ width: `${68 * voiceWaveConfig.size}px`, height: `${68 * voiceWaveConfig.size}px`, animationDuration: `${1.2 / voiceWaveConfig.speed}s` }} className="block">
                         <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-contain" />
                       </span>
                     </span>
@@ -1461,7 +1461,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
+      {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} config={banner.kind === "lucky" ? giftBarConfig.lucky : giftBarConfig.luxury} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
           <div
@@ -1708,7 +1708,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
+function GiftBanner({ b, leaving, config }: { b: Banner; leaving?: boolean; config?: { url: string; mime: string; height: number; width: number; speed: number; position: string } }) {
   const { data: cloudData } = useCloud();
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
@@ -1721,12 +1721,13 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
+    <div className="pointer-events-none absolute inset-x-0 z-30" style={{ top: config?.position === "center" ? "42%" : config?.position === "bottom" ? "auto" : "76px", bottom: config?.position === "bottom" ? "86px" : "auto", height: Math.max(36, Math.min(260, Number(config?.height ?? 104))) }}>
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
-        <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
-        <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 overflow-hidden transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: Math.max(120, Math.min(420, Number(config?.width ?? 260))), height: Math.max(36, Math.min(260, Number(config?.height ?? 104)) * 0.44), transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})` }}>
+        {config?.url && <Media src={config.url} mime={config.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" />}
+        {!config?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
+        <div className={`absolute inset-0 rounded-[20px] p-[2px] ${config?.url ? "bg-transparent" : "gb-frame"}`}>
+          <div className={`relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1 ${config?.url ? "bg-transparent" : "gb-plate"}`}>
             <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
@@ -1744,7 +1745,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
               )}
             </div>
-            <span className="gb-gloss" />
+            {!config?.url && <span className="gb-gloss" />}
           </div>
         </div>
         <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
