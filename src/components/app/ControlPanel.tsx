@@ -937,7 +937,7 @@ function RechargePackages(p: P) {
   const configured = Array.isArray(config['items']) ? config['items'] as unknown as RechargePackage[] : defaults;
   const [items, setItems] = useState<RechargePackage[]>(configured);
   useEffect(() => setItems(configured), [config['items']]);
-  const media = p.d.assets.filter((a: any) => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const media = p.d.assets.filter((asset: any) => String(asset.mime ?? '').startsWith('image/'));
   const patch = (id: string, values: Partial<RechargePackage>) => setItems(current => current.map(item => item.id === id ? { ...item, ...values } : item));
   const saveItems = () => {
     const clean = items.map((item, index) => ({
@@ -984,7 +984,7 @@ const PAGE_ASSET_GROUPS: { title: string; slots: PageAssetSlot[] }[] = [
 function PageAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('page_ui_assets');
-  const media = p.d.assets.filter((a: any) => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const media = p.d.assets.filter((asset: any) => String(asset.mime ?? '').startsWith('image/'));
   const selected = (key: string) => String(cfg[key] ?? '');
   return <>
     <Block title="استبدال أصول الواجهات والعناصر">
