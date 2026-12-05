@@ -1109,6 +1109,7 @@ function UIAssetsSettings(p: P) {
     { title: 'أزرار الغرفة', items: [['room_mic_asset_id','زر الميك'],['room_games_asset_id','زر الألعاب'],['room_menu_asset_id','زر القائمة'],['room_gift_asset_id','زر صندوق الهدايا'],['room_send_asset_id','زر إرسال الرسالة'],['room_megaphone_asset_id','زر البوق'],['seat_lock_asset_id','أيقونة قفل المقعد'],['seat_unlock_asset_id','أيقونة فتح المقعد']] },
     { title: 'VIP والدخول اليومي', items: [['vip_blue_bar_asset_id','الشريط الأزرق أعلى واجهة VIP'],['vip_button_asset_id','زر VIP الأزرق'],['vip_icon_asset_id','أيقونة VIP'],['vip_entry_button_asset_id','زر دخول قسم VIP'],['vip_card_asset_id','بطاقة VIP للملف الشخصي'],['daily_card_asset_id','بطاقة الدخول اليومي']] },
     { title: 'بطاقة الألعاب', items: [['games_roulette_asset_id','صورة اللعبة'],['games_card_background_asset_id','خلفية بطاقة قائمة الألعاب']] },
+    { title: 'صندوق الهدايا', items: [['gift_box_background_asset_id','الأصل الكامل لخلفية صندوق الهدايا']] },
     { title: 'أدوات الغرفة', items: [['room_tool_circle_asset_id','الأصل الكامل لدائرة الأداة'],['room_tools_background_asset_id','خلفية بطاقة أدوات الغرفة']] },
     { title: 'شريط نتيجة اللعبة', items: [['game_result_melon_asset_id','صورة البطيخ الفائز'],['game_result_grape_asset_id','صورة الزيتون الفائز'],['game_result_seven_asset_id','صورة 77 الفائزة']] },
   ] as const;
