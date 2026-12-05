@@ -12,7 +12,8 @@ export const Route = createFileRoute("/wallet")({
   component: WalletPage,
 });
 
-const defaultPacks = [{ id: 'pack-8000', c: 8000, p: "$1" }, { id: 'pack-42000', c: 42000, p: "$5", b: "+5%" }, { id: 'pack-88000', c: 88000, p: "$10", b: "+10%" }, { id: 'pack-450000', c: 450000, p: "$50", b: "+12%" }, { id: 'pack-920000', c: 920000, p: "$100", b: "+15%" }, { id: 'pack-1900000', c: 1900000, p: "$200", b: "+20%" }];
+type RechargePack = { id: string; c: number; p: string; b?: string; asset_id?: string | null };
+const defaultPacks: RechargePack[] = [{ id: 'pack-8000', c: 8000, p: "$1" }, { id: 'pack-42000', c: 42000, p: "$5", b: "+5%" }, { id: 'pack-88000', c: 88000, p: "$10", b: "+10%" }, { id: 'pack-450000', c: 450000, p: "$50", b: "+12%" }, { id: 'pack-920000', c: 920000, p: "$100", b: "+15%" }, { id: 'pack-1900000', c: 1900000, p: "$200", b: "+20%" }];
 const ledgerLabel: Record<string, string> = { gift: "هدية", lucky: "ربح هدية الحظ", daily: "مكافأة الدخول اليومي", recharge: "شحن عملات", credit: "شحن من الإدارة", transfer: "تحويل من وكيل شحن" };
 const statusLabel: Record<string, string> = { pending: "قيد المراجعة", approved: "تم القبول", rejected: "مرفوض" };
 const when = (s: string) => new Date(s).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
