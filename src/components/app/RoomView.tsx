@@ -343,6 +343,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   // A single database membership row prevents the same account from appearing twice.
   const roomDbId = room.dbId ?? cloud?.roomList.find((r) => r.id === id)?.dbId;
+  const [serverMegaphone, setServerMegaphone] = useState<{ id: string; sender_id: string; message: string; vip_level: number; expires_at: string } | null>(null);
+  useEffect(() => {
+    if (!live) { setServerMegaphone(null); return; }
+    const channel = supabase.channel(`global-server-megaphone:${id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, (payload) => {
+        const event = payload.new as { id: string; sender_id: string; message: string; vip_level: number; expires_at: string };
+        if (!event.id || !event.message || Date.parse(event.expires_at) <= Date.now()) return;
+        setServerMegaphone(event);
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [live, id]);
+  useEffect(() => {
+    if (!serverMegaphone) return;
+    const remaining = Date.parse(serverMegaphone.expires_at) - Date.now();
+    if (remaining <= 0) { setServerMegaphone(null); return; }
+    const timer = window.setTimeout(() => setServerMegaphone(current => current?.id === serverMegaphone.id ? null : current), remaining);
+    return () => window.clearTimeout(timer);
+  }, [serverMegaphone]);
   const [roomTotalCoins, setRoomTotalCoins] = useState(0);
   const [roomInteractionPercent, setRoomInteractionPercent] = useState(0);
 
@@ -1085,6 +1104,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       <div className="absolute inset-0 bg-gradient-to-b from-night/50 via-night/10 to-night/90" />
       <div className="relative flex h-full flex-col">
         {cloud?.catalog.filter(c=>c.kind==='welcome'&&c.enabled).map(c=><div key={c.id} className="relative mx-3 mt-2 flex items-center gap-2 rounded-lg bg-night/70 px-3 py-2 text-[11px]">{c.url&&<img src={c.url} alt="" className="h-8 w-10 object-contain"/>}{c.description||c.name}</div>)}
+        {serverMegaphone && (() => { const sender = user(serverMegaphone.sender_id); return (
+          <div key={serverMegaphone.id} role="status" aria-live="polite" className="relative z-40 mx-3 mt-2 flex min-h-10 items-center gap-2 overflow-hidden rounded-full border border-gold/70 bg-gradient-to-r from-[#10244f]/95 via-[#174e91]/95 to-[#10244f]/95 px-3 py-1.5 text-[11px] font-bold text-white shadow-lg">
+            <img src={sender.avatar || room.host} alt="" className="h-7 w-7 shrink-0 rounded-full border border-gold object-cover" />
+            <span className="shrink-0 text-gold">بوق الخادم · VIP{serverMegaphone.vip_level}</span>
+            <span className="min-w-0 flex-1 truncate">{sender.name}: {serverMegaphone.message}</span>
+          </div>
+        ); })()}
         {/* top bar */}
         <div className="flex items-center justify-between gap-2 px-3 pt-3">
           <div className="room-pill flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 ps-0.5">
