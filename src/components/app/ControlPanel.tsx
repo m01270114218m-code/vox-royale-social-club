@@ -346,7 +346,7 @@ function GiftBarsSettings(p: P) {
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['lucky_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{lucky_bar_enabled:v})}/></div>
       {selectAsset('lucky_bar_asset_id','أصل الشريط من Supabase')}
       <Field label="صوت الشريط"><select className={fieldClass} value={String(cfg['lucky_bar_sound_asset_key'] ?? '')} onChange={e => void update('room_gift_bars',{lucky_bar_sound_asset_key:e.target.value || null})}><option value="">بدون صوت</option>{sounds.map((a:any)=><option key={a.id} value={a.asset_key}>{a.name}</option>)}</select></Field>
-      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','lucky_bar_height',36,260)}{numberField('عرض الشريط','lucky_bar_width',120,420)}{numberField('سرعة الحركة','lucky_bar_speed',.25,4,.25)}{numberField('ارتفاع العملات المتطايرة','lucky_coin_height',0,700)}</div>
+      <div className="grid grid-cols-2 gap-2">{numberField('مدة عرض الشريط بالثواني','lucky_bar_duration_seconds',1.1,60,.1)}{numberField('ارتفاع الشريط','lucky_bar_height',36,260)}{numberField('عرض الشريط','lucky_bar_width',120,420)}{numberField('سرعة الحركة','lucky_bar_speed',.25,4,.25)}{numberField('ارتفاع العملات المتطايرة','lucky_coin_height',0,700)}</div>
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['lucky_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{lucky_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('lucky_bar_fields')}
       <label className="flex items-center gap-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={cfg['lucky_coin_rain'] !== false} onChange={e => void update('room_gift_bars',{lucky_coin_rain:e.target.checked})}/>إظهار عملات متطايرة عند الفوز</label>
@@ -354,7 +354,7 @@ function GiftBarsSettings(p: P) {
     <Block title="شريط الهدايا الفاخرة">
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['luxury_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{luxury_bar_enabled:v})}/></div>
       {selectAsset('luxury_bar_asset_id','أصل الشريط من Supabase')}
-      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','luxury_bar_height',36,260)}{numberField('عرض الشريط','luxury_bar_width',120,420)}{numberField('سرعة الحركة','luxury_bar_speed',.25,4,.25)}</div>
+      <div className="grid grid-cols-2 gap-2">{numberField('مدة عرض الشريط بالثواني','luxury_bar_duration_seconds',1.1,60,.1)}{numberField('ارتفاع الشريط','luxury_bar_height',36,260)}{numberField('عرض الشريط','luxury_bar_width',120,420)}{numberField('سرعة الحركة','luxury_bar_speed',.25,4,.25)}</div>
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
     </Block>
@@ -1107,8 +1107,8 @@ function UIAssetsSettings(p: P) {
     { title: 'الشريط السفلي', items: [['bottom_home_asset_id','أيقونة الرئيسية'],['bottom_messages_asset_id','أيقونة الرسائل'],['bottom_profile_asset_id','أيقونة الملف الشخصي']] },
     { title: 'أزرار الغرفة', items: [['room_mic_asset_id','زر الميك'],['room_games_asset_id','زر الألعاب'],['room_menu_asset_id','زر القائمة'],['room_gift_asset_id','زر صندوق الهدايا'],['room_send_asset_id','زر إرسال الرسالة'],['room_megaphone_asset_id','زر البوق'],['seat_lock_asset_id','أيقونة قفل المقعد'],['seat_unlock_asset_id','أيقونة فتح المقعد']] },
     { title: 'VIP والدخول اليومي', items: [['vip_blue_bar_asset_id','الشريط الأزرق أعلى واجهة VIP'],['vip_button_asset_id','زر VIP الأزرق'],['vip_icon_asset_id','أيقونة VIP'],['vip_entry_button_asset_id','زر دخول قسم VIP'],['vip_card_asset_id','بطاقة VIP للملف الشخصي'],['daily_card_asset_id','بطاقة الدخول اليومي']] },
-    { title: 'مربعات صندوق الهدايا', items: [['giftbox_games_asset_id','مربع الألعاب'],['giftbox_mic_asset_id','مربع الميك'],['giftbox_emoji_asset_id','مربع الإيموجي'],['giftbox_repeat_asset_id','مربع الإرسال المتكرر']] },
-    { title: 'بطاقة الألعاب', items: [['games_roulette_asset_id','أصل أيقونة لعبة الروليت'],['games_card_background_asset_id','أصل خلفية بطاقة قائمة الألعاب']] },
+    { title: 'بطاقة الألعاب', items: [['games_roulette_asset_id','صورة اللعبة'],['games_card_background_asset_id','خلفية بطاقة قائمة الألعاب']] },
+    { title: 'أدوات الغرفة', items: [['room_tool_circle_asset_id','الأصل الكامل لدائرة الأداة'],['room_tools_background_asset_id','خلفية بطاقة أدوات الغرفة']] },
     { title: 'شريط نتيجة اللعبة', items: [['game_result_melon_asset_id','صورة البطيخ الفائز'],['game_result_grape_asset_id','صورة الزيتون الفائز'],['game_result_seven_asset_id','صورة 77 الفائزة']] },
   ] as const;
   const choose = (key: string, label: string) => <Field label={label}>
@@ -1119,7 +1119,8 @@ function UIAssetsSettings(p: P) {
   </Field>;
   return <>
     <Block title="استبدال الأصول من مكانها">
-      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">كل اختيار يستبدل الأصل المحدد في موضعه الحالي فقط. لا تُضاف طبقة فوق الأصل القديم ولا يتغير ترتيب الأزرار أو وظائفها أو مقاساتها.</p>
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختيار أصل جديد يزيل عرض الأصل الافتراضي من نفس الموضع ويعرض الأصل المختار بالحجم الكامل، دون تراكب أيقونة قديمة فوقه أو تغيير وظيفة الزر.</p>
+      <Field label="اسم لعبة الروليت الظاهر في قائمة الألعاب"><Input className={fieldClass} maxLength={40} value={String(cfg['games_roulette_name'] ?? 'روليت 77')} onChange={e => void update('app_ui_assets', { games_roulette_name: e.target.value })} /></Field>
       {groups.map(group => <section key={group.title} className="space-y-2 border-b border-border/60 pb-3 last:border-0">
         <h3 className="text-[12px] font-black text-navy">{group.title}</h3>
         <div className="grid grid-cols-2 gap-2">{group.items.map(([key,label]) => <div key={key}>{choose(key,label)}</div>)}</div>
