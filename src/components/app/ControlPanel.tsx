@@ -974,7 +974,7 @@ function RechargePackages(p: P) {
 
 type PageAssetSlot = { key: string; label: string; section: string };
 const PAGE_ASSET_GROUPS: { title: string; slots: PageAssetSlot[] }[] = [
-  { title: 'الرئيسية', slots: [{ key: 'home.background', label: 'خلفية الرأس', section: 'general' }, { key: 'home.destination_bar', label: 'شريط الوجهات', section: 'banner' }, { key: 'home.room_card', label: 'بطاقة الغرفة', section: 'general' }] },
+  { title: 'الرئيسية والغرف التي أزورها', slots: [{ key: 'home.background', label: 'خلفية رأس الرئيسية', section: 'general' }, { key: 'mine.background', label: 'خلفية رأس غرفتي', section: 'general' }, { key: 'home.destination_bar', label: 'شريط الوجهات', section: 'banner' }, { key: 'home.room_card', label: 'بطاقة الغرفة', section: 'general' }] },
   { title: 'الغرف', slots: [{ key: 'room.background', label: 'خلفية الغرفة', section: 'room_frame' }, { key: 'room.dock', label: 'شريط أزرار الغرفة', section: 'general' }, { key: 'room.gift_button', label: 'زر الهدايا', section: 'general' }, { key: 'room.mic_button', label: 'زر الميكروفون', section: 'seat' }] },
   { title: 'الرسائل', slots: [{ key: 'messages.background', label: 'خلفية الرسائل', section: 'general' }, { key: 'messages.card', label: 'بطاقة المحادثة', section: 'general' }, { key: 'messages.icon', label: 'أيقونة الرسائل', section: 'general' }] },
   { title: 'أنا والملف الشخصي', slots: [{ key: 'me.background', label: 'خلفية صفحة أنا', section: 'general' }, { key: 'profile.background', label: 'خلفية الملف الشخصي', section: 'general' }, { key: 'me.service_card', label: 'بطاقات الخدمات', section: 'general' }, { key: 'me.wallet_button', label: 'زر المحفظة', section: 'general' }] },
