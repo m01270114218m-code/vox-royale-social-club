@@ -1380,7 +1380,7 @@ function Development(p: P) {
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
-  const winBarMedia = p.d.assets.filter((asset: any) => asset.is_active !== false && (/^(image|video)\\//i.test(String(asset.mime ?? '')) || /\\.(gif|svga)(\\?|$)/i.test(String(asset.url ?? ''))));
+  const winBarMedia = p.d.assets.filter((asset: any) => asset.is_active !== false && (/^(image|video)\//i.test(String(asset.mime ?? '')) || /\.(gif|svga)(\?|$)/i.test(String(asset.url ?? ''))));
   const [form, setForm] = useState({
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
