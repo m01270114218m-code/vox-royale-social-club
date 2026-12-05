@@ -334,9 +334,9 @@ function GiftBarsSettings(p: P) {
   const sounds = p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('audio/'));
   const selectAsset = (key: string, label: string) => <Field label={label}><select className={fieldClass} value={String(cfg[key] ?? '')} onChange={e => void update('room_gift_bars', { [key]: e.target.value || null })}><option value="">استخدم التصميم الحالي</option>{media.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>;
   const numberField = (label: string, key: string, min: number, max: number, step = 1) => <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} defaultValue={String(cfg[key] ?? (key.includes('height') ? 104 : key.includes('width') ? 260 : key.includes('speed') ? 1 : 76))} onBlur={e => void update('room_gift_bars', { [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })}/></Field>;
-  const fields = [{k:'gift_image',n:'صورة الهدية'},{k:'sender',n:'اسم المرسل'},{k:'lucky_percent',n:'نسبة الحظ'},{k:'gift_count',n:'عدد الهدايا'}];
+  const fields = [{k:'gift_image',n:'صورة الهدية'},{k:'sender',n:'اسم المرسل'},{k:'gift_count',n:'عدد الهدايا'}];
   const toggles = (key: string) => {
-    const current = Array.isArray(cfg[key]) ? (cfg[key] as Json[]).filter((x): x is string => typeof x === 'string') : ['gift_image','sender',...(key.includes('lucky')?['lucky_percent']:['gift_count'])];
+    const current = Array.isArray(cfg[key]) ? (cfg[key] as Json[]).filter((x): x is string => typeof x === 'string' && (key.includes('lucky') ? x !== 'lucky_percent' && x !== 'gift_count' : true)) : ['gift_image','sender',...(key.includes('lucky')?[]:['gift_count'])];
     return <div className="grid grid-cols-2 gap-2">{fields.map(f => <label key={f.k} className="flex items-center gap-2 rounded-lg bg-muted px-2 py-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={current.includes(f.k)} onChange={e => { const next = e.target.checked ? [...current,f.k] : current.filter(x=>x!==f.k); void update('room_gift_bars',{[key]:next}); }}/>{f.n}</label>)}</div>;
   };
   return <>
@@ -365,21 +365,21 @@ function LuckySettings(p: P) {
   const cfg = read('room_gift_bars');
   const enabled = cfg['lucky_enabled'] !== false;
   const chance = Math.max(0, Math.min(100, Number(cfg['lucky_chance_percent'] ?? 70)));
-  const rtp = Math.max(0, Math.min(100, Number(cfg['lucky_return_percent'] ?? cfg['lucky_rtp'] ?? 30)));
+
   const multipliers = Array.isArray(cfg['lucky_multipliers']) ? cfg['lucky_multipliers'].map(Number).filter(n => Number.isFinite(n) && n >= 1 && n <= 500).map(n => Math.floor(n)) : [1, 2, 5, 10, 50, 500];
   const [chanceText, setChanceText] = useState(String(chance));
-  const [rtpText, setRtpText] = useState(String(rtp));
+
   const [multiText, setMultiText] = useState(multipliers.join(', '));
   const [soundKey, setSoundKey] = useState(String(cfg['lucky_bar_sound_asset_key'] ?? ''));
   useEffect(() => {
     setChanceText(String(chance));
-    setRtpText(String(rtp));
+
     setMultiText(multipliers.join(', '));
     setSoundKey(String(cfg['lucky_bar_sound_asset_key'] ?? ''));
-  }, [chance, rtp, JSON.stringify(multipliers), cfg['lucky_bar_sound_asset_key']]);
-  const commitNumber = (key: 'lucky_chance_percent' | 'lucky_return_percent', raw: string) => {
+  }, [chance, JSON.stringify(multipliers), cfg['lucky_bar_sound_asset_key']]);
+  const commitNumber = (key: 'lucky_chance_percent', raw: string) => {
     const value = Math.max(0, Math.min(100, Number(raw) || 0));
-    void update('room_gift_bars', { [key]: value, lucky_rtp: key === 'lucky_return_percent' ? value : rtp });
+    void update('room_gift_bars', { [key]: value });
   };
   const commitMultipliers = (raw: string) => {
     const values = [...new Set(raw.split(',').map(v => Math.floor(Number(v.trim()))).filter(v => Number.isFinite(v) && v >= 1 && v <= 500))].slice(0, 12);
@@ -388,17 +388,14 @@ function LuckySettings(p: P) {
   };
   return <Block title="إعدادات شريط هدايا الحظ">
     <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>تشغيل نظام الحظ</span><Switch checked={enabled} onCheckedChange={v => void update('room_gift_bars', { lucky_enabled: v })} /></div>
-    <div className="grid grid-cols-2 gap-2">
-      <Field label="نسبة الحظ %"><Input type="number" min="0" max="100" className={fieldClass} value={chanceText} onChange={e => setChanceText(e.target.value)} onBlur={() => commitNumber('lucky_chance_percent', chanceText)} /></Field>
-      <Field label="نسبة المردود %"><Input type="number" min="0" max="100" className={fieldClass} value={rtpText} onChange={e => setRtpText(e.target.value)} onBlur={() => commitNumber('lucky_return_percent', rtpText)} /></Field>
-    </div>
+    <Field label="نسبة الحظ %"><Input type="number" min="0" max="100" className={fieldClass} value={chanceText} onChange={e => setChanceText(e.target.value)} onBlur={() => commitNumber('lucky_chance_percent', chanceText)} /></Field>
     <Field label="صوت شريط هدايا الحظ" hint="ارفع الصوت من مكتبة الأصول، ثم اختره هنا. يُشغّل عند ظهور شريط الحظ.">
       <select className={fieldClass} value={soundKey} onChange={e => { const value = e.target.value; setSoundKey(value); void update('room_gift_bars', { lucky_bar_sound_asset_key: value || null }); }}>
         <option value="">بدون صوت</option>
         {p.d.assets.filter((a: any) => String(a.mime ?? '').startsWith('audio/')).map((a: any) => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
       </select>
     </Field>
-    <p className="text-[10.5px] text-muted-foreground">المردود يظهر كاملًا داخل شريط الحظ كنسبة مئوية واضحة، وتُحفظ النسبة مع كل هدية. التعديل من هنا يُقرأ من Supabase ويظهر للمستخدمين تلقائيًا بدون تحديث التطبيق.</p>
+    <p className="text-[10.5px] text-muted-foreground">يعرض شريط الحظ اسم المستخدم وصورته وصورة الهدية فقط. إعدادات الشريط تُقرأ من Supabase وتظهر للمستخدمين دون تحديث التطبيق.</p>
   </Block>;
 }
 
