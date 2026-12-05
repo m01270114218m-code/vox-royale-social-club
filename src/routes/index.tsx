@@ -23,6 +23,12 @@ function Home() {
     if (auth === null) void nav({ to: "/login", replace: true });
   }, [auth, nav]);
   const { data } = useCloud();
+  const homeRaw = data?.settings?.find((s: { key?: string }) => s.key === "home_ui_assets")?.value;
+  const homeCfg = homeRaw && typeof homeRaw === "object" && !Array.isArray(homeRaw) ? homeRaw as Record<string, unknown> : {};
+  const homeAsset = (key: string, fallback: string) => {
+    const id = String(homeCfg[key] ?? "");
+    return (id ? data?.assets?.find((a: { id: string; url?: string }) => a.id === id)?.url : "") || fallback;
+  };
   const liveList = data?.roomList ?? [];
   const [c, setC] = useState("all");
   const allUsers = [meAsUser(profile)];
@@ -30,9 +36,9 @@ function Home() {
   const topRooms = [...liveList].sort((a, b) => b.online - a.online).slice(0, 2).map((r) => profile.roomMedia[r.id]?.cover || r.img);
   const topCharm = [...allUsers].sort((a, b) => b.charm - a.charm).slice(0, 2).map((u) => u.avatar);
   const ranks = [
-    { k: "wealth" as const, l: "الثروة", i: ui.wealth, gold: true, imgs: topWealth },
-    { k: "room" as const, l: "الغرفة", i: ui.room, gold: false, imgs: topRooms },
-    { k: "charm" as const, l: "الكاريزما", i: ui.charm, gold: false, imgs: topCharm },
+    { k: "wealth" as const, l: "الثروة", i: homeAsset('rank_wealth', ui.wealth), gold: true, imgs: topWealth },
+    { k: "room" as const, l: "الغرفة", i: homeAsset('rank_room', ui.room), gold: false, imgs: topRooms },
+    { k: "charm" as const, l: "الكاريزما", i: homeAsset('rank_charm', ui.charm), gold: false, imgs: topCharm },
   ];
   const roomDisplay = (() => {
     const row = data?.settings?.find((x: { key?: string }) => x.key === 'room_display_order');
@@ -52,7 +58,7 @@ function Home() {
   });
   return (
     <div>
-      <IceHeader><PartyTabs active="party" /></IceHeader>
+      <IceHeader background={homeAsset('background', '') || undefined}><PartyTabs active="party" /></IceHeader>
       <div className="space-y-3 px-3.5 pt-2">
         <LiveCatalog home />
 
