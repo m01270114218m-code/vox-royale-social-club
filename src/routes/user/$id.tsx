@@ -16,6 +16,11 @@ export const Route = createFileRoute("/user/$id")({
 
 function UserPage() {
   const {data}=useCloud();
+  const pageAssetConfigRaw = data?.settings?.find((setting: { key?: string }) => setting.key === "page_ui_assets")?.value;
+  const pageAssetConfig = pageAssetConfigRaw && typeof pageAssetConfigRaw === "object" && !Array.isArray(pageAssetConfigRaw) ? pageAssetConfigRaw as Record<string, unknown> : {};
+  const profileBackgroundId = String(pageAssetConfig["profile.background"] ?? "");
+  const profileBackground = profileBackgroundId ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === profileBackgroundId)?.url : "";
+
   const queryClient=useQueryClient();
   const { id } = Route.useParams();
   const p = useProfile();
@@ -44,7 +49,7 @@ function UserPage() {
   return (
     <div className="pb-20">
       <div className="relative h-[190px]">
-        <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+        <img src={profileBackground || images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
