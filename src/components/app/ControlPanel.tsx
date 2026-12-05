@@ -216,14 +216,7 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
   const background = imagesOnly.find(asset => asset.id === backgroundId);
   const persist = () => save(() => supabase.from('app_settings').upsert({
     key: 'room_games', setting_key: 'room_games',
-    value: {
-      name: name.trim() || 'روليت 77', enabled,
-      image_asset_id: imageId || null, background_asset_id: backgroundId || null,
-      win_bar_enabled: winBarEnabled, win_bar_asset_id: winBarAssetId || null,
-      win_bar_min_coins: Math.max(1, Number(winBarMinimum) || 1000000),
-      win_bar_start_delay_ms: Math.max(0, Math.min(30000, Number(winBarDelay) || 0)),
-      win_bar_speed: Math.max(0.25, Math.min(4, Number(winBarSpeed) || 1)),
-    },
+    value: { name: name.trim() || 'روليت 77', enabled, image_asset_id: imageId || null, background_asset_id: backgroundId || null },
   } as any), 'تم تحديث بطاقة الألعاب');
   return <Block title="إعداد بطاقة الألعاب في الغرفة">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر اسم اللعبة وصورتها وخلفية البطاقة من مكتبة أصول Supabase. التغييرات تظهر داخل نافذة الألعاب في الغرف دون تحديث التطبيق.</p>
