@@ -1356,7 +1356,7 @@ function RouletteSettings(p: P) {
   const cfg = read('roulette_game');
   const [gameTitle, setGameTitle] = useState(String(cfg['title'] ?? 'روليت 77'));
   const [gameAssetId, setGameAssetId] = useState(String(cfg['asset_id'] ?? ''));
-  const [form, setForm] = useState({}
+  const [form, setForm] = useState({
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
     spin_seconds: String(cfg['spin_seconds'] ?? 4.5),
