@@ -85,7 +85,7 @@ export function DailyCard() {
                   {r.coins > 0 && <img src={ui.coin} alt="" className="h-7 w-7 drop-shadow" />}
                   {rewardAsset?.url && <img src={rewardAsset.url} alt="" className="h-8 w-8 object-contain drop-shadow" />}
                 </span>
-                <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip}${Number(r.vip_days ?? 1) > 1 ? ` · ${Number(r.vip_days)} يوم` : ""}` : "", r.coins ? Number(r.coins).toLocaleString("en") : "", rewardCatalog?.name ?? ""].filter(Boolean).join(" + ")}</span>
+                <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip} · ${Number(r.vip_days ?? 1)} يوم` : "", r.coins ? Number(r.coins).toLocaleString("en") : "", rewardCatalog?.name ?? ""].filter(Boolean).join(" + ")}</span>
                 {got && <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary"><Check className="h-3 w-3" strokeWidth={3} /></span>}
               </div>
             );
