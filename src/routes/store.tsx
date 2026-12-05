@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SubHeader, Coin } from "@/components/app/AppShell";
 import { storeCats, type StoreKind } from "@/components/app/data";
 import { LiveCatalog } from '@/components/app/LiveCatalog';
@@ -7,13 +7,18 @@ import { useCloud } from '@/components/app/cloud';
 import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute("/store")({
+  validateSearch: (search: Record<string, unknown>): { kind?: StoreKind } => ({
+    kind: storeCats.some(category => category.k !== "all" && category.k === search.kind) ? search.kind as StoreKind : undefined,
+  }),
   head: () => ({ meta: [{ title: "المتجر | صدى شات" }, { name: "description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:title", content: "المتجر | صدى شات" }, { property: "og:description", content: "إطارات ودخوليات وفقاعات دردشة وأرقام ID مميزة ملونة" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Store,
 });
 
 function Store() {
   const {data}=useCloud();
-  const [k, setK] = useState<StoreKind | "all">("all");
+  const search = Route.useSearch();
+  const [k, setK] = useState<StoreKind | "all">(search.kind ?? "all");
+  useEffect(() => setK(search.kind ?? "all"), [search.kind]);
   return (
     <div>
       <SubHeader title="المتجر" right={<span className="ms-auto pe-2 text-[12px] text-navy"><Coin n={data?.profile?.coins ?? 0} /></span>} />
