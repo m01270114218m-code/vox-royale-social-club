@@ -274,6 +274,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
+  const entryRepeatRemaining = useRef<Map<string, number>>(new Map());
   const entryBusy = useRef(false);
   const entryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const bannerQ = useRef<Banner[]>([]);
@@ -317,7 +318,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
+      const entryMeta = entryCatalog?.metadata && typeof entryCatalog.metadata === "object" && !Array.isArray(entryCatalog.metadata) ? entryCatalog.metadata as Record<string, unknown> : {};
+      const repeatCount = Math.max(1, Math.min(10, Math.floor(Number(entryMeta["repeat_count"] ?? 1) || 1)));
+      const remaining = entryRepeatRemaining.current.get(next);
+      if (remaining === undefined) {
+        if (repeatCount > 1) { entryRepeatRemaining.current.set(next, repeatCount - 1); entryQ.current.unshift(next); }
+      } else {
+        if (remaining <= 1) entryRepeatRemaining.current.delete(next);
+        else entryRepeatRemaining.current.set(next, remaining - 1);
+        entryQ.current.unshift(next);
+      }
+      const configuredDuration = Number((presentation as any)?.duration_ms ?? entryMeta["duration_ms"] ?? 0);
       if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
     }, 3000);
   };
