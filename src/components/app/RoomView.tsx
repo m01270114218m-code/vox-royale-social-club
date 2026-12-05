@@ -184,6 +184,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [banner, setBanner] = useState<Banner | null>(null);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
+  const [gameWinBar, setGameWinBar] = useState<{ id: string; name: string; avatar: string; amount: number; symbol: string; symbolImage: string; gameName: string } | null>(null);
+  const gameWinTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const seenGameWins = useRef<Set<string>>(new Set());
   const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
     const { data, error } = await supabase.auth.getSession();
     if (error || !data.session?.access_token) { toast("سجّل الدخول أولاً لفتح اللعبة"); return; }
@@ -215,6 +218,38 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         setRouletteOpen(false);
         void nav({ to: "/wallet" });
       }
+      if (event.data?.type === "VOX_ROULETTE_WIN") {
+        const winner = event.data?.winner;
+        const amount = Math.floor(Number(winner?.win) || 0);
+        const roundNo = String(event.data?.round_no ?? "");
+        const userId = String(winner?.user_id ?? winner?.name ?? "winner");
+        const symbol = String(event.data?.symbol ?? "");
+        const imageValue = String(event.data?.symbol_image ?? "");
+        let symbolImage = "";
+        try {
+          const imageUrl = new URL(imageValue, event.origin);
+          if (imageUrl.origin === event.origin && /^https:$/.test(imageUrl.protocol)) symbolImage = imageUrl.href;
+        } catch {}
+        const current = readCloud();
+        const configRow = current.settings.find((row: any) => row.key === "roulette_game")?.value;
+        const config = configRow && typeof configRow === "object" && !Array.isArray(configRow) ? configRow as Record<string, unknown> : {};
+        const threshold = Math.max(0, Number(config["win_bar_min_amount"] ?? 1000000) || 0);
+        if (amount >= threshold && amount > 0 && roundNo && symbolImage && ["melon", "grape", "seven"].includes(symbol)) {
+          const id = `${roundNo}:${userId}`;
+          const payload = {
+            id, roundNo, name: String(winner?.name ?? "لاعب"),
+            avatar: String(winner?.avatar ?? ""), amount, symbol, symbolImage,
+            gameName: String(config["title"] ?? "روليت 77"),
+          };
+          const duration = Math.max(1000, Math.min(10000, Number(config["win_bar_duration_ms"] ?? 3000) || 3000));
+          setGameWinBar(payload);
+          if (gameWinTimer.current) clearTimeout(gameWinTimer.current);
+          gameWinTimer.current = setTimeout(() => setGameWinBar(null), duration);
+          const channel = supabase.channel("global-roulette-win-bars");
+          void channel.send({ type: "broadcast", event: "win", payload }).finally(() => { void supabase.removeChannel(channel); });
+        }
+        return;
+      }
     };
     window.addEventListener("message", handleGameMessage);
     return () => window.removeEventListener("message", handleGameMessage);
@@ -235,6 +270,36 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     });
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
+  useEffect(() => {
+    const channel = supabase.channel("global-roulette-win-bars")
+      .on("broadcast", { event: "win" }, (message: any) => {
+        const payload = message?.payload ?? {};
+        const id = String(payload.id ?? "");
+        const amount = Math.floor(Number(payload.amount) || 0);
+        const current = readCloud();
+        const configRow = current.settings.find((row: any) => row.key === "roulette_game")?.value;
+        const config = configRow && typeof configRow === "object" && !Array.isArray(configRow) ? configRow as Record<string, unknown> : {};
+        const threshold = Math.max(0, Number(config["win_bar_min_amount"] ?? 1000000) || 0);
+        if (!id || amount < threshold || amount <= 0 || !String(payload.symbolImage ?? "").startsWith("https://")) return;
+        if (seenGameWins.current.has(id)) return;
+        seenGameWins.current.add(id);
+        if (seenGameWins.current.size > 300) seenGameWins.current.delete(seenGameWins.current.values().next().value as string);
+        setGameWinBar({
+          id, name: String(payload.name ?? "لاعب"), avatar: String(payload.avatar ?? ""),
+          amount, symbol: String(payload.symbol ?? ""), symbolImage: String(payload.symbolImage),
+          gameName: String(payload.gameName ?? "روليت 77"),
+        });
+        if (gameWinTimer.current) clearTimeout(gameWinTimer.current);
+        const duration = Math.max(1000, Math.min(10000, Number(config["win_bar_duration_ms"] ?? 3000) || 3000));
+        gameWinTimer.current = setTimeout(() => setGameWinBar(null), duration);
+      })
+      .subscribe();
+    return () => {
+      if (gameWinTimer.current) clearTimeout(gameWinTimer.current);
+      void supabase.removeChannel(channel);
+    };
+  }, []);
+
   useEffect(() => {
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
@@ -1476,6 +1541,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} config={banner.kind === "lucky" ? giftBarConfig.lucky : giftBarConfig.luxury} />}
+      {gameWinBar && <div key={gameWinBar.id} className="pointer-events-none absolute inset-x-0 top-[132px] z-[65] flex justify-center px-3 animate-in fade-in slide-in-from-top-2">
+        <div className="flex max-w-[94%] items-center gap-2 rounded-full border border-amber-300/70 bg-black/90 px-3 py-2 text-white shadow-xl">
+          <Avatar img={gameWinBar.avatar} size={34} />
+          <img src={gameWinBar.symbolImage} alt="" className="h-9 w-9 shrink-0 object-contain" />
+          <div className="min-w-0 leading-tight">
+            <p className="truncate text-[10px] font-bold text-amber-200">{gameWinBar.gameName} · {gameWinBar.name}</p>
+            <p className="whitespace-nowrap text-[12px] font-black">ربح {gameWinBar.amount.toLocaleString("en")} عملة · {gameWinBar.symbol === "seven" ? "77" : gameWinBar.symbol === "melon" ? "بطيخ" : "زيتون"}</p>
+          </div>
+        </div>
+      </div>
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
           <div
