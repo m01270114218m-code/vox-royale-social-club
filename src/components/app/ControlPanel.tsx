@@ -393,9 +393,9 @@ function RoomAssetsSettings(p: P) {
     <Block title="أصول قسم أنا">
       <p className="text-[11px] leading-relaxed text-muted-foreground">اختر أصلًا من مكتبة Supabase لكل بطاقة وزر في صفحة أنا. ينعكس التغيير على جميع المستخدمين في الصفحة.</p>
       <div className="grid grid-cols-2 gap-2">
-        {[
+        {([
           ["vip_banner","بطاقة VIP"],["shop","المتجر"],["badges","الشارات"],["level","المستوى"],["special_id","ID مميز"],["inventory","حقيبتي"],["recharge_agent","وكيل الشحن"],["host_agent","وكيل المضيفين"],["daily_reward","أيقونة الدخول اليومي"],["daily_card_asset_id","صورة بطاقة الدخول اليومي"],["wallet","المحفظة"],["host_center","مركز المضيف"],["admin_panel","لوحة التحكم"],
-        ].map(([key,label]: string[]) => <Field key={key} label={label}><select className={fieldClass} value={String(meCfg[key] ?? "")} onChange={e => void update("me_ui_assets",{[key]:e.target.value || null})}><option value="">الأصل الافتراضي</option>{media.map((asset:any)=><option key={asset.id} value={asset.id}>{asset.section} · {asset.name}</option>)}</select></Field>)}
+        ] as const).map(([key,label]) => <Field key={key} label={label}><select className={fieldClass} value={String(meCfg[key] ?? "")} onChange={e => void update("me_ui_assets",{[key]:e.target.value || null})}><option value="">الأصل الافتراضي</option>{media.map((asset:any)=><option key={asset.id} value={asset.id}>{asset.section} · {asset.name}</option>)}</select></Field>)}
       </div>
     </Block>
 
