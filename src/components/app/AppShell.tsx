@@ -16,7 +16,7 @@ import { toast } from './toast';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 
-export function IceHeader({ children, tall = false, background }: { children: ReactNode; tall?: boolean; background?: string }) {
+export function IceHeader({ children, tall = false, background }: { children: ReactNode; tall?: boolean; background?: string | undefined }) {
   return (
     <div className="relative">
       <img src={background || images.ice} alt="" className={`absolute inset-x-0 top-0 -z-10 w-full object-cover object-top ${tall ? "h-52" : "h-36"}`} />
