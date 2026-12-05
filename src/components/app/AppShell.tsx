@@ -219,6 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/messages", label: "رسالة", active: path === "/messages", img: navAsset("messages", ui.mail), badge: unread },
     { to: "/me", label: "أنا", active: path === "/me", img: navAsset("me", profileAvatar(profile)), badge: 0, round: true },
   ];
+  const navActiveBackground = navAsset("active_background", "");
   return (
     <div dir="rtl" onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => event.preventDefault()} className={`relative isolate mx-auto min-h-screen max-w-[440px] bg-background ${showNav ? "pb-[76px]" : ""}`}>
 
@@ -231,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <nav className="nav-ice nav-shadow fixed bottom-0 left-1/2 z-40 flex h-[62px] w-full max-w-[440px] -translate-x-1/2 items-end justify-around rounded-t-[22px] pb-1.5 text-primary-foreground">
           {tabs.map((t) => (
             <Link key={t.to} to={t.to} replace className="relative flex w-20 flex-col items-center">
-              <span className={`relative grid place-items-center rounded-full transition-all duration-200 ${t.active ? "-mt-5 h-[50px] w-[50px] gold-bg shadow-lg ring-2 ring-secondary" : "h-9 w-9 opacity-75 grayscale-[35%]"}`}>
+              <span style={t.active && navActiveBackground ? { backgroundImage: `url("${navActiveBackground}")`, backgroundSize: "100% 100%" } : undefined} className={`relative grid place-items-center rounded-full transition-all duration-200 ${t.active ? "-mt-5 h-[50px] w-[50px] gold-bg shadow-lg ring-2 ring-secondary" : "h-9 w-9 opacity-75 grayscale-[35%]" }`}>
                 <img src={t.img} alt="" className={t.round ? `rounded-full object-cover ${t.active ? "h-[42px] w-[42px]" : "h-8 w-8 border border-secondary"}` : t.active ? "h-9 w-9" : "h-8 w-8"} />
                 {t.badge > 0 && <Badge n={Math.min(99, t.badge)} />}
               </span>
