@@ -1863,7 +1863,7 @@ function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; g
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
       <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] items-center" style={{ animation: "rouletteTickerIn 450ms ease-out both" }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
-        {barAsset?.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" onReady={notifyReady} />}
+        {barAsset?.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" onReady={() => setBarMediaReady(true)} />}
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2">
             <img src={gameImageUrl || "/avatar.webp"} alt="اللعبة" className="h-[30px] w-[30px] shrink-0 rounded-lg border border-amber-200/80 object-cover" />
@@ -1885,6 +1885,8 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   const { data: cloudData } = useCloud();
   const [mediaReady, setMediaReady] = useState(false);
   const readyOnce = useRef(false);
+  const [giftMediaReady, setGiftMediaReady] = useState(false);
+  const [barMediaReady, setBarMediaReady] = useState(false);
   const notifyReady = () => { if (readyOnce.current) return; readyOnce.current = true; setMediaReady(true); onReady?.(); };
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
@@ -1899,11 +1901,15 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   const bars = barsRaw && typeof barsRaw === "object" && !Array.isArray(barsRaw) ? barsRaw as Record<string, unknown> : {};
   const barAssetId = String(bars[lucky ? "lucky_bar_asset_id" : "luxury_bar_asset_id"] ?? "");
   const barAsset = cloudData?.assets?.find((asset: { id: string; url?: string }) => asset.id === barAssetId && asset.url);
+  const barMediaReadyDefault = !barAsset?.url;
+  useEffect(() => { if (giftMediaReady && (barMediaReady || barMediaReadyDefault)) notifyReady(); }, [giftMediaReady, barMediaReady, barMediaReadyDefault]);
+  const barHeight = Math.max(36, Math.min(260, Number(bars[lucky ? "lucky_bar_height" : "luxury_bar_height"] ?? 104)));
+  const barWidth = Math.max(120, Math.min(420, Number(bars[lucky ? "lucky_bar_width" : "luxury_bar_width"] ?? 260)));
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000)}s`, animationPlayState: mediaReady ? "running" : "paused" }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barWidth, height: barHeight, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000)}s`, animationPlayState: mediaReady ? "running" : "paused" }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
@@ -1938,7 +1944,7 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
             introSkipSeconds={2}
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
-            onReady={notifyReady}
+            onReady={() => setGiftMediaReady(true)}
           />
           <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>
         </div>
