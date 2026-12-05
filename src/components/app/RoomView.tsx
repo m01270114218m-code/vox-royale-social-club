@@ -1699,12 +1699,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       <Sheet open={sheet?.kind === "games"} onClose={() => setSheet(null)} dark title="الألعاب">
         <div className="grid grid-cols-3 gap-3 px-3 py-3">
-          <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="flex flex-col items-center gap-2 rounded-xl border border-primary/30 bg-night-foreground/5 p-2 text-center">
-            <span className={`relative grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl ${roomUiAsset("games_card_background_asset_id") ? "border-0 bg-transparent shadow-none" : "border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md"}`}>
-              {roomUiAsset("games_card_background_asset_id") && <Media src={roomUiAsset("games_card_background_asset_id")!.url} mime={roomUiAsset("games_card_background_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" />}
-              {roomUiAsset("games_roulette_asset_id") ? <Media src={roomUiAsset("games_roulette_asset_id")!.url} mime={roomUiAsset("games_roulette_asset_id")!.mime} alt="" className="relative z-[1] h-full w-full object-contain" /> : <Dices className="relative z-[1] h-10 w-10" />}
+          <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className={`relative flex flex-col items-center gap-2 overflow-hidden rounded-xl p-2 text-center ${roomUiAsset("games_card_background_asset_id") ? "border-0 bg-transparent shadow-none" : "border border-primary/30 bg-night-foreground/5"}`}>
+            {roomUiAsset("games_card_background_asset_id") && <Media src={roomUiAsset("games_card_background_asset_id")!.url} mime={roomUiAsset("games_card_background_asset_id")!.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+            <span className={`relative z-[1] grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl ${roomUiAsset("games_roulette_asset_id") ? "border-0 bg-transparent shadow-none" : "border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md"}`}>
+              {roomUiAsset("games_roulette_asset_id") ? <Media src={roomUiAsset("games_roulette_asset_id")!.url} mime={roomUiAsset("games_roulette_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : <Dices className="h-10 w-10" />}
             </span>
-            <span className="text-[11px] font-black text-night-foreground">{rouletteGameName}</span>
+            <span className="relative z-[1] text-[11px] font-black text-night-foreground">{rouletteGameName}</span>
           </button>
         </div>
       </Sheet>
