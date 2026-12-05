@@ -248,19 +248,46 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
   useEffect(() => {
-    const flushGameWins = () => {
-      gameWinFlushTimerRef.current = null;
-      const winners = Array.from(gameWinPendingRef.current.values());
-      gameWinPendingRef.current.clear();
+    let active = true;
+    const pollTimers = new Set<number>();
+    const showWinners = (winners: GameWinBanner[]) => {
+      if (!active) return;
       for (const winner of winners) {
-        const key = `${winner.roundId}:${winner.userId}`;
-        if (gameWinSeenRef.current.has(key)) continue;
-        gameWinSeenRef.current.add(key);
         if (!gameWinActiveRef.current) {
           gameWinActiveRef.current = true;
           setGameWinBanner(winner);
         } else gameWinQueueRef.current.push(winner);
       }
+    };
+    const waitUntilWheelStops = async (winners: GameWinBanner[], attempt = 0): Promise<void> => {
+      if (!active) return;
+      let phase = "";
+      try {
+        const { data, error } = await (supabase as any).rpc("roulette_get_cycle_state");
+        if (!error) phase = String(data?.phase ?? "");
+      } catch {}
+      if (!active) return;
+      if (phase !== "spin" || attempt >= 60) {
+        showWinners(winners);
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        pollTimers.delete(timer);
+        void waitUntilWheelStops(winners, attempt + 1);
+      }, 500);
+      pollTimers.add(timer);
+    };
+    const flushGameWins = () => {
+      gameWinFlushTimerRef.current = null;
+      const winners = Array.from(gameWinPendingRef.current.values());
+      gameWinPendingRef.current.clear();
+      const fresh = winners.filter(winner => {
+        const key = `${winner.roundId}:${winner.userId}`;
+        if (gameWinSeenRef.current.has(key)) return false;
+        gameWinSeenRef.current.add(key);
+        return true;
+      });
+      if (fresh.length) void waitUntilWheelStops(fresh);
     };
     const enqueueGameWin = (raw: any) => {
       const rowId = String(raw?.id ?? '');
@@ -296,8 +323,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (!error && Array.isArray(data)) data.forEach(enqueueGameWin);
     })();
     return () => {
+      active = false;
       void supabase.removeChannel(channel);
       if (gameWinFlushTimerRef.current !== null) window.clearTimeout(gameWinFlushTimerRef.current);
+      for (const timer of pollTimers) window.clearTimeout(timer);
+      pollTimers.clear();
       gameWinFlushTimerRef.current = null;
       gameWinPendingRef.current.clear();
     };
