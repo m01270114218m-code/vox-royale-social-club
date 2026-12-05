@@ -328,7 +328,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         else entryRepeatRemaining.current.set(next, remaining - 1);
         entryQ.current.unshift(next);
       }
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? entryMeta["duration_ms"] ?? 0);
+      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0) || Number(entryMeta["duration_ms"] ?? 0);
       if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
     }, 3000);
   };
