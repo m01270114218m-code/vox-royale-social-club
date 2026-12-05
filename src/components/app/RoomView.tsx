@@ -298,7 +298,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
     const configuredDuration = Number((next.gift as any).duration_ms ?? 0);
     const duration = configuredDuration > 0
-      ? Math.max(100, Math.min(60000, configuredDuration))
+      ? Math.max(100, Math.min(60110, configuredDuration))
       : next.kind === "lucky" ? 2200 : 1700;
     setTimeout(playBanner, duration);
   };
