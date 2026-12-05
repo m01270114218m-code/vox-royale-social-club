@@ -58,7 +58,8 @@ function RoulettePage() {
   });
   const state = stateQuery.data;
   const elapsed = state ? Math.max(0, (now - stateQuery.dataUpdatedAt) / 1000) : 0;
-  const secondsLeft = state ? Math.max(0, Math.ceil((Date.parse(state.locks_at) - Date.parse(state.server_now)) / 1000 - elapsed)) : 0;
+  const rawSecondsLeft = state ? (Date.parse(state.locks_at) - Date.parse(state.server_now)) / 1000 - elapsed : 0;
+  const secondsLeft = Number.isFinite(rawSecondsLeft) ? Math.max(0, Math.ceil(rawSecondsLeft)) : 0;
   const balanceReady = !!cloud.data?.profile?.id;
   const enabled = !!state && balanceReady && state.game_settings?.["enabled"] !== false && secondsLeft > 0;
   // profiles.coins is the balance used by gifts, recharge and the visible app wallet.
