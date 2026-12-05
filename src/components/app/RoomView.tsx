@@ -1598,10 +1598,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           {gameWinAsset ? <Media src={gameWinAsset.url} mime={gameWinAsset.mime} alt="" className="h-9 w-9 shrink-0 object-contain" /> : <span className="shrink-0 text-[25px] leading-none">{gameWinSymbol}</span>}
         </div>
       </div>}
-      {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
+      {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'min-h-[82px] rounded-none bg-transparent shadow-none' : 'min-h-[82px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
-        <div className={`relative z-10 flex h-[30px] items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}>{roomUiAsset("room_megaphone_asset_id") ? <Media src={roomUiAsset("room_megaphone_asset_id")!.url} mime={roomUiAsset("room_megaphone_asset_id")!.mime} alt="" className="h-4 w-4 shrink-0 object-contain" /> : <Volume2 className="h-4 w-4 shrink-0 text-amber-200" />}<b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
-        <p dir="auto" className={`relative z-20 mx-3 mt-1 break-words text-center text-[13px] font-black leading-5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,1)] ${megaphoneAsset ? 'line-clamp-2' : ''}`}>{serverMegaphone.message}</p>
+        <div className={`relative z-10 flex min-h-[30px] items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}>{roomUiAsset("room_megaphone_asset_id") ? <Media src={roomUiAsset("room_megaphone_asset_id")!.url} mime={roomUiAsset("room_megaphone_asset_id")!.mime} alt="" className="h-4 w-4 shrink-0 object-contain" /> : <Volume2 className="h-4 w-4 shrink-0 text-amber-200" />}<b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
+        <p dir="auto" className="relative z-20 mx-3 mt-1 whitespace-pre-wrap break-words text-center text-[13px] font-black leading-5 text-white drop-shadow-[0_1px_4px_rgba(0,0,0,1)]">{serverMegaphone.message}</p>
       </div>}
       {giftQuick && !sheet && quickGift && (
         <button
@@ -1709,17 +1709,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </Sheet>
 
-      <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} dark title="أدوات الغرفة">
-        <div className="relative isolate overflow-hidden">
-          {roomUiAsset("room_tools_background_asset_id") && <Media src={roomUiAsset("room_tools_background_asset_id")!.url} mime={roomUiAsset("room_tools_background_asset_id")!.mime} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-          <div className="relative z-10 grid grid-cols-4 gap-y-3 px-3 pt-2">
-            {tools.map((t) => (
-              <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
-                <span className="tool-tile relative grid h-12 w-12 place-items-center overflow-hidden rounded-full">{roomUiAsset("room_tool_circle_asset_id") ? <Media src={roomUiAsset("room_tool_circle_asset_id")!.url} mime={roomUiAsset("room_tool_circle_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : t.n === "قفل المقاعد" && roomUiAsset("seat_lock_asset_id") ? <Media src={roomUiAsset("seat_lock_asset_id")!.url} mime={roomUiAsset("seat_lock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : t.n === "فتح المقاعد" && roomUiAsset("seat_unlock_asset_id") ? <Media src={roomUiAsset("seat_unlock_asset_id")!.url} mime={roomUiAsset("seat_unlock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : <t.i className="h-5 w-5 text-ice drop-shadow" />}</span>
-                <span className="text-[10.5px]">{t.n}</span>
-            </button>
-            ))}
-          </div>
+      <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} dark title="أدوات الغرفة"
+        background={roomUiAsset("room_tools_background_asset_id") ? <Media src={roomUiAsset("room_tools_background_asset_id")!.url} mime={roomUiAsset("room_tools_background_asset_id")!.mime} alt="" className="h-full w-full object-fill" /> : undefined}>
+        <div className="relative z-10 grid grid-cols-4 gap-y-3 px-3 pt-2">
+          {tools.map((t) => (
+            <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
+              <span className={`relative grid h-12 w-12 place-items-center overflow-hidden rounded-full ${roomUiAsset("room_tool_circle_asset_id") ? "border-0 bg-transparent shadow-none" : "tool-tile"}`}>{roomUiAsset("room_tool_circle_asset_id") ? <Media src={roomUiAsset("room_tool_circle_asset_id")!.url} mime={roomUiAsset("room_tool_circle_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-fill" /> : t.n === "قفل المقاعد" && roomUiAsset("seat_lock_asset_id") ? <Media src={roomUiAsset("seat_lock_asset_id")!.url} mime={roomUiAsset("seat_lock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : t.n === "فتح المقاعد" && roomUiAsset("seat_unlock_asset_id") ? <Media src={roomUiAsset("seat_unlock_asset_id")!.url} mime={roomUiAsset("seat_unlock_asset_id")!.mime} alt="" className="h-full w-full object-contain" /> : <t.i className="h-5 w-5 text-ice drop-shadow" />}</span>
+              <span className="text-[10.5px]">{t.n}</span>
+          </button>
+          ))}
         </div>
       </Sheet>
 
