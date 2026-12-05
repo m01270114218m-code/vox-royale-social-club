@@ -19,7 +19,7 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'daily_rewards', n: 'مكافآت الدخول اليومي', i: Gift }, { k: 'room_assets', n: 'أصول الغرفة والأزرار', i: ImageIcon }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'app_ui_assets', n: 'أصول الرئيسية والرسائل والشريط السفلي', i: ImageIcon }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'daily_rewards', n: 'مكافآت الدخول اليومي', i: Gift }, { k: 'room_assets', n: 'أصول الغرفة والأزرار', i: ImageIcon }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -63,6 +63,7 @@ export function ControlPanel() {
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
       {section === 'daily_rewards' && <DailyRewardsSettings {...p} />}
       {section === 'room_assets' && <RoomAssetsSettings {...p} />}
+      {section === 'app_ui_assets' && <AppUiAssetsSettings {...p} />}
       {section === 'typography' && <TypographySettings {...p} />}
       {section === 'policy' && <PolicySettings {...p} />}
       {section === 'asset_sounds' && <AssetSounds {...p} />}
@@ -347,6 +348,44 @@ function GiftBarsSettings(p: P) {
   </>;
 }
 
+
+function AppUiAssetsSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const media = p.d.assets.filter((a: any) => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const groups = [
+    { title: 'الصفحة الرئيسية والغرف', key: 'home_ui_assets', items: [
+      ['background','خلفية الصفحة الرئيسية'],['rank_wealth','أيقونة ترتيب الثروة'],['rank_room','أيقونة ترتيب الغرف'],['rank_charm','أيقونة ترتيب الكاريزما'],['tab_mine','تبويب ملكي'],['tab_party','تبويب الحفلات'],['tab_events','تبويب الفعاليات'],['search','زر البحث'],
+    ] },
+    { title: 'صفحة الرسائل', key: 'messages_ui_assets', items: [
+      ['tab_messages','تبويب الرسائل'],['tab_friends','تبويب الأصدقاء'],['notification','قسم إشعارات النظام'],['official','قسم الإشعارات الرسمية'],['reward','قسم المكافآت'],['empty','صورة صندوق الرسائل الفارغ'],
+    ] },
+    { title: 'الشريط السفلي الرئيسي', key: 'bottom_nav_assets', items: [
+      ['party','زر الحفلة'],['messages','زر الرسائل'],['me','زر أنا'],['active_background','خلفية الزر المحدد'],
+    ] },
+  ] as const;
+  return <>
+    {groups.map(group => {
+      const cfg = read(group.key);
+      return <Block key={group.key} title={group.title}>
+        <p className="mb-2 text-[10.5px] text-muted-foreground">اختر أصلًا مستقلًا لكل عنصر. يتم استبدال الصورة القديمة في نفس مكانها مع بقاء الرابط والوظيفة والمقاس كما هي.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {group.items.map(([key,label]) => {
+            const selected = String(cfg[key] ?? '');
+            const asset = p.d.assets.find((a:any) => a.id === selected);
+            return <Field key={key} label={label}>
+              <select className={fieldClass} value={selected} onChange={e => void update(group.key,{[key]:e.target.value || null})}>
+                <option value="">الأصل الحالي الافتراضي</option>
+                {media.map((a:any)=><option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+              </select>
+              {asset?.url && <div className="mt-1 rounded-lg bg-muted p-2"><Media src={asset.url} mime={asset.mime} className="h-10 w-full object-contain"/></div>}
+            </Field>;
+          })}
+        </div>
+      </Block>;
+    })}
+  </>;
+}
+
 function RoomAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_ui_assets');
@@ -362,6 +401,9 @@ function RoomAssetsSettings(p: P) {
       ['tool_menu', 'قائمة أدوات الغرفة'], ['tool_share', 'مشاركة'], ['tool_edit', 'تعديل الغرفة'], ['tool_clear_chat', 'مسح الدردشة'],
       ['tool_lock_seats', 'قفل المقاعد'], ['tool_unlock_seats', 'فتح المقاعد'],
       ['tool_mute_all', 'كتم الجميع'], ['tool_unmute_all', 'إلغاء الكتم'],
+      ['room_top_strip', 'الشريط الأزرق العلوي للغرفة'], ['room_vip_entry', 'زر دخول VIP الأزرق داخل الغرفة'],
+      ['gift_box', 'صندوق الهدايا'], ['gift_tab_games', 'تبويب الألعاب داخل الصندوق'], ['gift_tab_mic', 'تبويب الميك داخل الصندوق'], ['gift_tab_emoji', 'تبويب الإيموجي داخل الصندوق'], ['gift_tab_repeat', 'تبويب الإرسال المتكرر داخل الصندوق'],
+      ['tool_open_gift', 'زر فتح الهدايا'], ['tool_open_games', 'زر فتح الألعاب'], ['tool_open_lucky', 'زر الحظ'], ['tool_open_luxury', 'زر الفخامة'],
     ] },
   ] as const;
   const preview = (id: string) => {
@@ -392,7 +434,7 @@ function RoomAssetsSettings(p: P) {
       <p className="text-[11px] leading-relaxed text-muted-foreground">اختر أصلًا من مكتبة Supabase لكل بطاقة وزر في صفحة أنا. ينعكس التغيير على جميع المستخدمين في الصفحة.</p>
       <div className="grid grid-cols-2 gap-2">
         {([
-          ["vip_banner","أصل زر/بطاقة دخول VIP (استبدال كامل)"],["vip_icon","أيقونة VIP"],["shop","المتجر"],["badges","الشارات"],["level","المستوى"],["special_id","ID مميز"],["inventory","حقيبتي"],["recharge_agent","وكيل الشحن"],["host_agent","وكيل المضيفين"],["daily_reward","أيقونة الدخول اليومي"],["daily_card_asset_id","صورة بطاقة الدخول اليومي"],["wallet","المحفظة"],["host_center","مركز المضيف"],["admin_panel","لوحة التحكم"],
+          ["profile_background","خلفية صفحة أنا"],["vip_banner","خلفية زر/بطاقة دخول VIP"],["vip_icon","أيقونة VIP"],["shop","المتجر"],["badges","الشارات"],["level","المستوى"],["special_id","ID مميز"],["inventory","حقيبتي"],["recharge_agent","وكيل الشحن"],["host_agent","وكيل المضيفين"],["daily_reward","أيقونة الدخول اليومي"],["daily_card_asset_id","صورة بطاقة الدخول اليومي"],["wallet","المحفظة"],["host_center","مركز المضيف"],["admin_panel","لوحة التحكم"],
         ] as const).map(([key,label]) => <Field key={key} label={label}><select className={fieldClass} value={String(meCfg[key] ?? "")} onChange={e => void update("me_ui_assets",{[key]:e.target.value || null})}><option value="">الأصل الافتراضي</option>{media.map((asset:any)=><option key={asset.id} value={asset.id}>{asset.section} · {asset.name}</option>)}</select></Field>)}
       </div>
     </Block>
@@ -542,7 +584,7 @@ function VipProtectionSettings(p: P) {
     <Block title="تخصيص كل مستوى VIP وأصوله">
       <Field label="اختر مستوى VIP">
         <div className="grid grid-cols-4 gap-1.5">
-          {Array.from({ length: 12 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
+          {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
         </div>
       </Field>
       <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات وسعر ومدة منفصلة. إذا تركت أصلًا فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
@@ -555,6 +597,16 @@ function VipProtectionSettings(p: P) {
         </Field>
       </div>
       <div className="mt-2 space-y-2">
+        <div className="rounded-xl border border-border p-2.5">
+          <label className="flex items-center justify-between gap-2 text-[11px] font-bold text-navy"><span>تفعيل بطاقة الملف الشخصي لهذا المستوى</span><Switch checked={tierCfg['profile_card_enabled'] !== false} onCheckedChange={v => saveTier({ profile_card_enabled: v })} /></label>
+          <Field label={`أصل بطاقة الملف الشخصي لـ VIP ${selectedTier}`}>
+            <select className={fieldClass} value={tierValue('profile_card_asset_id')} onChange={e => saveTier({ profile_card_asset_id: e.target.value || null })}>
+              <option value="">استخدم البطاقة العامة</option>
+              {assetList.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.title}</option>)}
+            </select>
+          </Field>
+          <p className="mt-1 text-[10px] text-muted-foreground">يظهر الأصل المختار خلف بطاقة هذا المستوى في الملف الشخصي ونافذة المستخدم داخل الغرف.</p>
+        </div>
         <Field label={`شارة VIP ${selectedTier}`}>
           <select className={fieldClass} value={tierValue('badge_catalog_id')} onChange={e => saveTier({ badge_catalog_id: e.target.value || null })}>
             <option value="">استخدم شارة VIP الافتراضية</option>
