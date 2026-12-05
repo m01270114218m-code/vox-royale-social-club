@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon } from "lucide-react";
+import { Power, Mic, MicOff, Smile, LayoutGrid, Gamepad2, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon } from "lucide-react";
 import { toast } from "./toast";
 import { Coin } from "./AppShell";
 import { images, ui, entries, bubbles, emojis, giftTabs, type GiftTab, type ShopGift, type User } from "./data";
@@ -1133,6 +1133,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, []);
 
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
+  const shareRoom = async () => {
+    const url = new URL(`/room/${encodeURIComponent(id)}`, window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: roomName, text: `انضم إلى ${roomName}`, url });
+        return;
+      }
+      if (!navigator.clipboard?.writeText) throw new Error("المشاركة غير مدعومة على هذا الجهاز");
+      await navigator.clipboard.writeText(url);
+      toast("تم نسخ رابط الغرفة");
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      toast(error instanceof Error ? error.message : "تعذّرت مشاركة رابط الغرفة");
+    }
+  };
   const minimize = () => { setExitMenu(false); leave(); };
   const close = async () => {
     setExitMenu(false);
@@ -1154,7 +1169,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     { n: "المتواجدون", i: Users, assetKey: "tool_members", ok: true, f: () => setSheet({ kind: "members" }) },
     { n: "المطرودون", i: Users, assetKey: "tool_banned", ok: myRole === "owner" || myRole === "admin" || can(myRole, "kickFromRoom"), f: () => { if (!roomDbId) { toast("بيانات الغرفة غير جاهزة"); return; } void (supabase as any).rpc("list_room_bans", { p_room_id: roomDbId }).then(({ data, error }: { data: { user_id: string; created_at: string }[] | null; error: { message: string } | null }) => { if (error) { toast(error.message); return; } setBannedMembers(data ?? []); setSheet({ kind: "bans" }); }); } },
     { n: "الرسائل", i: Mail, assetKey: "tool_messages", ok: true, f: () => { setSheet(null); setExitMenu(false); void nav({ to: "/messages", replace: true }); } },
-    { n: "مشاركة", i: Share2, assetKey: "tool_share", ok: true, f: () => { setSheet(null); toast("تم نسخ رابط الغرفة"); } },
+    { n: "مشاركة", i: Share2, assetKey: "tool_share", ok: true, f: () => { setSheet(null); void shareRoom(); } },
     { n: "تعديل الغرفة", i: Pencil, assetKey: "tool_edit", ok: can(myRole, "editRoom"), f: () => setSheet({ kind: "edit" }) },
     { n: "مسح الدردشة", i: Trash2, assetKey: "tool_clear_chat", ok: can(myRole, "clearChat"), f: () => {
       if (!live || !roomDbId) { toast("الدردشة السحابية غير متاحة الآن"); return; }
@@ -1205,6 +1220,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {room.hostId !== "me" && <button onClick={() => { setFollow((f) => !f); toast(follow ? "تم إلغاء متابعة الغرفة" : "تمت متابعة الغرفة"); }} aria-label="متابعة" className="press grid h-6 w-6 shrink-0 place-items-center rounded-full gold-bg text-navy">{follow ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}</button>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            <button onClick={() => setSheet({ kind: "menu" })} aria-label="أدوات الغرفة" className="press grid h-8 w-8 place-items-center rounded-full night-glass"><LayoutGrid className="h-4 w-4" /></button>
             <button onClick={() => setSheet({ kind: "members" })} className="flex items-center gap-1" aria-label="المتواجدون">
               <span className="flex -space-x-2 space-x-reverse">{present.slice(-3).map((u) => <img key={u} src={user(u).avatar} alt="" className="h-6 w-6 rounded-full border border-night object-cover" />)}</span>
               <span className="rounded-full night-glass px-2 py-0.5 text-[11px] font-bold">{onlineCount}</span>
@@ -1354,24 +1370,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <input value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-night-foreground/55" />
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow"><Send className="h-3.5 w-3.5 -scale-x-100" /></button>}
           </div>
-          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn">{roomUiAsset("dock_emoji") ? <Media src={roomUiAsset("dock_emoji")!.url} mime={roomUiAsset("dock_emoji")!.mime} className="h-6 w-6 object-contain" /> : <Smile className="h-[18px] w-[18px]" />}</button>
+          <button onClick={() => { setSheet(null); setExitMenu(false); void nav({ to: "/roulette" }); }} aria-label="الألعاب" className="dock-btn">{roomUiAsset("dock_games") ? <Media src={roomUiAsset("dock_games")!.url} mime={roomUiAsset("dock_games")!.mime} className="h-6 w-6 object-contain" /> : <Gamepad2 className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("dock_mic") ? <Media src={roomUiAsset("dock_mic")!.url} mime={roomUiAsset("dock_mic")!.mime} className="h-6 w-6 object-contain" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
-          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative">{roomUiAsset("dock_tools") ? <Media src={roomUiAsset("dock_tools")!.url} mime={roomUiAsset("dock_tools")!.mime} className="h-6 w-6 object-contain" /> : <LayoutGrid className="h-[18px] w-[18px]" />}<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
-          <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
-            {roomUiAsset("dock_gift") ? <Media src={roomUiAsset("dock_gift")!.url} mime={roomUiAsset("dock_gift")!.mime} className="h-7 w-7 object-contain" /> : <GiftIcon className="h-5 w-5" strokeWidth={2.4} />}
+          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn">{roomUiAsset("dock_emoji") ? <Media src={roomUiAsset("dock_emoji")!.url} mime={roomUiAsset("dock_emoji")!.mime} className="h-6 w-6 object-contain" /> : <Smile className="h-[18px] w-[18px]" />}</button>
+          <button onClick={() => {
+            if (giftQuick && quickGift) { void sendGift(quickGift.g, quickGift.to, quickGift.qty); return; }
+            setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current);
+            setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" });
+          }} aria-label={giftQuick && quickGift ? "إعادة إرسال الهدية" : "اختيار هدية"} className="dock-btn">
+            {giftQuick && quickGift && roomUiAsset("combo_repeat") ? <Media src={roomUiAsset("combo_repeat")!.url} mime={roomUiAsset("combo_repeat")!.mime} className="h-6 w-6 object-contain" /> : giftQuick && quickGift ? <span className="text-[20px] font-black">↻</span> : roomUiAsset("dock_gift") ? <Media src={roomUiAsset("dock_gift")!.url} mime={roomUiAsset("dock_gift")!.mime} className="h-6 w-6 object-contain" /> : <GiftIcon className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {giftQuick && !sheet && quickGift && (
-        <button
-          onClick={() => { void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
-          aria-label="إعادة إرسال الهدية"
-          className="absolute bottom-[76px] right-3 z-30 grid h-11 w-11 place-items-center rounded-full shadow-xl ring-2 ring-gold/30"
-        >
-          {roomUiAsset("combo_repeat") ? <Media src={roomUiAsset("combo_repeat")!.url} mime={roomUiAsset("combo_repeat")!.mime} className="h-11 w-11 object-contain" /> : <span className="grid h-11 w-11 place-items-center rounded-full gold-bg text-[14px] font-black text-navy">↻</span>}
-        </button>
-      )}
+
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
