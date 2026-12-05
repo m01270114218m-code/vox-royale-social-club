@@ -208,7 +208,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         ? Math.max(1, Math.min(10, configuredRepeats))
         : totalDuration > 0 ? Math.max(1, Math.min(10, Math.ceil(totalDuration / 5000))) : 1;
       if (next.remaining === 1 && repeatCount > 1) {
-        entryQ.current.unshift(...Array.from({ length: repeatCount - 1 }, () => ({ uid: next.uid, remaining: 1 })));
+        entryQ.current.unshift(...Array.from({ length: repeatCount - 1 }, () => ({ uid: next.uid, remaining: 0 })));
       }
       const audioAssetKey = typeof entryMeta["audio_asset_key"] === "string" ? entryMeta["audio_asset_key"] : "";
       const entrySoundUrl = cloud?.assets?.find((asset: { id: string }) => asset.id === (presentation as any)?.audio_asset_id)?.url
