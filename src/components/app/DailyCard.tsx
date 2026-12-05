@@ -66,14 +66,15 @@ export function DailyCard() {
   };
   return (
     <div className="sheet-backdrop fixed inset-0 z-[70] mx-auto grid max-w-[440px] place-items-center px-5" role="dialog" aria-modal="true" aria-label="هدية الدخول اليومي">
-      <div className="daily-card pop-in relative w-full overflow-hidden rounded-[26px] p-4 text-night-foreground shadow-2xl">
+      <div className="daily-card pop-in relative w-full overflow-hidden rounded-[26px] p-4 text-night-foreground shadow-2xl" style={dailyCardAsset?.url ? { background: "transparent" } : undefined}>
+        {dailyCardAsset?.url && <img src={dailyCardAsset.url} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <button type="button" onClick={close} aria-label="إغلاق" className="press absolute left-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full night-glass"><X className="h-4 w-4" /></button>
-        <div className="text-center">
-          <img src={dailyCardAsset?.url || ui.castle} alt="" className="mx-auto h-14 w-14 object-contain drop-shadow-lg" />
+        <div className="relative z-10 text-center">
+          {!dailyCardAsset?.url && <img src={ui.castle} alt="" className="mx-auto h-14 w-14 object-contain drop-shadow-lg" />}
           <h2 className="text-gold-grad mt-1 text-[21px] font-black leading-tight">هدية الدخول اليومي</h2>
           <p className="mt-0.5 text-[11.5px] opacity-80">ادخل كل يوم واستلم مكافأة أكبر</p>
         </div>
-        <div className="mt-3.5 grid grid-cols-3 gap-2">
+        <div className="relative z-10 mt-3.5 grid grid-cols-3 gap-2">
           {rewards.map((r: any, i) => {
             const day = i + 1; const isToday = due && day === today; const got = done(day);
             const rewardCatalogs = [r.frame_id, r.entry_id].filter((id): id is string => typeof id === "string" && !!id)
@@ -94,10 +95,10 @@ export function DailyCard() {
             );
           })}
         </div>
-        <button type="button" disabled={!due || busy} onClick={() => void claim()} className="press mt-3.5 h-11 w-full rounded-full gold-bg text-[14.5px] font-black text-navy shadow-lg disabled:opacity-60">
+        <button type="button" disabled={!due || busy} onClick={() => void claim()} className="press relative z-10 mt-3.5 h-11 w-full rounded-full gold-bg text-[14.5px] font-black text-navy shadow-lg disabled:opacity-60">
           {busy ? "جارٍ الاستلام…" : due ? `استلام مكافأة اليوم ${today}` : `عد بعد ${waitH} ساعة`}
         </button>
-        <p className="mt-2 text-center text-[10px] opacity-65">المكافآت ومددها يحددها المسؤول من لوحة التحكم</p>
+        <p className="relative z-10 mt-2 text-center text-[10px] opacity-65">المكافآت ومددها يحددها المسؤول من لوحة التحكم</p>
       </div>
     </div>
   );
