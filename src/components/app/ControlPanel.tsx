@@ -241,16 +241,24 @@ function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: strin
   const current = asset.presentation ?? {};
   const [scale, setScale] = useState(String(current.display_scale ?? 1));
   const [speed, setSpeed] = useState(String(current.animation_speed ?? 1));
-  const [duration, setDuration] = useState(String(current.duration_ms ?? 0));
+  const [duration, setDuration] = useState(String(Number(current.duration_ms ?? 0) / 1000));
   const [frame, setFrame] = useState(String(current.frame_size ?? 1));
   const [entry, setEntry] = useState(String(current.entry_size ?? 1));
-  const commit = (key: string, raw: string, min = 0.1, max = 10) => void save(asset.id, { [key]: Math.max(min, Math.min(max, Number(raw) || 1)) });
+  const commit = (key: string, raw: string, min = 0.1, max = 10) => {
+    const value = Number(raw);
+    if (!Number.isFinite(value)) return;
+    if (key === 'duration_ms') {
+      void save(asset.id, { duration_ms: Math.round(Math.max(0, Math.min(60, value)) * 1000) });
+      return;
+    }
+    void save(asset.id, { [key]: Math.max(min, Math.min(max, value)) });
+  };
   return <div className="rounded-xl bg-secondary/60 p-2">
     <p className="mb-1 text-[10px] font-black text-navy">حجم · مدة · سرعة · الإطار · الدخولية</p>
     <div className="grid grid-cols-2 gap-1.5">
       <label className="text-[9px] font-bold text-muted-foreground">الحجم<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={scale} onChange={e=>setScale(e.target.value)} onBlur={()=>commit('display_scale',scale)} /></label>
       <label className="text-[9px] font-bold text-muted-foreground">السرعة<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={speed} onChange={e=>setSpeed(e.target.value)} onBlur={()=>commit('animation_speed',speed)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">المدة ms<input type="number" step="100" min="0" max="60000" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={()=>commit('duration_ms',duration,0,60000)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">مدة العرض (ثانية)<input dir="ltr" inputMode="decimal" type="number" step="0.1" min="0" max="60" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={()=>commit('duration_ms',duration,0,60)} /></label>
       <label className="text-[9px] font-bold text-muted-foreground">حجم الإطار<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={frame} onChange={e=>setFrame(e.target.value)} onBlur={()=>commit('frame_size',frame)} /></label>
       <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry)} /></label>
     </div>
