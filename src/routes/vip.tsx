@@ -108,6 +108,14 @@ export function VipScreen() {
   const tiers = settings["tiers"] && typeof settings["tiers"] === "object" && !Array.isArray(settings["tiers"]) ? settings["tiers"] as Record<string, unknown> : {};
   const tierCfgRaw = tiers[String(level)];
   const tierCfg = tierCfgRaw && typeof tierCfgRaw === "object" && !Array.isArray(tierCfgRaw) ? tierCfgRaw as Record<string, unknown> : {};
+  const appUiRaw = cloud?.settings.find(row => row.key === 'app_ui_assets')?.value;
+  const appUi = appUiRaw && typeof appUiRaw === 'object' && !Array.isArray(appUiRaw) ? appUiRaw as Record<string, unknown> : {};
+  const appUiAsset = (key: string) => {
+    const id = typeof appUi[key] === 'string' ? String(appUi[key]) : '';
+    return id ? cloud?.assets.find(asset => asset.id === id && asset.url)?.url : undefined;
+  };
+  const vipBlueBarAsset = appUiAsset('vip_blue_bar_asset_id');
+  const vipButtonAsset = appUiAsset('vip_button_asset_id');
   // Match the authoritative server-side tier configuration and its fallback prices.
   const vipPrice = Math.max(0, Number(tierCfg["price_coins"] ?? baseTier?.price ?? 0) || 0);
   const tier = baseTier ? { ...baseTier, price: vipPrice } : null;
@@ -187,7 +195,7 @@ export function VipScreen() {
   return (
     <div id="vip-screen-root" className="vip-screen-root"><main className={`tier-${level} min-h-screen bg-night font-display text-vip-ivory`} dir="rtl">
         <div className="vip-stage relative mx-auto min-h-screen max-w-[430px] overflow-hidden pb-28">
-        <div className="vip-beam pointer-events-none absolute inset-x-0 top-0 h-[390px]" />
+        {vipBlueBarAsset ? <img src={vipBlueBarAsset} alt="" className="pointer-events-none absolute inset-x-0 top-0 h-[390px] w-full object-fill" /> : <div className="vip-beam pointer-events-none absolute inset-x-0 top-0 h-[390px]" />}
         <div className="pointer-events-none absolute inset-0" aria-hidden="true">
           {STARS.map((s, i) => (
             <span key={i} className="star" style={{ left: `${s.left}%`, top: `${s.top}%`, width: s.size, height: s.size, ["--d" as string]: `${s.d}s`, ["--dl" as string]: `${s.dl}s` }} />
@@ -309,7 +317,7 @@ export function VipScreen() {
         </section>
 
         <div className="vip-purchase-bar" aria-label={`شراء VIP${level}`}>
-          <button type="button" onClick={() => { void buy(); }} disabled={buying || kind === "blocked"} aria-busy={buying} className="btn-tier shine vip-buy-button">
+          <button type="button" onClick={() => { void buy(); }} disabled={buying || kind === "blocked"} aria-busy={buying} className="btn-tier shine vip-buy-button" style={vipButtonAsset ? { background: `url("${vipButtonAsset}") center / 100% 100% no-repeat`, borderColor: "transparent", boxShadow: "none" } : undefined}>
             <span className="vip-buy-label">{BUY_LABEL[kind]}</span>
             <span className="vip-buy-tier">VIP{level}</span>
           </button>
