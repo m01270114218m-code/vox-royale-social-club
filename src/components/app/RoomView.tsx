@@ -184,6 +184,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const gameWinQueueRef = useRef<GameWinBanner[]>([]);
   const gameWinActiveRef = useRef(false);
   const gameWinSeenRef = useRef<Set<string>>(new Set());
+  const gameWinRowSeenRef = useRef<Set<string>>(new Set());
   const gameWinPendingRef = useRef<Map<string, GameWinBanner>>(new Map());
   const gameWinFlushTimerRef = useRef<number | null>(null);
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
@@ -246,6 +247,71 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     });
     return () => data.subscription.unsubscribe();
   }, [rouletteOpen, meU.name, meU.avatar]);
+  useEffect(() => {
+    const flushGameWins = () => {
+      gameWinFlushTimerRef.current = null;
+      const winners = Array.from(gameWinPendingRef.current.values());
+      gameWinPendingRef.current.clear();
+      for (const winner of winners) {
+        const key = `${winner.roundId}:${winner.userId}`;
+        if (gameWinSeenRef.current.has(key)) continue;
+        gameWinSeenRef.current.add(key);
+        if (!gameWinActiveRef.current) {
+          gameWinActiveRef.current = true;
+          setGameWinBanner(winner);
+        } else gameWinQueueRef.current.push(winner);
+      }
+    };
+    const enqueueGameWin = (raw: any) => {
+      const rowId = String(raw?.id ?? '');
+      const roundId = String(raw?.round_id ?? '');
+      const userId = String(raw?.user_id ?? '');
+      const payout = Math.max(0, Number(raw?.payout ?? 0) || 0);
+      if (!rowId || !roundId || !userId || payout <= 0 || gameWinRowSeenRef.current.has(rowId)) return;
+      gameWinRowSeenRef.current.add(rowId);
+      const key = `${roundId}:${userId}`;
+      const previous = gameWinPendingRef.current.get(key);
+      gameWinPendingRef.current.set(key, {
+        id: key,
+        roundId,
+        userId,
+        name: String(raw?.user_name ?? previous?.name ?? 'لاعب'),
+        avatar: String(raw?.avatar_url ?? previous?.avatar ?? ''),
+        payout: (previous?.payout ?? 0) + payout,
+        outcome: String(raw?.outcome ?? previous?.outcome ?? ''),
+      });
+      if (gameWinFlushTimerRef.current === null) gameWinFlushTimerRef.current = window.setTimeout(flushGameWins, 450);
+    };
+    const channel = supabase.channel("global-roulette-win-events")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => enqueueGameWin(payload.new))
+      .subscribe();
+    // Load very recent winners too, so a user entering a room just after the spin still sees its result.
+    void (async () => {
+      const since = new Date(Date.now() - 8000).toISOString();
+      const { data, error } = await (supabase as any).from("roulette_win_events")
+        .select("id,round_id,user_id,user_name,avatar_url,payout,outcome,created_at")
+        .gte("created_at", since)
+        .order("created_at", { ascending: true })
+        .limit(60);
+      if (!error && Array.isArray(data)) data.forEach(enqueueGameWin);
+    })();
+    return () => {
+      void supabase.removeChannel(channel);
+      if (gameWinFlushTimerRef.current !== null) window.clearTimeout(gameWinFlushTimerRef.current);
+      gameWinFlushTimerRef.current = null;
+      gameWinPendingRef.current.clear();
+    };
+  }, []);
+  useEffect(() => {
+    if (!gameWinBanner) return;
+    const timer = window.setTimeout(() => {
+      const next = gameWinQueueRef.current.shift() ?? null;
+      if (next) setGameWinBanner(next);
+      else { gameWinActiveRef.current = false; setGameWinBanner(null); }
+    }, 2400);
+    return () => window.clearTimeout(timer);
+  }, [gameWinBanner]);
+
   useEffect(() => {
     const applyMegaphoneEvent = (event: { id: string; sender_id: string; message: string; vip_level: number; expires_at: string }) => {
       if (!event.id || !event.expires_at || Date.parse(event.expires_at) <= Date.now()) return;
