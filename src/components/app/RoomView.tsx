@@ -931,7 +931,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         animation_speed: Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1,
         ...(soundUrl ? { soundUrl } : {})
       };
-    }), [cloudState.catalog, cloudState.assets]);
+    }), [cloudState.catalog, cloudState.assets, cloud?.assetPresentation]);
   const giftBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
