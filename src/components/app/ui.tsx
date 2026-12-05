@@ -8,9 +8,15 @@ import { pushBack } from './back';
 
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
-  const { catalog, settings } = useCloudState();
+  const { catalog, assets, settings } = useCloudState();
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
-  const frameImage = cloudFrame?.url || (typeof frame === "string" && (frame.startsWith("/") || frame.startsWith("http")) ? frame : (frame ? frames[frame]?.img : null));
+  // Resolve every equipped frame through its own catalog asset_id first. This avoids
+  // reusing a stale catalog URL and prevents a broken upload from silently showing
+  // the same generic fallback frame for every user.
+  const frameAsset = cloudFrame?.asset_id ? assets.find(asset => asset.id === cloudFrame.asset_id) : undefined;
+  const frameImage = cloudFrame?.url || frameAsset?.url || (typeof frame === "string" && (frame.startsWith("/") || frame.startsWith("http")) ? frame : (frame ? frames[frame]?.img : null));
+  const frameMime = cloudFrame?.mime || frameAsset?.mime || undefined;
+  const frameKind = frameImage ? mediaKind(frameImage, frameMime) : "file";
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
@@ -22,7 +28,11 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <img src={frameImage} alt="" loading="lazy" decoding="sync" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
+      {frameImage && (frameKind === "svga" || frameKind === "video" ? (
+        <Media key={frameImage} src={frameImage} mime={frameMime} loop className="pointer-events-none absolute z-20 max-w-none object-contain" />
+      ) : frameKind === "image" ? (
+        <img key={frameImage} src={frameImage} alt="" loading="lazy" decoding="async" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { e.currentTarget.style.display = "none"; }} />
+      ) : null)}
     </span>
   );
 }
