@@ -76,17 +76,19 @@ export function DailyCard() {
         <div className="mt-3.5 grid grid-cols-3 gap-2">
           {rewards.map((r: any, i) => {
             const day = i + 1; const isToday = due && day === today; const got = done(day);
-            const rewardCatalog = r.frame_id || r.entry_id ? (data?.catalog as any[])?.find(item => item.id === (r.frame_id || r.entry_id)) : undefined;
-            const rewardAsset = rewardCatalog?.asset_id ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === rewardCatalog.asset_id) : undefined;
+            const rewardCatalogs = [r.frame_id, r.entry_id].filter((id): id is string => typeof id === "string" && !!id)
+              .map(id => data?.catalog.find(item => item.id === id))
+              .filter((item): item is NonNullable<typeof item> => !!item);
+            const rewardAssets = rewardCatalogs.map(item => item.asset_id ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === item.asset_id) : undefined).filter((asset): asset is NonNullable<typeof asset> => !!asset?.url);
             return (
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
                 <span className="flex items-center gap-1.5">
                   {r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}
                   {r.coins > 0 && <img src={ui.coin} alt="" className="h-7 w-7 drop-shadow" />}
-                  {rewardAsset?.url && <img src={rewardAsset.url} alt="" className="h-8 w-8 object-contain drop-shadow" />}
+                  {rewardAssets.map(asset => <img key={asset.id} src={asset.url} alt="" className="h-8 w-8 object-contain drop-shadow" />)}
                 </span>
-                <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip} · ${Number(r.vip_days ?? 1)} يوم` : "", r.coins ? Number(r.coins).toLocaleString("en") : "", rewardCatalog?.name ?? ""].filter(Boolean).join(" + ")}</span>
+                <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip} · ${Number(r.vip_days ?? 1)} يوم` : "", r.coins ? Number(r.coins).toLocaleString("en") : "", ...rewardCatalogs.map(item => item.name)].filter(Boolean).join(" + ")}</span>
                 {got && <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary"><Check className="h-3 w-3" strokeWidth={3} /></span>}
               </div>
             );
