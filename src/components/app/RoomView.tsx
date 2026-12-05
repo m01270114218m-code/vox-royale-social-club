@@ -1705,7 +1705,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="grid grid-cols-4 gap-y-3 px-3 pt-2">
           {tools.map((t) => (
             <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
-              <span className="tool-tile grid h-12 w-12 place-items-center rounded-2xl"><t.i className="h-5 w-5 text-ice drop-shadow" /></span>
+              <span className="tool-tile grid h-12 w-12 place-items-center rounded-2xl">{t.n === "قفل المقاعد" && roomUiAsset("seat_lock_asset_id") ? <Media src={roomUiAsset("seat_lock_asset_id")!.url} mime={roomUiAsset("seat_lock_asset_id")!.mime} alt="" className="h-5 w-5 object-contain" /> : t.n === "فتح المقاعد" && roomUiAsset("seat_unlock_asset_id") ? <Media src={roomUiAsset("seat_unlock_asset_id")!.url} mime={roomUiAsset("seat_unlock_asset_id")!.mime} alt="" className="h-5 w-5 object-contain" /> : <t.i className="h-5 w-5 text-ice drop-shadow" />}</span>
               <span className="text-[10.5px]">{t.n}</span>
             </button>
           ))}
