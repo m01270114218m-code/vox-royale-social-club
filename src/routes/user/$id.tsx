@@ -27,7 +27,11 @@ function UserPage() {
   const cloudFrame = cloudItem(u.frame, "frame"), cloudEntry = cloudItem(u.entry, "entry"), cloudBubble = cloudItem(u.bubble, "bubble");
   const vipProtectionRaw = data?.settings?.find((setting: { key?: string }) => setting.key === "vip_protection")?.value;
   const vipProtection = vipProtectionRaw && typeof vipProtectionRaw === "object" && !Array.isArray(vipProtectionRaw) ? vipProtectionRaw as Record<string, unknown> : {};
-  const vipCardId = String(vipProtection["vip_profile_card_asset_id"] ?? "");
+  const vipTierSettingsRaw = data?.settings?.find((setting: { key?: string }) => setting.key === "vip_tiers")?.value;
+  const vipTierSettings = vipTierSettingsRaw && typeof vipTierSettingsRaw === "object" && !Array.isArray(vipTierSettingsRaw) ? vipTierSettingsRaw as Record<string, unknown> : {};
+  const vipTierMap = vipTierSettings["tiers"] && typeof vipTierSettings["tiers"] === "object" && !Array.isArray(vipTierSettings["tiers"]) ? vipTierSettings["tiers"] as Record<string, unknown> : {};
+  const vipTierConfig = vipTierMap[String(u.vip)] && typeof vipTierMap[String(u.vip)] === "object" ? vipTierMap[String(u.vip)] as Record<string, unknown> : {};
+  const vipCardId = String(vipTierConfig["card_asset_id"] ?? vipProtection["vip_profile_card_asset_id"] ?? "");
   const vipCardAsset = vipCardId ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === vipCardId) : undefined;
   const profileRow = data?.profiles?.find((row: { id: string }) => row.id === u.id);
   const vipActive = u.vip > 0 && (!profileRow?.vip_until || Date.parse(profileRow.vip_until) > Date.now());
