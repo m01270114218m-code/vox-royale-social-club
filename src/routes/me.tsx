@@ -28,11 +28,11 @@ function Me() {
   const grid = [{ l: "المتجر", k: "shop", i: icons.shop, to: "/store" }, { l: "الشارات", k: "badges", i: icons.badge, to: "/badges" }, { l: "المستوى", k: "level", i: icons.level, to: "/level" }, { l: "ID مميز", k: "special_id", i: icons.id, to: "/store" }] as const;
   const menu = [
     { l: "المحفظة", k: "wallet", i: icons.wallet, to: "/wallet", extra: true },
-    ...(canHost(data?.roles ?? []) ? [{ l: p.gender === "f" ? "مركز المضيفة" : "مركز المضيف", k: "host_center", i: icons.host, to: "/host" as const }] : []),
+    { l: p.gender === "f" ? "مركز المضيفة" : "مركز المضيف", k: "host_center", i: icons.host, to: "/host" as const },
     ...(canAdmin(data?.roles ?? []) ? [{ l: 'لوحة التحكم', k: "admin_panel", i: icons.bd, to: '/admin' as const }] : []),
   ] as const;
   const agents = [
-    ...(canRecharge(data?.roles ?? []) ? [{ l: "وكيل الشحن", k: "recharge_agent", d: "بيع العملات للمستخدمين", i: icons.recharge, to: "/recharge-agent" as const }] : []),
+    { l: "وكيل الشحن", k: "recharge_agent", d: "بيع العملات للمستخدمين", i: icons.recharge, to: "/recharge-agent" as const },
     { l: "وكيل المضيفين", k: "host_agent", d: "إدارة وكالتك ومضيفيك", i: icons.hostAgent, to: "/agent" },
     ...(data?.roles.includes('bd') ? [{ l: "مركز BD", d: "إنشاء وكالات جديدة", i: icons.bd, to: "/bd" as const }] : []),
   ] as const;
