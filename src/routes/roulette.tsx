@@ -29,10 +29,10 @@ type RouletteState = {
 
 const OPTIONS: Array<{ key: Selection; label: string; symbol: string; fallback: number }> = [
   { key: "melon", label: "البطيخ", symbol: "🍉", fallback: 2 },
-  { key: "grape", label: "العنب", symbol: "🍇", fallback: 2 },
+  { key: "grape", label: "الزيتون", symbol: "🫒", fallback: 2 },
   { key: "seven", label: "الرقم 7", symbol: "7️⃣", fallback: 8 },
 ];
-const outcomeLabel = (key: Selection | null | undefined) => OPTIONS.find(option => option.key === key)?.label ?? "—";
+const outcomeLabel = (key: Selection | null | undefined) => key === "grape" ? "الزيتون" : OPTIONS.find(option => option.key === key)?.label ?? "—";
 
 function RoulettePage() {
   const queryClient = useQueryClient();
