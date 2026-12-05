@@ -1153,42 +1153,29 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           .maybeSingle();
         if (cancelled || roundError || roundState?.status !== "settled") return;
 
-        const { data: roundWins, error: aggregateError } = await supabase
-          .from("roulette_win_events")
-          .select("id,user_id,user_name,avatar_url,payout,round_id,outcome")
-          .eq("round_id", event.round_id);
+        // Read the authoritative total directly from settled bets in the database.
+        // The RPC sums every winning bet per user, with no 2M display or aggregation cap.
+        const { data: roundWins, error: aggregateError } = await (supabase as any)
+          .rpc("roulette_get_round_wins", { p_round_id: event.round_id });
         if (cancelled || aggregateError || !roundWins?.length) return;
 
-        const grouped = new Map<string, { identity: RouletteWinEvent; payout: number }>();
+        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
         for (const row of roundWins) {
           const uid = String(row.user_id ?? "");
-          if (!uid) continue;
-          const current = grouped.get(uid);
           const amount = Math.max(0, Number(row.payout) || 0);
-          if (current) current.payout += amount;
-          else grouped.set(uid, {
-            identity: {
-              id: String(row.id),
-              user_id: uid,
-              user_name: String(row.user_name || "لاعب"),
-              avatar_url: String(row.avatar_url || ""),
-              payout: amount,
-              round_id: String(row.round_id || event.round_id),
-              outcome: row.outcome as RouletteWinEvent["outcome"],
-            },
-            payout: amount,
-          });
-        }
-
-        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
-        for (const [uid, result] of grouped) {
+          if (!uid || amount < minimumPayout) continue;
           const winnerKey = `${event.round_id}:${uid}`;
           if (rouletteWinSeenRef.current.has(winnerKey)) continue;
           rouletteWinSeenRef.current.add(winnerKey);
-          if (result.payout < minimumPayout) continue;
-          // Identity and total are built from the same user_id group, never
-          // borrowed from the realtime event that happened to arrive first.
-          rouletteWinQueueRef.current.push({ ...result.identity, id: winnerKey, payout: result.payout });
+          rouletteWinQueueRef.current.push({
+            id: winnerKey,
+            user_id: uid,
+            user_name: String(row.user_name || "لاعب"),
+            avatar_url: String(row.avatar_url || ""),
+            payout: amount,
+            round_id: String(row.round_id || event.round_id),
+            outcome: row.outcome as RouletteWinEvent["outcome"],
+          });
         }
         while (rouletteWinSeenRef.current.size > 600) {
           const oldest = rouletteWinSeenRef.current.values().next().value;
