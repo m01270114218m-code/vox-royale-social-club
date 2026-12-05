@@ -140,6 +140,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
+  const uiAssetsRaw = cloudState.settings.find(row => row.key === 'app_ui_assets')?.value;
+  const uiAssets = uiAssetsRaw && typeof uiAssetsRaw === 'object' && !Array.isArray(uiAssetsRaw) ? uiAssetsRaw as Record<string, unknown> : {};
+  const roomUiAsset = (key: string) => {
+    const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
+    return id ? cloudState.assets.find(asset => asset.id === id && asset.url) : undefined;
+  };
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
   const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -1428,11 +1434,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow"><Send className="h-3.5 w-3.5 -scale-x-100" /></button>}
           </div>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><Smile className="h-[18px] w-[18px]" /></button>
-          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
-          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn"><Dices className="h-[18px] w-[18px]" /></button>
-          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><LayoutGrid className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
+          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("room_mic_asset_id") ? <Media src={roomUiAsset("room_mic_asset_id")!.url} mime={roomUiAsset("room_mic_asset_id")!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
+          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn">{roomUiAsset("room_games_asset_id") ? <Media src={roomUiAsset("room_games_asset_id")!.url} mime={roomUiAsset("room_games_asset_id")!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : <Dices className="h-[18px] w-[18px]" />}</button>
+          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative">{roomUiAsset("room_menu_asset_id") ? <Media src={roomUiAsset("room_menu_asset_id")!.url} mime={roomUiAsset("room_menu_asset_id")!.mime} alt="" className="h-[18px] w-[18px] object-contain" /> : <LayoutGrid className="h-[18px] w-[18px]" />}<span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
-            <GiftIcon className="h-5 w-5" strokeWidth={2.4} />
+            {roomUiAsset("room_gift_asset_id") ? <Media src={roomUiAsset("room_gift_asset_id")!.url} mime={roomUiAsset("room_gift_asset_id")!.mime} alt="" className="h-5 w-5 object-contain" /> : <GiftIcon className="h-5 w-5" strokeWidth={2.4} />}
           </button>
         </div>
       </div>
