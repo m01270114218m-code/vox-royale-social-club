@@ -15,6 +15,7 @@ on:
       - vip-original-isolated-1203
       - apk-pro
       - apk-play
+      - vip-1112
   workflow_dispatch:
 
 permissions:
