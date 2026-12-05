@@ -147,6 +147,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteCardImage = cloudState.assets.find(asset => asset.id === rouletteCardImageId && asset.url);
   const rouletteCardBackground = cloudState.assets.find(asset => asset.id === rouletteCardBgId && asset.url);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
+  const giftBarSettingsRaw = cloudState.settings.find(row => row.key === "room_gift_bars")?.value;
+  const giftBarSettings = giftBarSettingsRaw && typeof giftBarSettingsRaw === "object" && !Array.isArray(giftBarSettingsRaw) ? giftBarSettingsRaw as Record<string, unknown> : {};
+  const rouletteWinBarAssetId = String(giftBarSettings["roulette_win_bar_asset_id"] ?? "");
+  const rouletteWinBarAsset = cloudState.assets.find(asset => asset.id === rouletteWinBarAssetId && asset.url);
 
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
@@ -202,6 +206,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, []);
   const [roomEffectsVisible, setRoomEffectsVisible] = useState(() => { try { return localStorage.getItem(`vox-room-effects:${id}`) !== "false"; } catch { return true; } });
   const [bannerLeaving, setBannerLeaving] = useState(false);
+  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
     const { data, error } = await supabase.auth.getSession();
     if (error || !data.session?.access_token) { toast("سجّل الدخول أولاً لفتح اللعبة"); return; }
@@ -316,10 +321,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setEntry({ k: Date.now(), uid: next });
       const selectedEntry = user(next).entry;
       const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-      const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
+      const entryMime = String(entryCatalog?.mime ?? "").toLowerCase();
+      const entryExt = String(entryCatalog?.url ?? "").split("?")[0]?.split(".").pop()?.toLowerCase() ?? "";
+      const isTimedAnimation = entryMime.startsWith("video/") || entryMime.includes("svga") || ["gif", "svga"].includes(entryExt);
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
+      if (!isTimedAnimation) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
@@ -406,9 +413,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [cloud?.settings]);
 
   const playBanner = () => {
+    if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     const next = bannerQ.current.shift();
-    if (!next) { bannerBusy.current = false; setBanner(null); return; }
+    if (!next) { bannerBusy.current = false; setBannerLeaving(false); setBanner(null); return; }
     bannerBusy.current = true;
+    setBannerLeaving(false);
     setBanner(next);
     const barSound = next.kind === "lucky" ? giftBarConfig.soundUrl : giftBarConfig.luxurySoundUrl;
     if (roomEffectsVisible && next.sound && barSound) {
@@ -416,14 +425,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       audio.volume = 0.85;
       void audio.play().catch(() => undefined);
     }
-    const barDuration = Number(next.kind === "lucky" ? giftBarConfig.lucky.durationMs : giftBarConfig.luxury.durationMs) || 0;
-    const configuredDuration = Number((next.gift as any).duration_ms ?? 0);
-    // The uploaded bar asset's Supabase presentation duration is authoritative.
-    const duration = barDuration > 0 ? barDuration : configuredDuration > 0
-      ? configuredDuration
-      : next.kind === "lucky" ? 2200 : 1700;
-    setTimeout(playBanner, duration);
+    // Every ticker stays visible for three seconds, then slides away for the next queued ticker.
+    bannerTimerRef.current = setTimeout(() => {
+      setBannerLeaving(true);
+      bannerTimerRef.current = setTimeout(() => {
+        setBanner(null);
+        setBannerLeaving(false);
+        playBanner();
+      }, 220);
+    }, 2780);
   };
+  useEffect(() => () => { if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current); }, []);
   const enqueueBanner = (b: Omit<Banner, "k">) => {
     const sameLucky = (a: Banner, z: Omit<Banner, "k">) =>
       a.kind === "lucky" && z.kind === "lucky" &&
@@ -1113,9 +1125,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
-          const eventReturnPercent = Number(event.metadata?.["lucky_return_percent"]);
+          const rawReturnPercent = event.metadata?.["lucky_return_percent"];
+          const eventReturnPercent = rawReturnPercent == null ? Number.NaN : Number(rawReturnPercent);
           const returnPercent = Number.isFinite(eventReturnPercent) ? eventReturnPercent : giftBarConfig.rtp;
-          if (win <= 0) return;
           // Use the percentage saved with the actual gift event, so the bar always
           // shows the exact return rate used for that gift, even if the admin changes
           // the setting later. The setting is read from Supabase without an app update.
@@ -1560,10 +1572,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
-      {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
+      {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] flex w-[min(94vw,420px)] flex-col justify-center gap-1 overflow-hidden ${megaphoneAsset ? 'min-h-[76px] rounded-none bg-transparent px-3 py-2' : 'min-h-[76px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
-        <div className={`relative z-[1] flex h-full items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
-        <p className={`relative z-[1] break-words text-center text-[13px] font-bold ${megaphoneAsset ? 'absolute inset-x-3 bottom-1 line-clamp-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : 'mt-1'}`}>{serverMegaphone.message}</p>
+        <div className={`relative z-[2] flex items-center gap-2 rounded-full px-2 py-0.5 ${megaphoneAsset ? 'bg-black/55 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}><Volume2 className="h-4 w-4 shrink-0 text-amber-200" /><b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
+        <p className="relative z-[2] mx-1 rounded-lg bg-black/60 px-2 py-1 text-center text-[13px] font-black leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">{serverMegaphone.message || "رسالة بوق الخادم"}</p>
       </div>}
       {giftQuick && !sheet && quickGift && (
         <button
@@ -1574,7 +1586,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {rouletteWinBanner && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} />}
+      {rouletteWinBanner && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarAsset} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} />}
       {bigGifts.map((bigGift) => (
         <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
@@ -1826,7 +1838,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; gameImageUrl?: string | undefined }) {
+function RouletteWinBanner({ event, gameImageUrl, barAsset }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url: string; mime?: string | null } | undefined }) {
   const amount = Number(event.payout) || 0;
   const fruit = event.outcome === "melon" ? "🍉" : "7️⃣";
   const fruitName = event.outcome === "melon" ? "البطيخ" : event.outcome === "grape" ? "الزيتون" : "77";
@@ -1860,6 +1872,7 @@ function RouletteWinBanner({ event, gameImageUrl }: { event: RouletteWinEvent; g
 
 function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const { data: cloudData } = useCloud();
+  const tickerStyle = { animation: leaving ? "giftTickerOut 220ms ease-in forwards" : "giftTickerIn 280ms ease-out both" };
   const lucky = b.kind === "lucky";
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
@@ -1877,9 +1890,10 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   if (barAsset?.url) {
     return (
       <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 flex justify-center px-2">
-        <div className="relative overflow-visible" style={{ width: `${barWidth}px`, height: `${barHeight}px`, maxWidth: "100%" }}>
-          <Media src={barAsset.url} mime={barAsset.mime} alt="" className={`absolute inset-0 h-full w-full object-fill ${leaving ? "opacity-0" : "opacity-100"}`} loop={false} />
-          <div className="absolute inset-0 flex items-center gap-2 px-3 py-2">
+        <style>{`@keyframes giftTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } } @keyframes giftTickerOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-115vw); opacity: 0; } }`}</style>
+        <div className="relative overflow-visible" style={{ width: `${barWidth}px`, height: `${barHeight}px`, maxWidth: "100%", ...tickerStyle }}>
+          <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 h-full w-full object-fill" loop={false} />
+          <div className="absolute inset-0 z-10 flex items-center gap-2 px-3 py-2">
             <Avatar img={b.from.avatar} frame={b.from.frame} size={Math.min(42, Math.max(28, barHeight * 0.38))} />
             <div className="min-w-0 flex-1 text-center leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.95)]">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
@@ -1893,8 +1907,9 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   }
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
+      <style>{`@keyframes giftTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } } @keyframes giftTickerOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-115vw); opacity: 0; } }`}</style>
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px]`} style={{ ...tickerStyle, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})` }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
@@ -2089,8 +2104,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isVideo}
-          onEnded={isVideo ? onSkip : undefined}
+          loop={false}
+          onEnded={onSkip}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
