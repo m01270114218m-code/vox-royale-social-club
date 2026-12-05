@@ -99,10 +99,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: str
     let dead = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let objectUrl: string | undefined;
-    setRenderSrc(src);
-    // Keep the original media visible while metadata is fetched. A stalled or
-    // CORS-blocked fetch must not leave a blank slot in the room.
-    timer = setTimeout(() => ended.current?.(), 15000);
+    setRenderSrc("");
     void fetch(src).then(response => {
       if (!response.ok) throw new Error("GIF asset request failed");
       return response.arrayBuffer();
@@ -122,7 +119,6 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: str
         }
       }
       if (!dead) {
-        if (timer) clearTimeout(timer);
         objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         setRenderSrc(objectUrl);
         timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs > 0 ? totalMs : 4200));
@@ -131,7 +127,6 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1 }: { src: str
       // If cross-origin fetching is unavailable, retain the original image URL.
       if (!dead) {
         setRenderSrc(src);
-        if (timer) clearTimeout(timer);
         timer = setTimeout(() => ended.current?.(), 4200);
       }
     });
@@ -189,7 +184,7 @@ function preloadFullAssetOnce(src: string, kind: "audio") {
 }
 
 function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: string; className: string; onEnded?: (() => void) | undefined; autoPlay?: boolean }) {
-  const [ready, setReady] = useState(true);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
     let alive = true;
     void preloadFullAssetOnce(src, "audio").then(() => alive && setReady(true)).catch(() => { /* Keep audio hidden until its full file is available. */ });
@@ -200,18 +195,18 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: 
 }
 
 function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement> }) {
-  const [preparedSrc, setPreparedSrc] = useState<string | null>(src);
+  const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     let objectUrl: string | undefined;
-    setPreparedSrc(src);
+    setPreparedSrc(null);
     void preloadImageOnce(src).then(blob => {
       objectUrl = URL.createObjectURL(blob);
       if (alive) setPreparedSrc(objectUrl);
       else URL.revokeObjectURL(objectUrl);
     }).catch(error => {
       console.warn("[media] complete image preload failed:", error);
-      if (alive) setPreparedSrc(src);
+      if (alive) setPreparedSrc(images.mascot);
     });
     return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [src]);
@@ -220,13 +215,39 @@ function LoadedAssetImage({ src, alt, className, onError }: { src: string; alt: 
 }
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number }) {
-  const [preparedSrc, setPreparedSrc] = useState<string | null>(src);
+  const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
   useEffect(() => {
-    // Stream videos from their signed source URL instead of waiting for a full
-    // download into a Blob; otherwise Android WebView can leave the effect blank.
-    setPreparedSrc(src);
+    let alive = true;
+    let objectUrl: string | undefined;
+    let probe: HTMLVideoElement | undefined;
+    setPreparedSrc(null);
     setStarted(false);
+    void preloadVideoOnce(src).then(blob => new Promise<void>((resolve, reject) => {
+      if (!alive) { resolve(); return; }
+      objectUrl = URL.createObjectURL(blob);
+      probe = document.createElement("video");
+      probe.preload = "auto";
+      probe.muted = true;
+      probe.playsInline = true;
+      const ready = () => {
+        probe?.removeEventListener("loadeddata", ready);
+        if (!alive) { if (objectUrl) URL.revokeObjectURL(objectUrl); resolve(); return; }
+        setPreparedSrc(objectUrl!);
+        resolve();
+      };
+      const fail = () => reject(new Error("asset video decode failed"));
+      probe.addEventListener("loadeddata", ready, { once: true });
+      probe.addEventListener("error", fail, { once: true });
+      probe.src = objectUrl;
+      probe.load();
+      if (probe.readyState >= 2) ready();
+    })).catch(error => console.warn("[media] complete video preload failed:", error));
+    return () => {
+      alive = false;
+      if (probe) { probe.removeAttribute("src"); probe.load(); }
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [src]);
   if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
   const startAfterIntro = (el: HTMLVideoElement) => {
@@ -243,7 +264,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       begin();
     }
   };
-  return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? false} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: 'visible' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean}){
@@ -374,8 +395,7 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
   const tierCfg = tiers[String(level)] && typeof tiers[String(level)] === 'object' && !Array.isArray(tiers[String(level)]) ? tiers[String(level)] as Record<string, unknown> : {};
   const titleAssetId = String(tierCfg['title_asset_id'] ?? '');
   const titleAsset = titleAssetId ? assets.find(asset => (asset.id === titleAssetId || asset.asset_key === titleAssetId) && asset.url) : undefined;
-  const packageTitle = assets.find(asset => asset.asset_key === `vip-package/vip${level}/title.webp` && asset.url);
-  const titleUrl = titleAsset?.url || packageTitle?.url || `/vip-new/vip${level}/title.webp`;
+  const titleUrl = titleAsset?.url || `/vip-new/vip${level}/title.webp`;
   return <span title={`VIP ${level}`} aria-label={`VIP ${level}`} dir="ltr" className="inline-flex h-[20px] max-w-[76px] shrink-0 items-center">
     <Media src={titleUrl} mime={titleAsset?.mime} alt={`لقب VIP ${level}`} className="h-[20px] max-w-[76px] object-contain" />
   </span>;
