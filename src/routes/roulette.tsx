@@ -21,7 +21,7 @@ type RouletteState = {
   balance: number;
   bets: Partial<Record<Selection, number>>;
   history: Array<{ round_no: number; outcome: Selection; settled_at: string }>;
-  last_result: null | { round_no: number; outcome: Selection; bet: number; win: number; winners?: Array<{ name: string; win: number; me: boolean }> };
+  last_result: null | { round_no: number; outcome: Selection; bet: number; win: number; winners?: Array<{ user_id?: string; name: string; avatar?: string; win: number; me: boolean }> };
   my_history: Array<{ round: number; sym: Selection; bet: number; win: number }>;
   leaderboard: Array<{ name: string; total_win: number }>;
   game_settings: Record<string, unknown>;
@@ -143,6 +143,7 @@ function RoulettePage() {
         {state?.last_result && <section className="surface p-3.5">
           <h2 className="mb-2 text-[13px] font-black text-navy">آخر نتيجة · الجولة {state.last_result.round_no}</h2>
           <div className="flex items-center justify-between gap-2 rounded-xl bg-primary/10 p-3"><b className="text-[14px] text-navy">{outcomeLabel(state.last_result.outcome)}</b><span className="text-[11px] text-muted-foreground">رهانك {Number(state.last_result.bet).toLocaleString("en")}</span><b className="text-[13px] text-primary">ربحك {Number(state.last_result.win).toLocaleString("en")}</b></div>
+          {!!state.last_result.winners?.length && <div className="mt-2 space-y-1.5"><p className="text-[10px] font-bold text-muted-foreground">الفائزون في الجولة</p>{state.last_result.winners.map((winner,index)=><div key={winner.user_id ?? `${winner.name}-${index}`} className="flex items-center justify-between rounded-lg bg-secondary px-3 py-2 text-[11px]"><span className="font-bold text-navy">{winner.name}{winner.me ? " · أنت" : ""}</span><b className="text-primary">{Number(winner.win).toLocaleString("en")} عملة</b></div>)}</div>}
         </section>}
 
         <section className="surface p-3.5">
