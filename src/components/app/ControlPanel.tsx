@@ -1170,11 +1170,11 @@ function AssetDisplay({ d, save, refresh }: P) {
     await save(() => supabase.from('asset_presentation_controls').upsert({
       asset_id: assetId,
       display_scale: Math.max(0.1, Math.min(10, Number(displayScale) || 1)),
-      animation_speed: Math.max(.25, Math.min(3, Number(speed) || 1)),
+      animation_speed: Math.max(0.1, Math.min(10, Number(speed) || 1)),
       duration_ms: Math.round(Math.max(1.1, Math.min(60, Number(durationSeconds) || 1.1)) * 1000),
-      frame_size: Math.max(.5, Math.min(2.5, Number(frameSize) || 1)),
-      entry_size: Math.max(.5, Math.min(2.5, Number(entrySize) || 1)),
-      wave_size: Math.max(.5, Math.min(2.5, Number(waveSize) || 1)),
+      frame_size: Math.max(0.1, Math.min(10, Number(frameSize) || 1)),
+      entry_size: Math.max(0.1, Math.min(10, Number(entrySize) || 1)),
+      wave_size: Math.max(0.1, Math.min(10, Number(waveSize) || 1)),
       transparent_color: color || null,
       color_tolerance: Math.max(0, Math.min(80, Number(tolerance) || 18)),
       overlay_text: overlay || null,
@@ -1295,10 +1295,10 @@ function AssetDisplay({ d, save, refresh }: P) {
         colorTolerance={Number(tolerance) || 18}
       /></div>}
       <div className="grid grid-cols-2 gap-2">
-        <Field label="حجم الإطار"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={frameSize} onChange={e => setFrameSize(e.target.value)} /></Field>
-        <Field label="حجم الدخولية"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={entrySize} onChange={e => setEntrySize(e.target.value)} /></Field>
-        <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={waveSize} onChange={e => setWaveSize(e.target.value)} /></Field>
-        <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} value={speed} onChange={e => setSpeed(e.target.value)} /></Field>
+        <Field label="حجم الإطار"><Input type="number" min=".1" max="10" step=".1" className={fieldClass} value={frameSize} onChange={e => setFrameSize(e.target.value)} /></Field>
+        <Field label="حجم الدخولية"><Input type="number" min=".1" max="10" step=".1" className={fieldClass} value={entrySize} onChange={e => setEntrySize(e.target.value)} /></Field>
+        <Field label="حجم الموجة"><Input type="number" min=".1" max="10" step=".1" className={fieldClass} value={waveSize} onChange={e => setWaveSize(e.target.value)} /></Field>
+        <Field label="سرعة الحركة"><Input type="number" min=".1" max="10" step=".1" className={fieldClass} value={speed} onChange={e => setSpeed(e.target.value)} /></Field>
         <Field label="مدة عرض الأصل (ثانية)"><Input type="number" min="1.1" max="60" step=".1" className={fieldClass} value={durationSeconds} onChange={e => setDurationSeconds(e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-2">
