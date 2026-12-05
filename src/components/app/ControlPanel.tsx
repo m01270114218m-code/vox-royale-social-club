@@ -396,6 +396,14 @@ function GiftBarsSettings(p: P) {
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
     </Block>
+    <Block title="شريط نتائج الألعاب">
+      <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط نتائج اللعبة</span><Switch checked={cfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
+      {selectAsset('roulette_win_bar_asset_id','أصل شريط نتائج اللعبة من قسم الأصول')}
+      <Field label="أقل مكسب يظهر في الشريط (عملة)">
+        <Input type="number" min="1" max="1000000000000" className={fieldClass} value={String(cfg['roulette_win_min_coins'] ?? 10000)} onChange={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Number(e.target.value)||1)})}/>
+      </Field>
+      <p className="text-[10.5px] text-muted-foreground">يستبدل الأصل المحدد تصميم شريط نتائج اللعبة القديم، وتظهر عليه نتيجة الفاكهة واسم الفائز ومبلغ المكسب.</p>
+    </Block>
     
     <p className="px-1 text-[10.5px] leading-relaxed text-muted-foreground">يظهر الشريط في واجهات التطبيق كلها، بينما صوت الشريط يُشغّل فقط للمستخدم الموجود في نفس الغرفة التي أُرسلت منها الهدية. يمكن رفع صور وفيديو وصوت الشريط من مكتبة الأصول.</p>
   </>;
