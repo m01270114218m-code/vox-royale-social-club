@@ -555,6 +555,9 @@ function VipProtectionSettings(p: P) {
         </Field>
       </div>
       <div className="mt-2 space-y-2">
+        <Field label={`بطاقة VIP ${selectedTier}`} hint="يستبدل أصل البطاقة لهذا المستوى فقط مع الحفاظ على المقاس والموضع.">
+          <select className={fieldClass} value={tierValue("card_asset_id")} onChange={e => saveTier({ card_asset_id: e.target.value || null })}><option value="">استخدم بطاقة VIP الافتراضية</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title}</option>)}</select>
+        </Field>
         <Field label={`شارة VIP ${selectedTier}`}>
           <select className={fieldClass} value={tierValue('badge_catalog_id')} onChange={e => saveTier({ badge_catalog_id: e.target.value || null })}>
             <option value="">استخدم شارة VIP الافتراضية</option>
