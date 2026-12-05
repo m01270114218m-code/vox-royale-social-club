@@ -1,0 +1,1 @@
+do $$ begin if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'server_megaphone_events') then alter publication supabase_realtime add table public.server_megaphone_events; end if; end $$;
