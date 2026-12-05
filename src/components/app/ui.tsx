@@ -402,13 +402,13 @@ export function VipChip({ vip }: { vip: number }) {
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
-  const {catalog,items}=useCloudState();
+  const {catalog,items,assets}=useCloudState();
   const now=Date.now();
   const owned=new Set(items.filter(i=>i.user_id===userId&&(!i.expires_at||Date.parse(i.expires_at)>now)).map(i=>i.catalog_id));
   // Keep showing a badge already owned even if the administrator later unpublishes it.
-  const list=catalog.filter(c=>c.kind==='badge'&&c.url&&owned.has(c.id));
+  const list=catalog.filter(c=>c.kind==='badge'&&owned.has(c.id)).map(c=>({catalog:c,asset:c.asset_id?assets.find(a=>a.id===c.asset_id):undefined})).filter(({catalog,asset})=>!!(catalog.url||asset?.url));
   if(!userId||!list.length)return null;
-  return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden" style={{height:size,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px]"/></span>)}</div>;
+  return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(({catalog,asset})=><span key={catalog.id} title={catalog.name} className="grid shrink-0 place-items-center overflow-hidden" style={{height:size,['--bh' as string]:`${size}px`}}><Media src={catalog.url||asset!.url} mime={catalog.mime||asset?.mime} alt={catalog.name} className="h-[var(--bh)] w-auto max-w-[76px]"/></span>)}</div>;
 }
 export function GenderChip({ g }: { g: "m" | "f" }) {
   return <span className={`rounded-full px-1.5 text-[9.5px] font-bold leading-4 ${g === "m" ? "bg-primary text-primary-foreground" : "bg-badge text-primary-foreground"}`}>{g === "m" ? "♂" : "♀"}</span>;
