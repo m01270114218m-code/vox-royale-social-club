@@ -115,7 +115,7 @@ function RoulettePage() {
         </section>
 
         <section className="surface p-3.5">
-          <div className="mb-3 flex items-center justify-between"><h2 className="text-[14px] font-black text-navy">اختر النتيجة</h2><Coin n={balance} /></div>
+          <div className="mb-3 flex items-center justify-between"><h2 className="text-[14px] font-black text-navy">اختر النتيجة</h2><Coin n={balanceReady ? balance : "…"} /></div>
           <label className="mb-2 block text-[11px] font-bold text-muted-foreground">قيمة الرهان</label>
           <input aria-label="قيمة الرهان" inputMode="numeric" type="number" min="1" value={amount} onChange={event => setAmount(event.target.value.replace(/\D/g, ""))} className="h-11 w-full rounded-xl bg-secondary px-3 text-[15px] font-black text-navy outline-none" />
           <div className="mt-2 grid grid-cols-4 gap-1.5">
