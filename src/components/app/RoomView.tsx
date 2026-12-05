@@ -1237,7 +1237,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {room.hostId !== "me" && <button onClick={() => { setFollow((f) => !f); toast(follow ? "تم إلغاء متابعة الغرفة" : "تمت متابعة الغرفة"); }} aria-label="متابعة" className="press grid h-6 w-6 shrink-0 place-items-center rounded-full gold-bg text-navy">{follow ? <Check className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}</button>}
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            <button onClick={() => setSheet({ kind: "menu" })} aria-label="أدوات الغرفة" className="press grid h-8 w-8 place-items-center rounded-full night-glass">{roomUiAsset("tool_menu") ? <Media src={roomUiAsset("tool_menu")!.url} mime={roomUiAsset("tool_menu")!.mime} className="h-5 w-5 object-contain" /> : <LayoutGrid className="h-4 w-4" />}</button>
             <button onClick={() => setSheet({ kind: "members" })} className="flex items-center gap-1" aria-label="المتواجدون">
               <span className="flex -space-x-2 space-x-reverse">{present.slice(-3).map((u) => <img key={u} src={user(u).avatar} alt="" className="h-6 w-6 rounded-full border border-night object-cover" />)}</span>
               <span className="rounded-full night-glass px-2 py-0.5 text-[11px] font-bold">{onlineCount}</span>
@@ -1389,6 +1388,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <button onClick={() => { setSheet(null); setExitMenu(false); void nav({ to: "/roulette" as any }); }} aria-label="الألعاب" className="dock-btn">{roomUiAsset("dock_games") ? <Media src={roomUiAsset("dock_games")!.url} mime={roomUiAsset("dock_games")!.mime} className="h-6 w-6 object-contain" /> : <Gamepad2 className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{roomUiAsset("dock_mic") ? <Media src={roomUiAsset("dock_mic")!.url} mime={roomUiAsset("dock_mic")!.mime} className="h-6 w-6 object-contain" /> : micOn && mySeat >= 0 ? <Mic className="h-[18px] w-[18px]" /> : <MicOff className="h-[18px] w-[18px] opacity-80" />}</button>
+          <button onClick={() => setSheet({ kind: "menu" })} aria-label="إعدادات الغرفة" title="إعدادات الغرفة" className="dock-btn">{roomUiAsset("tool_menu") ? <Media src={roomUiAsset("tool_menu")!.url} mime={roomUiAsset("tool_menu")!.mime} className="h-6 w-6 object-contain" /> : <LayoutGrid className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn">{roomUiAsset("dock_emoji") ? <Media src={roomUiAsset("dock_emoji")!.url} mime={roomUiAsset("dock_emoji")!.mime} className="h-6 w-6 object-contain" /> : <Smile className="h-[18px] w-[18px]" />}</button>
           <button onClick={() => {
             if (giftQuick && quickGift) { void sendGift(quickGift.g, quickGift.to, quickGift.qty); return; }
@@ -1792,13 +1792,22 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 }
 
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
-  const {catalog, assets}=useCloudState();
+  const {catalog, assets, settings, profiles}=useCloudState();
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
   const presentation = (cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined) as any;
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
   const sound=cloudData?.assets.find(a=>a.id===presentation?.audio_asset_id)?.url || assets.find(a=>a.asset_key===audioKey)?.url;
+  const vipProfile=profiles.find(profile=>String(profile.uid)===String(u.uid) || profile.id===u.id || profile.special_id===String(u.uid));
+  const vipActive=Number(u.vip)>0&&(!vipProfile?.vip_until||Date.parse(vipProfile.vip_until)>Date.now());
+  const vipRootRaw=settings.find(item=>item.key==="vip_tiers")?.value;
+  const vipRoot=vipRootRaw&&typeof vipRootRaw==="object"&&!Array.isArray(vipRootRaw)?vipRootRaw as Record<string,unknown>:{};
+  const vipTiers=vipRoot["tiers"]&&typeof vipRoot["tiers"]==="object"&&!Array.isArray(vipRoot["tiers"])?vipRoot["tiers"] as Record<string,unknown>:{};
+  const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
+  const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
+  const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
+  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
   useEffect(() => {
     if (!sound) return;
@@ -1808,7 +1817,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
     return () => { audio.pause(); audio.currentTime = 0; };
   }, [sound]);
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-black" role="status" aria-label="دخول الغرفة">
+    <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
       {cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
@@ -1827,11 +1836,12 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
-      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
+      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
+        {entryBar && <img src={entryBar} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" onError={e=>{e.currentTarget.src=`/vip-new/vip${Math.min(6,Math.max(1,Number(u.vip)||1))}/entry_bar.webp`;}} />}
+        <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
-          <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
-          <VipChip vip={u.vip} />
+          <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm"><UserName className="max-w-[180px] truncate text-white" uid={u.uid} name={u.name}/></span>
+          <VipChip vip={u.vip} uid={u.uid} />
         </div>
       </div>
       <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>
