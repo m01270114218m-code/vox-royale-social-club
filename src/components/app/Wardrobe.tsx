@@ -53,7 +53,7 @@ export function Wardrobe({ iconSrc }: { iconSrc?: string }) {
   const expired = (row: (typeof inventory)[number]) => row.expired;
   const unavailable = (row: (typeof inventory)[number]) => !row.catalog.enabled || !stillValid(row.catalog.publish_until, now);
   const toggle = async (row: (typeof inventory)[number]) => {
-    if (busy || (!row.item.equipped && (expired(row) || unavailable(row)))) return;
+    if (busy || expired(row) || unavailable(row)) return;
     if (row.catalog.kind === 'badge' || row.catalog.kind === 'level') { toast('هذا الأصل للعرض فقط ولا يحتاج إلى تفعيل'); return; }
     setBusy(row.key);
     try {
@@ -100,7 +100,7 @@ export function Wardrobe({ iconSrc }: { iconSrc?: string }) {
           <p className="text-center text-[12px] text-muted-foreground">{KIND_LABEL[chosen.catalog.kind] ?? 'عنصر'} · {(chosen.daysRemaining === null ? 'دائم' : `${chosen.daysRemaining} يوم`)}</p>
           {chosen.catalog.kind === 'badge' || chosen.catalog.kind === 'level'
             ? <p className="text-center text-[11px] text-muted-foreground">هذا الأصل محفوظ في حسابك ويُعرض تلقائياً في مواضعه</p>
-            : !chosen.item.equipped && (expired(chosen) || unavailable(chosen))
+            : expired(chosen) || unavailable(chosen)
               ? <p className="text-center text-[11px] text-destructive">{expired(chosen) ? 'انتهت صلاحية هذا العنصر' : 'هذا العنصر لم يعد منشوراً أو متاحاً'}</p>
               : <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>{busy === chosen.key ? 'جارٍ الحفظ…' : chosen.item.equipped ? 'إلغاء التفعيل / خلع العنصر' : 'تفعيل / ارتداء العنصر'}</Button>}
           {chosen.catalog.kind !== 'badge' && chosen.catalog.kind !== 'level' && <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>{busy === chosen.key ? 'جارٍ الحذف…' : 'حذف من حقيبتي'}</Button>}
