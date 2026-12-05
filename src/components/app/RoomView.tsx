@@ -1220,7 +1220,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             rouletteWinActiveRef.current = null;
             rouletteWinTimerRef.current = undefined;
             void showNextWinner();
-          }, 2000);
+          }, 3000);
         };
         if (!rouletteWinPumpActiveRef.current) {
           rouletteWinPumpActiveRef.current = true;
@@ -1905,7 +1905,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       <style>{`@keyframes giftTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } } @keyframes giftTickerOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-115vw); opacity: 0; } }`}</style>
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px]`} style={{ ...tickerStyle, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})` }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px]`} style={{ ...tickerStyle, scale: Math.max(0.5, Math.min(1.8, bannerScale * 0.86)) }}>
         <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
           <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
