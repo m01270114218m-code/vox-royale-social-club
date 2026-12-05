@@ -1103,7 +1103,7 @@ function AssetSounds({ d, save }: P) {
 function UIAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('app_ui_assets');
-  const media = p.d.assets.filter(a => String(a.mime ?? '').startsWith('image/'));
+  const media = p.d.assets.filter(a => String(a.mime ?? '').startsWith('image/') || String(a.mime ?? '').startsWith('video/') || /svga/i.test(String(a.mime ?? '')));
   const groups = [
     { title: 'الشريط السفلي', items: [['bottom_home_asset_id','أيقونة الرئيسية'],['bottom_messages_asset_id','أيقونة الرسائل'],['bottom_profile_asset_id','أيقونة الملف الشخصي']] },
     { title: 'أزرار الغرفة', items: [['room_mic_asset_id','زر الميك'],['room_games_asset_id','زر الألعاب'],['room_menu_asset_id','زر القائمة'],['room_gift_asset_id','زر صندوق الهدايا'],['room_send_asset_id','زر إرسال الرسالة'],['room_megaphone_asset_id','زر البوق'],['seat_lock_asset_id','أيقونة قفل المقعد'],['seat_unlock_asset_id','أيقونة فتح المقعد']] },
@@ -1135,6 +1135,7 @@ function AssetDisplay({ d, save, refresh }: P) {
   const { read, update } = useSetting({ d, save });
   const [assetId, setAssetId] = useState('');
   const [frameSize, setFrameSize] = useState('1');
+  const [displayScale, setDisplayScale] = useState('1');
   const [entrySize, setEntrySize] = useState('1');
   const [waveSize, setWaveSize] = useState('1');
   const [speed, setSpeed] = useState('1');
@@ -1151,6 +1152,7 @@ function AssetDisplay({ d, save, refresh }: P) {
     setAssetId(id);
     const row = d.assetPresentation?.find((x: any) => x.asset_id === id) as any;
     setFrameSize(String(row?.frame_size ?? 1));
+    setDisplayScale(String(row?.display_scale ?? 1));
     setEntrySize(String(row?.entry_size ?? 1));
     setWaveSize(String(row?.wave_size ?? 1));
     setSpeed(String(row?.animation_speed ?? 1));
@@ -1167,7 +1169,7 @@ function AssetDisplay({ d, save, refresh }: P) {
     if (!assetId) return;
     await save(() => supabase.from('asset_presentation_controls').upsert({
       asset_id: assetId,
-      display_scale: Number(frameSize) || 1,
+      display_scale: Math.max(0.1, Math.min(10, Number(displayScale) || 1)),
       animation_speed: Math.max(.25, Math.min(3, Number(speed) || 1)),
       duration_ms: Math.round(Math.max(1.1, Math.min(60, Number(durationSeconds) || 1.1)) * 1000),
       frame_size: Math.max(.5, Math.min(2.5, Number(frameSize) || 1)),
@@ -1189,6 +1191,7 @@ function AssetDisplay({ d, save, refresh }: P) {
   const waveAssetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <>
     <Block title="حجم صور المستخدمين والإطارات في التطبيق">
+      <Field label="حجم الأصل على الشاشة"><Input type="number" min="0.1" max="10" step="0.1" className={fieldClass} value={displayScale} onChange={e => setDisplayScale(e.target.value)} /></Field>
       <p className="mb-2 text-[11px] text-muted-foreground">تحكم مركزي في الحجم النسبي لصورة المستخدم والإطار حولها في واجهات التطبيق، مع الحفاظ على التصميم الحالي.</p>
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم صورة المستخدم">
