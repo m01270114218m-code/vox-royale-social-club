@@ -7,7 +7,7 @@ import { toast } from "@/components/app/toast";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 
-export const Route = createFileRoute("/roulette")({
+export const Route = createFileRoute("/roulette" as never)({
   head: () => ({ meta: [{ title: "الروليت | الوحدة العربية" }, { name: "description", content: "لعبة الروليت بعملات التطبيق الافتراضية" }] }),
   component: RoulettePage,
 });
