@@ -19,6 +19,9 @@ function Me() {
   const {data}=useCloud();
   const p = useProfile();
   const u = meAsUser(p);
+  const pageAssetConfigRaw = data?.settings?.find((s: { key?: string }) => s.key === "page_ui_assets")?.value;
+  const pageAssetConfig = pageAssetConfigRaw && typeof pageAssetConfigRaw === "object" && !Array.isArray(pageAssetConfigRaw) ? pageAssetConfigRaw as Record<string, unknown> : {};
+  const pageAsset = (key: string) => { const id = String(pageAssetConfig[key] ?? ""); return (id ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === id)?.url : "") || ""; };
   const meAssetConfigRaw = data?.settings?.find((s: { key?: string }) => s.key === "me_ui_assets")?.value;
   const meAssetConfig = meAssetConfigRaw && typeof meAssetConfigRaw === "object" && !Array.isArray(meAssetConfigRaw) ? meAssetConfigRaw as Record<string, unknown> : {};
   const meAsset = (key: string, fallback: string) => {
@@ -39,7 +42,7 @@ function Me() {
   return (
     <div>
       <div className="relative min-h-[220px] pb-5">
-        <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
+        <img src={pageAsset("me.background") || images.ice} alt="" className="absolute inset-0 h-full w-full object-cover object-top" />
         <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/20 to-background" />
         <div className="relative flex justify-end gap-1 px-3 pt-3">
           <Link to="/settings" aria-label="الإعدادات" className="press grid h-8 w-8 place-items-center rounded-full bg-secondary/70 text-navy backdrop-blur"><Settings className="h-4 w-4" /></Link>
