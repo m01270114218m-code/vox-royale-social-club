@@ -88,7 +88,7 @@ function Badges() {
                 <div key={item.id} className="flex min-w-0 flex-col items-center rounded-2xl border border-gold/50 bg-gold/10 px-1 py-3 text-center">
                   <div className="grid h-14 w-full place-items-center">{catalog.url ? <Media src={catalog.url} mime={catalog.mime} alt={catalog.name} className="h-14 w-full object-contain" /> : <span className="text-[11px] font-bold">{catalog.name}</span>}</div>
                   <p className="mt-1.5 w-full truncate text-[12px] font-bold">{catalog.name}</p>
-                  <p className="text-[9.5px] opacity-65">{item.quantity > 1 ? `×${item.quantity}` : item.expires_at ? "شارة مؤقتة" : "شارة دائمة"}</p>
+                  <p className="text-[9.5px] opacity-65">{item.expires_at ? "شارة مؤقتة" : "شارة دائمة"}</p>
                 </div>
               ))}
             </div>
