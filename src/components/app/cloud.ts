@@ -117,7 +117,13 @@ export async function fetchCloud() {
     : '';
   // Before login, sign only the explicitly selected splash asset. Other private
   // application assets remain available only after the user authenticates.
-  const signableRows = id ? activeAssetRows : activeAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
+  const publicAssetKeys = new Set([
+    'project/ui/castle.webp', 'project/mascot.jpg', 'project/ice-bg.jpg',
+    'project/room-bg.jpg', 'project/media/login-poster.jpg',
+  ]);
+  const signableRows = id ? activeAssetRows : activeAssetRows.filter(a =>
+    (a.id === splashAssetId && a.path.startsWith('library/splash/')) || publicAssetKeys.has(String(a.asset_key ?? ''))
+  );
   try {
     url = await signMany(signableRows.map(a => a.path));
   } catch (error) {
