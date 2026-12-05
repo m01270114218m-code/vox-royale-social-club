@@ -22,7 +22,7 @@ import { useAgoraRoom } from './voice';
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
-type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; returnPercent?: number; win?: number; sound?: boolean };
+type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean };
 
 const QTYS = [1, 10, 66, 99, 520];
 let mid = 1;
@@ -815,10 +815,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const fields = (key: string, fallback: string[]) => Array.isArray(v[key]) ? (v[key] as unknown[]).filter((x): x is string => typeof x === "string") : fallback;
     return {
       enabled: v["lucky_enabled"] !== false && v["lucky_bar_enabled"] !== false,
-      rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
       soundUrl: sound("lucky_bar_sound_asset_key"),
       luxurySoundUrl: sound("luxury_bar_sound_asset_key"),
-      lucky: { ...asset("lucky_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender", "lucky_percent"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
+      lucky: { ...asset("lucky_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
       luxury: { ...asset("luxury_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
@@ -922,13 +921,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
-          const eventReturnPercent = Number(event.metadata?.["lucky_return_percent"]);
-          const returnPercent = Number.isFinite(eventReturnPercent) ? eventReturnPercent : giftBarConfig.rtp;
           if (win <= 0) return;
-          // Use the percentage saved with the actual gift event, so the bar always
-          // shows the exact return rate used for that gift, even if the admin changes
-          // the setting later. The setting is read from Supabase without an app update.
-          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, returnPercent, win, sound: String(event.room_id) === String(roomDbId) });
+          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: String(event.room_id) === String(roomDbId) });
         } else if (gift.animated) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
@@ -940,7 +934,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (giftLiveChannelRef.current === channel) giftLiveChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats, assetDisplay]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.soundUrl, seats, assetDisplay]);
 
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
@@ -1481,9 +1475,8 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
-  // The existing banner designs are intentionally swapped: luxury gets the current lucky design,
-  // while lucky gets the current luxury design. Fixed gifts never call GiftBanner.
-  const style = b.kind === "luxury" ? "lucky" : "luxury";
+  // Restore each banner to its matching original artwork. Fixed gifts never call GiftBanner.
+  const style = lucky ? "lucky" : "luxury";
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
@@ -1501,7 +1494,6 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
                 <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
                   <p className="truncate"><b>{b.gift.n} ×{b.qty}</b></p>
                   <p className="flex min-w-0 items-center gap-1 whitespace-nowrap">
-                    <span className="rounded-full bg-white/25 px-1.5 py-0.5 font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span>
                     {Number(b.win ?? 0) > 0
                       ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span>· ربح ×{x}</span></>
                       : <span>· لم يتحقق الربح</span>}
