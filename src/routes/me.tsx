@@ -26,13 +26,14 @@ function Me() {
   const myVipTier = myVipTierRaw && typeof myVipTierRaw === 'object' && !Array.isArray(myVipTierRaw) ? myVipTierRaw as Record<string, unknown> : {};
   const myVipActive = u.vip > 0 && (!data?.profile?.vip_until || Date.parse(data.profile.vip_until) > Date.now());
   const profileCardId = myVipActive ? String(myVipTier['profile_card_asset_id'] ?? '') : '';
-  const profileCard = profileCardId ? data?.assets.find(asset => asset.id === profileCardId && asset.url) : undefined;
+  const profileCardTierAsset = profileCardId ? data?.assets.find(asset => asset.id === profileCardId && asset.url) : undefined;
   const uiAssetsRaw = data?.settings.find(row => row.key === 'app_ui_assets')?.value;
   const uiAssets = uiAssetsRaw && typeof uiAssetsRaw === 'object' && !Array.isArray(uiAssetsRaw) ? uiAssetsRaw as Record<string, unknown> : {};
   const uiAsset = (key: string) => {
     const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
     return id ? data?.assets.find(asset => asset.id === id && asset.url) : undefined;
   };
+  const profileCard = profileCardTierAsset || uiAsset('vip_card_asset_id');
   const vipEntryButton = uiAsset('vip_entry_button_asset_id');
   const vipIcon = uiAsset('vip_icon_asset_id');
   const grid = [{ l: "المتجر", i: icons.shop, to: "/store" }, { l: "الشارات", i: icons.badge, to: "/badges" }, { l: "المستوى", i: icons.level, to: "/level" }, { l: "ID مميز", i: icons.id, to: "/store" }] as const;
