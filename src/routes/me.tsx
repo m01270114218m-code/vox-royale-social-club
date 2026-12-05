@@ -19,15 +19,21 @@ function Me() {
   const {data}=useCloud();
   const p = useProfile();
   const u = meAsUser(p);
-  const grid = [{ l: "المتجر", i: icons.shop, to: "/store" }, { l: "الشارات", i: icons.badge, to: "/badges" }, { l: "المستوى", i: icons.level, to: "/level" }, { l: "ID مميز", i: icons.id, to: "/store" }] as const;
+  const meAssetConfigRaw = data?.settings?.find((s: { key?: string }) => s.key === "me_ui_assets")?.value;
+  const meAssetConfig = meAssetConfigRaw && typeof meAssetConfigRaw === "object" && !Array.isArray(meAssetConfigRaw) ? meAssetConfigRaw as Record<string, unknown> : {};
+  const meAsset = (key: string, fallback: string) => {
+    const id = String(meAssetConfig[key] ?? "");
+    return (id ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === id)?.url : "") || fallback;
+  };
+  const grid = [{ l: "المتجر", k: "shop", i: icons.shop, to: "/store" }, { l: "الشارات", k: "badges", i: icons.badge, to: "/badges" }, { l: "المستوى", k: "level", i: icons.level, to: "/level" }, { l: "ID مميز", k: "special_id", i: icons.id, to: "/store" }] as const;
   const menu = [
-    { l: "المحفظة", i: icons.wallet, to: "/wallet", extra: true },
-    ...(canHost(data?.roles ?? []) ? [{ l: p.gender === "f" ? "مركز المضيفة" : "مركز المضيف", i: icons.host, to: "/host" as const }] : []),
-    ...(canAdmin(data?.roles ?? []) ? [{ l: 'لوحة التحكم', i: icons.bd, to: '/admin' as const }] : []),
+    { l: "المحفظة", k: "wallet", i: icons.wallet, to: "/wallet", extra: true },
+    ...(canHost(data?.roles ?? []) ? [{ l: p.gender === "f" ? "مركز المضيفة" : "مركز المضيف", k: "host_center", i: icons.host, to: "/host" as const }] : []),
+    ...(canAdmin(data?.roles ?? []) ? [{ l: 'لوحة التحكم', k: "admin_panel", i: icons.bd, to: '/admin' as const }] : []),
   ] as const;
   const agents = [
-    ...(canRecharge(data?.roles ?? []) ? [{ l: "وكيل الشحن", d: "بيع العملات للمستخدمين", i: icons.recharge, to: "/recharge-agent" as const }] : []),
-    { l: "وكيل المضيفين", d: "إدارة وكالتك ومضيفيك", i: icons.hostAgent, to: "/agent" },
+    ...(canRecharge(data?.roles ?? []) ? [{ l: "وكيل الشحن", k: "recharge_agent", d: "بيع العملات للمستخدمين", i: icons.recharge, to: "/recharge-agent" as const }] : []),
+    { l: "وكيل المضيفين", k: "host_agent", d: "إدارة وكالتك ومضيفيك", i: icons.hostAgent, to: "/agent" },
     ...(data?.roles.includes('bd') ? [{ l: "مركز BD", d: "إنشاء وكالات جديدة", i: icons.bd, to: "/bd" as const }] : []),
   ] as const;
   return (
@@ -62,29 +68,29 @@ function Me() {
         </div>
         <Link to="/vip" className="vip-banner me-vip-section press relative flex min-h-[72px] items-center justify-between overflow-visible rounded-2xl border border-ice px-4 py-3 shadow-lg">
           <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
-          <img src={badgeArt.gift} alt="" className="h-14 w-14 drop-shadow-lg" />
+          <img src={meAsset("vip_banner", badgeArt.gift)} alt="" className="h-14 w-14 drop-shadow-lg" />
         </Link>
         <div className="surface grid grid-cols-4 py-3">
-          {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={g.i} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
+          {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={meAsset(g.k, g.i)} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
         </div>
         <Wardrobe />
         <div className="grid grid-cols-2 gap-2.5">
           {agents.map((g) => (
             <Link key={g.l} to={g.to} className="agent-tile press relative flex flex-col items-center gap-1 overflow-hidden rounded-2xl px-2 py-3 text-center">
-              <img src={g.i} alt="" className="h-12 w-12 shrink-0 drop-shadow-md" />
+              <img src={meAsset(g.k, g.i)} alt="" className="h-12 w-12 shrink-0 drop-shadow-md" />
               <span className="w-full min-w-0"><span className="block truncate text-[13.5px] font-black text-navy">{g.l}</span><span className="block truncate text-[10.5px] text-muted-foreground">{g.d}</span></span>
             </Link>
           ))}
         </div>
         <div className="surface divide-y overflow-hidden">
           <button type="button" onClick={openDaily} className="flex h-[52px] w-full items-center gap-3 px-3 text-start active:bg-muted">
-            <img src={icons.rewards} alt="" className="h-7 w-7" />
+            <img src={meAsset("daily_reward", icons.rewards)} alt="" className="h-7 w-7" />
             <span className="flex-1 text-[14px] font-semibold text-navy">هدية الدخول اليومي</span>
             <ChevronLeft className="h-4 w-4 text-muted-foreground" />
           </button>
           {menu.map((m) => (
             <Link key={m.l} to={m.to} className="flex h-[52px] items-center gap-3 px-3 active:bg-muted">
-              <img src={m.i} alt="" className="h-7 w-7" />
+              <img src={meAsset(m.k, m.i)} alt="" className="h-7 w-7" />
               <span className="flex-1 text-[14px] font-semibold text-navy">{m.l}</span>
               {"extra" in m && <span className="flex gap-2 text-[12px] text-navy"><Coin n={data?.profile?.diamonds ?? 0} gem /><Coin n={data?.profile?.coins ?? 0} /></span>}
               <ChevronLeft className="h-4 w-4 text-muted-foreground" />
