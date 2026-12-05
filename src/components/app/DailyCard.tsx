@@ -61,7 +61,7 @@ export function DailyCard() {
   };
   return (
     <div className="sheet-backdrop fixed inset-0 z-[70] mx-auto grid max-w-[440px] place-items-center px-5" role="dialog" aria-modal="true" aria-label="هدية الدخول اليومي">
-      <div className="daily-card pop-in relative w-full overflow-hidden rounded-[26px] p-4 text-night-foreground shadow-2xl" style={dailyCardAsset?.url ? { backgroundImage: `url("${dailyCardAsset.url}")`, backgroundSize: "100% 100%", backgroundPosition: "center" } : undefined}>
+      <div className="daily-card pop-in relative w-full overflow-hidden rounded-[26px] p-4 text-night-foreground shadow-2xl" style={dailyCardAsset?.url ? { background: `url("${dailyCardAsset.url}") center / 100% 100% no-repeat` } : undefined}>
         <button type="button" onClick={close} aria-label="إغلاق" className="press absolute left-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full night-glass"><X className="h-4 w-4" /></button>
         <div className="text-center">
           {!dailyCardAsset?.url && <img src={ui.castle} alt="" className="mx-auto h-14 w-14 object-contain drop-shadow-lg" />}
