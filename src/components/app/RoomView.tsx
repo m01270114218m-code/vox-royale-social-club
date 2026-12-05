@@ -1635,19 +1635,16 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
       <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] overflow-hidden transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
         {selectedBar?.url && <Media src={selectedBar.url} mime={selectedBar.mime} className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-        <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
-        <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
+        {!selectedBar?.url && <span className="gb-wing gb-wing-r" />}
+        {!selectedBar?.url && <span className="gb-wing gb-wing-l" />}
+        <div className={selectedBar?.url ? "relative z-10 flex h-full items-center gap-1.5 px-2" : "gb-frame absolute inset-0 rounded-[20px] p-[2px]"}>
+          <div className={selectedBar?.url ? "flex h-full min-w-0 flex-1 items-center gap-1.5" : "gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1"}>
             <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
-              {lucky ? (
-                <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b></p>
-              ) : (
-                <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
-              )}
+              {!lucky && <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>}
             </div>
-            <span className="gb-gloss" />
+            {!selectedBar?.url && <span className="gb-gloss" />}
           </div>
         </div>
         {selectedFrame?.url && <Media src={selectedFrame.url} mime={selectedFrame.mime} className="pointer-events-none absolute inset-0 z-20 h-full w-full object-fill" />}
@@ -1665,7 +1662,7 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
           />
           <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>
         </div>
-        {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
+        {!selectedBar?.url && [8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
     </div>
   );
