@@ -31,14 +31,16 @@ function LevelPage() {
   const { data: cloud } = useCloud();
   const u = meAsUser(p);
   const xp = Math.max(0, Number((cloud?.profile as { gift_xp?: number } | undefined)?.gift_xp ?? 0));
-  const step = 100_000;
-  const currentLevel = Math.max(1, Math.min(100, Number(u.level) || 1));
-  // Each next level requires double the previous level requirement: 100k, 200k, 400k...
-  // Total XP thresholds are therefore 100k, 300k, 700k, 1.5m...
+  const levelConfigRaw = cloud?.settings?.find((setting: { key?: string }) => setting.key === "gift_level_system")?.value;
+  const levelConfig = levelConfigRaw && typeof levelConfigRaw === "object" && !Array.isArray(levelConfigRaw) ? levelConfigRaw as Record<string, unknown> : {};
+  const step = Math.max(1, Math.floor(Number(levelConfig["xp_per_level"] ?? 100_000) || 100_000));
+  const maxLevel = Math.max(1, Math.min(100, Math.floor(Number(levelConfig["max_level"] ?? 100) || 100)));
+  const currentLevel = Math.max(1, Math.min(maxLevel, Number(u.level) || 1));
+  // Match apply_gift_xp_level on the server: cumulative thresholds double per level.
   const levelStart = currentLevel <= 1 ? 0 : (2 ** (currentLevel - 1) - 1) * step;
-  const nextTarget = currentLevel >= 100 ? levelStart : (2 ** currentLevel - 1) * step;
-  const progress = currentLevel >= 100 ? 100 : Math.min(100, Math.round(((xp - levelStart) / Math.max(1, nextTarget - levelStart)) * 100));
-  const remaining = currentLevel >= 100 ? 0 : Math.max(0, Math.ceil(nextTarget - xp));
+  const nextTarget = currentLevel >= maxLevel ? levelStart : (2 ** currentLevel - 1) * step;
+  const progress = currentLevel >= maxLevel ? 100 : Math.max(0, Math.min(100, Math.round(((xp - levelStart) / Math.max(1, nextTarget - levelStart)) * 100)));
+  const remaining = currentLevel >= maxLevel ? 0 : Math.max(0, Math.ceil(nextTarget - xp));
 
   return (
     <div className="min-h-screen pb-8">
@@ -61,13 +63,13 @@ function LevelPage() {
           <div className="flex items-center justify-between text-[12.5px] font-extrabold text-navy">
             <span>Lv.{currentLevel}</span>
             <span className="text-primary">{progress}%</span>
-            <span>Lv.{Math.min(100, currentLevel + 1)}</span>
+            <span>Lv.{Math.min(maxLevel, currentLevel + 1)}</span>
           </div>
           <div className="mt-2 h-3 overflow-hidden rounded-full bg-muted">
             <div className="gold-bg h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(8, progress)}%` }} />
           </div>
           <p className="mt-2 text-center text-[11.5px] text-muted-foreground">
-            متبقي <b className="text-navy">{remaining.toLocaleString("en")}</b> نقطة للوصول إلى المستوى {Math.min(100, currentLevel + 1)}
+            متبقي <b className="text-navy">{remaining.toLocaleString("en")}</b> نقطة للوصول إلى المستوى {Math.min(maxLevel, currentLevel + 1)}
           </p>
         </div>
 
