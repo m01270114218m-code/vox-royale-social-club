@@ -321,6 +321,11 @@ function GiftBarsSettings(p: P) {
       <div className="grid grid-cols-2 gap-2">{fields.filter(f => f.k !== 'gift_count').map(f => <label key={f.k} className="flex items-center gap-2 rounded-lg bg-muted px-2 py-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={(Array.isArray(cfg['lucky_bar_fields']) ? (cfg['lucky_bar_fields'] as Json[]) : ['gift_image','sender']).includes(f.k)} onChange={e => { const current = (Array.isArray(cfg['lucky_bar_fields']) ? (cfg['lucky_bar_fields'] as Json[]) : ['gift_image','sender']).filter((x): x is string => typeof x === 'string' && x !== 'lucky_percent' && x !== 'return_percent'); const next = e.target.checked ? [...current,f.k] : current.filter(x=>x!==f.k); void update('room_gift_bars',{lucky_bar_fields:next}); }}/>{f.n}</label>)}</div>
       <label className="flex items-center gap-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={cfg['lucky_coin_rain'] !== false} onChange={e => void update('room_gift_bars',{lucky_coin_rain:e.target.checked})}/>إظهار عملات متطايرة عند الفوز</label>
     </Block>
+    <Block title="شريط نتائج الألعاب">
+      {selectAsset('game_bar_asset_id','أصل خلفية شريط نتائج الألعاب')}
+      {selectAsset('game_frame_asset_id','أصل إطار شريط نتائج الألعاب')}
+      <p className="text-[10.5px] text-muted-foreground">يعرض اسم وصورة الفائز والنتيجة والمبلغ الفعلي المسجل في نتيجة الجولة.</p>
+    </Block>
     <Block title="شريط الهدايا الفاخرة">
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['luxury_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{luxury_bar_enabled:v})}/></div>
       {selectAsset('luxury_bar_asset_id','أصل خلفية شريط الهدايا الفاخرة')}
