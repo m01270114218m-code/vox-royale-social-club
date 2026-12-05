@@ -34,7 +34,7 @@ function Me() {
   const agents = [
     { l: "وكيل الشحن", k: "recharge_agent", d: "بيع العملات للمستخدمين", i: icons.recharge, to: "/recharge-agent" as const },
     { l: "وكيل المضيفين", k: "host_agent", d: "إدارة وكالتك ومضيفيك", i: icons.hostAgent, to: "/agent" },
-    ...(data?.roles.includes('bd') ? [{ l: "مركز BD", d: "إنشاء وكالات جديدة", i: icons.bd, to: "/bd" as const }] : []),
+    ...(data?.roles.includes('bd') ? [{ l: "مركز BD", k: "bd", d: "إنشاء وكالات جديدة", i: icons.bd, to: "/bd" as const }] : []),
   ] as const;
   return (
     <div>
@@ -71,7 +71,7 @@ function Me() {
           <img src={meAsset("vip_banner", badgeArt.gift)} alt="" className="h-14 w-14 drop-shadow-lg" />
         </Link>
         <div className="surface grid grid-cols-4 py-3">
-          {grid.map((g) => <Link key={g.l} to={g.to} search={g.k === "special_id" ? { kind: "sid" } : undefined} className="press flex flex-col items-center gap-1"><img src={meAsset(g.k, g.i)} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
+          {grid.map((g) => <Link key={g.l} to={g.to} {...(g.k === "special_id" ? { search: { kind: "sid" } } : {})} className="press flex flex-col items-center gap-1"><img src={meAsset(g.k, g.i)} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
         </div>
         <Wardrobe iconSrc={meAsset("inventory", icons.shop)} />
         <div className="grid grid-cols-2 gap-2.5">
