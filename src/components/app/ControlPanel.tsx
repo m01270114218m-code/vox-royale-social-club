@@ -248,7 +248,7 @@ function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: strin
     const value = Number(raw);
     if (!Number.isFinite(value)) return;
     if (key === 'duration_ms') {
-      void save(asset.id, { duration_ms: Math.round(Math.max(0, Math.min(60, value)) * 1000) });
+      void save(asset.id, { duration_ms: Math.round(Math.max(0, Math.min(60.11, value)) * 1000) });
       return;
     }
     void save(asset.id, { [key]: Math.max(min, Math.min(max, value)) });
@@ -256,11 +256,11 @@ function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: strin
   return <div className="rounded-xl bg-secondary/60 p-2">
     <p className="mb-1 text-[10px] font-black text-navy">حجم · مدة · سرعة · الإطار · الدخولية</p>
     <div className="grid grid-cols-2 gap-1.5">
-      <label className="text-[9px] font-bold text-muted-foreground">الحجم<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={scale} onChange={e=>setScale(e.target.value)} onBlur={()=>commit('display_scale',scale)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">الحجم<input type="number" step="0.1" min="0.1" max="60.11" className={fieldClass} value={scale} onChange={e=>setScale(e.target.value)} onBlur={()=>commit('display_scale',scale,0.1,60.11)} /></label>
       <label className="text-[9px] font-bold text-muted-foreground">السرعة<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={speed} onChange={e=>setSpeed(e.target.value)} onBlur={()=>commit('animation_speed',speed)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">مدة العرض (ثانية)<input dir="ltr" inputMode="decimal" type="number" step="0.1" min="0" max="60" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={()=>commit('duration_ms',duration,0,60)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">حجم الإطار<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={frame} onChange={e=>setFrame(e.target.value)} onBlur={()=>commit('frame_size',frame)} /></label>
-      <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="10" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">مدة العرض (ثانية)<input dir="ltr" inputMode="decimal" type="number" step="0.1" min="0" max="60.11" className={fieldClass} value={duration} onChange={e=>setDuration(e.target.value)} onBlur={()=>commit('duration_ms',duration,0,60)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">حجم الإطار<input type="number" step="0.1" min="0.1" max="60.11" className={fieldClass} value={frame} onChange={e=>setFrame(e.target.value)} onBlur={()=>commit('frame_size',frame,0.1,60.11)} /></label>
+      <label className="text-[9px] font-bold text-muted-foreground">حجم الدخولية<input type="number" step="0.1" min="0.1" max="60.11" className={fieldClass} value={entry} onChange={e=>setEntry(e.target.value)} onBlur={()=>commit('entry_size',entry,0.1,60.11)} /></label>
     </div>
   </div>;
 }
@@ -620,7 +620,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
         <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>عرض بملء الشاشة عند الإرسال</span><Switch checked={meta['full'] === true} onCheckedChange={full => setEditor({ ...editor, metadata: { ...meta, full } })} /></div>
         <div className="grid grid-cols-2 gap-2">
-          <Field label="مدة عرض الهدية (ثانية)" hint="0 = استخدام المدة الأصلية. القيم العشرية مسموحة حتى 60 ثانية؛ عند زيادة المدة يستمر تشغيل الأصل المتحرك بالتكرار دون توقف."><Input dir="ltr" inputMode="decimal" type="number" min="0" max="60" step="0.1" className={fieldClass} value={String(Number(meta['duration_ms'] ?? 0) / 1000)} onChange={e => setEditor({ ...editor, metadata: { ...meta, duration_ms: Math.round(Math.max(0, Math.min(60, Number(e.target.value) || 0)) * 1000) } })} /></Field>
+          <Field label="مدة عرض الهدية (ثانية)" hint="0 = استخدام المدة الأصلية. القيم العشرية مسموحة حتى 60 ثانية؛ عند زيادة المدة يستمر تشغيل الأصل المتحرك بالتكرار دون توقف."><Input dir="ltr" inputMode="decimal" type="number" min="0" max="60" step="0.1" className={fieldClass} value={String(Number(meta['duration_ms'] ?? 0) / 1000)} onChange={e => setEditor({ ...editor, metadata: { ...meta, duration_ms: Math.round(Math.max(0, Math.min(60.11, Number(e.target.value) || 0)) * 1000) } })} /></Field>
           <Field label="سرعة حركة ملف الهدية"><Input type="number" step=".1" className={fieldClass} value={String(meta['animation_speed'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, animation_speed: Number(e.target.value) || 1 } })} /></Field>
           <Field label="حجم عرض الهدية"><Input type="number" step=".1" className={fieldClass} value={String(meta['display_scale'] ?? 1)} onChange={e => setEditor({ ...editor, metadata: { ...meta, display_scale: Number(e.target.value) || 1 } })} /></Field>
         </div></>}
