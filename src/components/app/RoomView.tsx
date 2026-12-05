@@ -1699,7 +1699,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       <Sheet open={sheet?.kind === "games"} onClose={() => setSheet(null)} dark title="الألعاب">
         <div className="grid grid-cols-3 gap-3 px-3 py-3">
           <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="flex flex-col items-center gap-2 rounded-xl border border-primary/30 bg-night-foreground/5 p-2 text-center">
-            <span className="grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md"><Dices className="h-10 w-10" /></span>
+            <span className="relative grid aspect-square w-full max-w-[92px] place-items-center overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/80 text-primary shadow-md">
+              {roomUiAsset("games_card_background_asset_id") && <Media src={roomUiAsset("games_card_background_asset_id")!.url} mime={roomUiAsset("games_card_background_asset_id")!.mime} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+              {roomUiAsset("games_roulette_asset_id") ? <Media src={roomUiAsset("games_roulette_asset_id")!.url} mime={roomUiAsset("games_roulette_asset_id")!.mime} alt="" className="relative z-[1] h-10 w-10 object-contain" /> : <Dices className="relative z-[1] h-10 w-10" />}
+            </span>
             <span className="text-[11px] font-black text-night-foreground">روليت 77</span>
           </button>
         </div>
@@ -1899,11 +1902,17 @@ function GiftBanner({ b, leaving, barAsset }: { b: Banner; leaving?: boolean; ba
           <div className={`gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1 ${barAsset.url ? "!bg-transparent !shadow-none" : ""}`}>
             <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
             <div className="min-w-0 flex-1 leading-tight">
-              <p className="truncate text-[12px] font-black">{b.from.name}</p>
-              {lucky ? null : (
-                <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
+              <p className="truncate text-[11px] font-black">{b.from.name}</p>
+              {lucky ? (
+                <p className="truncate text-[10.5px] font-bold">ربح {Number(b.win ?? 0).toLocaleString("en")}</p>
+              ) : (
+                <p className="truncate text-[10px]">أرسل {b.gift.n}</p>
               )}
             </div>
+            {!lucky && <div className="flex shrink-0 items-center gap-1">
+              <Avatar img={b.to.avatar} frame={b.to.frame} size={26} />
+              <span className="max-w-[54px] truncate text-[9px] font-bold">{b.to.name}</span>
+            </div>}
             <span className="gb-gloss" />
           </div>
         </div>
