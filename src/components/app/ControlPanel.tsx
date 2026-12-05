@@ -626,7 +626,18 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
   const meta = obj(editor?.metadata);
   const open = (value: CatalogInsert) => { setPublishDays(-1); setEditor(value); };
   const now = Date.now();
-  const submit = () => { if (!editor) return; const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) }; void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر'); };
+  const submit = () => {
+    if (!editor) return;
+    if (kind === 'frame' && editor.asset_id) {
+      const duplicate = d.catalog.find(item => item.kind === 'frame' && item.asset_id === editor.asset_id && item.id !== editor.id);
+      if (duplicate) {
+        toast(`هذا الملف مستخدم بالفعل في إطار «${duplicate.name}». ارفع صورة إطار مستقلة أو اختر ملفًا مختلفًا حتى لا تظهر الإطارات الجديدة بنفس الشكل.`);
+        return;
+      }
+    }
+    const row: CatalogInsert = { ...editor, name: editor.name.trim(), ...(publishDays >= 0 ? { publish_until: publishDays === 0 ? null : new Date(Date.now() + publishDays * 86400000).toISOString() } : {}) };
+    void save(async () => { const result = await supabase.from('app_catalog').upsert(row); if (!result.error) setEditor(null); return result; }, 'تم الحفظ والنشر');
+  };
   return <>
     <Button className="h-11 w-full text-[13.5px] font-black" onClick={() => open({ kind, name: '', price: 0, rank: ranked ? 1 : 0, description: '', link: '', enabled: true, home: kind === 'banner', position: list.length, duration_days: own ? 7 : 0, in_store: true, metadata: kind === 'gift' ? { type: 'static', banner_style: 'luxury', duration_ms: 0, display_scale: 1, animation_speed: 1 } : {} })}>إضافة إلى {name}</Button>
     {kind === 'gift' && <LuckySettings {...p} />}
