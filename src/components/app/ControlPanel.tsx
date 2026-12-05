@@ -540,6 +540,9 @@ function VipProtectionSettings(p: P) {
         <Field label="خلفية بطاقة VIP">
           <select className={fieldClass} value={tierValue('card_asset_id')} onChange={e => saveTier({ card_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
         </Field>
+        <Field label="بطاقة الملف الشخصي لهذا المستوى">
+          <select className={fieldClass} value={tierValue('profile_card_asset_id')} onChange={e => saveTier({ profile_card_asset_id: e.target.value || null })}><option value="">استخدم خلفية الملف الشخصي الحالية</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
+        </Field>
         <Field label="أصل شريط دخول VIP">
           <select className={fieldClass} value={tierValue('entry_bar_asset_id')} onChange={e => saveTier({ entry_bar_asset_id: e.target.value || null })}><option value="">استخدم دخولية المستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
         </Field>
