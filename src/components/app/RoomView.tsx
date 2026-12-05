@@ -1779,7 +1779,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
-        <div className="gift-tray-anim relative overflow-hidden">
+        <div className="gift-tray-anim relative overflow-hidden" style={roomUiAsset("gift_box_background_asset_id") ? { background: "transparent" } : undefined}>
         {roomUiAsset("gift_box_background_asset_id") && <Media src={roomUiAsset("gift_box_background_asset_id")!.url} mime={roomUiAsset("gift_box_background_asset_id")!.mime} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
         <div className="relative z-[1] px-3 pb-2 pt-1">
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -1821,7 +1821,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <Link to="/wallet" onClick={() => setSheet(null)} className="flex items-center gap-1 text-[11.5px]"><Coin n={profile.coins} /><span className="text-gold">›</span></Link>
         </div>
-        <div dir="rtl" className="no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
+        <div dir="rtl" className="relative z-[1] no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
           {Array.from({ length: Math.ceil(activeGiftList.length / 8) }, (_, page) => (
             <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
@@ -1836,7 +1836,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ))}
           {!activeGiftList.length && <p className="w-full py-8 text-center text-[12px] text-night-foreground/70">{showGiftBag ? "لا توجد هدايا مستلمة في حقيبتك بعد" : "لا توجد هدايا منشورة حاليًا"}</p>}
         </div>
-        <div className="mt-3 flex items-center gap-2 px-3">
+        <div className="relative z-[1] mt-3 flex items-center gap-2 px-3">
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
