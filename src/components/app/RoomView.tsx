@@ -416,9 +416,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       audio.volume = 0.85;
       void audio.play().catch(() => undefined);
     }
+    const barDuration = Number(next.kind === "lucky" ? giftBarConfig.lucky.durationMs : giftBarConfig.luxury.durationMs) || 0;
     const configuredDuration = Number((next.gift as any).duration_ms ?? 0);
-    const duration = configuredDuration > 0
-      ? Math.min(2600, Math.max(1200, configuredDuration))
+    // The uploaded bar asset's Supabase presentation duration is authoritative.
+    const duration = barDuration > 0 ? barDuration : configuredDuration > 0
+      ? configuredDuration
       : next.kind === "lucky" ? 2200 : 1700;
     setTimeout(playBanner, duration);
   };
@@ -985,14 +987,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         animation_speed: Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1,
         ...(soundUrl ? { soundUrl } : {})
       };
-    }), [cloudState.catalog, cloudState.assets]);
+    }), [cloudState.catalog, cloudState.assets, cloud?.assetPresentation]);
   const giftBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     const asset = (key: string) => {
       const id = typeof v[key] === "string" ? String(v[key]) : "";
       const found = id ? cloud?.assets?.find(a => a.id === id) : undefined;
-      return { url: found?.url || "", mime: found?.mime || "" };
+      const presentation = id ? cloud?.assetPresentation?.find((p: any) => p.asset_id === id) : undefined;
+      return { id, url: found?.url || "", mime: found?.mime || "", durationMs: Math.max(0, Number((presentation as any)?.duration_ms ?? 0) || 0) };
     };
     const sound = (key: string) => {
       const assetKey = typeof v[key] === "string" ? String(v[key]) : "";
@@ -1008,7 +1011,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       luxury: { ...asset("luxury_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
-  }, [cloud?.settings, cloud?.assets]);
+  }, [cloud?.settings, cloud?.assets, cloud?.assetPresentation]);
   const baseGiftLists: Record<GiftTab, ShopGift[]> = useMemo(() => ({
     static: cloudGifts.filter(g => !g.lucky && !g.animated),
     animated: cloudGifts.filter(g => !g.lucky && g.animated),
@@ -1861,59 +1864,35 @@ function GiftBanner({ b, leaving }: { b: Banner; leaving?: boolean }) {
   const x = b.x ?? 0;
   const value = b.gift.p * b.qty;
   const tier = lucky ? luckyTier(x) ?? "lucky" : luxuryTier(value) ?? "gold";
-  // The existing banner designs are intentionally swapped: luxury gets the current lucky design,
-  // while lucky gets the current luxury design. Fixed gifts never call GiftBanner.
   const style = b.kind === "luxury" ? "lucky" : "luxury";
   const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
   const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
-  return (
-    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
-      {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))}` }}>
-        <span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" />
-        <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]">
-          <div className="gb-plate relative flex h-full items-center gap-1.5 overflow-hidden rounded-[16px] pe-[48px] ps-1">
-            <Avatar img={b.from.avatar} frame={b.from.frame} size={30} ring="gb-avatar" />
-            <div className="min-w-0 flex-1 leading-tight">
+  const settingsRaw = cloudData?.settings?.find((row: { key?: string }) => row.key === "room_gift_bars")?.value;
+  const settings = settingsRaw && typeof settingsRaw === "object" && !Array.isArray(settingsRaw) ? settingsRaw as Record<string, unknown> : {};
+  const barAssetId = String(settings[lucky ? "lucky_bar_asset_id" : "luxury_bar_asset_id"] ?? "");
+  const barAsset = cloudData?.assets?.find((asset: any) => asset.id === barAssetId && asset.url);
+  const barHeight = Math.max(36, Math.min(260, Number(settings[lucky ? "lucky_bar_height" : "luxury_bar_height"] ?? 104)));
+  const barWidth = Math.max(120, Math.min(420, Number(settings[lucky ? "lucky_bar_width" : "luxury_bar_width"] ?? 260)));
+  if (barAsset?.url) {
+    return (
+      <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 flex justify-center px-2">
+        <div className="relative overflow-visible" style={{ width: `${barWidth}px`, height: `${barHeight}px`, maxWidth: "100%" }}>
+          <Media src={barAsset.url} mime={barAsset.mime} alt="" className={`absolute inset-0 h-full w-full object-fill ${leaving ? "opacity-0" : "opacity-100"}`} loop={false} />
+          <div className="absolute inset-0 flex items-center gap-2 px-3 py-2">
+            <Avatar img={b.from.avatar} frame={b.from.frame} size={Math.min(42, Math.max(28, barHeight * 0.38))} />
+            <div className="min-w-0 flex-1 text-center leading-tight text-white drop-shadow-[0_1px_3px_rgba(0,0,0,.95)]">
               <p className="truncate text-[12px] font-black">{b.from.name}</p>
-              {lucky ? (
-                <div className="min-w-0 space-y-0.5 text-[10px] leading-tight">
-                  <p className="truncate"><b>{b.gift.n} ×{b.qty}</b></p>
-                  <p className="flex min-w-0 items-center gap-1 whitespace-nowrap">
-                    <span className="rounded-full bg-white/25 px-1.5 py-0.5 font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}%</span>
-                    {Number(b.win ?? 0) > 0
-                      ? <><b>+{Number(b.win).toLocaleString("en")} عملة</b><span>· ربح ×{x}</span></>
-                      : <span>· لم يتحقق الربح</span>}
-                  </p>
-                </div>
-              ) : (
-                <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
-              )}
+              {lucky ? <><p className="truncate text-[11px] font-bold">{b.gift.n} ×{b.qty}</p><p className="truncate text-[10px] font-black">مردود {Number(b.returnPercent ?? 0).toLocaleString("en")}% · {Number(b.win ?? 0) > 0 ? `+${Number(b.win).toLocaleString("en")} عملة · ×${x}` : "لم يتحقق الربح"}</p></> : <p className="truncate text-[11px] font-bold">أرسل {b.gift.n} إلى {b.to.name} ×{b.qty}</p>}
             </div>
-            <span className="gb-gloss" />
+            <Media src={b.gift.img} mime={b.gift.mime} alt="" className="h-[min(72%,76px)] w-[min(24%,76px)] shrink-0 object-contain" loop={false} />
           </div>
         </div>
-        <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
-          <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
-          <Media
-            src={b.gift.img}
-            mime={b.gift.mime}
-            alt=""
-            className="banner-gift relative h-[44px] w-[44px] object-contain"
-            loop={false}
-            introSkipSeconds={2}
-            transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
-            colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
-          />
-          <span className="gb-num relative -mt-1 text-[19px] font-black leading-none" dir="ltr">×{b.qty}</span>
-        </div>
-        {[8, 26, 47, 63, 81, 94].map((l, i) => <i key={l} className="gb-spark" style={{ left: `${l}%`, top: i % 2 ? "-6px" : "58px", animationDelay: `${i * 0.25}s` }} />)}
       </div>
-    </div>
-  );
-}
-
+    );
+  }
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
 function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, onGift, onMention, onMessage, onMod }: {
   u: User; self: boolean; role: Role; myRole: Role; onMic: boolean; muted: boolean; following: boolean;
   onFollow: () => void; onGift: () => void; onMention: () => void; onMessage: () => void; onMod: (a: "mute" | "down" | "kick" | "admin") => void;
