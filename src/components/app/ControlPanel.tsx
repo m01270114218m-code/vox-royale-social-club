@@ -351,7 +351,7 @@ function RoomAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_ui_assets');
   const meCfg = read('me_ui_assets');
-  const media = p.d.assets.filter((a: any) => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const media = p.d.assets.filter((a: any) => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
   const groups = [
     { title: 'الشريط السفلي للغرفة', items: [
       ['dock_games', 'زر الألعاب'], ['dock_gift', 'زر صندوق الهدايا'], ['dock_tools', 'زر أدوات الغرفة'], ['dock_mic', 'زر الميكروفون'], ['dock_emoji', 'زر الإيموجي'],
