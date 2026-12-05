@@ -202,9 +202,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const party = path === "/" || path === "/mine" || path === "/events";
   const counts = unreadByKind(cloud?.notifications ?? [], cloud?.profile?.id, seen);
   const unread = counts.notification + counts.official + counts.reward;
+  const uiAssetsRaw = cloud?.settings?.find(row => row.key === 'app_ui_assets')?.value;
+  const uiAssets = uiAssetsRaw && typeof uiAssetsRaw === 'object' && !Array.isArray(uiAssetsRaw) ? uiAssetsRaw as Record<string, unknown> : {};
+  const configuredUiAsset = (key: string, fallback: string) => {
+    const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
+    return (id ? cloud?.assets?.find(asset => asset.id === id && asset.url)?.url : undefined) || fallback;
+  };
   const tabs = [
-    { to: "/", label: "حفلة", active: party, img: ui.castle, badge: 0 },
-    { to: "/messages", label: "رسالة", active: path === "/messages", img: ui.mail, badge: unread },
+    { to: "/", label: "حفلة", active: party, img: configuredUiAsset('bottom_home_asset_id', ui.castle), badge: 0 },
+    { to: "/messages", label: "رسالة", active: path === "/messages", img: configuredUiAsset('bottom_messages_asset_id', ui.mail), badge: unread },
     { to: "/me", label: "أنا", active: path === "/me", img: profileAvatar(profile), badge: 0, round: true },
   ];
   return (
