@@ -9,9 +9,11 @@ import { installCatalog, installRooms, bundledAssets, type Room } from './data';
 import { stillValid } from './daily';
 
 export async function cloudAction(action: string, payload: Record<string, Json>) {
-  const { data, error } = await supabase.rpc('app_action', { action, payload });
-  if (error) throw new Error(error.message);
-  return (data ?? {}) as Record<string, Json>;
+  const result = action === 'daily'
+    ? await supabase.rpc('claim_daily_reward')
+    : await supabase.rpc('app_action', { action, payload });
+  if (result.error) throw new Error(result.error.message);
+  return (result.data ?? {}) as Record<string, Json>;
 }
 /** Signed URLs are cached so media does not reload every time cloud data refreshes. */
 const signed = new Map<string, { url: string; until: number }>();
