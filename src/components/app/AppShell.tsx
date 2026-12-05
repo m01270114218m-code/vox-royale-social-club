@@ -36,7 +36,7 @@ export function SubHeader({ title, dark = false, transparent = false, right, ass
   const cloudState = useCloudState();
   const configRow = cloudState.settings.find(item => item.key === 'page_ui_assets');
   const config = configRow?.value && typeof configRow.value === 'object' && !Array.isArray(configRow.value) ? configRow.value as Record<string, unknown> : {};
-  const assetId = String(config[assetSlot] ?? '');
+  const assetId = String(config[assetSlot] || config['global.destination_bar'] || '');
   const barImage = assetId ? cloudState.assets.find(asset => asset.id === assetId)?.url : undefined;
   const r = useRouter();
   const nav = useNavigate();
@@ -45,7 +45,7 @@ export function SubHeader({ title, dark = false, transparent = false, right, ass
     else void nav({ to: "/", replace: true });
   };
   return (
-    <div style={barImage ? { backgroundImage: "url(" + barImage + ")", backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`sticky top-0 z-30 flex h-12 items-center gap-1 px-2 ${transparent ? "bg-transparent text-navy" : dark ? "bg-night/70 text-night-foreground backdrop-blur-md" : "bg-background/85 text-navy backdrop-blur-md"}`}>
+    <div style={barImage ? { backgroundImage: "url(" + barImage + ")", backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`sticky top-0 z-30 flex h-12 items-center gap-1 px-2 ${transparent ? "bg-transparent text-navy" : dark ? `${barImage ? "text-night-foreground" : "bg-night/70 text-night-foreground"} backdrop-blur-md` : `${barImage ? "text-navy" : "bg-background/85 text-navy"} backdrop-blur-md`}`}>
       <button type="button" onClick={goBack} aria-label="رجوع" className="press grid h-9 w-9 place-items-center rounded-full"><ChevronRight className="h-6 w-6" /></button>
       <h1 className="flex-1 text-[17px] font-extrabold">{title}</h1>
       {right}
