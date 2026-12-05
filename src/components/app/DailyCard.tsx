@@ -26,6 +26,10 @@ export function DailyCard() {
   const dailyUi = dailyUiRaw && typeof dailyUiRaw === "object" && !Array.isArray(dailyUiRaw) ? dailyUiRaw as Record<string, unknown> : {};
   const dailyCardAssetId = String(dailyUi["daily_card_asset_id"] ?? "");
   const dailyCardAsset = dailyCardAssetId ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === dailyCardAssetId) : undefined;
+  const dailyRewardsRaw = data?.settings?.find((setting: { key?: string }) => setting.key === "daily_rewards")?.value;
+  const dailyRewardsConfig = dailyRewardsRaw && typeof dailyRewardsRaw === "object" && !Array.isArray(dailyRewardsRaw) ? dailyRewardsRaw as Record<string, unknown> : {};
+  const configuredDays = Array.isArray(dailyRewardsConfig["days"]) ? dailyRewardsConfig["days"] as Record<string, unknown>[] : [];
+  const rewards = DAILY_REWARDS.map((base, index) => ({ ...base, ...(configuredDays[index] ?? {}) }));
   const id = p?.id;
   const lastAt = p?.daily_at ?? null;
   useEffect(() => {
@@ -69,16 +73,19 @@ export function DailyCard() {
           <p className="mt-0.5 text-[11.5px] opacity-80">ادخل كل يوم واستلم مكافأة أكبر</p>
         </div>
         <div className="mt-3.5 grid grid-cols-3 gap-2">
-          {DAILY_REWARDS.map((r, i) => {
+          {rewards.map((r: any, i) => {
             const day = i + 1; const isToday = due && day === today; const got = done(day);
+            const rewardCatalog = r.frame_id || r.entry_id ? (data?.catalog as any[])?.find(item => item.id === (r.frame_id || r.entry_id)) : undefined;
+            const rewardAsset = rewardCatalog?.asset_id ? data?.assets?.find((asset: { id: string; url?: string }) => asset.id === rewardCatalog.asset_id) : undefined;
             return (
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
                 <span className="flex items-center gap-1.5">
                   {r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}
                   {r.coins > 0 && <img src={ui.coin} alt="" className="h-7 w-7 drop-shadow" />}
+                  {rewardAsset?.url && <img src={rewardAsset.url} alt="" className="h-8 w-8 object-contain drop-shadow" />}
                 </span>
-                <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip}` : "", r.coins ? r.coins.toLocaleString("en") : ""].filter(Boolean).join(" + ")}</span>
+                <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip}` : "", r.coins ? Number(r.coins).toLocaleString("en") : "", rewardCatalog?.name ?? ""].filter(Boolean).join(" + ")}</span>
                 {got && <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary"><Check className="h-3 w-3" strokeWidth={3} /></span>}
               </div>
             );
@@ -87,7 +94,7 @@ export function DailyCard() {
         <button type="button" disabled={!due || busy} onClick={() => void claim()} className="press mt-3.5 h-11 w-full rounded-full gold-bg text-[14.5px] font-black text-navy shadow-lg disabled:opacity-60">
           {busy ? "جارٍ الاستلام…" : due ? `استلام مكافأة اليوم ${today}` : `عد بعد ${waitH} ساعة`}
         </button>
-        <p className="mt-2 text-center text-[10px] opacity-65">VIP من البطاقة يستمر {DAILY_VIP_DAYS === 1 ? "يوماً واحداً" : `${DAILY_VIP_DAYS} أيام`}</p>
+        <p className="mt-2 text-center text-[10px] opacity-65">المكافآت ومددها يحددها المسؤول من لوحة التحكم</p>
       </div>
     </div>
   );
