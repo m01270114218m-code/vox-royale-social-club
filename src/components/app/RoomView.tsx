@@ -947,6 +947,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const fields = (key: string, fallback: string[]) => Array.isArray(v[key]) ? (v[key] as unknown[]).filter((x): x is string => typeof x === "string") : fallback;
     return {
       enabled: v["lucky_enabled"] !== false && v["lucky_bar_enabled"] !== false,
+      staticBanner: String(v["static_banner"] ?? "luxury"),
       soundUrl: sound("lucky_bar_sound_asset_key"),
       luxurySoundUrl: sound("luxury_bar_sound_asset_key"),
       lucky: { ...asset("lucky_bar_asset_id"), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
@@ -1053,9 +1054,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
-          if (win <= 0) return;
+          // Show the lucky strip for both wins and losses; the coin rain remains
+          // reserved for actual wins inside GiftBanner.
           enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: String(event.room_id) === String(roomDbId) });
-        } else if (gift.animated) {
+        } else if (gift.animated || giftBarConfig.staticBanner === "luxury") {
+          // The admin's static_banner setting controls whether ordinary gifts
+          // also use the luxury strip.
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
         // Sender and receiver wallets reconcile through their own filtered profile/ledger subscriptions.
