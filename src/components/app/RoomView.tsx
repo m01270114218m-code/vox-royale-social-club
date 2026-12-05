@@ -234,7 +234,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const configRow = current.settings.find((row: any) => row.key === "roulette_game")?.value;
         const config = configRow && typeof configRow === "object" && !Array.isArray(configRow) ? configRow as Record<string, unknown> : {};
         const threshold = Math.max(0, Number(config["win_bar_min_amount"] ?? 1000000) || 0);
-        if (amount >= threshold && amount > 0 && roundNo && symbolImage && ["melon", "grape", "seven"].includes(symbol)) {
+        if (config["win_bar_enabled"] !== false && amount >= threshold && amount > 0 && roundNo && symbolImage && ["melon", "grape", "seven"].includes(symbol)) {
           const id = `${roundNo}:${userId}`;
           const payload = {
             id, roundNo, name: String(winner?.name ?? "لاعب"),
@@ -280,7 +280,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const configRow = current.settings.find((row: any) => row.key === "roulette_game")?.value;
         const config = configRow && typeof configRow === "object" && !Array.isArray(configRow) ? configRow as Record<string, unknown> : {};
         const threshold = Math.max(0, Number(config["win_bar_min_amount"] ?? 1000000) || 0);
-        if (!id || amount < threshold || amount <= 0 || !String(payload.symbolImage ?? "").startsWith("https://")) return;
+        if (config["win_bar_enabled"] === false || !id || amount < threshold || amount <= 0 || !String(payload.symbolImage ?? "").startsWith("https://")) return;
         if (seenGameWins.current.has(id)) return;
         seenGameWins.current.add(id);
         if (seenGameWins.current.size > 300) seenGameWins.current.delete(seenGameWins.current.values().next().value as string);
