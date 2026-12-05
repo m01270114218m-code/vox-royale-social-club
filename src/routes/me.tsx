@@ -33,7 +33,7 @@ function Me() {
     const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
     return id ? data?.assets.find(asset => asset.id === id && asset.url) : undefined;
   };
-  const profileCard = profileCardTierAsset || uiAsset('vip_card_asset_id');
+  const profileCard = myVipActive ? profileCardTierAsset || uiAsset('vip_card_asset_id') : undefined;
   const vipEntryButton = uiAsset('vip_entry_button_asset_id');
   const vipIcon = uiAsset('vip_icon_asset_id');
   const grid = [{ l: "المتجر", i: icons.shop, to: "/store" }, { l: "الشارات", i: icons.badge, to: "/badges" }, { l: "المستوى", i: icons.level, to: "/level" }, { l: "ID مميز", i: icons.id, to: "/store" }] as const;
