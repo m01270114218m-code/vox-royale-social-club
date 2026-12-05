@@ -362,7 +362,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const raw = tiers[String(Math.min(6, level))];
     const cfg = raw && typeof raw === "object" && !Array.isArray(raw) ? raw as Record<string, unknown> : {};
     const entryId = String(cfg["entry_catalog_id"] ?? "");
-    return entryId ? cloud?.catalog?.find((item: any) => item.id === entryId && item.kind === "entry" && item.enabled && item.url) : undefined;
+    const assigned = entryId ? cloud?.catalog?.find((item: any) => item.id === entryId && item.kind === "entry" && item.enabled && item.url) : undefined;
+    return assigned || cloud?.assets?.find((asset: any) => asset.asset_key === `vip-package/vip${Math.min(6, level)}/entry.webp` && asset.url);
   };
 
   // entry show queue
@@ -1997,9 +1998,10 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTierConfig = vipTierValue && typeof vipTierValue==="object" && !Array.isArray(vipTierValue) ? vipTierValue as Record<string,unknown> : {};
   const vipEntryId = String(vipTierConfig["entry_catalog_id"] ?? "");
   const vipEntry = !cloud && !localVipEntry && vipActive ? catalog.find(item=>item.id===vipEntryId && item.kind==="entry" && item.enabled && item.url) : undefined;
+  const vipPackageEntry = !cloud && !localVipEntry && !vipEntry && vipActive ? assets.find(asset=>asset.asset_key===`vip-package/vip${Math.min(6, Math.max(1, vipLevelForEntry))}/entry.webp` && asset.url) : undefined;
   const activeEntry = cloud || vipEntry;
-  const entryUrl = cloud?.url || localVipEntry || vipEntry?.url || "";
-  const entryMime = cloud?.mime ?? (localVipEntry ? "" : vipEntry?.mime ?? "");
+  const entryUrl = cloud?.url || localVipEntry || vipEntry?.url || vipPackageEntry?.url || "";
+  const entryMime = cloud?.mime ?? (localVipEntry ? "" : vipEntry?.mime ?? vipPackageEntry?.mime ?? "");
   const presentation = (activeEntry?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === activeEntry.asset_id) : undefined) as any;
   const meta=(activeEntry?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
