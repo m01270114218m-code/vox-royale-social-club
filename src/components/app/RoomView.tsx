@@ -147,12 +147,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteCardImage = cloudState.assets.find(asset => asset.id === rouletteCardImageId && asset.url);
   const rouletteCardBackground = cloudState.assets.find(asset => asset.id === rouletteCardBgId && asset.url);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
-  const rouletteWinBarAssetId = String(roomGamesConfig["win_bar_asset_id"] ?? "");
+  const rouletteConfigRaw = cloudState.settings.find(row => row.key === "roulette_game")?.value;
+  const rouletteConfig = rouletteConfigRaw && typeof rouletteConfigRaw === "object" && !Array.isArray(rouletteConfigRaw) ? rouletteConfigRaw as Record<string, unknown> : {};
+  const rouletteWinBarAssetId = String(rouletteConfig["win_bar_asset_id"] ?? "");
   const rouletteWinBarAsset = cloudState.assets.find(asset => asset.id === rouletteWinBarAssetId && asset.url);
-  const rouletteWinBarEnabled = roomGamesConfig["win_bar_enabled"] !== false;
-  const rouletteWinMinimum = Math.max(1, Number(roomGamesConfig["win_bar_min_coins"] ?? 1000000) || 1000000);
-  const rouletteWinSpeed = Math.max(0.25, Math.min(4, Number(roomGamesConfig["win_bar_speed"] ?? 1) || 1));
-  const rouletteWinStartDelay = Math.max(0, Math.min(30000, Number(roomGamesConfig["win_bar_start_delay_ms"] ?? 0) || 0));
+  const rouletteWinBarEnabled = rouletteConfig["win_bar_enabled"] !== false;
+  const rouletteWinSpeed = Math.max(0.25, Math.min(4, Number(rouletteConfig["win_bar_speed"] ?? 1) || 1));
 
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
@@ -1151,7 +1151,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // trigger creates one event only after a bet is settled as a win.
   useEffect(() => {
     if (!live || !membershipReady) return;
-    const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "room_games");
+    const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "roulette_game");
     const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
       ? cfgRow.value as Record<string, unknown> : {};
     if (cfg["win_bar_enabled"] === false) return;
