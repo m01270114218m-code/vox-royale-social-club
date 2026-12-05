@@ -22,6 +22,7 @@ import { Route as MeRouteImport } from './routes/me'
 import { Route as MessagesRouteImport } from './routes/messages'
 import { Route as MineRouteImport } from './routes/mine'
 import { Route as RankingsRouteImport } from './routes/rankings'
+import { Route as RouletteRouteImport } from './routes/roulette'
 import { Route as RechargeAgentRouteImport } from './routes/recharge-agent'
 import { Route as SearchRouteImport } from './routes/search'
 import { Route as SettingsRouteImport } from './routes/settings'
@@ -97,6 +98,11 @@ const RankingsRoute = RankingsRouteImport.update({
   path: '/rankings',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RouletteRoute = RouletteRouteImport.update({
+  id: '/roulette',
+  path: '/roulette',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RechargeAgentRoute = RechargeAgentRouteImport.update({
   id: '/recharge-agent',
   path: '/recharge-agent',
@@ -157,6 +163,7 @@ export interface FileRoutesByFullPath {
   '/messages': typeof MessagesRoute
   '/mine': typeof MineRoute
   '/rankings': typeof RankingsRoute
+  '/roulette': typeof RouletteRoute
   '/recharge-agent': typeof RechargeAgentRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -181,6 +188,7 @@ export interface FileRoutesByTo {
   '/messages': typeof MessagesRoute
   '/mine': typeof MineRoute
   '/rankings': typeof RankingsRoute
+  '/roulette': typeof RouletteRoute
   '/recharge-agent': typeof RechargeAgentRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -206,6 +214,7 @@ export interface FileRoutesById {
   '/messages': typeof MessagesRoute
   '/mine': typeof MineRoute
   '/rankings': typeof RankingsRoute
+  '/roulette': typeof RouletteRoute
   '/recharge-agent': typeof RechargeAgentRoute
   '/search': typeof SearchRoute
   '/settings': typeof SettingsRoute
@@ -232,6 +241,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/mine'
     | '/rankings'
+    | '/roulette'
     | '/recharge-agent'
     | '/search'
     | '/settings'
@@ -256,6 +266,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/mine'
     | '/rankings'
+    | '/roulette'
     | '/recharge-agent'
     | '/search'
     | '/settings'
@@ -280,6 +291,7 @@ export interface FileRouteTypes {
     | '/messages'
     | '/mine'
     | '/rankings'
+    | '/roulette'
     | '/recharge-agent'
     | '/search'
     | '/settings'
@@ -305,6 +317,7 @@ export interface RootRouteChildren {
   MessagesRoute: typeof MessagesRoute
   MineRoute: typeof MineRoute
   RankingsRoute: typeof RankingsRoute
+  RouletteRoute: typeof RouletteRoute
   RechargeAgentRoute: typeof RechargeAgentRoute
   SearchRoute: typeof SearchRoute
   SettingsRoute: typeof SettingsRoute
@@ -409,6 +422,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RankingsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/roulette': {
+      id: '/roulette'
+      path: '/roulette'
+      fullPath: '/roulette'
+      preLoaderRoute: typeof RouletteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/recharge-agent': {
       id: '/recharge-agent'
       path: '/recharge-agent'
@@ -489,6 +509,7 @@ const rootRouteChildren: RootRouteChildren = {
   MessagesRoute: MessagesRoute,
   MineRoute: MineRoute,
   RankingsRoute: RankingsRoute,
+  RouletteRoute: RouletteRoute,
   RechargeAgentRoute: RechargeAgentRoute,
   SearchRoute: SearchRoute,
   SettingsRoute: SettingsRoute,
