@@ -376,7 +376,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setEntry({ k: Date.now(), uid: next });
     const selectedEntry = user(next).entry;
     const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : vipEntryFor(next);
-    const isEntryVideo = /^video\\//i.test(entryCatalog?.mime ?? "");
+    const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
     const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
     const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
     const fallbackDuration = isEntryVideo ? 18000 : 8000;
@@ -1985,6 +1985,7 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const {catalog, assets, settings, profiles}=useCloudState();
   const {data:cloudData}=useCloud();
+  const localVipEntry = typeof u.entry === "string" && (u.entry.startsWith("/") || u.entry.startsWith("http")) ? u.entry : null;
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
   const vipLevelForEntry = Math.max(0, Number(u.vip) || 0);
   const vipTierRootRaw = settings.find(item=>item.key==="vip_tiers")?.value;
@@ -1993,8 +1994,10 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTierValue = vipTierMap[String(Math.min(6, Math.max(1, vipLevelForEntry)))];
   const vipTierConfig = vipTierValue && typeof vipTierValue==="object" && !Array.isArray(vipTierValue) ? vipTierValue as Record<string,unknown> : {};
   const vipEntryId = String(vipTierConfig["entry_catalog_id"] ?? "");
-  const vipEntry = !cloud && vipLevelForEntry > 0 ? catalog.find(item=>item.id===vipEntryId && item.kind==="entry" && item.enabled && item.url) : undefined;
+  const vipEntry = !cloud && !localVipEntry && vipLevelForEntry > 0 ? catalog.find(item=>item.id===vipEntryId && item.kind==="entry" && item.enabled && item.url) : undefined;
   const activeEntry = cloud || vipEntry;
+  const entryUrl = cloud?.url || localVipEntry || vipEntry?.url || "";
+  const entryMime = cloud?.mime ?? (localVipEntry ? "" : vipEntry?.mime ?? "");
   const presentation = (activeEntry?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === activeEntry.asset_id) : undefined) as any;
   const meta=(activeEntry?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
@@ -2007,8 +2010,9 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
-  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
-  const isVideo = /^video\//i.test(cloud?.mime ?? "");
+  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url
+    || assets.find(asset=>asset.asset_key===`vip-package/vip${Math.min(6, Math.max(1, Number(u.vip)||1))}/entry_bar.webp` && asset.url)?.url;
+  const isVideo = /^video\//i.test(entryMime);
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
