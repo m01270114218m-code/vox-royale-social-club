@@ -147,6 +147,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const id = typeof uiAssets[key] === 'string' ? String(uiAssets[key]) : '';
     return id ? cloudState.assets.find(asset => asset.id === id && asset.url) : undefined;
   };
+  const gameWinAssetKey = gameWinBanner?.outcome === "melon" ? "game_result_melon_asset_id" : gameWinBanner?.outcome === "grape" ? "game_result_grape_asset_id" : "game_result_seven_asset_id";
+  const gameWinAsset = gameWinBanner ? roomUiAsset(gameWinAssetKey) : undefined;
+  const gameWinSymbol = gameWinBanner?.outcome === "melon" ? "🍉" : gameWinBanner?.outcome === "grape" ? "🫒" : "7️⃣";
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
   const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
@@ -1580,6 +1583,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </div>
 
+      {gameWinBanner && <div className="pointer-events-none fixed left-1/2 top-[136px] z-[90] w-[min(92vw,360px)] -translate-x-1/2">
+        <div className="flex h-[54px] items-center gap-2 rounded-2xl border border-amber-300/70 bg-gradient-to-r from-slate-950/95 via-slate-800/95 to-slate-950/95 px-3 text-white shadow-2xl">
+          <Avatar img={gameWinBanner.avatar} size={34} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[12px] font-black">{gameWinBanner.name}</p>
+            <p className="text-[10.5px] font-bold text-amber-200">فاز · ربح {gameWinBanner.payout.toLocaleString("en")}</p>
+          </div>
+          {gameWinAsset ? <Media src={gameWinAsset.url} mime={gameWinAsset.mime} alt="" className="h-9 w-9 shrink-0 object-contain" /> : <span className="shrink-0 text-[25px] leading-none">{gameWinSymbol}</span>}
+        </div>
+      </div>}
       {serverMegaphone && <div style={{ top: megaphoneTopOffset }} className={`pointer-events-none fixed ${megaphonePositionClass} z-[85] w-[min(94vw,420px)] overflow-hidden ${megaphoneAsset ? 'h-[66px] rounded-none bg-transparent shadow-none' : 'min-h-[66px] rounded-2xl border border-amber-300/60 bg-gradient-to-r from-amber-950/95 via-amber-800/95 to-amber-950/95 px-3 py-2 text-white shadow-2xl'}`}>
         {megaphoneAsset && <Media src={megaphoneAsset.url} mime={megaphoneAsset.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`relative z-[1] flex h-full items-center gap-2 ${megaphoneAsset ? 'px-4 text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]' : ''}`}>{roomUiAsset("room_megaphone_asset_id") ? <Media src={roomUiAsset("room_megaphone_asset_id")!.url} mime={roomUiAsset("room_megaphone_asset_id")!.mime} alt="" className="h-4 w-4 shrink-0 object-contain" /> : <Volume2 className="h-4 w-4 shrink-0 text-amber-200" />}<b className="text-[11px] text-amber-100">بوق الخادم</b><span className="ms-auto truncate text-[10px] text-white/90">{serverMegaphone.senderName}</span><VipChip vip={serverMegaphone.vipLevel} uid={serverMegaphone.senderId} /></div>
