@@ -128,6 +128,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
+  const giftSendingCountRef = useRef(0);
+  const beginGiftSend = () => { giftSendingCountRef.current += 1; setGiftSending(true); };
+  const endGiftSend = () => { giftSendingCountRef.current = Math.max(0, giftSendingCountRef.current - 1); setGiftSending(giftSendingCountRef.current > 0); };
   const [giftQuick, setGiftQuick] = useState(false);
   const [quickGift, setQuickGift] = useState<{ g: ShopGift & { id?: string }; to: string; qty: number } | null>(null);
   const [comboCount, setComboCount] = useState(0);
@@ -1139,8 +1142,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
-    if (giftSending) return;
-    setGiftSending(true);
+    beginGiftSend();
     try {
       await sendGiftRpc(g, targetId, quantity);
       const targetIds = [targetId === "me" ? cloud?.profile?.id : targetId].filter((id): id is string => !!id);
@@ -1150,15 +1152,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
     } finally {
-      setGiftSending(false);
+      endGiftSend();
     }
   };
 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
-    if (giftSending) return;
-    setGiftSending(true);
+    beginGiftSend();
     try {
       const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
       // Dispatch all recipient RPCs concurrently so their realtime events form one visual batch.
@@ -1172,17 +1173,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
     } finally {
-      setGiftSending(false);
+      endGiftSend();
     }
   };
 
   const sendGiftFromBag = async (gift: ShopGift & { id?: string; quantity?: number }, targets: string[], requestedQuantity: number) => {
-    if (!gift.id || !roomDbId || giftSending) return;
+    if (!gift.id || !roomDbId) return;
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     const eachQuantity = Math.min(Math.max(1, requestedQuantity), Math.floor(Number(gift.quantity ?? 1) / uniqueTargets.length));
     if (eachQuantity < 1) { toast("عدد الهدايا في حقيبتك لا يكفي لكل المستلمين المحددين"); return; }
-    setGiftSending(true);
+    beginGiftSend();
     let sent = 0;
     try {
       for (const uid of uniqueTargets) {
@@ -1197,7 +1198,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     } catch (error) {
       await qc.invalidateQueries({ queryKey: ["cloud"] });
       toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
-    } finally { setGiftSending(false); }
+    } finally { endGiftSend(); }
   };
 
   const mod = {
@@ -1443,7 +1444,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </div>}
       {giftQuick && !sheet && quickGift && (
         <button
-          onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
+          onClick={() => { void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
           aria-label={`كومبو ×${Math.max(1, comboCount)}`}
           className="absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center rounded-full gold-bg px-3 text-[14px] font-black text-navy shadow-xl ring-2 ring-gold/30"
         >
@@ -1672,7 +1673,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
-          <button disabled={giftSending || !giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } if (showGiftBag) void sendGiftFromBag(activeGiftList[gSel]!, selectedGiftTargets, qty); else void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
+          <button disabled={!giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } if (showGiftBag) void sendGiftFromBag(activeGiftList[gSel]!, selectedGiftTargets, qty); else void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
             <span>{giftSending ? "جارٍ..." : showGiftBag ? "إرسال من الحقيبة" : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
             {showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">×{Number((activeGiftList[gSel] as any).quantity ?? 1)}</span>}
             {!showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(activeGiftList[gSel]!.p * qty).toLocaleString("en")}</span>}
