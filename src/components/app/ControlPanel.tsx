@@ -335,7 +335,15 @@ function GiftBarsSettings(p: P) {
     <Block title="شريط نتائج الألعاب">
       {selectAsset('game_bar_asset_id','أصل خلفية شريط نتائج الألعاب')}
       {selectAsset('game_frame_asset_id','أصل إطار شريط نتائج الألعاب')}
-      <p className="text-[10.5px] text-muted-foreground">يعرض اسم وصورة الفائز والنتيجة والمبلغ الفعلي المسجل في نتيجة الجولة.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="الحد الأدنى للمكسب لعرض الشريط (عملة)">
+          <Input dir="ltr" inputMode="numeric" type="number" min="0" step="100000" className={fieldClass} defaultValue={String(cfg['game_bar_min_payout'] ?? 1000000)} onBlur={e => void update('room_gift_bars', { game_bar_min_payout: Math.max(0, Math.min(1000000000000, Number(e.target.value) || 0)) })} />
+        </Field>
+        <Field label="مدة ظهور الشريط (ثانية)">
+          <Input dir="ltr" inputMode="decimal" type="number" min="1.5" max="60" step=".5" className={fieldClass} defaultValue={String(Number(cfg['game_bar_duration_ms'] ?? 5000) / 1000)} onBlur={e => void update('room_gift_bars', { game_bar_duration_ms: Math.max(1500, Math.min(60000, Math.round((Number(e.target.value) || 5) * 1000))) })} />
+        </Field>
+      </div>
+      <p className="text-[10.5px] text-muted-foreground">يظهر في جميع الغرف عند وصول المكسب إلى الحد المحدد أو تجاوزه، ويعرض صورة الفائز ورمز النتيجة نفسه المستخدم داخل اللعبة (بطيخ أو زيتون أو 77) والمبلغ الفعلي. القيمة الافتراضية مليون عملة والمدة خمس ثوانٍ.</p>
     </Block>
     <Block title="شريط الهدايا الفاخرة">
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['luxury_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{luxury_bar_enabled:v})}/></div>
@@ -1249,7 +1257,11 @@ function AssetDisplay({ d, save, refresh }: P) {
       </div>}
     </Block>
     <Block title="موجات الصوت في الغرف">
-      <AssetPicker assets={d.assets} section="general" value={waveAssetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <div className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-[11px] font-bold text-navy">
+        <span>تفعيل أصل موجة الصوت بدل الموجات الافتراضية</span>
+        <Switch checked={wave['enabled'] !== false} onCheckedChange={enabled => void update('voice_wave', { enabled })} />
+      </div>
+      <AssetPicker assets={d.assets} section="general" value={waveAssetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null, enabled: true })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
         <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
