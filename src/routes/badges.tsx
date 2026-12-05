@@ -34,6 +34,7 @@ function Badges() {
           .eq("sender_id", profileId)
           .eq("kind", "gift")
           .order("created_at", { ascending: true })
+          .order("id", { ascending: true })
           .range(offset, offset + 499);
         if (error) throw error;
         const page = rows ?? [];
