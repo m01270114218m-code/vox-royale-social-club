@@ -15,7 +15,8 @@
   },
   "overrides": {
     "rolldown": "1.2.1",
-    "shell-quote": ">=1.11.0"
+    "shell-quote": ">=1.11.0",
+    "@radix-ui/react-primitive": "2.1.10"
   },
   "dependencies": {
     "@capacitor/app": "^7.0.0",
