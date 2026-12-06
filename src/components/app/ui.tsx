@@ -277,9 +277,22 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       void el.play().catch(() => { /* keep the gift visible; do not signal completion */ });
       return;
     }
-    // Android WebView may clear the video surface after native playback ends.
-    // Preserve only the genuine final frame while the companion sound finishes;
-    // the original video remains mounted and is never replaced during playback.
+    // Freeze the real final frame in the native decoder before notifying the
+    // gift controller. Android WebView can clear its video surface at "ended";
+    // seeking back by one frame and pausing keeps the final image rendered while
+    // the configured display duration and companion audio finish.
+    try {
+      const frameBackstep = 1 / Math.max(12, Number(el.getVideoPlaybackQuality?.().totalVideoFrames ? 30 : 24));
+      const holdAt = Number.isFinite(duration) && duration > 0
+        ? Math.max(0, duration - frameBackstep)
+        : Math.max(0, el.currentTime - frameBackstep);
+      el.currentTime = holdAt;
+      el.pause();
+    } catch {
+      try { el.pause(); } catch { /* keep the native surface mounted */ }
+    }
+    // A same-origin/CORS-enabled snapshot is an extra fallback; the native
+    // paused frame remains the primary display for cross-origin storage URLs.
     try {
       if (el.videoWidth > 0 && el.videoHeight > 0) {
         const canvas = document.createElement("canvas");
@@ -292,7 +305,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
         }
       }
     } catch {
-      // Cross-origin media may prevent a canvas snapshot; keep the native frame.
+      // Cross-origin media prevents snapshots; the paused native frame is retained.
     }
     notifyEndedOnce();
   };
