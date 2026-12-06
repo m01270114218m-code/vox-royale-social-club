@@ -138,6 +138,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
   const ready = useRef(onReady);
   const visibleAt = useRef<number | null>(null);
   const totalDuration = useRef(0);
+  const inspectionDone = useRef(false);
   const endTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [renderSrc, setRenderSrc] = useState("");
   ended.current = onEnded;
@@ -148,11 +149,17 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
     const remaining = Math.max(0, totalDuration.current - (Date.now() - visibleAt.current));
     endTimer.current = setTimeout(() => ended.current?.(), remaining);
   };
+  const scheduleFallbackEnd = () => {
+    if (loop || !inspectionDone.current || visibleAt.current === null || totalDuration.current > 0) return;
+    if (endTimer.current) clearTimeout(endTimer.current);
+    endTimer.current = setTimeout(() => ended.current?.(), 4200);
+  };
   useEffect(() => {
     let dead = false;
     let objectUrl: string | undefined;
     visibleAt.current = null;
     totalDuration.current = 0;
+    inspectionDone.current = false;
     if (endTimer.current) clearTimeout(endTimer.current);
     endTimer.current = undefined;
     const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
@@ -178,6 +185,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
       }
       if (dead) return;
       totalDuration.current = totalMs;
+      inspectionDone.current = true;
       if (rate !== 1) {
         objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         setRenderSrc(objectUrl);
@@ -185,18 +193,14 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
       // The animation duration is measured from its first displayed frame,
       // never from the start of a potentially slow network download.
       scheduleEnd();
-    }).then(() => {
-      if (!dead && !loop && visibleAt.current !== null && totalDuration.current <= 0) {
-        endTimer.current = setTimeout(() => ended.current?.(), 4200);
-      }
+      scheduleFallbackEnd();
     }).catch(() => {
       if (!dead) {
+        inspectionDone.current = true;
         // Byte inspection can be blocked by CORS or a transient network issue.
         // Keep the original GIF visible instead of leaving an empty placeholder.
         setRenderSrc(src);
-        if (!loop && visibleAt.current !== null) {
-          endTimer.current = setTimeout(() => ended.current?.(), 4200);
-        }
+        scheduleFallbackEnd();
       }
     });
     return () => {
@@ -208,6 +212,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
   return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={() => {
     if (visibleAt.current === null) visibleAt.current = Date.now();
     scheduleEnd();
+    scheduleFallbackEnd();
     ready.current?.();
   }} onError={() => ready.current?.()} /> : <span aria-hidden="true" className={`block ${className}`} />;
 }
