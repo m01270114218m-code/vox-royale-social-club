@@ -1351,6 +1351,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       await sendGiftRpc(g, targetId, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
+      setGiftQuick(false);
+      setQuickGift(null);
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
     } finally {
       setGiftSending(false);
@@ -1371,6 +1373,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ));
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
+      setGiftQuick(false);
+      setQuickGift(null);
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
     } finally {
       setGiftSending(false);
@@ -1386,14 +1390,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftSending(true);
     let sent = 0;
     try {
-      const results = await Promise.all(uniqueTargets.map(async uid => {
+      const results = await Promise.allSettled(uniqueTargets.map(async uid => {
         const recipient = user(uid);
         const { error } = await (supabase as any).rpc("send_owned_catalog_gift", { p_catalog_id: gift.id, p_receiver_id: recipient.id, p_room_id: roomDbId, p_quantity: eachQuantity });
         if (error) throw new Error(error.message);
         return uid;
       }));
-      sent = results.length;
+      sent = results.filter(result => result.status === "fulfilled").length;
       void qc.invalidateQueries({ queryKey: ["cloud"] });
+      if (sent !== uniqueTargets.length) throw new Error("تعذّر إرسال بعض الهدايا");
       setSheet(null);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
