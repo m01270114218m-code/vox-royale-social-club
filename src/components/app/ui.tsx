@@ -227,14 +227,18 @@ function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: stri
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
   const [started, setStarted] = useState(false);
+  const [endedFrame, setEndedFrame] = useState<string | null>(null);
   const ready = useRef(onReady);
+  const endedCallback = useRef(onEnded);
   const seekReady = useRef(false);
   const dataReady = useRef(false);
   const startedRef = useRef(false);
   const endedRef = useRef(false);
   ready.current = onReady;
+  endedCallback.current = onEnded;
   useEffect(() => {
     setStarted(false);
+    setEndedFrame(null);
     seekReady.current = false;
     dataReady.current = false;
     startedRef.current = false;
@@ -255,20 +259,42 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   const notifyEndedOnce = () => {
     if (endedRef.current) return;
     endedRef.current = true;
-    onEnded?.();
+    endedCallback.current?.();
   };
-  // Do not infer completion from currentTime: Android/WebView can report a
-  // rounded duration or deliver timeupdate early. Only the native "ended"
-  // event is authoritative, so the video is never paused before its last frame.
+  // Some Android WebViews dispatch "ended" with a stale currentTime before the
+  // final segment has played. Treat that as an interrupted playback and resume;
+  // never let an early native event release the room gift.
   const handleNativeEnded = (el: HTMLVideoElement) => {
-    if (!loop) {
-      // Leave the ended video element mounted so its native final frame remains
-      // visible until the parent gift sequence decides to remove the overlay.
-      el.pause();
-      notifyEndedOnce();
-    } else {
-      onEnded?.();
+    if (loop) {
+      endedCallback.current?.();
+      return;
     }
+    const duration = el.duration;
+    const remaining = duration - el.currentTime;
+    if (Number.isFinite(duration) && duration > 1 && remaining > Math.max(0.5, duration * 0.015)) {
+      const resumeAt = Math.max(0, Math.min(el.currentTime, duration - 0.1));
+      try { el.currentTime = resumeAt; } catch { /* retry playback at its current position */ }
+      void el.play().catch(() => { /* keep the gift visible; do not signal completion */ });
+      return;
+    }
+    // Android WebView may clear the video surface after native playback ends.
+    // Preserve only the genuine final frame while the companion sound finishes;
+    // the original video remains mounted and is never replaced during playback.
+    try {
+      if (el.videoWidth > 0 && el.videoHeight > 0) {
+        const canvas = document.createElement("canvas");
+        canvas.width = el.videoWidth;
+        canvas.height = el.videoHeight;
+        const context = canvas.getContext("2d");
+        if (context) {
+          context.drawImage(el, 0, 0, canvas.width, canvas.height);
+          setEndedFrame(canvas.toDataURL("image/png"));
+        }
+      }
+    } catch {
+      // Cross-origin media may prevent a canvas snapshot; keep the native frame.
+    }
+    notifyEndedOnce();
   };
   const startAfterIntro = (el: HTMLVideoElement) => {
     if (seekReady.current || startedRef.current) return;
@@ -285,12 +311,14 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       finishStart(el);
     }
   };
-  // Keep the original video player mounted through the complete playback.
-  // The browser's native "ended" event alone releases the parent gift lifecycle;
-  // timeupdate/duration heuristics must never terminate a video early.
-  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => { /* A load/decode error is not successful video completion. */ }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  // Keep the native player mounted for the entire gift lifecycle. If WebView
+  // drops its decoded surface after a real end, the captured final frame stays
+  // visible until the parent completes the synchronized audio/display sequence.
+  return <span className={`relative block ${className}`}>
+    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => { /* A load/decode error is not successful video completion. */ }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
+    {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
+  </span>;
 }
-
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   if(!src)return null;
   const k=mediaKind(src,mime);
