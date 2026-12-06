@@ -123,8 +123,8 @@ export function VipScreen() {
   };
   // The VIP name/title artwork is the one official VIP badge used everywhere.
   const tierTitle = tierRawAsset("title_asset_id", art(level, "title"));
-  const tierBadge = tierTitle;
-  const tierFrame = tierAsset("frame_catalog_id", "frame", art(level, "frame"));
+  const tierBadge = tierRawAsset("badge_asset_id", tierTitle);
+  const tierFrame = tierRawAsset("frame_asset_id", tierAsset("frame_catalog_id", "frame", art(level, "frame")));
   const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
   const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
   const tierCard = tierRawAsset("card_asset_id", art(level, "card"));
