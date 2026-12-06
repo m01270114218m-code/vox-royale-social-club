@@ -91,7 +91,12 @@ export function ControlPanel() {
     if (supervisor && permissionsLoaded) setSection(supervisorPermissions['send_items'] ? 'supervisor_items' : supervisorPermissions['send_notifications'] ? 'supervisor_notifications' : 'none');
   }, [d, admin, supervisor, nav, permissionsLoaded, supervisorPermissions['send_items'], supervisorPermissions['send_notifications']]);
   if (!d || (!admin && !supervisor) || (supervisor && !permissionsLoaded)) return <div className="grid min-h-screen place-items-center">{q.isError ? <Button onClick={() => void q.refetch()}>إعادة المحاولة</Button> : <Loader2 className="h-6 w-6 animate-spin text-primary" />}</div>;
-  const refresh = () => qc.invalidateQueries({ queryKey: ['cloud'] });
+  const refresh = async () => {
+    void Promise.all([
+      qc.invalidateQueries({ queryKey: ['cloud'] }),
+      qc.invalidateQueries({ queryKey: ['admin-catalog-assets', d.profile?.id] }),
+    ]).catch(error => console.warn('[admin] background refresh failed:', error));
+  };
   const save: Save = async (fn, ok = 'تم الحفظ') => {
     setBusy(true);
     try { const { error } = await fn(); if (error) throw new Error(error.message); await refresh(); toast.success(ok); return true; }
