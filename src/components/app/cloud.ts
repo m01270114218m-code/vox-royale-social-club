@@ -171,7 +171,13 @@ export async function fetchCloud() {
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
-  const list: CatalogItem[] = (catalog.data ?? []).filter(c => isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id)).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: a?.mime_type ?? a?.mime ?? '' }; });
+  // Keep catalog rows for assets currently equipped by any user, even after
+  // their store publication window expires. Other users' avatars must still
+  // resolve the exact frame/entry/bubble they already own and wear.
+  const equippedCatalogIds = new Set((equippedItems.data ?? []).map(i => String(i.catalog_id)));
+  const list: CatalogItem[] = (catalog.data ?? []).filter(c =>
+    isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id) || equippedCatalogIds.has(c.id)
+  ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: a?.mime_type ?? a?.mime ?? '' }; });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
   const people = (profiles.data ?? []).map(p => liveVip(p as typeof p & { country?: string | null }));
   const own = id ? await supabase.from('profiles').select('*').eq('id', id).maybeSingle() : { data: null };
