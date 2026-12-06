@@ -1016,7 +1016,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
     {own && <DirectSend kind={kind} {...p} />}
     <Sheet open={!!editor} onClose={() => setEditor(null)} title={editor?.id ? `تعديل · ${name}` : `إضافة · ${name}`}><div className="space-y-3 px-4 pt-2">{editor && <>
       <Field label={kind === 'sid' ? 'رقم ID المميز' : 'الاسم'}><Input className={fieldClass} value={editor.name} onChange={e => setEditor({ ...editor, name: e.target.value })} /></Field>
-      <AssetPicker includeAll assets={assets} section={kind} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <AssetPicker includeAll assets={assets} section={kind} previewAs={kind === "frame" ? "frame" : ""} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       {editor.asset_id && <div className="grid place-items-center rounded-xl bg-muted p-2"><Media src={assets.find(a => a.id === editor.asset_id)?.url ?? ''} mime={assets.find(a => a.id === editor.asset_id)?.mime} controls className="max-h-40 w-full" /></div>}
       {kind === 'gift' && <><Field label="خلفية بطاقة الهدية" hint="اختر صورة الخلفية التي تظهر خلف صورة واسم الهدية داخل قائمة الهدايا."><AssetPicker includeAll assets={assets} section="banner" value={typeof meta['card_background_asset_id'] === 'string' ? meta['card_background_asset_id'] : null} onChange={card_background_asset_id => setEditor({ ...editor, metadata: { ...meta, card_background_asset_id } })} userId={d.profile?.id ?? ''} onUploaded={refresh} /></Field><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
@@ -1081,7 +1081,7 @@ function DirectSend({ d, assets, busy, action, uid, setUid, refresh, kind }: P &
     </> : <>
       {!kind && <Field label="نوع العنصر"><Pills value={pKind} onChange={v => { setPKind(v); setAsset(null); }} options={privateKinds.map(k => ({ k, n: sectionName(k) }))} /></Field>}
       <Field label="الاسم (اختياري)"><Input className={fieldClass} value={pName} onChange={e => setPName(e.target.value)} /></Field>
-      <AssetPicker includeAll assets={assets} section={pKind} value={asset} onChange={setAsset} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <AssetPicker includeAll assets={assets} section={pKind} previewAs={pKind === "frame" ? "frame" : ""} value={asset} onChange={setAsset} userId={d.profile?.id ?? ''} onUploaded={refresh} />
     </>}
     <DurationPicker label="مدة العنصر عند المستخدم" value={days} onChange={setDays} />
     {mode === 'store' || !canPrivate
