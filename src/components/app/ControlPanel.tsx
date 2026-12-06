@@ -635,6 +635,7 @@ function VipProtectionSettings(p: P) {
   const privilegeGiftIds = Array.isArray(tierCfg['privilege_gift_catalog_ids']) ? (tierCfg['privilege_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const privilegeOptions = [['birthday_gift','هدية عيد الميلاد'],['room_priority','الأولوية في قائمة الغرفة'],['privilege_gift','هدايا الامتياز'],['block_stranger_calls','رفض اتصالات ورسائل الغرباء'],['store_discount','خصم المتجر لمرة واحدة'],['stealth','الجلسة الغامضة'],['kick_guard','الوقاية من الطرد'],['gif_background','خلفية غرفة GIF'],['gif_avatar','صورة حساب GIF'],['rename','تعديل الاسم والـ ID'],['server_megaphone','بوق الخادم'],['anti_ban','مضاد الكتم'] ] as const;
   const assetList = p.d.assets.filter(a => a.is_active !== false);
+  const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker assets={assetList} section="vip" value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
   return <>
     <Block title="صلاحيات VIP العامة">
       <Field label="أقل مستوى VIP للحماية">
@@ -703,12 +704,7 @@ function VipProtectionSettings(p: P) {
             {vipCatalog('vip').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
         </Field>
-        <Field label="استبدال أصل شارة VIP مباشرة">
-          <select className={fieldClass} value={tierValue('badge_asset_id')} onChange={e => saveTier({ badge_asset_id: e.target.value || null })}>
-            <option value="">استخدم شارة الكتالوج أو الأصل الافتراضي</option>
-            {assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}
-          </select>
-        </Field>
+        {vipAssetPicker('badge_asset_id', 'استبدال أصل شارة VIP مباشرة')}
         <Field label="إطار الصورة">
           <select className={fieldClass} value={tierValue('frame_catalog_id')} onChange={e => saveTier({ frame_catalog_id: e.target.value || null })}><option value="">استخدم الإطار العام</option>{vipCatalog('frame').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Field>
@@ -727,27 +723,12 @@ function VipProtectionSettings(p: P) {
         <Field label="هدايا VIP الحصرية (يمكن اختيار أكثر من هدية)">
           <select multiple size={4} className={fieldClass} value={tierGiftIds} onChange={e => saveTier({ vip_gift_catalog_ids: Array.from(e.target.selectedOptions).map(o => o.value) })}>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Field>
-        <Field label="إطار ID">
-          <select className={fieldClass} value={tierValue('vip_id_frame_asset_id')} onChange={e => saveTier({ vip_id_frame_asset_id: e.target.value || null })}><option value="">استخدم إطار ID العام</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title}</option>)}</select>
-        </Field>
-        <Field label="أصل لقب VIP">
-          <select className={fieldClass} value={tierValue('title_asset_id')} onChange={e => saveTier({ title_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
-        </Field>
-        <Field label="خلفية بطاقة VIP">
-          <select className={fieldClass} value={tierValue('card_asset_id')} onChange={e => saveTier({ card_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
-        </Field>
-        <Field label={`فقاعة بطاقة عرض الملف الشخصي · VIP ${selectedTier}`} hint="تظهر خلف بطاقة المستخدم عند فتح ملفه من الغرفة أو من صفحة الملف الشخصي. يتم ملء مساحة البطاقة تلقائياً دون فراغات.">
-          <select className={fieldClass} value={tierValue('profile_card_asset_id')} onChange={e => saveTier({ profile_card_asset_id: e.target.value || null })}>
-            <option value="">استخدم بطاقة الملف الشخصي الافتراضية</option>
-            {assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}
-          </select>
-        </Field>
-        <Field label="أصل شريط دخول VIP">
-          <select className={fieldClass} value={tierValue('entry_bar_asset_id')} onChange={e => saveTier({ entry_bar_asset_id: e.target.value || null })}><option value="">استخدم دخولية المستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
-        </Field>
-        <Field label="أصل الركوبة / حركة الدخول">
-          <select className={fieldClass} value={tierValue('mount_asset_id')} onChange={e => saveTier({ mount_asset_id: e.target.value || null })}><option value="">الأصل الافتراضي للمستوى</option>{assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}</select>
-        </Field>
+        {vipAssetPicker('vip_id_frame_asset_id', 'إطار ID')}
+        {vipAssetPicker('title_asset_id', 'أصل لقب VIP')}
+        {vipAssetPicker('card_asset_id', 'خلفية بطاقة VIP')}
+        {vipAssetPicker('profile_card_asset_id', `فقاعة بطاقة عرض الملف الشخصي · VIP ${selectedTier}`)}
+        {vipAssetPicker('entry_bar_asset_id', 'أصل شريط دخول VIP')}
+        {vipAssetPicker('mount_asset_id', 'أصل الركوبة / حركة الدخول')}
         <Field label="لون اسم VIP في التطبيق">
           <input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(tierValue('vip_name_color')) ? tierValue('vip_name_color') : '#FFD54A'} onChange={e => saveTier({ vip_name_color: e.target.value })} aria-label="لون اسم VIP" />
         </Field>
