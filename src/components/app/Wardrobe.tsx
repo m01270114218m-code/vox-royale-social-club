@@ -97,8 +97,8 @@ export function Wardrobe() {
           <p className="text-center text-[12px] text-muted-foreground">{KIND_LABEL[chosen.catalog.kind] ?? 'عنصر'} · {(chosen.daysRemaining === null ? 'دائم' : `${chosen.daysRemaining} يوم`)}</p>
           {expired(chosen) || unavailable(chosen)
             ? <p className="text-center text-[11px] text-destructive">{expired(chosen) ? 'انتهت صلاحية هذا العنصر' : 'هذا العنصر لم يعد منشوراً أو متاحاً'}</p>
-            : <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>{busy === chosen.key ? 'جارٍ الحفظ…' : chosen.item.equipped ? 'إلغاء التفعيل / خلع العنصر' : 'تفعيل / ارتداء العنصر'}</Button>}
-          <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>{busy === chosen.key ? 'جارٍ الحذف…' : 'حذف من حقيبتي'}</Button>
+            : <Button disabled={!!busy} className="h-11 w-full font-black" variant={chosen.item.equipped ? 'outline' : 'default'} onClick={() => void toggle(chosen)}>{chosen.item.equipped ? 'إلغاء التفعيل / خلع العنصر' : 'تفعيل / ارتداء العنصر'}</Button>}
+          <Button disabled={!!busy} variant="destructive" className="h-10 w-full font-bold" onClick={() => void discard(chosen)}>حذف من حقيبتي</Button>
         </div>}
       </Sheet>
     </section></Sheet>
