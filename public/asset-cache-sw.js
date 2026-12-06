@@ -10,6 +10,11 @@ function assetInfo(input) {
     const tail = url.pathname.slice(at + marker.length);
     const match = tail.match(/^(?:sign|public|authenticated)\/app-assets\/(.+)$/);
     if (!match) return null;
+    const objectPath = decodeURIComponent(match[1]);
+    // Native video playback relies on byte-range requests. Let Android WebView
+    // stream MP4/MOV/WebM directly from Storage instead of reconstructing ranges
+    // from CacheStorage blobs (which can truncate or restart clips on WebView).
+    if (/\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|3gp|mpeg|mpg|flv|ts)$/i.test(objectPath)) return null;
     const version = url.searchParams.get("voxv") || "1";
     return { key: new URL(STORAGE_PREFIX + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), self.location.origin).href };
   } catch (_) {
