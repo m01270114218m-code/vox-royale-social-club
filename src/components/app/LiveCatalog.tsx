@@ -38,6 +38,20 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
       if (!result?.ok) throw new Error("لم يؤكد الخادم إتمام الشراء");
       await qc.invalidateQueries({ queryKey: ["cloud"] });
       const discount = Number(result.discount_percent ?? 0);
+      if (sel.kind === "frame") {
+        // A newly purchased frame should become visible immediately, not sit
+        // unequipped in the bag until the user opens another screen.
+        const equipped = await act("equip", { id: sel.id }, discount > 0
+          ? "تم شراء الإطار وارتداؤه بخصم VIP " + discount + "%"
+          : "تم شراء الإطار وارتداؤه");
+        if (equipped) {
+          setSelected(null);
+          return;
+        }
+        await qc.invalidateQueries({ queryKey: ["cloud"] });
+        toast("تم الشراء بنجاح. اضغط «ارتداء» لتفعيل الإطار.");
+        return;
+      }
       toast.success(discount > 0 ? "تم الشراء بخصم VIP " + discount + "%" : "تم الشراء بنجاح");
       setSelected(null);
     } catch (error) { toast(error instanceof Error ? error.message : "تعذّر إتمام الشراء"); }
