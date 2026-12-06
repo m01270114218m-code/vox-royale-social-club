@@ -462,7 +462,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = mediaKind(gift.img, gift.mime) === "video" || giftMime.startsWith("video/") || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
-    const usesNativeEnd = ['gif', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
+    const usesNativeEnd = isVideoGift || ['gif', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.startsWith('video/') || giftMime.includes('svga');
     // Video repeats the configured number of complete plays. Keep its final
     // decoded frame visible until the admin minimum duration and matching audio
@@ -1829,7 +1829,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
-              onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","mkv","avi","flv","ts","3gp","mpeg","mpg","gif","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
+              onEnded={mediaKind(bigGift.g.img, bigGift.g.mime) === "video" || ["gif","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
               loop={bigGift.phase === "original" && bigGift.loop}
             />
           </div>
