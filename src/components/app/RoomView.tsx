@@ -335,7 +335,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => window.clearTimeout(timer);
   }, [serverMegaphone?.id]);
   useEffect(() => { try { localStorage.setItem(`vox-room-effects:${id}`, String(roomEffectsVisible)); } catch { /* storage may be unavailable */ } }, [id, roomEffectsVisible]);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, entryDurationMs: 0, giftRepeatMultiplier: 1, entryRepeatMultiplier: 1, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, entryScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, entryDurationMs: 0, giftRepeatMultiplier: 1, entryRepeatMultiplier: 1, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -467,6 +467,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     setAssetDisplay({
       giftScale: Number(v["gift_scale"] ?? 1) || 1,
+      entryScale: Number(v["entry_scale"] ?? 1) || 1,
       frameScale: Number(v["frame_scale"] ?? 1) || 1,
       fullscreen: v["fullscreen"] !== false,
       giftDurationMs: Number(v["gift_duration_ms"] ?? 0) || 0,
@@ -2236,7 +2237,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
       {cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
-        style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
+        style={{ transform: `scale(${Math.max(0.01, Number(presentation?.entry_size ?? 1) * Number(giftDisplayConfig["entry_scale"] ?? 1) || 1)})` }}
       >
         <Media
           src={cloud.url}
