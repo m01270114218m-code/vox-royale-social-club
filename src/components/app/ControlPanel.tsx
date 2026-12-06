@@ -1448,6 +1448,8 @@ function RouletteSettings(p: P) {
          </select>
        </Field>
        <div className="grid grid-cols-2 gap-2">
+         <Field label="عرض الشريط (px)"><Input type="number" min="180" max="520" step="10" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_bar_width'] ?? 360)} onBlur={e => void update('room_gift_bars',{roulette_win_bar_width:Math.max(180,Math.min(520,Number(e.target.value)||360))})}/></Field>
+         <Field label="ارتفاع الشريط (px)"><Input type="number" min="36" max="120" step="2" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_bar_height'] ?? 48)} onBlur={e => void update('room_gift_bars',{roulette_win_bar_height:Math.max(36,Math.min(120,Number(e.target.value)||48))})}/></Field>
          <Field label="سرعة مرور الشريط" hint="1 = السرعة العادية، 2 = أسرع مرتين.">
            <Input type="number" min="0.25" max="4" step="0.25" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_bar_speed'] ?? 1)} onBlur={e => void update('room_gift_bars',{roulette_win_bar_speed:Math.max(0.25,Math.min(4,Number(e.target.value)||1))})}/>
          </Field>
