@@ -673,8 +673,33 @@ function VipProtectionSettings(p: P) {
   const sel = (key: string) => String(cfg[key] ?? '');
   const tierCfg = obj(tiers[String(selectedTier)]);
   const tierCatalog = p.d.catalog.find(item => item.kind === 'vip' && item.rank === selectedTier);
-  const saveTier = (patch: Record<string, Json>) => void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...patch } } as Json });
-  const tierValue = (key: string) => String(tierCfg[key] ?? '');
+  const saveTier = (patch: Record<string, Json>) => {
+    const normalized: Record<string, Json> = { ...patch };
+    const aliases: Record<string, string> = {
+      badge_asset_id: 'vip_badge_asset_id',
+      frame_asset_id: 'vip_frame_asset_id',
+      title_asset_id: 'vip_title_asset_id',
+      card_asset_id: 'vip_card_asset_id',
+      entry_bar_asset_id: 'vip_entry_bar_asset_id',
+      mount_asset_id: 'vip_mount_asset_id',
+    };
+    for (const [primary, legacy] of Object.entries(aliases)) {
+      if (Object.prototype.hasOwnProperty.call(patch, primary)) normalized[legacy] = patch[primary]!;
+      else if (Object.prototype.hasOwnProperty.call(patch, legacy)) normalized[primary] = patch[legacy]!;
+    }
+    void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...normalized } } as Json });
+  };
+  const tierValue = (key: string) => {
+    const aliases: Record<string, string> = {
+      badge_asset_id: 'vip_badge_asset_id',
+      frame_asset_id: 'vip_frame_asset_id',
+      title_asset_id: 'vip_title_asset_id',
+      card_asset_id: 'vip_card_asset_id',
+      entry_bar_asset_id: 'vip_entry_bar_asset_id',
+      mount_asset_id: 'vip_mount_asset_id',
+    };
+    return String(tierCfg[key] ?? (aliases[key] ? tierCfg[aliases[key]!] : '') ?? '');
+  };
   const [priceText, setPriceText] = useState(String(tierCfg['price_coins'] ?? tierCatalog?.price ?? [0, 800000, 2000000, 5000000, 10000000, 18000000, 30000000][selectedTier]));
   const [durationText, setDurationText] = useState(String(tierCfg['duration_days'] ?? tierCatalog?.duration_days ?? 30));
   useEffect(() => {
@@ -690,7 +715,7 @@ function VipProtectionSettings(p: P) {
   const privilegeFlags = obj(tierCfg['privileges']);
   const privilegeGiftIds = Array.isArray(tierCfg['privilege_gift_catalog_ids']) ? (tierCfg['privilege_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const privilegeOptions = [['birthday_gift','هدية عيد الميلاد'],['room_priority','الأولوية في قائمة الغرفة'],['privilege_gift','هدايا الامتياز'],['block_stranger_calls','رفض اتصالات ورسائل الغرباء'],['store_discount','خصم المتجر لمرة واحدة'],['stealth','الجلسة الغامضة'],['kick_guard','الوقاية من الطرد'],['gif_background','خلفية غرفة GIF'],['gif_avatar','صورة حساب GIF'],['rename','تعديل الاسم والـ ID'],['server_megaphone','بوق الخادم'],['anti_ban','مضاد الكتم'] ] as const;
-  const assetList = p.assets.filter(a => a.is_active !== false);
+  const assetList = p.assets;
   const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker assets={assetList} section="vip" includeAll previewAs={key === "frame_asset_id" ? "frame" : ""} value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id, ...(key === 'frame_asset_id' && asset_id ? { force_frame: true } : {}) })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
   return <>
     <Block title="صلاحيات VIP العامة">
