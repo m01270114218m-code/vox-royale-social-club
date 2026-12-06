@@ -14,7 +14,7 @@ import { Sheet, Media, SpecialId, UserName } from './ui';
 import { remainingLabel } from './daily';
 import { SupervisorPanel } from './SupervisorPanel';
 import { SPLASH_SECONDS } from './splash';
-import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset } from './admin-kit';
+import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset, prepareUploadFile } from './admin-kit';
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
@@ -324,7 +324,7 @@ function Assets({ d, busy, save, refresh }: P) {
     for (const [i, file] of files.entries()) {
       setQueue(list => list.map((x, j) => j === i ? { ...x, state: 'up' } : x));
       try {
-        const assetId = await uploadAsset(file, target, d.profile?.id ?? '');
+        const assetId = await uploadAsset(await prepareUploadFile(file), target, d.profile?.id ?? '');
         await (supabase as any).from('asset_presentation_controls').upsert({
           asset_id: assetId,
           display_scale: Math.max(.5, Math.min(5, Number(preScale) || 1)),
@@ -368,7 +368,7 @@ function Assets({ d, busy, save, refresh }: P) {
     <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(24); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
     <p className="text-[10px] text-muted-foreground">يتم عرض 24 أصلًا فقط في كل دفعة لتقليل بطء لوحة التحكم.</p>
     <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
-      <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted"><Media src={a.url} mime={a.mime} alt={a.name} controls={['audio','video'].includes(assetType(a.mime ?? ''))} className="max-h-28 w-full" /></div>
+      <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted">{a.url && ['image','gif'].includes(assetType(a.mime ?? '')) ? <img src={a.url} alt={a.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <span className="text-[11px] font-bold text-muted-foreground">{assetType(a.mime ?? '') === 'video' ? 'ملف فيديو' : assetType(a.mime ?? '') === 'audio' ? 'ملف صوت' : 'ملف ' + assetType(a.mime ?? '')}</span>}</div>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
       <div className="grid grid-cols-[1fr_auto] gap-1.5">
