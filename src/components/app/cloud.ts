@@ -223,7 +223,7 @@ export async function fetchCloud() {
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
   const auth = useAuth();
-  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 30000, refetchInterval: 90000, refetchOnWindowFocus: false, retry: 1 });
+  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 120000, refetchInterval: 300000, refetchOnWindowFocus: false, retry: 1 });
 }
 const LIVE_APP_TABLES = [
   "profiles", "app_catalog", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
@@ -264,7 +264,7 @@ export function CloudBridge() {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 100);
+      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 300);
     };
     let channel = supabase.channel("sada-app-live-data");
     for (const table of LIVE_APP_TABLES) {
@@ -298,7 +298,7 @@ export function CloudBridge() {
 export function useCloudActions() {
   const qc = useQueryClient();
   return async (action: string, payload: Record<string, Json>, done = 'تم حفظ التغيير') => {
-    try { await cloudAction(action, payload); await qc.invalidateQueries({ queryKey: ['cloud'] }); if (done) toast.success(done); return true; }
+    try { await cloudAction(action, payload); void qc.invalidateQueries({ queryKey: ['cloud'] }).catch(error => console.warn('[cloud] background refresh failed:', error)); if (done) toast.success(done); return true; }
     catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الحفظ'); return false; }
   };
 }
