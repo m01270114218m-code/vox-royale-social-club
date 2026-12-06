@@ -382,14 +382,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setEntry({ k: Date.now(), uid: next });
     const selectedEntry = user(next).entry;
     const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-    const isEntryVideo = /^video\\//i.test(entryCatalog?.mime ?? "") || /\\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+    const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
     const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
     const globalEntryDuration = Number(roomGiftDisplayConfig["entry_duration_ms"] ?? 0);
     const baseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
     const entryRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["entry_repeat_multiplier"] ?? assetDisplay.entryRepeatMultiplier ?? 1) || 1);
     const configuredDuration = baseDuration > 0 ? baseDuration * entryRepeatMultiplier : 0;
-    const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-    const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+    const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+    const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
     if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
     else if (!hasNaturalEnd) entryTimer.current = setTimeout(playEntry, isTimedEntry ? 60000 : 4500);
   };
