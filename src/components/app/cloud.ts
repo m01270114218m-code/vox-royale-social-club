@@ -73,23 +73,33 @@ function assetMime(row: { mime_type?: string | null; mime?: string | null; path?
 }
 const none = Promise.resolve({ data: [], error: null });
 
-// Supabase's default PostgREST row cap is commonly 1,000. Fetch every asset
-// page so every active upload is included in the per-device background manifest.
-async function fetchAllAssets() {
-  const rows: Database['public']['Tables']['app_assets']['Row'][] = [];
-  const pageSize = 500;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase
-      .from('app_assets')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .range(offset, offset + pageSize - 1);
-    if (error) return { data: null, error };
-    const page = data ?? [];
-    rows.push(...page);
-    if (page.length < pageSize) break;
-  }
-  return { data: rows, error: null };
+// Load only the recent app library plus assets explicitly referenced by
+// catalog/settings. The complete library is fetched lazily inside the admin
+// asset manager, not on every screen or every realtime refresh.
+async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any[], presentations: any[]) {
+  const refs = new Set<string>();
+  const collect = (value: unknown): void => {
+    if (typeof value === 'string') { if (value.length > 5) refs.add(value); return; }
+    if (Array.isArray(value)) { for (const item of value) collect(item); return; }
+    if (value && typeof value === 'object') for (const item of Object.values(value as Record<string, unknown>)) collect(item);
+  };
+  collect(catalog);
+  collect(settings);
+  collect(roomControls);
+  collect(presentations);
+  const values = [...refs];
+  const ids = values.filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value));
+  const keys = values.filter(value => value.includes('/'));
+  const [recent, byId, byKey] = await Promise.all([
+    supabase.from('app_assets').select('*').eq('is_active', true).order('created_at', { ascending: false }).limit(120),
+    ids.length ? supabase.from('app_assets').select('*').in('id', ids) : none,
+    keys.length ? supabase.from('app_assets').select('*').in('asset_key', keys) : none,
+  ]);
+  const error = recent.error || byId.error || byKey.error || null;
+  if (error) return { data: null, error };
+  const merged = new Map<string, Database['public']['Tables']['app_assets']['Row']>();
+  for (const row of [...(recent.data ?? []), ...(byId.data ?? []), ...(byKey.data ?? [])]) merged.set(String(row.id), row);
+  return { data: [...merged.values()], error: null };
 }
 export async function fetchCloud() {
   // Cloud data is loaded in parallel. A transient auth/network issue must not
@@ -102,9 +112,8 @@ export async function fetchCloud() {
   } catch (error) {
     console.warn('[cloud] auth lookup unavailable:', error);
   }
-  const [catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings] = await Promise.all([
+  const [catalog, profiles, roles, settings, agencies, hosts, agencyRankings] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
-    fetchAllAssets(),
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
     id ? supabase.from('user_roles').select('*') : none,
     supabase.from('app_settings').select('*'),
@@ -126,7 +135,9 @@ export async function fetchCloud() {
   const [recharges, roomMembers] = await Promise.all([
     id ? supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
-  ]);  // Keep optional backend modules isolated: one missing table/policy must not
+  ]);
+  const assets = await fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? [], assetPresentationResult.data ?? []);
+  // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
   for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, audit, userRooms, recharges, roomMembers })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
