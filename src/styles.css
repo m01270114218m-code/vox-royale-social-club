@@ -455,8 +455,8 @@
 
 /* Gift effects */
 .gift-tag-anim { color: var(--primary-foreground); background: linear-gradient(90deg, oklch(0.65 0.22 330), oklch(0.6 0.2 285)); }
-.big-gift { background: radial-gradient(circle at 50% 45%, oklch(0.85 0.14 85 / 0.22), transparent 60%); animation: big-gift 4.2s ease-out forwards; }
-@keyframes big-gift { 0% { opacity: 0; transform: scale(0.6); } 12% { opacity: 1; transform: scale(1.05); } 20%, 85% { transform: scale(1); opacity: 1; } 100% { opacity: 0; transform: scale(1.1); } }
+.big-gift { background: radial-gradient(circle at 50% 45%, oklch(0.85 0.14 85 / 0.22), transparent 60%); animation: big-gift-in 240ms ease-out both; }
+@keyframes big-gift-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
 .big-gift-name { color: oklch(0.25 0.08 60); background: linear-gradient(90deg, oklch(0.9 0.14 90), oklch(0.75 0.17 65)); box-shadow: 0 4px 14px -4px oklch(0.6 0.17 70 / 0.7); }
 .lucky-pop { color: oklch(0.99 0 0); background: linear-gradient(135deg, oklch(0.62 0.2 150 / 0.95), oklch(0.5 0.18 170 / 0.95)); box-shadow: 0 0 24px -4px oklch(0.7 0.2 150 / 0.8); animation: lucky-pop 2.4s cubic-bezier(.2,1.4,.4,1) forwards; }
 @keyframes lucky-pop { 0% { transform: scale(0.3); opacity: 0; } 15% { transform: scale(1.15); opacity: 1; } 25%, 80% { transform: scale(1); opacity: 1; } 100% { transform: translateY(-30px); opacity: 0; } }
