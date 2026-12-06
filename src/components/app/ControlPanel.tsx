@@ -409,7 +409,7 @@ function AssetPresentationEditor({ asset, save }: { asset: any; save: (id: strin
   const [duration, setDuration] = useState(String(current.duration_ms ?? 0));
   const [frame, setFrame] = useState(String(current.frame_size ?? 1));
   const [entry, setEntry] = useState(String(current.entry_size ?? 1));
-  const commit = (key: string, raw: string, min = 0.1, max = 10) => void save(asset.id, { [key]: Math.max(min, Math.min(max, Number(raw) || 1)) });
+  const commit = (key: string, raw: string, min = 0.1, max = 10) => { const parsed = Number(raw); const value = Number.isFinite(parsed) ? parsed : 1; void save(asset.id, { [key]: Math.max(min, Math.min(max, value)) }); };
   return <div className="rounded-xl bg-secondary/60 p-2">
     <p className="mb-1 text-[10px] font-black text-navy">حجم · مدة · سرعة · الإطار · الدخولية</p>
     <div className="grid grid-cols-2 gap-1.5">
