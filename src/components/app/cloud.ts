@@ -115,9 +115,29 @@ export async function fetchCloud() {
   const splashAssetId = splashValue && typeof splashValue === 'object' && !Array.isArray(splashValue)
     ? String((splashValue as Record<string, unknown>)['asset_id'] ?? '')
     : '';
-  // Before login, sign only the explicitly selected splash asset. Other private
-  // application assets remain available only after the user authenticates.
-  const signableRows = id ? activeAssetRows : activeAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
+  // Sign only assets actually referenced by the app plus a small recent window
+  // for the admin library. Signing 1,000+ unused uploads on every refresh caused
+  // dozens of Storage requests and made low-memory Android devices stutter.
+  const knownIds = new Set(activeAssetRows.map(a => String(a.id)));
+  const knownKeys = new Set(activeAssetRows.map(a => String(a.asset_key ?? '')).filter(Boolean));
+  const referenced = new Set<string>();
+  const collectAssetRefs = (value: unknown): void => {
+    if (typeof value === 'string') {
+      if (knownIds.has(value) || knownKeys.has(value)) referenced.add(value);
+      return;
+    }
+    if (Array.isArray(value)) { for (const item of value) collectAssetRefs(item); return; }
+    if (value && typeof value === 'object') for (const item of Object.values(value as Record<string, unknown>)) collectAssetRefs(item);
+  };
+  collectAssetRefs(settings.data ?? []);
+  collectAssetRefs(roomControlsResult.data ?? []);
+  collectAssetRefs(assetPresentationResult.data ?? []);
+  collectAssetRefs(catalog.data ?? []);
+  const recentAssetIds = new Set(activeAssetRows.slice(0, 120).map(a => String(a.id)));
+  // Before login, sign only the explicitly selected splash asset.
+  const signableRows = id
+    ? activeAssetRows.filter(a => recentAssetIds.has(String(a.id)) || referenced.has(String(a.id)) || referenced.has(String(a.asset_key ?? '')))
+    : activeAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
   try {
     url = await signMany(signableRows.map(a => a.path));
   } catch (error) {
@@ -136,8 +156,8 @@ export async function fetchCloud() {
       } catch { versionedUrl = base; }
     }
     return { ...a, url: versionedUrl };
-  }).filter(a => !!a.url);
-  const assetsSyncReady = !!id && !assets.error && art.length === activeAssetRows.length;
+  });
+  const assetsSyncReady = !!id && !assets.error && art.length === signableRows.length;
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
@@ -164,7 +184,7 @@ export async function fetchCloud() {
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
   const auth = useAuth();
-  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 30000, refetchOnWindowFocus: false, retry: 1 });
+  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 30000, refetchInterval: 90000, refetchOnWindowFocus: false, retry: 1 });
 }
 const LIVE_APP_TABLES = [
   "profiles", "app_catalog", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
