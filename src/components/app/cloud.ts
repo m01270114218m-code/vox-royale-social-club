@@ -346,7 +346,10 @@ export function CloudBridge() {
     });
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") {
-        refresh();
+        // The initial query is already running/fresh on first mount. Avoid a
+        // second full snapshot fetch immediately after the first one completes.
+        const state = queryClient.getQueryState(cloudQueryKey);
+        if (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000) refresh();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.warn("[cloud] live data subscription:", status);
         refresh();
