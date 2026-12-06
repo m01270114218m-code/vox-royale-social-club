@@ -73,7 +73,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       ready.current?.();
       stop=()=>{player.destroy();parser.destroy();};
       if(dead)stop();
-    })().catch(()=>{ ready.current?.(); });
+    })().catch(()=>{ ended.current?.(); ready.current?.(); });
     return ()=>{dead=true;stop?.();};
   },[src,loop]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
@@ -217,7 +217,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
     scheduleEnd();
     scheduleFallbackEnd();
     ready.current?.();
-  }} onError={() => ready.current?.()} /> : <span aria-hidden="true" className={`block ${className}`} />;
+  }} onError={() => { ended.current?.(); ready.current?.(); }} /> : <span aria-hidden="true" className={`block ${className}`} />;
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
@@ -264,12 +264,15 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     // confirms playback, so its companion audio can align to this exact media time.
     void el.play().then(() => ready.current?.(el)).catch(async () => {
       // Some WebViews reject an unmuted remote gift even when app-level autoplay
-      // is enabled. Retry muted so the exact video still renders; a linked sound
-      // track is started by the room controller and remains synchronized.
-      if (!el.muted) {
-        el.muted = true;
-        try { await el.play(); } catch { /* retain the decoded first frame */ }
-      }
+      // is enabled. Retry the exact source muted; if playback still cannot start,
+      // release the gift lifecycle instead of leaving an invisible overlay forever.
+      let resumed = false;
+      try {
+        if (!el.muted) el.muted = true;
+        await el.play();
+        resumed = true;
+      } catch { /* keep the decoded first frame; the parent will close this failed play */ }
+      if (!resumed) notifyEndedOnce();
       ready.current?.(el);
     });
   };
@@ -350,7 +353,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // drops its decoded surface after a real end, the captured final frame stays
   // visible until the parent completes the synchronized audio/display sequence.
   return <span className={`relative block ${className}`}>
-    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => { /* A load/decode error is not successful video completion. */ }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
+    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={e => { notifyEndedOnce(); ready.current?.(e.currentTarget); }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
