@@ -144,7 +144,7 @@ function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
 }
 
 /** Remove GIF application loop extensions so a gift plays exactly one complete source cycle. */
-function withoutGifLoopExtension(bytes: Uint8Array): Uint8Array {
+function withoutGifLoopExtension(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const out: number[] = [];
   const loopIds = ["NETSCAPE2.0", "ANIMEXTS1.0"];
   for (let i = 0; i < bytes.length;) {
