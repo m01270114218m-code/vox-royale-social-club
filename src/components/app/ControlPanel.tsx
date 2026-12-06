@@ -1318,7 +1318,7 @@ function AssetDisplay({ d, save, refresh }: P) {
       </div>
       <p className="mt-2 text-[10.5px] text-muted-foreground">1.00 = الحجم الحالي. التغيير يُحفظ في قاعدة البيانات ويصبح متاحًا للتطبيق بدون تحديث APK.</p>
     </Block>
-    <Block title="عرض الهدايا والإطارات على الشاشة">
+    <Block title="وقت الدخوليات والهدايا وعرضها على الشاشة">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الهدايا">
           <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
@@ -1331,6 +1331,10 @@ function AssetDisplay({ d, save, refresh }: P) {
         <Field label="مدة عرض الهدية بالمللي ثانية (0 = مدة الأصل)">
           <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
             onBlur={e => setGiftDisplay({ gift_duration_ms: Number(e.target.value) || 0 })} />
+        </Field>
+        <Field label="مدة عرض الدخولية بالمللي ثانية (0 = حتى نهاية الأصل)">
+          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['entry_duration_ms'] ?? 0)}
+            onBlur={e => setGiftDisplay({ entry_duration_ms: Number(e.target.value) || 0 })} />
         </Field>
         <Field label="مدة التصغير ونسخ الهدية قبل التوزيع (ms)">
           <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_shrink_ms'] ?? 2000)}
