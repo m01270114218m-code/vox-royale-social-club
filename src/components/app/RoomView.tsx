@@ -147,8 +147,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomUiAssets = roomUiAssetsRaw && typeof roomUiAssetsRaw === "object" && !Array.isArray(roomUiAssetsRaw)
     ? roomUiAssetsRaw as Record<string, unknown> : {};
   const roomUiAsset = (key: string) => {
-    const assetId = typeof roomUiAssets[key] === "string" ? String(roomUiAssets[key]) : "";
-    return assetId ? cloudState.assets.find(asset => asset.id === assetId && asset.url) : undefined;
+    const raw = roomUiAssets[key];
+    const assetId = typeof raw === "string" ? raw
+      : raw && typeof raw === "object" && !Array.isArray(raw)
+        ? String((raw as Record<string, unknown>)["asset_id"] ?? (raw as Record<string, unknown>)["id"] ?? (raw as Record<string, unknown>)["asset_key"] ?? "")
+        : "";
+    return assetId
+      ? cloudState.assets.find(asset => (asset.id === assetId || asset.asset_key === assetId) && !!asset.url)
+      : undefined;
   };
   const roomGamesRaw = cloudState.settings.find(row => row.key === "room_games")?.value;
   const roomGamesConfig = roomGamesRaw && typeof roomGamesRaw === "object" && !Array.isArray(roomGamesRaw)
