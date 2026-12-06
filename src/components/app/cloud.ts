@@ -76,7 +76,7 @@ const none = Promise.resolve({ data: [], error: null });
 // Load only the recent app library plus assets explicitly referenced by
 // catalog/settings. The complete library is fetched lazily inside the admin
 // asset manager, not on every screen or every realtime refresh.
-async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any[], presentations: any[]) {
+async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any[]) {
   const refs = new Set<string>();
   const collect = (value: unknown): void => {
     if (typeof value === 'string') { if (value.length > 5) refs.add(value); return; }
@@ -86,7 +86,6 @@ async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any
   collect(catalog);
   collect(settings);
   collect(roomControls);
-  collect(presentations);
   const values = [...refs];
   const ids = values.filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value));
   const keys = values.filter(value => value.includes('/'));
@@ -121,14 +120,13 @@ export async function fetchCloud() {
     id ? supabase.from('agency_hosts').select('*') : none,
     id ? supabase.rpc('agency_leaderboard') : none,
   ]);
-  const [items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, audit, userRooms] = await Promise.all([
+  const [items, equippedItems, follows, notifications, ledger, roomControlsResult, audit, userRooms] = await Promise.all([
     id ? supabase.from('user_items').select('*') : none,
     id ? (supabase as any).from('public_equipped_items').select('*') : none,
     id ? (supabase as any).from('follows').select('*') : none,
     id ? supabase.from('app_notifications').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(50) : none,
     supabase.from('room_controls').select('*'),
-    supabase.from('asset_presentation_controls').select('*'),
     id ? supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50) : none,
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
   ]);
@@ -136,7 +134,11 @@ export async function fetchCloud() {
     id ? supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
   ]);
-  const assets = await fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? [], assetPresentationResult.data ?? []);
+  const assets = await fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? []);
+  const assetIdsForPresentation = (assets.data ?? []).map(asset => asset.id);
+  const assetPresentationResult = assetIdsForPresentation.length
+    ? await supabase.from('asset_presentation_controls').select('*').in('asset_id', assetIdsForPresentation)
+    : { data: [], error: null };
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
   for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, audit, userRooms, recharges, roomMembers })) {
