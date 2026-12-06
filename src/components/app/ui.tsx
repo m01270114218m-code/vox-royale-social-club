@@ -270,20 +270,20 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // never let an early native event release the room gift.
   const handleNativeEnded = (el: HTMLVideoElement) => {
     if (loop) return;
-    if (repeatsRemaining.current > 0) {
-      repeatsRemaining.current -= 1;
-      try { el.currentTime = 0; } catch { /* the native ended event already reset playback */ }
-      void el.play().then(() => replayCallback.current?.()).catch(() => {
-        // Do not claim completion if Android refuses a requested replay.
-      });
-      return;
-    }
     const duration = el.duration;
     const remaining = duration - el.currentTime;
     if (Number.isFinite(duration) && duration > 1 && remaining > Math.max(0.5, duration * 0.015)) {
       const resumeAt = Math.max(0, Math.min(el.currentTime, duration - 0.1));
       try { el.currentTime = resumeAt; } catch { /* retry playback at its current position */ }
       void el.play().catch(() => { /* keep the gift visible; do not signal completion */ });
+      return;
+    }
+    if (repeatsRemaining.current > 0) {
+      repeatsRemaining.current -= 1;
+      try { el.currentTime = 0; } catch { /* the native ended event already reset playback */ }
+      void el.play().then(() => replayCallback.current?.()).catch(() => {
+        // Do not claim completion if Android refuses a requested replay.
+      });
       return;
     }
     // Freeze the real final frame in the native decoder before notifying the
