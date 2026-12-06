@@ -118,7 +118,7 @@ function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
 }
 
 /** Plays one natural GIF cycle and reports its original frame-duration total. */
-function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number; onReady?: (() => void) | undefined }) {
+function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false, onReady }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number; loop?: boolean; onReady?: (() => void) | undefined }) {
   const ended = useRef(onEnded);
   const ready = useRef(onReady);
   const [renderSrc, setRenderSrc] = useState("");
@@ -156,12 +156,12 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: {
         setRenderSrc(objectUrl);
       }
       const remaining = Math.max(0, totalMs - (Date.now() - startedAt));
-      timer = setTimeout(() => ended.current?.(), totalMs > 0 ? remaining : 4200);
+      if (!loop) timer = setTimeout(() => ended.current?.(), totalMs > 0 ? remaining : 4200);
     }).catch(() => {
-      if (!dead) timer = setTimeout(() => ended.current?.(), 4200);
+      if (!dead && !loop) timer = setTimeout(() => ended.current?.(), 4200);
     });
     return () => { dead = true; if (timer) clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [src, playbackRate]);
+  }, [src, playbackRate, loop]);
   return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={() => ready.current?.()} onError={() => ready.current?.()} /> : <span aria-hidden="true" className={`block ${className}`} />;
 }
 
@@ -225,7 +225,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   const startAfterIntro = (el: HTMLVideoElement) => {
     if (seekReady.current || startedRef.current) return;
     const duration = Number.isFinite(el.duration) ? el.duration : 0;
-    const skipTo = Math.min(Math.max(0, introSkipSeconds), Math.max(0, duration - 0.05));
+    const skipTo = duration > Math.max(0, introSkipSeconds) + 1 ? Math.max(0, introSkipSeconds) : 0;
     if (skipTo > 0.05 && el.currentTime < skipTo) {
       el.addEventListener('seeked', () => {
         seekReady.current = true;
@@ -253,7 +253,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
   if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
-  if (ext === 'gif' && onEnded) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} onReady={onReady}/>;
+  if (ext === 'gif' && (onEnded || playbackRate !== 1 || loop)) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
   return <LoadedAssetImage src={src} alt={alt} className={className} onReady={onReady} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.mascot; } }} />;
 }
 
