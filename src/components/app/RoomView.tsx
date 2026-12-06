@@ -137,7 +137,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
-  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; phase: "original" | "shrinking"; onEnd: () => void; onVideoEnded: () => void; onMediaReady: () => void }>>([]);
+  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; repeatCount: number; phase: "original" | "shrinking"; onEnd: () => void; onVideoEnded: () => void; onVideoReplay: () => void; onMediaReady: () => void }>>([]);
   const cloudState = useCloudState();
   const roomGiftDisplayRaw = cloudState.settings.find(row => row.key === "gift_display")?.value
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
@@ -248,7 +248,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const typingChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const typingTimers = useRef<Map<string, number>>(new Map());
   const lastTypingBroadcast = useRef(0);
-  const [emo, setEmo] = useState<Record<string, { k: number; img: string; mime?: string | null }>>({});
+  const [emo, setEmo] = useState<Record<string, { k: number; img: string; mime?: string | null; scale: number }>>({});
   const [entry, setEntry] = useState<{ k: number; uid: string } | null>(null);
   const [banner, setBanner] = useState<Banner | null>(null);
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -369,9 +369,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const sys = (t: string, uid?: string) => push({ kind: "sys", t, ...(uid ? { uid } : {}) });
   const showEmoji = (uid: string, img: string, mime?: string | null) => {
     const k = Date.now() + Math.random();
-    setEmo((e) => ({ ...e, [uid]: { k, img, ...(mime ? { mime } : {}) } }));
+    const emojiRaw = cloudState.settings.find(setting => setting.key === "animated_emoji")?.value;
+    const emojiSettings = emojiRaw && typeof emojiRaw === "object" && !Array.isArray(emojiRaw) ? emojiRaw as Record<string, unknown> : {};
+    const durationMs = Math.max(250, Math.min(120000, Number(emojiSettings["duration_ms"] ?? 2600) || 2600));
+    const repeatMultiplier = Math.max(1, Math.min(20, Number(emojiSettings["repeat_multiplier"] ?? 1) || 1));
+    const scale = Math.max(0.25, Math.min(5, Number(emojiSettings["display_scale"] ?? 1) || 1));
+    setEmo((e) => ({ ...e, [uid]: { k, img, scale, ...(mime ? { mime } : {}) } }));
     setRoomActivity(value => value + 1);
-    setTimeout(() => setEmo((e) => { if (e[uid]?.k !== k) return e; const n = { ...e }; delete n[uid]; return n; }), 2600);
+    window.setTimeout(() => setEmo((e) => { if (e[uid]?.k !== k) return e; const n = { ...e }; delete n[uid]; return n; }), durationMs * repeatMultiplier);
   };
 
   // Entry effects are swapped in-place; never insert a blank three-second gap
@@ -440,6 +445,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const giftRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["gift_repeat_multiplier"] ?? assetDisplay.giftRepeatMultiplier ?? 1) || 1);
     const configuredDuration = baseDuration > 0 ? baseDuration * giftRepeatMultiplier : 0;
     const videoDurationSetting = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? roomGiftDisplayConfig["video_duration_ms"] ?? 10000);
+    const videoRepeatCount = Math.max(1, Math.min(20, Math.floor(Number(roomGiftDisplayConfig["video_gift_repeat_count"] ?? 1) || 1)));
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
@@ -452,8 +458,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const duration = isVideoGift
       ? Math.max(1000, Number.isFinite(videoDurationSetting) && videoDurationSetting > 0 ? videoDurationSetting : 10000)
       : configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
-    const videoGiftScale = Number(roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? assetDisplay.giftScale ?? 1);
-    const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(videoGiftScale) && videoGiftScale > 0 ? videoGiftScale : 1);
+    const configuredGiftScale = Number(isVideoGift
+      ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
+      : roomGiftDisplayConfig["gift_scale"] ?? 1);
+    const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(configuredGiftScale) && configuredGiftScale > 0 ? configuredGiftScale : 1);
     const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
     const k = Date.now() + Math.random();
     let finished = false;
@@ -493,6 +501,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       videoEnded = true;
       tryFinish();
     };
+    const onVideoReplay = () => {
+      const audio = giftAudioRef.current.get(k);
+      if (!audio || finished) return;
+      soundEnded = false;
+      try { audio.currentTime = 0; } catch { /* the audio element will reset on play */ }
+      void audio.play().catch(() => { soundEnded = true; tryFinish(); });
+    };
     const onMediaReady = (video?: HTMLVideoElement) => {
       if (startedAt) return;
       startedAt = Date.now();
@@ -529,13 +544,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       timer = window.setTimeout(tryFinish, duration);
     };
     const loop = !isVideoGift && configuredDuration > 0;
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, phase: "original", onEnd: finish, onVideoEnded, onMediaReady }]);
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
   useEffect(() => {
-    const row = cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display");
-    const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    const v = roomGiftDisplayConfig;
     setAssetDisplay({
       giftScale: Number(v["gift_scale"] ?? 1) || 1,
       entryScale: Number(v["entry_scale"] ?? 1) || 1,
@@ -550,7 +564,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftShrinkMs: Number(v["gift_shrink_ms"] ?? 2000) || 2000,
       giftAvatarMs: Number(v["gift_avatar_ms"] ?? 2000) || 2000,
     } as typeof assetDisplay);
-  }, [cloud?.settings]);
+  }, [roomGiftDisplayRaw]);
 
   const startBannerDuration = (next: Banner) => {
     if (bannerReadyKeyRef.current !== next.k || bannerTimerRef.current) return;
@@ -1654,7 +1668,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-3.5 w-3.5" /></span>}
-                  {e && <Media key={e.k} src={e.img} mime={e.mime} alt="" className="emoji-pop pointer-events-none absolute z-20 h-12 w-12 object-contain" />}
+                  {e && <Media key={e.k} src={e.img} mime={e.mime} alt="" className="emoji-pop pointer-events-none absolute z-20 object-contain" style={{ width: 48 * e.scale, height: 48 * e.scale }} />}
                   {isTyping && !e && (
                     <span className="typing-bubble pop-in absolute -top-5 left-1/2 z-10 flex h-4 -translate-x-1/2 items-center gap-[2px] rounded-full px-1.5">
                       <i className="typing-dot" /><i className="typing-dot" /><i className="typing-dot" />
@@ -1782,6 +1796,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               onReady={bigGift.onMediaReady}
               className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
+              repeatCount={bigGift.repeatCount}
+              onReplay={bigGift.onVideoReplay}
               onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","mkv","avi","flv","ts","3gp","mpeg","mpg"].includes(bigGift.g.img.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "") ? bigGift.onVideoEnded : bigGift.loop ? undefined : bigGift.onEnd}
               loop={bigGift.loop}
             />
