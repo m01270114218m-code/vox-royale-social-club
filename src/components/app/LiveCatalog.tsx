@@ -36,7 +36,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
       const { data: result, error } = await (supabase as any).rpc("purchase_catalog_item_with_vip_discount", { p_catalog_id: sel.id });
       if (error) throw new Error(error.message);
       if (!result?.ok) throw new Error("لم يؤكد الخادم إتمام الشراء");
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      await qc.invalidateQueries({ queryKey: ["cloud"] });
       const discount = Number(result.discount_percent ?? 0);
       toast.success(discount > 0 ? "تم الشراء بخصم VIP " + discount + "%" : "تم الشراء بنجاح");
       setSelected(null);
