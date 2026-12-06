@@ -48,6 +48,26 @@ export async function signedAsset(path: string) {
   if (!path) return '';
   return (await signMany([path]))(path);
 }
+function assetMime(row: { mime_type?: string | null; mime?: string | null; path?: string | null }, metadata?: unknown): string {
+  const meta = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata as Record<string, unknown> : {};
+  const candidates = [row.mime_type, row.mime, meta['mime_type'], meta['mime']];
+  const explicit = candidates.find(value => typeof value === 'string' && value.trim() && !['application/octet-stream', 'binary/octet-stream', 'application/x-download'].includes(value.trim().toLowerCase()));
+  if (typeof explicit === 'string') return explicit.trim().toLowerCase();
+  const path = String(row.path ?? '').split(/[?#]/, 1)[0] ?? '';
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  const byExtension: Record<string, string> = {
+    mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg', ogg: 'audio/ogg', mkv: 'video/x-matroska', avi: 'video/x-msvideo', '3gp': 'video/3gpp', mpg: 'video/mpeg', mpeg: 'video/mpeg', ts: 'video/mp2t', flv: 'video/x-flv',
+    gif: 'image/gif', apng: 'image/apng', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif',
+    svga: 'application/x-svga', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', opus: 'audio/opus', mid: 'audio/midi', midi: 'audio/midi'
+  };
+  if (byExtension[ext]) return byExtension[ext]!;
+  const declared = String(meta['media_type'] ?? meta['type'] ?? meta['format'] ?? '').toLowerCase();
+  if (declared === 'video') return 'video/mp4';
+  if (declared === 'svga') return 'application/x-svga';
+  if (declared === 'gif') return 'image/gif';
+  if (declared === 'audio') return 'audio/mpeg';
+  return String(row.mime_type ?? row.mime ?? '').trim().toLowerCase();
+}
 const none = Promise.resolve({ data: [], error: null });
 
 // Supabase's default PostgREST row cap is commonly 1,000. Fetch every asset
@@ -165,7 +185,7 @@ export async function fetchCloud() {
         versionedUrl = parsed.toString();
       } catch { versionedUrl = base; }
     }
-    return { ...a, url: versionedUrl };
+    return { ...a, url: versionedUrl, mime: assetMime(a) };
   });
   const assetsSyncReady = !!id && !assets.error && signableRows.every(a => !!url(a.path));
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
@@ -177,7 +197,7 @@ export async function fetchCloud() {
   const equippedCatalogIds = new Set((equippedItems.data ?? []).map((i: { catalog_id?: string | null }) => String(i.catalog_id ?? '')));
   const list: CatalogItem[] = (catalog.data ?? []).filter(c =>
     isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id) || equippedCatalogIds.has(c.id)
-  ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: a?.mime_type ?? a?.mime ?? '' }; });
+  ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: assetMime(a ?? { path: '' }, c.metadata) }; });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
   const people = (profiles.data ?? []).map(p => liveVip(p as typeof p & { country?: string | null }));
   const own = id ? await supabase.from('profiles').select('*').eq('id', id).maybeSingle() : { data: null };
@@ -217,7 +237,7 @@ export function CloudBridge() {
     if (!data) return;
     installCatalog(data.catalog);
     installRooms(data.roomList);
-    publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime_type })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
+    publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
     // Register the on-demand cache only. Never pre-download the entire asset
     // library in the background: that saturated mobile bandwidth, memory and CPU.
     if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !assetWorkerRegistered.current) {
@@ -275,7 +295,7 @@ export function CloudBridge() {
 export function useCloudActions() {
   const qc = useQueryClient();
   return async (action: string, payload: Record<string, Json>, done = 'تم حفظ التغيير') => {
-    try { await cloudAction(action, payload); void qc.invalidateQueries({ queryKey: ['cloud'] }); if (done) toast.success(done); return true; }
+    try { await cloudAction(action, payload); await qc.invalidateQueries({ queryKey: ['cloud'] }); if (done) toast.success(done); return true; }
     catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الحفظ'); return false; }
   };
 }
