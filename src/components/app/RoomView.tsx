@@ -139,7 +139,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; phase: "original" | "shrinking"; onEnd: () => void; onVideoEnded: () => void; onMediaReady: () => void }>>([]);
   const cloudState = useCloudState();
-  const roomGiftDisplayRaw = cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
+  const roomGiftDisplayRaw = cloudState.settings.find(row => row.key === "gift_display")?.value
+    ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
   const roomGiftDisplayConfig = roomGiftDisplayRaw && typeof roomGiftDisplayRaw === "object" && !Array.isArray(roomGiftDisplayRaw)
     ? roomGiftDisplayRaw as Record<string, unknown> : {};
   const roomUiAssetsRaw = cloudState.settings.find(row => row.key === "room_ui_assets")?.value;
@@ -438,7 +439,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const baseDuration = globalGiftDuration > 0 ? globalGiftDuration : assetDuration;
     const giftRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["gift_repeat_multiplier"] ?? assetDisplay.giftRepeatMultiplier ?? 1) || 1);
     const configuredDuration = baseDuration > 0 ? baseDuration * giftRepeatMultiplier : 0;
-    const videoDurationSetting = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? 10000);
+    const videoDurationSetting = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? roomGiftDisplayConfig["video_duration_ms"] ?? 10000);
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
@@ -446,10 +447,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     // Video is played exactly once. Keep its final decoded frame visible until
     // the minimum/admin display time AND its matching audio have both finished.
+    // The admin duration is a minimum on-screen time; the native ended event
+    // still guarantees that a longer source video is never cut off early.
     const duration = isVideoGift
-      ? Math.max(10000, Number.isFinite(videoDurationSetting) ? videoDurationSetting : 10000)
+      ? Math.max(1000, Number.isFinite(videoDurationSetting) && videoDurationSetting > 0 ? videoDurationSetting : 10000)
       : configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
-    const displayScale = Number(gift.display_scale ?? 1) * Number(roomGiftDisplayConfig["gift_scale"] ?? assetDisplay.giftScale ?? 1);
+    const videoGiftScale = Number(roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? assetDisplay.giftScale ?? 1);
+    const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(videoGiftScale) && videoGiftScale > 0 ? videoGiftScale : 1);
     const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
     const k = Date.now() + Math.random();
     let finished = false;
