@@ -1588,15 +1588,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="room-dock mx-2.5 mb-3 flex items-center gap-1.5 rounded-full p-1.5">
           <div className="dock-input relative flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-full ps-3.5 pe-1.5">{roomUiAsset("chat_bar") && <Media src={roomUiAsset("chat_bar")!.url} mime={roomUiAsset("chat_bar")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
             <input style={{ position: "relative", zIndex: 1 }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-night-foreground/55" />
-            {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-300 text-amber-950 shadow disabled:opacity-50"><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" /></button>}
-            {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow"><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" /></button>}
+            {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-300 text-amber-950 shadow disabled:opacity-50"><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
+            {text.trim() && <button onClick={send} aria-label="إرسال" className="pop-in grid h-7 w-7 shrink-0 place-items-center rounded-full gold-bg text-navy shadow"><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
-          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><RoomAssetIcon asset={roomUiAsset("emoji")} Icon={Smile} className="h-[18px] w-[18px]" /></button>
-          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <RoomAssetIcon asset={roomUiAsset("mic_on")} Icon={Mic} className="h-[18px] w-[18px]" /> : <RoomAssetIcon asset={roomUiAsset("mic_off")} Icon={MicOff} className="h-[18px] w-[18px] opacity-80" />}</button>
-          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn"><RoomAssetIcon asset={roomUiAsset("games")} Icon={Dices} className="h-[18px] w-[18px]" /></button>
-          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><RoomAssetIcon asset={roomUiAsset("menu")} Icon={LayoutGrid} className="h-[18px] w-[18px]" /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
+          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className="dock-btn"><RoomAssetIcon asset={roomUiAsset("emoji")} Icon={Smile} className="h-[18px] w-[18px]" full /></button>
+          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 ? "dock-btn-on" : ""}`}>{micOn && mySeat >= 0 ? <RoomAssetIcon asset={roomUiAsset("mic_on")} Icon={Mic} className="h-[18px] w-[18px]" full /> : <RoomAssetIcon asset={roomUiAsset("mic_off")} Icon={MicOff} className="h-[18px] w-[18px] opacity-80" full />}</button>
+          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className="dock-btn"><RoomAssetIcon asset={roomUiAsset("games")} Icon={Dices} className="h-[18px] w-[18px]" full /></button>
+          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className="dock-btn relative"><RoomAssetIcon asset={roomUiAsset("menu")} Icon={LayoutGrid} className="h-[18px] w-[18px]" full /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className="gift-box-3d press grid h-10 w-10 shrink-0 place-items-center rounded-full text-navy">
-            <RoomAssetIcon asset={roomUiAsset("gift")} Icon={GiftIcon} className="h-5 w-5" />
+            <RoomAssetIcon asset={roomUiAsset("gift")} Icon={GiftIcon} className="h-5 w-5" full />
           </button>
         </div>
       </div>
@@ -1876,9 +1876,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 }
 
 
-function RoomAssetIcon({ asset, Icon, className = "h-5 w-5" }: { asset?: { url: string; mime?: string | null } | undefined; Icon: any; className?: string }) {
+function RoomAssetIcon({ asset, Icon, className = "h-5 w-5", full = false }: { asset?: { url: string; mime?: string | null } | undefined; Icon: any; className?: string; full?: boolean }) {
   if (!asset?.url) return <Icon className={className} />;
-  return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={className + " object-contain"} />;
+  return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={full ? "pointer-events-none absolute inset-0 z-0 h-full w-full rounded-full object-cover" : className + " object-contain"} />;
 }
 
 function RouletteWinBanner({ event, gameImageUrl, barAsset, barSize, onReady }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; onReady: () => void }) {
