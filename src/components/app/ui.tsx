@@ -413,7 +413,7 @@ export function UserBadges({userId,align='center',size=26}:{userId:string;align?
   const owned=new Set(items.filter(i=>i.user_id===userId).map(i=>i.catalog_id));
   const list=catalog.filter(c=>c.kind==='badge'&&c.enabled&&c.url&&owned.has(c.id));
   if(!userId||!list.length)return null;
-  return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden" style={{height:size,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px]"/></span>)}</div>;
+  return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-950/60 bg-white/95 px-1 shadow-[0_1px_5px_rgba(0,0,0,.55)]" style={{height:size+6,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px] object-contain"/></span>)}</div>;
 }
 export function GenderChip({ g }: { g: "m" | "f" }) {
   return <span className={`rounded-full px-1.5 text-[9.5px] font-bold leading-4 ${g === "m" ? "bg-primary text-primary-foreground" : "bg-badge text-primary-foreground"}`}>{g === "m" ? "♂" : "♀"}</span>;
