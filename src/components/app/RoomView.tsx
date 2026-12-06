@@ -472,7 +472,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Let the native player reach its real end (and complete configured repeats);
     // the configured duration is a minimum hold, not permission to cut the clip.
     const loopVideoGiftForDuration = false;
-    const duration = usesNativeEnd ? 0 : configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : 4200;
+    const duration = usesNativeEnd ? 0 : 4200; // Ignore legacy per-asset timing; native animations end naturally, still images use a fresh 4.2s default.
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
