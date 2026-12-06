@@ -117,19 +117,25 @@ export function VipScreen() {
     const id = String(tierCfg[field] ?? "");
     return cloud?.catalog.find(item => item.id === id && item.kind === kind && item.enabled && item.url)?.url || fallback;
   };
-  const tierRawAsset = (field: string, fallback: string) => {
-    const id = String(tierCfg[field] ?? "");
-    return cloud?.assets.find(asset => asset.id === id && asset.is_active !== false)?.url || fallback;
+  const tierRawAsset = (field: string | string[], fallback: string) => {
+    const fields = Array.isArray(field) ? field : [field];
+    const id = fields.map(key => String(tierCfg[key] ?? "")).find(Boolean) ?? "";
+    // A selected asset remains valid while referenced even if it is hidden from
+    // the general library; don't silently fall back to the old bundled artwork.
+    return cloud?.assets.find(asset => asset.id === id)?.url || fallback;
   };
-  // The VIP name/title artwork is the one official VIP badge used everywhere.
-  const tierTitle = tierRawAsset("title_asset_id", art(level, "title"));
-  const tierBadge = tierRawAsset("badge_asset_id", tierTitle);
-  const tierFrame = tierRawAsset("frame_asset_id", tierAsset("frame_catalog_id", "frame", art(level, "frame")));
-  const tierEntry = tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
-  const tierBubble = tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
-  const tierCard = tierRawAsset("card_asset_id", art(level, "card"));
-  const tierEntryBar = tierRawAsset("entry_bar_asset_id", tierEntry);
-  const tierMount = tierRawAsset("mount_asset_id", tier?.mount ?? art(level, "mount"));
+  const tierTitle = tierRawAsset(["title_asset_id", "vip_title_asset_id"], art(level, "title"));
+  const tierBadge = tierRawAsset(["badge_asset_id", "vip_badge_asset_id"], tierTitle);
+  const tierFrameId = String(tierCfg["frame_asset_id"] ?? tierCfg["vip_frame_asset_id"] ?? "");
+  const tierFrameAsset = cloud?.assets.find(asset => asset.id === tierFrameId);
+  const tierFrameCatalog = cloud?.catalog.find(item => item.id === String(tierCfg["frame_catalog_id"] ?? "") && item.kind === "frame" && item.url);
+  const tierFrame = tierFrameAsset?.url || tierFrameCatalog?.url || art(level, "frame");
+  const tierFrameMime = tierFrameAsset?.mime || tierFrameCatalog?.mime || "";
+  const tierEntry = tierRawAsset(["entry_asset_id", "vip_entrance_asset_id"], "") || tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
+  const tierBubble = tierRawAsset(["bubble_asset_id", "vip_chat_bubble_asset_id"], "") || tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
+  const tierCard = tierRawAsset(["card_asset_id", "vip_card_asset_id"], art(level, "card"));
+  const tierEntryBar = tierRawAsset(["entry_bar_asset_id", "vip_entry_bar_asset_id"], tierEntry);
+  const tierMount = tierRawAsset(["mount_asset_id", "vip_mount_asset_id"], tier?.mount ?? art(level, "mount"));
   const tierIdFrameId = String(tierCfg["vip_id_frame_asset_id"] ?? "");
   const tierIdFrame = cloud?.assets.find(asset => asset.id === tierIdFrameId)?.url || "";
   const tierNameColor = typeof tierCfg["vip_name_color"] === "string" ? String(tierCfg["vip_name_color"]) : "";
@@ -238,7 +244,7 @@ export function VipScreen() {
               <Item label="الإطار الحصري" level={level}>
                 <div className="vip-frame" aria-label={`إطار VIP${level}`}>
                   <span className={`vip-frame-inner ${user.avatarUrl ? "vip-frame-photo" : ""}`}><img src={avatar} alt="" loading="lazy" /></span>
-                  <img src={tierFrame} alt="" className="vip-frame-art glow-pulse" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"frame");}} />
+                  <Media src={tierFrame} mime={tierFrameMime} alt="" className="vip-frame-art glow-pulse" loop />
                 </div>
               </Item>
               <Item label="بطاقة مميزة" level={level}>
