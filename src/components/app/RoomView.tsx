@@ -2195,7 +2195,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const isVideo = /^video\//i.test(cloud?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const isTimedMedia = isVideo || /gif|svga/i.test(cloud?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const globalEntryDuration = Number(settings.find(item => item.key === "gift_display")?.value && typeof settings.find(item => item.key === "gift_display")?.value === "object" ? (settings.find(item => item.key === "gift_display")!.value as Record<string, unknown>)["entry_duration_ms"] ?? 0 : 0);
-  const entryDuration = Number(presentation?.duration_ms ?? 0) || globalEntryDuration;
+  const entryDuration = globalEntryDuration > 0 ? globalEntryDuration : Number(presentation?.duration_ms ?? 0);
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
