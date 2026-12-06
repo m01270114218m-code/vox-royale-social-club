@@ -36,13 +36,17 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
 
 /** Detect how an uploaded asset should be shown. */
 export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'pdf'|'image'|'file'{
-  const m=(mime??'').toLowerCase(); const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
+  const m=(mime??'').trim().toLowerCase();
+  let path=src.split(/[?#]/,1)[0]??src;
+  try { path=decodeURIComponent(path); } catch { /* retain the original URL path */ }
+  const ext=(path.split('/').pop()?.split('.').pop()??'').toLowerCase();
   if(m.includes('svga')||ext==='svga')return 'svga';
   if(m.includes('pdf')||ext==='pdf')return 'pdf';
   if(m.startsWith('video')||['mp4','webm','mov','m4v','ogv','mkv','avi','mpeg','mpg','3gp','flv','ts'].includes(ext))return 'video';
   if(m.startsWith('audio')||['mp3','wav','ogg','m4a','aac','flac','opus','wma','aiff','aif','amr','mid','midi','caf','ac3'].includes(ext))return 'audio';
   if(m.startsWith('image')||['png','jpg','jpeg','gif','webp','svg','avif','apng','bmp','tif','tiff','heic','heif'].includes(ext)||src.startsWith('data:image'))return 'image';
-  return m&&!m.startsWith('image')?'file':'image';
+  if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
+  return 'file';
 }
 /** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
@@ -262,9 +266,14 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     setStarted(true);
     // Start the video first. Notify the gift controller only after the browser
     // confirms playback, so its companion audio can align to this exact media time.
-    void el.play().then(() => ready.current?.(el)).catch(() => {
-      // Keep the visual available if the WebView rejects autoplay; the caller
-      // can still show the asset and report readiness without starting audio early.
+    void el.play().then(() => ready.current?.(el)).catch(async () => {
+      // Some WebViews reject an unmuted remote gift even when app-level autoplay
+      // is enabled. Retry muted so the exact video still renders; a linked sound
+      // track is started by the room controller and remains synchronized.
+      if (!el.muted) {
+        el.muted = true;
+        try { await el.play(); } catch { /* retain the decoded first frame */ }
+      }
       ready.current?.(el);
     });
   };
@@ -358,9 +367,9 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
-  const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
+  const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
   if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
-  if (ext === 'gif' && (onEnded || playbackRate !== 1 || loop)) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
+  if ((ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) && (onEnded || playbackRate !== 1 || loop)) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
   return <LoadedAssetImage src={src} alt={alt} className={className} onReady={onReady} />;
 }
 
