@@ -137,7 +137,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
-  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
+  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
   const roomUiAssetsRaw = cloudState.settings.find(row => row.key === "room_ui_assets")?.value;
   const roomUiAssets = roomUiAssetsRaw && typeof roomUiAssetsRaw === "object" && !Array.isArray(roomUiAssetsRaw)
@@ -228,6 +228,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, []);
   const [text, setText] = useState("");
+  const [chatFocused, setChatFocused] = useState(false);
+  const chatInputRef = useRef<HTMLInputElement>(null);
   const [megaphoneSending, setMegaphoneSending] = useState(false);
   const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderId: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
   const [typingUids, setTypingUids] = useState<Set<string>>(() => new Set());
@@ -327,7 +329,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => window.clearTimeout(timer);
   }, [serverMegaphone?.id]);
   useEffect(() => { try { localStorage.setItem(`vox-room-effects:${id}`, String(roomEffectsVisible)); } catch { /* storage may be unavailable */ } }, [id, roomEffectsVisible]);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, entryDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -374,10 +376,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
+      const globalEntryDuration = Number((cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display")?.value as Record<string, unknown> | undefined)?.["entry_duration_ms"] ?? 0);
+      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0) || globalEntryDuration;
       const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-      if (!hasNaturalEnd) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, configuredDuration) : isTimedEntry ? 60000 : 4500);
+      if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
+      else if (!hasNaturalEnd) entryTimer.current = setTimeout(playEntry, isTimedEntry ? 60000 : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
@@ -427,7 +431,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     const hasNaturalEnd = !giftMime.includes('apng') && giftExtension !== 'apng' && usesNativeEnd;
-    const duration = configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
+    const hasConfiguredDuration = configuredDuration > 0;
+    const duration = hasConfiguredDuration ? configuredDuration : usesNativeEnd ? 60000 : 4200;
     const displayScale = Number(gift.display_scale ?? 1) * Number(assetDisplay.giftScale ?? 1);
     const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
     const k = Date.now() + Math.random();
@@ -444,8 +449,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime);
       }, shrinkMs);
     };
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, phase: "original", onEnd: finish }]);
-    if (configuredDuration > 0 || !hasNaturalEnd) timer = window.setTimeout(finish, Math.max(0, duration));
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop: hasConfiguredDuration, phase: "original", onEnd: finish }]);
+    if (hasConfiguredDuration || !hasNaturalEnd) timer = window.setTimeout(finish, Math.max(0, duration));
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -457,6 +462,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       frameScale: Number(v["frame_scale"] ?? 1) || 1,
       fullscreen: v["fullscreen"] !== false,
       giftDurationMs: Number(v["gift_duration_ms"] ?? 0) || 0,
+      entryDurationMs: Number(v["entry_duration_ms"] ?? 0) || 0,
       giftFlyMs: Number(v["gift_fly_ms"] ?? 2500) || 2500,
       giftSpeed: Number(v["gift_speed"] ?? 1) || 1,
       giftShrinkMs: Number(v["gift_shrink_ms"] ?? 2000) || 2000,
@@ -1000,7 +1006,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       room_id: roomDbId, sender_id: cloud.profile.id, message_type: "text", body: t,
     }).then(({ error }: { error: { message: string } | null }) => {
       if (error) toast(error.message || "تعذّر إرسال الرسالة");
-      else setText(""); broadcastTyping(false);
+      else { setText(""); broadcastTyping(false); chatInputRef.current?.blur(); setChatFocused(false); }
     });
   };
 
@@ -1013,6 +1019,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (error) throw new Error(error.message);
       setText("");
       broadcastTyping(false);
+      chatInputRef.current?.blur();
+      setChatFocused(false);
       toast("تم إرسال رسالة بوق الخادم إلى جميع الغرف");
     } catch (error) { toast(error instanceof Error ? error.message : "تعذّر إرسال بوق الخادم"); }
     finally { setMegaphoneSending(false); }
@@ -1617,12 +1625,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
 
         {/* bottom dock */}
-        <div className="room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5" style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
+        <div className={`room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5 ${chatFocused ? "room-dock-chat-focus" : ""}`} style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
           {(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar")) && <Media src={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.url} mime={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className={`dock-input relative z-[1] flex h-14 min-h-14 min-w-0 items-center gap-2 overflow-hidden rounded-xl bg-transparent ps-2 pe-1 ${text.trim() ? "flex-1 basis-0" : "flex-[1_1_0%] basis-0"}`}>
-            <input dir="rtl" style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
-            {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
-            {text.trim() && <button onClick={send} aria-label="إرسال" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
+            <input ref={chatInputRef} dir="rtl" onFocus={() => setChatFocused(true)} onBlur={() => setChatFocused(false)} style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
+            {text.trim() && canSendServerMegaphone && <button type="button" onPointerDown={e => e.preventDefault()} disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
+            {text.trim() && <button onPointerDown={e => e.preventDefault()} onClick={send} aria-label="إرسال" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
           {!text.trim() && <>
             <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className={`dock-btn relative z-[1] ${roomUiAsset("emoji") ? "overflow-hidden !bg-transparent !shadow-none !border-0 !p-0" : ""}`}>{roomUiAsset("emoji") ? <Media src={roomUiAsset("emoji")!.url} mime={roomUiAsset("emoji")!.mime ?? ""} alt="" className="pointer-events-none block h-full w-full object-fill" /> : <Smile className="h-[18px] w-[18px]" />}</button>
@@ -1680,7 +1688,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
               onEnded={bigGift.onEnd}
-              loop={false}
+              loop={bigGift.loop}
             />
           </div>
         </div>
