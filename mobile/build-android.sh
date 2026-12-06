@@ -32,6 +32,36 @@ if [ "$SHELL_HTML" != "$WEB_DIR/index.html" ]; then cp "$SHELL_HTML" "$MOBILE/ww
 test -s "$MOBILE/www/index.html"
 grep -qE '<script[^>]+src=' "$MOBILE/www/index.html"
 
+# A release APK must not ship a shell that points at missing JavaScript or CSS.
+# Missing WebView entry assets are a common cause of an installable black-screen APK.
+node - "$MOBILE/www/index.html" "$MOBILE/www" <<'NODE'
+const fs = require("node:fs");
+const path = require("node:path");
+const [htmlPath, webRoot] = process.argv.slice(2);
+const html = fs.readFileSync(htmlPath, "utf8");
+const refs = [];
+for (const match of html.matchAll(/<(script|link)\\b([^>]*)>/gi)) {
+  const tag = match[1].toLowerCase();
+  const attrs = match[2];
+  const src = attrs.match(/\\bsrc=["']([^"']+)["']/i)?.[1];
+  const href = attrs.match(/\\bhref=["']([^"']+)["']/i)?.[1];
+  const rel = attrs.match(/\\brel=["']([^"']+)["']/i)?.[1] ?? "";
+  const ref = tag === "script" ? src : /stylesheet|modulepreload|preload/i.test(rel) ? href : null;
+  if (!ref || /^(https?:|data:|blob:|#|\\/\\/)/i.test(ref)) continue;
+  refs.push(ref);
+}
+if (!refs.length) throw new Error("No local JavaScript/CSS entry assets found in Android index.html");
+const missing = refs.filter(ref => {
+  const pathname = decodeURIComponent(ref.split(/[?#]/, 1)[0]).replace(/^\\//, "");
+  return !fs.existsSync(path.join(webRoot, pathname));
+});
+if (missing.length) {
+  console.error("Missing Android WebView entry assets:", missing.join(", "));
+  process.exit(1);
+}
+console.log("Android WebView entry assets verified:", refs.join(", "));
+NODE
+
 mkdir -p "$MOBILE/www/media"
 SITE_URL="${SITE_URL:-}"
 if [ -n "$SITE_URL" ]; then
