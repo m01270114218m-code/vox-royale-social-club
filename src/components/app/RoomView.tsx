@@ -205,8 +205,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const root = roomRef.current;
     const viewport = window.visualViewport;
     if (!root) return;
+    const stableLayoutHeight = window.innerHeight;
     const updateKeyboardInset = () => {
-      const inset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      const inset = viewport ? Math.max(0, stableLayoutHeight - viewport.height - viewport.offsetTop) : 0;
       root.style.setProperty("--room-keyboard-inset", `${Math.round(inset)}px`);
     };
     viewport?.addEventListener("resize", updateKeyboardInset);
@@ -1162,7 +1163,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 if (!pending) return;
                 giftBatches.current.delete(batchId);
                 if (pending.targets.length) showBigGift(pending.gift, pending.targets);
-              }, 650);
+              }, 180);
             }
           } else {
             showBigGift(gift, [target]);
