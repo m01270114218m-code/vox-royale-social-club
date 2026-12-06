@@ -221,34 +221,10 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
-const loadedAssetCache = new Map<string, Promise<void>>();
-
-function preloadFullAssetOnce(src: string, kind: "audio") {
-  const key = kind + ":" + src;
-  let promise = loadedAssetCache.get(key);
-  if (!promise) {
-    promise = fetch(src).then(async response => {
-      if (!response.ok) throw new Error("asset download failed");
-      await response.blob();
-    });
-    promise = promise.catch(error => {
-      loadedAssetCache.delete(key);
-      throw error;
-    });
-    loadedAssetCache.set(key, promise);
-  }
-  return promise;
-}
-
-function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: string; className: string; onEnded?: (() => void) | undefined; autoPlay?: boolean }) {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void preloadFullAssetOnce(src, "audio").then(() => alive && setReady(true)).catch(() => { /* Keep audio hidden until its full file is available. */ });
-    return () => { alive = false; };
-  }, [src]);
-  if (!ready) return <span aria-hidden="true" className={className} />;
-  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} className={className} onEnded={onEnded} />;
+function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }: { src: string; className: string; onEnded?: (() => void) | undefined; autoPlay?: boolean; onReady?: (() => void) | undefined }) {
+  // Let the browser stream the original audio directly. Downloading the full
+  // file before mounting an audio element caused a second download and delayed playback.
+  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} preload="auto" className={className} onCanPlay={() => onReady?.()} onEnded={onEnded} />;
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
@@ -384,7 +360,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
   if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
-  if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
+  if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay} onReady={onReady}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
