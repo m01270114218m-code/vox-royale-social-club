@@ -227,46 +227,54 @@ function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: stri
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: (() => void) | undefined }) {
   const [started, setStarted] = useState(false);
-  const [frozenFrame, setFrozenFrame] = useState("");
   const ready = useRef(onReady);
   const seekReady = useRef(false);
   const dataReady = useRef(false);
   const startedRef = useRef(false);
+  const endedRef = useRef(false);
   ready.current = onReady;
   useEffect(() => {
     setStarted(false);
-    setFrozenFrame("");
     seekReady.current = false;
     dataReady.current = false;
     startedRef.current = false;
+    endedRef.current = false;
   }, [src]);
   const finishStart = (el: HTMLVideoElement) => {
     if (!seekReady.current || !dataReady.current || startedRef.current) return;
     startedRef.current = true;
     setStarted(true);
-    // Start the muted/native video first, then launch its companion audio in
-    // the same event turn so both playback clocks begin together.
+    // Start the video first, then its companion audio in the same event turn.
     void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
     ready.current?.();
   };
-  const freezeFinalFrame = (el: HTMLVideoElement) => {
-    // Android browsers may clear the video surface after "ended". Preserve
-    // the final decoded frame as an image while the companion audio finishes
-    // and the room's minimum gift-display timer is still running.
-    try {
-      if (el.videoWidth > 0 && el.videoHeight > 0) {
-        const canvas = document.createElement("canvas");
-        canvas.width = el.videoWidth;
-        canvas.height = el.videoHeight;
-        const context = canvas.getContext("2d");
-        context?.drawImage(el, 0, 0, canvas.width, canvas.height);
-        const frame = context ? canvas.toDataURL("image/png") : "";
-        if (frame) setFrozenFrame(frame);
-      }
-    } catch (error) {
-      console.warn("[gift-video] final frame snapshot unavailable:", error);
-    }
+  const notifyEndedOnce = () => {
+    if (endedRef.current) return;
+    endedRef.current = true;
     onEnded?.();
+  };
+  const holdLastVideoFrame = (el: HTMLVideoElement) => {
+    if (loop || endedRef.current) return;
+    // Pause the actual video element on its final decoded frame before Android
+    // tears down the video surface. Keep this video mounted (never replace it
+    // with a screenshot/image) while the companion audio/minimum gift time runs.
+    if (el.readyState >= 2 && Number.isFinite(el.duration) && el.duration > 0) {
+      const finalFrameTime = Math.max(0, el.duration - 0.08);
+      if (el.currentTime >= finalFrameTime) {
+        el.pause();
+        notifyEndedOnce();
+      }
+    }
+  };
+  const handleNativeEnded = (el: HTMLVideoElement) => {
+    if (!loop) {
+      // Leave the ended video element mounted so its native final frame remains
+      // visible until the parent gift sequence decides to remove the overlay.
+      el.pause();
+      notifyEndedOnce();
+    } else {
+      onEnded?.();
+    }
   };
   const startAfterIntro = (el: HTMLVideoElement) => {
     if (seekReady.current || startedRef.current) return;
@@ -283,11 +291,9 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       finishStart(el);
     }
   };
-  // Wait for the requested seek AND a decoded frame, then reveal the video.
-  // If the browser clears its video surface at the end, keep the captured
-  // final frame visible until the parent gift sequence removes this asset.
-  if (frozenFrame) return <img src={frozenFrame} alt="" className={`object-contain ${className}`} decoding="sync" />;
-  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => freezeFinalFrame(e.currentTarget)} onError={() => { ready.current?.(); freezeFinalFrame(document.createElement("video")); }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  // Keep the original video player mounted through the complete playback and
+  // hold its last native frame until the parent removes the gift overlay.
+  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onTimeUpdate={e => holdLastVideoFrame(e.currentTarget)} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => { ready.current?.(); notifyEndedOnce(); }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:(()=>void)|undefined}){
