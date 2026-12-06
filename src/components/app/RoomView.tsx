@@ -443,7 +443,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
-    const hasNaturalEnd = !giftMime.includes('apng') && giftExtension !== 'apng' && usesNativeEnd;
     // Video gifts must never disappear on their first short clip: loop them for
     // at least ten seconds, or for the longer duration selected in the admin.
     const hasConfiguredDuration = configuredDuration > 0 || isVideoGift;
@@ -494,8 +493,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }, duration);
     };
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop: hasConfiguredDuration, phase: "original", onEnd: finish, onMediaReady }]);
-    // A failed asset must not leave a permanent overlay; Media calls onReady on error.
-    if (!hasNaturalEnd && !isVideoGift) timer = window.setTimeout(finish, Math.max(10000, duration));
   };
 
   // gift banner queue (luxury + lucky), shown one after another
