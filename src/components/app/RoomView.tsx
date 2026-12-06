@@ -1883,8 +1883,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
 function RoomAssetIcon({ asset, Icon, className = "h-5 w-5", full = true }: { asset?: { url: string; mime?: string | null } | undefined; Icon: any; className?: string; full?: boolean }) {
   if (!asset?.url) return <Icon className={className} />;
-  // Keep replacement art constrained to its assigned button/tile and show the complete artwork.
-  return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={full ? "pointer-events-none absolute inset-0 z-0 h-full w-full max-h-full max-w-full rounded-[inherit] object-contain" : className + " max-h-full max-w-full object-contain"} />;
+  // Render inside the icon's own fixed-size parent; never position an asset against the full room.
+  return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={full ? "pointer-events-none block h-full w-full max-h-full max-w-full object-contain" : className + " max-h-full max-w-full object-contain"} />;
 }
 
 function RouletteWinBanner({ event, gameImageUrl, barAsset, barSize, onReady }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; onReady: () => void }) {
