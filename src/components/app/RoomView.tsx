@@ -1608,13 +1608,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <p className="relative z-[1] mt-1 break-words text-center text-[13px] font-bold text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">{serverMegaphone.message}</p>
       </div>}
       {giftQuick && !sheet && quickGift && (
-        <button
-          onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
-          aria-label={`كومبو ×${Math.max(1, comboCount)}`}
-          className="absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center rounded-full gold-bg px-3 text-[14px] font-black text-navy shadow-xl ring-2 ring-gold/30"
-        >
-          ×{Math.max(1, comboCount)}
-        </button>
+        <div className="absolute bottom-[76px] right-3 z-30 flex items-center gap-1.5 rounded-full border border-gold/50 bg-black/75 p-1.5 shadow-xl" role="group" aria-label="إعادة إرسال الهدية">
+          {[1, 2, 3].map((count) => (
+            <button
+              key={count}
+              type="button"
+              disabled={giftSending}
+              onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, count); }}
+              aria-label={`إعادة إرسال الهدية ×${count}`}
+              className="grid h-9 min-w-9 place-items-center rounded-full gold-bg px-2 text-[13px] font-black text-navy shadow-sm disabled:cursor-wait disabled:opacity-50"
+            >
+              ×{count}
+            </button>
+          ))}
+        </div>
       )}
       {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
