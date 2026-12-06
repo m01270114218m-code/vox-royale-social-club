@@ -483,7 +483,8 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
   const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
   const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
   const tierCfg = tiers[String(level)] && typeof tiers[String(level)] === 'object' && !Array.isArray(tiers[String(level)]) ? tiers[String(level)] as Record<string, unknown> : {};
-  const titleAssetId = String(tierCfg['title_asset_id'] ?? '');
+  // The explicit VIP badge override takes precedence over the legacy title slot.
+  const titleAssetId = String(tierCfg['badge_asset_id'] ?? tierCfg['title_asset_id'] ?? '');
   const titleAsset = titleAssetId ? assets.find(asset => (asset.id === titleAssetId || asset.asset_key === titleAssetId) && asset.url) : undefined;
   const titleUrl = titleAsset?.url || `/vip-new/vip${level}/title.webp`;
   return <span title={`VIP ${level}`} aria-label={`VIP ${level}`} dir="ltr" className="inline-flex h-[20px] max-w-[76px] shrink-0 items-center">
