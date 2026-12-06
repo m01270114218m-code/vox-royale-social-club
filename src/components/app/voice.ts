@@ -49,6 +49,7 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
   const [ready, setReady] = useState(false);
   const [speakingUids, setSpeakingUids] = useState<Set<string>>(() => new Set());
   const [speakingLevels, setSpeakingLevels] = useState<Map<string, number>>(() => new Map());
+  const indicatorLevelsRef = useRef<Map<string, number>>(new Map());
   const joinedUidRef = useRef<number | null>(null);
 
   useEffect(() => { publishRef.current = publishAudio; }, [publishAudio]);
@@ -115,6 +116,7 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
             const level = Math.max(0, Math.min(100, Number(v.level) || 0));
             if (level >= 3) next.set(uid, level);
           }
+          indicatorLevelsRef.current = next;
           setSpeakingLevels(next);
           setSpeakingUids(new Set(next.keys()));
         }) as (...args: never[]) => void);
@@ -215,6 +217,11 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
               : 0;
             if (level >= 3) next.set(uid, level);
           }
+          // Preserve Agora's volume-indicator events when a WebView audio track
+          // does not expose getVolumeLevel() consistently.
+          for (const [uid, level] of indicatorLevelsRef.current) {
+            if (level >= 3 && !next.has(uid)) next.set(uid, level);
+          }
           setSpeakingLevels(next);
           setSpeakingUids(new Set(next.keys()));
         }, 120);
@@ -249,7 +256,9 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
       if (musicContext && musicContext.state !== "closed") void musicContext.close();
       setReady(false);
       setSpeakingUids(new Set());
+      indicatorLevelsRef.current.clear();
       remoteUsersRef.current.clear();
+      indicatorLevelsRef.current.clear();
       clientRef.current = null;
       joinedUidRef.current = null;
 
