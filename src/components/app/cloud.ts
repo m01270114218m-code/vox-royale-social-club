@@ -225,7 +225,7 @@ export function CloudBridge() {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 250);
+      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 100);
     };
     let channel = supabase.channel("sada-app-live-data");
     for (const table of LIVE_APP_TABLES) {
