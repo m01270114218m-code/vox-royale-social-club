@@ -205,19 +205,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const root = roomRef.current;
     const viewport = window.visualViewport;
     if (!root) return;
-    const stableLayoutHeight = window.innerHeight;
     const updateKeyboardInset = () => {
-      const inset = viewport ? Math.max(0, stableLayoutHeight - viewport.height - viewport.offsetTop) : 0;
+      // Measure the actual overlap between the room canvas and the visible
+      // viewport. This works with both Android resize modes (resizes-content
+      // and overlay keyboard) without moving the room itself.
+      const roomBottom = root.getBoundingClientRect().bottom;
+      const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+      const inset = Math.max(0, roomBottom - visibleBottom);
       root.style.setProperty("--room-keyboard-inset", `${Math.round(inset)}px`);
     };
     viewport?.addEventListener("resize", updateKeyboardInset);
     viewport?.addEventListener("scroll", updateKeyboardInset);
     window.addEventListener("resize", updateKeyboardInset);
+    window.addEventListener("orientationchange", updateKeyboardInset);
     updateKeyboardInset();
     return () => {
       viewport?.removeEventListener("resize", updateKeyboardInset);
       viewport?.removeEventListener("scroll", updateKeyboardInset);
       window.removeEventListener("resize", updateKeyboardInset);
+      window.removeEventListener("orientationchange", updateKeyboardInset);
       root.style.removeProperty("--room-keyboard-inset");
     };
   }, []);
@@ -1670,7 +1676,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <Media
               src={bigGift.g.img}
               mime={bigGift.g.mime}
-              introSkipSeconds={2}
+              introSkipSeconds={0}
               className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
               onEnded={bigGift.onEnd}
@@ -2017,7 +2023,7 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
             alt=""
             className="banner-gift relative h-[44px] w-[44px] object-contain"
             loop={false}
-            introSkipSeconds={2}
+            introSkipSeconds={0}
             transparentColor={giftAssetId ? (cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.transparent_color ?? null) : null}
             colorTolerance={giftAssetId ? Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.color_tolerance ?? 18) : 18}
             onReady={() => setGiftMediaReady(true)}
