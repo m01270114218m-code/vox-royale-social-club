@@ -139,6 +139,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; phase: "original" | "shrinking"; onEnd: () => void }>>([]);
   const cloudState = useCloudState();
+  const roomGiftDisplayRaw = cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
+  const roomGiftDisplayConfig = roomGiftDisplayRaw && typeof roomGiftDisplayRaw === "object" && !Array.isArray(roomGiftDisplayRaw)
+    ? roomGiftDisplayRaw as Record<string, unknown> : {};
   const roomUiAssetsRaw = cloudState.settings.find(row => row.key === "room_ui_assets")?.value;
   const roomUiAssets = roomUiAssetsRaw && typeof roomUiAssetsRaw === "object" && !Array.isArray(roomUiAssetsRaw)
     ? roomUiAssetsRaw as Record<string, unknown> : {};
@@ -381,9 +384,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
     const isEntryVideo = /^video\\//i.test(entryCatalog?.mime ?? "") || /\\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
     const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
-    const globalEntryDuration = Number((cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display")?.value as Record<string, unknown> | undefined)?.["entry_duration_ms"] ?? 0);
+    const globalEntryDuration = Number(roomGiftDisplayConfig["entry_duration_ms"] ?? 0);
     const baseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
-    const configuredDuration = baseDuration > 0 ? baseDuration * Math.max(0.01, Number(assetDisplay.entryRepeatMultiplier ?? 1) || 1) : 0;
+    const entryRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["entry_repeat_multiplier"] ?? assetDisplay.entryRepeatMultiplier ?? 1) || 1);
+    const configuredDuration = baseDuration > 0 ? baseDuration * entryRepeatMultiplier : 0;
     const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
     const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
     if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
@@ -430,8 +434,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Original gift stays large for its configured duration, then visibly shrinks for 2 seconds.
     // Copies are prepared during that shrink phase and are released together at its end.
     const assetDuration = Number(gift.duration_ms ?? 0);
-    const baseDuration = Number(assetDisplay.giftDurationMs) > 0 ? Number(assetDisplay.giftDurationMs) : assetDuration;
-    const configuredDuration = baseDuration > 0 ? baseDuration * Math.max(0.01, Number(assetDisplay.giftRepeatMultiplier ?? 1) || 1) : 0;
+    const globalGiftDuration = Number(roomGiftDisplayConfig["gift_duration_ms"] ?? assetDisplay.giftDurationMs ?? 0);
+    const baseDuration = globalGiftDuration > 0 ? globalGiftDuration : assetDuration;
+    const giftRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["gift_repeat_multiplier"] ?? assetDisplay.giftRepeatMultiplier ?? 1) || 1);
+    const configuredDuration = baseDuration > 0 ? baseDuration * giftRepeatMultiplier : 0;
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(giftExtension) ||
@@ -439,7 +445,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const hasNaturalEnd = !giftMime.includes('apng') && giftExtension !== 'apng' && usesNativeEnd;
     const hasConfiguredDuration = configuredDuration > 0;
     const duration = hasConfiguredDuration ? configuredDuration : usesNativeEnd ? 60000 : 4200;
-    const displayScale = Number(gift.display_scale ?? 1) * Number(assetDisplay.giftScale ?? 1);
+    const displayScale = Number(gift.display_scale ?? 1) * Number(roomGiftDisplayConfig["gift_scale"] ?? assetDisplay.giftScale ?? 1);
     const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
     const k = Date.now() + Math.random();
     let finished = false;
@@ -2224,6 +2230,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const globalEntryDuration = Number(giftDisplayConfig["entry_duration_ms"] ?? 0);
   const entryBaseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number(presentation?.duration_ms ?? 0);
   const entryDuration = entryBaseDuration > 0 ? entryBaseDuration * Math.max(0.01, Number(giftDisplayConfig["entry_repeat_multiplier"] ?? 1) || 1) : 0;
+  const entryDisplayScale = Number(presentation?.entry_size ?? 1) * Number(giftDisplayConfig["entry_scale"] ?? 1);
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
@@ -2235,7 +2242,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
       {cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
-        style={{ transform: `scale(${Math.max(0.01, Number(presentation?.entry_size ?? 1) * Number(giftDisplayConfig["entry_scale"] ?? 1) || 1)})` }}
+        style={{ transform: `scale(${Number.isFinite(entryDisplayScale) ? entryDisplayScale : 1})` }}
       >
         <Media
           src={cloud.url}
