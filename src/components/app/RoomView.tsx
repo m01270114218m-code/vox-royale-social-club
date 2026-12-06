@@ -1585,7 +1585,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
 
         {/* bottom dock */}
-        <div className="room-dock relative isolate mx-2.5 mb-3 flex items-center gap-1.5 overflow-hidden rounded-full p-1.5">
+        <div className="room-dock relative isolate mx-2.5 mb-3 flex items-center gap-1.5 overflow-hidden rounded-full p-1.5" style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
           {roomUiAsset("bottom_bar_bg") && <Media src={roomUiAsset("bottom_bar_bg")!.url} mime={roomUiAsset("bottom_bar_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           {roomUiAsset("chat_bar") && <Media src={roomUiAsset("chat_bar")!.url} mime={roomUiAsset("chat_bar")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className="dock-input relative z-[1] flex h-12 min-w-0 flex-1 items-center overflow-hidden rounded-full ps-3 pe-2 !bg-transparent !shadow-none">
@@ -1706,7 +1706,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
 
       <Sheet open={sheet?.kind === "emoji"} onClose={() => setSheet(null)} dark>
-        <div className="relative isolate overflow-hidden rounded-t-[20px]">
+        <div className="relative isolate overflow-hidden rounded-t-[20px]" style={roomUiAsset("tools_card_bg") ? { background: "transparent", border: 0, boxShadow: "none" } : undefined}>
           {emojiBackground?.url && <Media src={emojiBackground.url} mime={emojiBackground.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55" />}
           <div className="relative grid grid-cols-6 gap-y-2 px-3 pb-3 pt-3">
             {roomEmojis.map((e) => <button key={e.k} onClick={() => sendEmoji(e.img, e.mime)} className="press grid h-12 place-items-center rounded-xl active:bg-night-foreground/10"><Media src={e.img} mime={e.mime} alt="" className="h-10 w-10 object-contain" /></button>)}
@@ -1733,7 +1733,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="relative z-[1] grid grid-cols-4 gap-x-1 gap-y-2 px-2 pt-1.5 pb-2">
           {tools.map((t) => (
             <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-0.5">
-              <span className={`tool-tile relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl ${roomUiAsset(t.assetKey ?? "") ? "!bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset(t.assetKey ?? "")} Icon={t.i} className="h-full w-full text-ice drop-shadow" /></span>
+              <span className={`tool-tile relative grid h-10 w-10 place-items-center overflow-hidden rounded-xl ${roomUiAsset("tools_card_bg") || roomUiAsset(t.assetKey ?? "") ? "!bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset(t.assetKey ?? "")} Icon={t.i} className="h-full w-full text-ice drop-shadow" /></span>
               <span className="text-[9.5px] leading-tight">{t.n}</span>
             </button>
           ))}
@@ -1799,7 +1799,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} transparent>
-        <div className="gift-tray-anim relative isolate -mt-1 max-h-[min(68vh,520px)] overflow-y-auto overflow-x-hidden">
+        <div className="gift-tray-anim relative isolate -mt-1 max-h-[min(68vh,520px)] overflow-y-auto overflow-x-hidden" style={roomUiAsset("gift_box_bg") ? { background: "transparent", border: 0, boxShadow: "none" } : undefined}>
         {roomUiAsset("gift_box_bg") && <Media src={roomUiAsset("gift_box_bg")!.url} mime={roomUiAsset("gift_box_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
         <div className="relative z-[1] px-2 pb-0.5 pt-0.5">
           <div className="mb-0.5 flex items-center justify-between gap-1">
@@ -2034,7 +2034,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   return (
     <div className="relative isolate overflow-hidden rounded-t-[20px] px-4">
       {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-      {profileCardAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 bg-white/15" />}
+      
       <div className="relative z-[1]">
       <div className="flex items-start gap-3 pt-3">
         <Avatar img={u.avatar} frame={u.frame} size={72} className="m-3" />
@@ -2046,10 +2046,10 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
         </div>
       </div>
       <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{u.bio}</p>
-      <div className="mt-2 grid grid-cols-3 rounded-xl bg-secondary py-2 text-center">
+      <div className={`mt-2 grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}>
         {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[14px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[10.5px] text-muted-foreground">{l}</p></div>)}
       </div>
-      {u.entry && <div className="mt-2 flex items-center gap-2 rounded-xl bg-secondary px-2 py-1"><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
+      {u.entry && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
       <div className="mt-3 grid grid-cols-4 gap-2 text-[11px] font-bold">
         {!self && <button onClick={onFollow} className={`press flex flex-col items-center gap-1 rounded-xl py-2 ${following ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground"}`}>{following ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{following ? "متابَع" : "متابعة"}</button>}
         {!self && <button onClick={onGift} className="press flex flex-col items-center gap-1 rounded-xl gold-bg py-2 text-navy"><GiftIcon className="h-4 w-4" />هدية</button>}
