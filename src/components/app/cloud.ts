@@ -29,7 +29,7 @@ export async function signMany(paths: string[]) {
   let cursor = 0;
   const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
     while (cursor < batches.length) {
-      const batch = batches[cursor++];
+      const batch = batches[cursor++]!;
       const { data, error } = await supabase.storage.from('app-assets').createSignedUrls(batch, SIGN_SECONDS);
       if (!error) for (const row of data ?? []) store(row);
       const missing = batch.filter(path => !signed.get(path)?.url);
