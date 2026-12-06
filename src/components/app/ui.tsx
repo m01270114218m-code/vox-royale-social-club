@@ -205,35 +205,44 @@ function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: stri
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: (() => void) | undefined }) {
   const [started, setStarted] = useState(false);
   const ready = useRef(onReady);
-  const startPending = useRef(false);
+  const seekReady = useRef(false);
+  const dataReady = useRef(false);
+  const startedRef = useRef(false);
   ready.current = onReady;
   useEffect(() => {
     setStarted(false);
-    startPending.current = false;
+    seekReady.current = false;
+    dataReady.current = false;
+    startedRef.current = false;
   }, [src]);
+  const finishStart = (el: HTMLVideoElement) => {
+    if (!seekReady.current || !dataReady.current || startedRef.current) return;
+    startedRef.current = true;
+    setStarted(true);
+    ready.current?.();
+    void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
+  };
   const startAfterIntro = (el: HTMLVideoElement) => {
-    if (startPending.current) return;
-    startPending.current = true;
+    if (seekReady.current || startedRef.current) return;
     const duration = Number.isFinite(el.duration) ? el.duration : 0;
     const skipTo = Math.min(Math.max(0, introSkipSeconds), Math.max(0, duration - 0.05));
-    const begin = () => {
-      setStarted(true);
-      ready.current?.();
-      void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
-    };
     if (skipTo > 0.05 && el.currentTime < skipTo) {
-      el.addEventListener('seeked', begin, { once: true });
+      el.addEventListener('seeked', () => {
+        seekReady.current = true;
+        finishStart(el);
+      }, { once: true });
       el.currentTime = skipTo;
     } else {
-      begin();
+      seekReady.current = true;
+      finishStart(el);
     }
   };
-  // Native streaming starts on the first playable frames; never download the
-  // entire video into memory before showing a gift or entry animation.
-  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { if (startPending.current && !started) { ready.current?.(); } }} onEnded={onEnded} onError={() => ready.current?.()} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  // Wait for the requested seek AND a decoded frame, then reveal the video.
+  // This prevents a blank flash while still streaming instead of downloading a full file.
+  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={onEnded} onError={() => ready.current?.()} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:(()=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:(()=>void)|undefined}){
   if(!src)return null;
   const k=mediaKind(src,mime);
   if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
@@ -367,12 +376,12 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
   </span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
-export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {
+export function UserBadges({userId,align='center',size=26,nowrap=false}:{userId:string;align?:'center'|'start';size?:number;nowrap?:boolean}) {
   const {catalog,items}=useCloudState();
   const owned=new Set(items.filter(i=>i.user_id===userId).map(i=>i.catalog_id));
   const list=catalog.filter(c=>c.kind==='badge'&&c.enabled&&c.url&&owned.has(c.id));
   if(!userId||!list.length)return null;
-  return <div className={`mt-1.5 flex max-w-full flex-wrap items-center gap-1.5 ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-950/60 bg-white/95 px-1 shadow-[0_1px_5px_rgba(0,0,0,.55)]" style={{height:size+6,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px] object-contain"/></span>)}</div>;
+  return <div className={`mt-1.5 flex max-w-full items-center gap-1.5 ${nowrap?'w-max flex-nowrap': 'flex-wrap'} ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-950/60 bg-white/95 px-1 shadow-[0_1px_5px_rgba(0,0,0,.55)]" style={{height:size+6,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px] object-contain"/></span>)}</div>;
 }
 export function GenderChip({ g }: { g: "m" | "f" }) {
   return <span className={`rounded-full px-1.5 text-[9.5px] font-bold leading-4 ${g === "m" ? "bg-primary text-primary-foreground" : "bg-badge text-primary-foreground"}`}>{g === "m" ? "♂" : "♀"}</span>;
