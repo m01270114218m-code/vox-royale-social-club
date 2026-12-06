@@ -174,7 +174,7 @@ export async function fetchCloud() {
   // Keep catalog rows for assets currently equipped by any user, even after
   // their store publication window expires. Other users' avatars must still
   // resolve the exact frame/entry/bubble they already own and wear.
-  const equippedCatalogIds = new Set((equippedItems.data ?? []).map(i => String(i.catalog_id)));
+  const equippedCatalogIds = new Set((equippedItems.data ?? []).map((i: { catalog_id?: string | null }) => String(i.catalog_id ?? '')));
   const list: CatalogItem[] = (catalog.data ?? []).filter(c =>
     isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id) || equippedCatalogIds.has(c.id)
   ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: a?.mime_type ?? a?.mime ?? '' }; });
