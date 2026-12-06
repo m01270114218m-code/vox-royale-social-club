@@ -2315,19 +2315,52 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const entryBaseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number(presentation?.duration_ms ?? 0);
   const entryDuration = entryBaseDuration > 0 ? entryBaseDuration * Math.max(0.01, Number(giftDisplayConfig["entry_repeat_multiplier"] ?? 1) || 1) : 0;
   const entryDisplayScale = Number(presentation?.entry_size ?? 1) * Number(giftDisplayConfig["entry_scale"] ?? 1);
+  const skipEntryRef = useRef(onSkip);
+  const entryAudioRef = useRef<HTMLAudioElement | null>(null);
+  const entrySyncTimerRef = useRef<number | null>(null);
+  skipEntryRef.current = onSkip;
   useEffect(() => {
     if (!entryDuration || entryDuration <= 0) return;
-    const timer = window.setTimeout(onSkip, Math.max(250, entryDuration));
+    const timer = window.setTimeout(() => skipEntryRef.current(), Math.max(250, entryDuration));
     return () => window.clearTimeout(timer);
-  }, [entryDuration, onSkip]);
+  }, [entryDuration]);
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
     audio.preload = "auto";
     audio.volume = 0.9;
-    void audio.play().catch(() => undefined);
-    return () => { audio.pause(); audio.currentTime = 0; };
+    entryAudioRef.current = audio;
+    void audio.load();
+    return () => {
+      if (entrySyncTimerRef.current !== null) window.clearInterval(entrySyncTimerRef.current);
+      entrySyncTimerRef.current = null;
+      audio.pause();
+      audio.currentTime = 0;
+      if (entryAudioRef.current === audio) entryAudioRef.current = null;
+    };
   }, [sound]);
+  const startEntryAudio = (video?: HTMLVideoElement) => {
+    const audio = entryAudioRef.current;
+    if (!audio || !sound) return;
+    const start = () => {
+      if (entryAudioRef.current !== audio) return;
+      if (video && Number.isFinite(video.currentTime)) audio.currentTime = video.currentTime;
+      audio.playbackRate = video?.playbackRate ?? 1;
+      void audio.play().catch(() => undefined);
+      if (video && entrySyncTimerRef.current === null) {
+        entrySyncTimerRef.current = window.setInterval(() => {
+          if (entryAudioRef.current !== audio || audio.ended || audio.paused) return;
+          const drift = video.currentTime - audio.currentTime;
+          if (Math.abs(drift) > 0.12) {
+            try { audio.currentTime = Math.max(0, video.currentTime); } catch { /* retry on next sync tick */ }
+          }
+          audio.playbackRate = video.playbackRate;
+        }, 200);
+      }
+    };
+    if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) start();
+    else audio.addEventListener("canplay", start, { once: true });
+  };
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
       {cloud?.url ? <span
@@ -2347,6 +2380,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
+          onReady={startEntryAudio}
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
