@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { Coin } from './AppShell';
-import { Media } from './ui';
 import { avatarAt } from './data';
 import type { AssetRow, CloudData } from './cloud';
 
@@ -106,6 +105,38 @@ export async function uploadAsset(file: File, section: string, userId: string, n
   return data.id;
 }
 
+/** Reduce large still-image uploads before they reach mobile memory/network limits. Animated and non-image formats are preserved byte-for-byte. */
+export async function prepareUploadFile(file: File): Promise<File> {
+  const mime = (file.type || '').toLowerCase();
+  if (!mime.startsWith('image/') || ['image/gif', 'image/apng', 'image/svg+xml'].includes(mime) ||
+      file.size < 350 * 1024 || file.size > 15 * 1024 * 1024 ||
+      typeof createImageBitmap !== 'function') return file;
+  let bitmap: ImageBitmap | undefined;
+  try {
+    bitmap = await createImageBitmap(file);
+    const edge = Math.max(bitmap.width, bitmap.height);
+    if (!edge || bitmap.width * bitmap.height > 18000000) return file;
+    const scale = Math.min(1, 1920 / edge);
+    const width = Math.max(1, Math.round(bitmap.width * scale));
+    const height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d');
+    if (!context) return file;
+    context.drawImage(bitmap, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/webp', 0.82));
+    if (!blob || blob.size >= file.size * 0.96) return file;
+    const base = file.name.replace(/\.[^.]+$/, '') || 'image';
+    return new File([blob], base + '.webp', { type: 'image/webp', lastModified: file.lastModified });
+  } catch {
+    // Unsupported codecs/devices safely fall back to the untouched original.
+    return file;
+  } finally {
+    bitmap?.close();
+  }
+}
+
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   const id = useId();
   return <div className="space-y-1"><label htmlFor={id} className="block text-[11.5px] font-bold text-navy">{label}</label>{isValidElement<{ id?: string }>(children) ? cloneElement(children, { id }) : children}{hint && <p className="text-[10.5px] text-muted-foreground">{hint}</p>}</div>;
@@ -150,7 +181,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
     try {
       // Upload one file at a time to avoid saturating mobile memory and network.
       const ids: string[] = [];
-      for (const file of files) ids.push(await uploadAsset(file, section, userId));
+      for (const file of files) ids.push(await uploadAsset(await prepareUploadFile(file), section, userId));
       await onUploaded();
       onChange(ids[0] ?? null);
     } catch (e) { setError(e instanceof Error ? e.message : 'تعذّر الرفع'); }
@@ -162,7 +193,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
     <Input value={search} onChange={e => { setSearch(e.target.value); setVisibleCount(20); }} placeholder="ابحث باسم الأصل..." className="h-8 text-xs" />
     <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto">
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className="press flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-[10.5px] font-black text-primary"><Upload className="h-5 w-5" />{busy ? 'جارٍ الرفع' : 'رفع ملفات'}</button>
-      {list.slice(0, visibleCount).map(a => <button type="button" key={a.id} title={a.name} onClick={() => onChange(a.id === value ? null : a.id)} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}><Media src={a.url} mime={a.mime} alt={a.name} className="h-full w-full" />{a.id === value && <span className="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}</button>)}
+      {list.slice(0, visibleCount).map(a => <button type="button" key={a.id} title={a.name} onClick={() => onChange(a.id === value ? null : a.id)} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>{a.url && ['image','gif'].includes(assetType(a.mime ?? '')) ? <img src={a.url} alt={a.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <span className="px-1 text-center text-[9px] font-bold text-muted-foreground">{assetType(a.mime ?? '') === 'video' ? 'فيديو' : assetType(a.mime ?? '') === 'audio' ? 'صوت' : assetType(a.mime ?? '').toUpperCase()}</span>}{a.id === value && <span className="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}</button>)}
     </div>
     {list.length > visibleCount && <button type="button" className="w-full rounded-lg bg-secondary py-1.5 text-[11px] font-bold text-navy" onClick={() => setVisibleCount(n => n + 20)}>عرض 20 أصلًا إضافيًا ({list.length - visibleCount} متبقية)</button>}
     {error && <p className="text-[11px] font-bold text-destructive">{error}</p>}
