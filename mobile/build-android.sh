@@ -94,17 +94,35 @@ else
   exit 1
 fi
 
-# Maven Central can temporarily return HTTP 429 on GitHub-hosted runners.
-# Retry dependency resolution without changing the app or its dependencies.
+# Capacitor's Android subproject declares its own buildscript repositories.
+# Inject a Central mirror BEFORE each project's repositories so that subproject
+# classpaths do not bypass the mirror configured in the root build.gradle.
+GRADLE_INIT="$MOBILE/android/gradle-ci-repositories.init.gradle"
+cat > "$GRADLE_INIT" <<'GRADLE'
+gradle.beforeProject { project ->
+    project.buildscript.repositories {
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+        maven { url = uri("https://maven.aliyun.com/repository/central") }
+    }
+    project.repositories {
+        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+        maven { url = uri("https://maven.aliyun.com/repository/central") }
+    }
+}
+GRADLE
+
+# Limit parallel artifact requests to avoid rate-limiting on clean hosted runners.
+# Do NOT use --refresh-dependencies: it discards Gradle's useful cache and
+# multiplies requests on every retry, making HTTP 429 failures more likely.
 BUILD_OK=0
 for attempt in 1 2 3; do
-  if ./gradlew --no-daemon --refresh-dependencies assembleRelease bundleRelease; then
+  if ./gradlew --no-daemon --max-workers=2 --init-script "$GRADLE_INIT" assembleRelease bundleRelease; then
     BUILD_OK=1
     break
   fi
   if [ "$attempt" -lt 3 ]; then
-    sleep_seconds=$((attempt * 45))
-    echo "Gradle dependency resolution failed (attempt $attempt/3); retrying in ${sleep_seconds}s..."
+    sleep_seconds=$((attempt * 60))
+    echo "Gradle build/dependency resolution failed (attempt $attempt/3); retrying in ${sleep_seconds}s with the same dependency cache..."
     sleep "$sleep_seconds"
   fi
 done
