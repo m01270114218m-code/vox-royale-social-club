@@ -454,7 +454,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     let timer: number | undefined;
     let shrinkTimer: number | undefined;
     let startedAt = 0;
-    let soundEnded = !gift.soundUrl;
+    let soundEnded = !gift.soundUrl || isVideoGift;
     const finish = () => {
       if (finished) return;
       finished = true;
@@ -482,6 +482,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (gift.soundUrl) {
         const audio = new Audio(gift.soundUrl);
         audio.preload = "auto";
+        audio.loop = isVideoGift;
         audio.volume = 0.9;
         audio.onended = () => { soundEnded = true; finishWhenReady(); };
         audio.onerror = () => { soundEnded = true; finishWhenReady(); };
