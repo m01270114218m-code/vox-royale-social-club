@@ -462,6 +462,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // decoded frame visible until the admin minimum duration and matching audio
     // have both finished; never cut off a source that runs longer than the minimum.
     const timedAnimatedLoop = !isVideoGift && usesNativeEnd && (configuredDuration > 0 || assetDuration > 0);
+    // A configured video duration is a presentation window: loop the source
+    // and its companion audio together until that window expires.
+    const loopVideoGiftForDuration = isVideoGift && videoDurationSetting > 0;
     const duration = isVideoGift
       ? Math.max(0, Number.isFinite(videoDurationSetting) ? videoDurationSetting : 0)
       : configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : usesNativeEnd ? 0 : 4200;
@@ -501,12 +504,23 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         timer = window.setTimeout(tryFinish, remaining);
         return;
       }
-      if ((mediaEnded || (timedAnimatedLoop && soundEnded)) && soundEnded) finish();
+      if (loopVideoGiftForDuration || ((mediaEnded || (timedAnimatedLoop && soundEnded)) && soundEnded)) finish();
       // Once the minimum duration has elapsed, wait for the real media end
       // events instead of polling or allowing either track to loop.
     };
     const onVideoEnded = () => {
       mediaEnded = true;
+      // If the source ends naturally (no configured repeat window), stop its
+      // companion track at the same media boundary. Never leave audio running
+      // over a vanished video surface.
+      if (!loopVideoGiftForDuration) {
+        const audio = giftAudioRef.current.get(k);
+        if (audio) {
+          audio.pause();
+          audio.currentTime = 0;
+        }
+        soundEnded = true;
+      }
       tryFinish();
     };
     const onVideoReplay = () => {
@@ -524,7 +538,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (gift.soundUrl) {
         const audio = new Audio(gift.soundUrl);
         audio.preload = "auto";
-        audio.loop = false;
+        audio.loop = loopVideoGiftForDuration;
         audio.volume = 0.9;
         audio.onended = () => { soundEnded = true; tryFinish(); };
         audio.onerror = () => { soundEnded = true; tryFinish(); };
@@ -553,7 +567,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }
       timer = window.setTimeout(tryFinish, duration);
     };
-    const loop = timedAnimatedLoop;
+    const loop = timedAnimatedLoop || loopVideoGiftForDuration;
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
 
@@ -1804,7 +1818,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               introSkipSeconds={0}
               muted={!!bigGift.g.soundUrl}
               onReady={bigGift.onMediaReady}
-              className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
+              className={bigGift.g.full || bigGift.g.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(bigGift.g.img) ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
