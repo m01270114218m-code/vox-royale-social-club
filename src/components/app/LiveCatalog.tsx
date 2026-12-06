@@ -24,21 +24,44 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
   const list = data?.catalog.filter(c => c.enabled && stillValid(c.publish_until, now) && (kind ? c.kind === kind : home ? c.home : OWN.includes(c.kind) && c.kind !== 'vip') && (home || !OWN.includes(c.kind) || c.in_store)) ?? [];
   const sel = data?.catalog.find(c => c.id === selected);
   const ownedItem = sel ? ownedOf(sel.id) : undefined;
+  const applyImmediateEquip = (catalogId: string, kind: string, expiresAt: string | null) => {
+    if (!me) return;
+    const optimisticId = `optimistic:${me}:${catalogId}`;
+    qc.setQueriesData({ queryKey: ['cloud'] }, (previous: any) => {
+      if (!previous) return previous;
+      const sameKind = new Set((previous.catalog ?? []).filter((item: any) => item.kind === kind).map((item: any) => item.id));
+      const items = (previous.items ?? []).map((item: any) =>
+        item.user_id === me && sameKind.has(item.catalog_id) ? { ...item, equipped: item.catalog_id === catalogId } : item
+      );
+      if (!items.some((item: any) => item.user_id === me && item.catalog_id === catalogId)) {
+        items.push({ id: optimisticId, user_id: me, catalog_id: catalogId, equipped: true, expires_at: expiresAt, created_at: new Date().toISOString(), quantity: 1 });
+      }
+      const equippedItems = (previous.equippedItems ?? []).filter((item: any) =>
+        !(item.user_id === me && sameKind.has(item.catalog_id))
+      );
+      equippedItems.push({ id: optimisticId, user_id: me, catalog_id: catalogId, equipped: true, expires_at: expiresAt });
+      return { ...previous, items, equippedItems };
+    });
+  };
   if (!list.length) return <>{empty ?? null}</>;
   const purchase = async () => {
     if (!sel) return;
     setBusy(true);
     try {
       if (ownedItem || sel.kind === "vip") {
-        if (await act(ownedItem ? "equip" : "buy", { id: sel.id }, ownedItem ? "تم الارتداء" : "تم الشراء")) setSelected(null);
+        if (await act(ownedItem ? "equip" : "buy", { id: sel.id }, ownedItem ? "تم الارتداء" : "تم الشراء")) {
+          if (ownedItem) applyImmediateEquip(sel.id, sel.kind, ownedItem.expires_at);
+          setSelected(null);
+        }
         return;
       }
       const { data: result, error } = await (supabase as any).rpc("purchase_catalog_item_with_vip_discount", { p_catalog_id: sel.id });
       if (error) throw new Error(error.message);
       if (!result?.ok) throw new Error("لم يؤكد الخادم إتمام الشراء");
-      // The server RPC has already equipped the purchased frame. Close the
-      // purchase sheet immediately; reconcile the full cloud snapshot in the
-      // background so a large asset library cannot block the user's action.
+      // The server RPC has already equipped the purchased frame. Publish the
+      // confirmed item into the local query snapshot immediately so the profile
+      // frame changes on this render; reconcile the full cloud snapshot later.
+      applyImmediateEquip(sel.id, sel.kind, result.expires_at ?? null);
       setSelected(null);
       const discount = Number(result.discount_percent ?? 0);
       toast.success(discount > 0 ? "تم الشراء بخصم VIP " + discount + "%" : "تم الشراء بنجاح");
