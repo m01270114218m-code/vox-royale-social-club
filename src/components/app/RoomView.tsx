@@ -205,26 +205,32 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const root = roomRef.current;
     const viewport = window.visualViewport;
     if (!root) return;
-    const updateKeyboardInset = () => {
-      // Measure the actual overlap between the room canvas and the visible
-      // viewport. This works with both Android resize modes (resizes-content
-      // and overlay keyboard) without moving the room itself.
-      const roomBottom = root.getBoundingClientRect().bottom;
-      const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-      const inset = Math.max(0, roomBottom - visibleBottom);
-      root.style.setProperty("--room-keyboard-inset", `${Math.round(inset)}px`);
+    // Resize the room to the visible WebView viewport. The flex chat area
+    // contracts while the composer stays immediately above the keyboard.
+    const syncVisibleViewport = () => {
+      const height = viewport?.height ?? window.innerHeight;
+      const top = viewport?.offsetTop ?? 0;
+      root.style.top = `${Math.max(0, top)}px`;
+      root.style.height = `${Math.max(1, height)}px`;
+      root.style.minHeight = `${Math.max(1, height)}px`;
+      root.style.maxHeight = `${Math.max(1, height)}px`;
+      root.style.bottom = "auto";
     };
-    viewport?.addEventListener("resize", updateKeyboardInset);
-    viewport?.addEventListener("scroll", updateKeyboardInset);
-    window.addEventListener("resize", updateKeyboardInset);
-    window.addEventListener("orientationchange", updateKeyboardInset);
-    updateKeyboardInset();
+    viewport?.addEventListener("resize", syncVisibleViewport);
+    viewport?.addEventListener("scroll", syncVisibleViewport);
+    window.addEventListener("resize", syncVisibleViewport);
+    window.addEventListener("orientationchange", syncVisibleViewport);
+    syncVisibleViewport();
     return () => {
-      viewport?.removeEventListener("resize", updateKeyboardInset);
-      viewport?.removeEventListener("scroll", updateKeyboardInset);
-      window.removeEventListener("resize", updateKeyboardInset);
-      window.removeEventListener("orientationchange", updateKeyboardInset);
-      root.style.removeProperty("--room-keyboard-inset");
+      viewport?.removeEventListener("resize", syncVisibleViewport);
+      viewport?.removeEventListener("scroll", syncVisibleViewport);
+      window.removeEventListener("resize", syncVisibleViewport);
+      window.removeEventListener("orientationchange", syncVisibleViewport);
+      root.style.removeProperty("top");
+      root.style.removeProperty("height");
+      root.style.removeProperty("min-height");
+      root.style.removeProperty("max-height");
+      root.style.removeProperty("bottom");
     };
   }, []);
   const [text, setText] = useState("");
@@ -329,7 +335,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => window.clearTimeout(timer);
   }, [serverMegaphone?.id]);
   useEffect(() => { try { localStorage.setItem(`vox-room-effects:${id}`, String(roomEffectsVisible)); } catch { /* storage may be unavailable */ } }, [id, roomEffectsVisible]);
-  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, entryDurationMs: 0, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
+  const [assetDisplay, setAssetDisplay] = useState({ giftScale: 1, frameScale: 1, fullscreen: true, giftDurationMs: 0, entryDurationMs: 0, giftRepeatMultiplier: 1, entryRepeatMultiplier: 1, giftFlyMs: 2500, giftSpeed: 1, giftShrinkMs: 2000, giftAvatarMs: 2000 });
   const [msgs, setMsgs] = useState<Msg[]>([{ id: "0", kind: "notice", t: (live ? room.notice : roomOv?.notice || room.notice) || "أهلاً بالجميع في الغرفة." }]);
   const chatRef = useRef<HTMLDivElement>(null);
   const entryQ = useRef<string[]>([]);
@@ -377,7 +383,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const globalEntryDuration = Number((cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display")?.value as Record<string, unknown> | undefined)?.["entry_duration_ms"] ?? 0);
-      const configuredDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
+      const baseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
+      const configuredDuration = baseDuration > 0 ? baseDuration * Math.max(0.01, Number(assetDisplay.entryRepeatMultiplier ?? 1) || 1) : 0;
       const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
@@ -425,7 +432,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Original gift stays large for its configured duration, then visibly shrinks for 2 seconds.
     // Copies are prepared during that shrink phase and are released together at its end.
     const assetDuration = Number(gift.duration_ms ?? 0);
-    const configuredDuration = Number(assetDisplay.giftDurationMs) > 0 ? Number(assetDisplay.giftDurationMs) : assetDuration;
+    const baseDuration = Number(assetDisplay.giftDurationMs) > 0 ? Number(assetDisplay.giftDurationMs) : assetDuration;
+    const configuredDuration = baseDuration > 0 ? baseDuration * Math.max(0.01, Number(assetDisplay.giftRepeatMultiplier ?? 1) || 1) : 0;
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(giftExtension) ||
@@ -463,6 +471,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       fullscreen: v["fullscreen"] !== false,
       giftDurationMs: Number(v["gift_duration_ms"] ?? 0) || 0,
       entryDurationMs: Number(v["entry_duration_ms"] ?? 0) || 0,
+      giftRepeatMultiplier: Math.max(0.01, Number(v["gift_repeat_multiplier"] ?? 1) || 1),
+      entryRepeatMultiplier: Math.max(0.01, Number(v["entry_repeat_multiplier"] ?? 1) || 1),
       giftFlyMs: Number(v["gift_fly_ms"] ?? 2500) || 2500,
       giftSpeed: Number(v["gift_speed"] ?? 1) || 1,
       giftShrinkMs: Number(v["gift_shrink_ms"] ?? 2000) || 2000,
@@ -473,7 +483,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const startBannerDuration = (next: Banner) => {
     if (bannerReadyKeyRef.current !== next.k || bannerTimerRef.current) return;
     // Start the sound on the exact frame the bar and coin effects become visible.
-    const duration = Math.max(1000, Math.min(60000, Number(next.durationMs) || 5000));
+    const hasQueuedTicker = bannerQ.current.length > 0 || rouletteWinQueueRef.current.length > 0;
+    const duration = hasQueuedTicker ? 3000 : 5000;
     bannerTimerRef.current = setTimeout(() => {
       bannerTimerRef.current = undefined;
       bannerReadyKeyRef.current = null;
@@ -481,6 +492,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }, duration);
   };
   const playBanner = () => {
+    // Gift and roulette bars use one shared visual lane.
+    if (rouletteWinActiveRef.current) { bannerBusy.current = false; return; }
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = undefined;
     const next = bannerQ.current.shift();
@@ -1257,12 +1270,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         // until the spin is actually over instead of announcing during rotation.
         const showNextWinner = async () => {
           if (cancelled) return;
+          if (bannerBusy.current) {
+            rouletteWinTimerRef.current = setTimeout(() => {
+              rouletteWinTimerRef.current = undefined;
+              void showNextWinner();
+            }, 120);
+            return;
+          }
           const next = rouletteWinQueueRef.current.shift();
           if (!next) {
             rouletteWinActiveRef.current = null;
             setRouletteWinBanner(null);
             rouletteWinTimerRef.current = undefined;
             rouletteWinPumpActiveRef.current = false;
+            if (bannerQ.current.length) playBanner();
             return;
           }
           const { data: cycle, error } = await (supabase as any).rpc("roulette_get_cycle_state");
@@ -1632,7 +1653,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className={`room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5 ${chatFocused ? "room-dock-chat-focus" : ""}`} style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
           {(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar")) && <Media src={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.url} mime={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className={`dock-input relative z-[1] flex h-14 min-h-14 min-w-0 items-center gap-2 overflow-hidden rounded-xl bg-transparent ps-2 pe-1 ${text.trim() ? "flex-1 basis-0" : "flex-[1_1_0%] basis-0"}`}>
-            <input ref={chatInputRef} dir="rtl" onFocus={() => setChatFocused(true)} onBlur={() => setChatFocused(false)} style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
+            <input ref={chatInputRef} dir="rtl" onFocus={() => { setChatFocused(true); window.setTimeout(() => chatInputRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80); }} onBlur={() => setChatFocused(false)} style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
             {text.trim() && canSendServerMegaphone && <button type="button" onPointerDown={e => e.preventDefault()} disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
             {text.trim() && <button onPointerDown={e => e.preventDefault()} onClick={send} aria-label="إرسال" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
@@ -1668,12 +1689,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       )}
       {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+        const hasQueuedTicker = rouletteWinQueueRef.current.length > 0 || bannerQ.current.length > 0;
         rouletteWinTimerRef.current = setTimeout(() => {
           setRouletteWinBanner(null);
           rouletteWinActiveRef.current = null;
           rouletteWinTimerRef.current = undefined;
           void showNextRouletteWinnerRef.current?.();
-        }, rouletteWinBarConfig.durationMs);
+        }, hasQueuedTicker ? 3000 : 5000);
       }} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} onReady={() => startBannerDuration(banner)} />}
       {bigGifts.map((bigGift) => (
@@ -2198,8 +2220,11 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const isTimedMedia = isVideo || /gif|svga/i.test(cloud?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
-  const globalEntryDuration = Number(settings.find(item => item.key === "gift_display")?.value && typeof settings.find(item => item.key === "gift_display")?.value === "object" ? (settings.find(item => item.key === "gift_display")!.value as Record<string, unknown>)["entry_duration_ms"] ?? 0 : 0);
-  const entryDuration = globalEntryDuration > 0 ? globalEntryDuration : Number(presentation?.duration_ms ?? 0);
+  const giftDisplaySettings = settings.find(item => item.key === "gift_display")?.value;
+  const giftDisplayConfig = giftDisplaySettings && typeof giftDisplaySettings === "object" && !Array.isArray(giftDisplaySettings) ? giftDisplaySettings as Record<string, unknown> : {};
+  const globalEntryDuration = Number(giftDisplayConfig["entry_duration_ms"] ?? 0);
+  const entryBaseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number(presentation?.duration_ms ?? 0);
+  const entryDuration = entryBaseDuration > 0 ? entryBaseDuration * Math.max(0.01, Number(giftDisplayConfig["entry_repeat_multiplier"] ?? 1) || 1) : 0;
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
