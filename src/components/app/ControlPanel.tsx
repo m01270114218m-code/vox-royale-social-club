@@ -493,7 +493,7 @@ function Assets({ d, busy, save, refresh }: P) {
             if (!url) return <span className="text-xs font-bold text-white">جارٍ تجهيز المعاينة…</span>;
             if (kind === 'audio') return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls className="w-full" />;
             if (kind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
-            if (previewAsset.section === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
+            if (previewAsset.section === 'frame' || previewAsset.category === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
               <img src={avatarAt(0)} alt="صورة مستخدم للمعاينة" className="h-24 w-24 rounded-full object-cover" />
               <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop controls={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
             </div>;
