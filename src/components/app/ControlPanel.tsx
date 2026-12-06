@@ -318,6 +318,7 @@ function Assets({ d, busy, save, refresh }: P) {
     refetchOnWindowFocus: false,
     queryFn: async () => {
       const rows: any[] = [];
+      const presentations: any[] = [];
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await supabase.from('app_assets').select('*')
@@ -326,14 +327,23 @@ function Assets({ d, busy, save, refresh }: P) {
         rows.push(...(data ?? []));
         if ((data ?? []).length < pageSize) break;
       }
-      return rows;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from('asset_presentation_controls').select('*')
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        presentations.push(...(data ?? []));
+        if ((data ?? []).length < pageSize) break;
+      }
+      return { rows, presentations };
     },
   });
   const libraryAssets = useMemo(() => {
     const live = new Map(d.assets.map(asset => [asset.id, asset]));
-    return (libraryQuery.data ?? d.assets).map((asset: any) => {
+    const source = libraryQuery.data?.rows ?? d.assets;
+    const presentations = new Map((libraryQuery.data?.presentations ?? d.assetPresentation).map((row: any) => [row.asset_id, row]));
+    return source.map((asset: any) => {
       const current = live.get(asset.id);
-      const presentation = current?.presentation ?? d.assetPresentation.find(row => row.asset_id === asset.id);
+      const presentation = current?.presentation ?? presentations.get(asset.id);
       return { ...asset, url: current?.url ?? '', mime: current?.mime ?? asset.mime ?? asset.mime_type ?? '', presentation };
     });
   }, [libraryQuery.data, d.assets, d.assetPresentation]);
@@ -382,6 +392,7 @@ function Assets({ d, busy, save, refresh }: P) {
   const savePresentation = async (assetId: string, patch: Record<string, unknown>) => {
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined && v !== ''));
     await save(() => supabase.from('asset_presentation_controls').upsert({ asset_id: assetId, ...clean, updated_by: d.profile?.id ?? null }), 'تم حفظ إعدادات العرض');
+    void qc.invalidateQueries({ queryKey: ['admin-assets', d.profile?.id] });
   };
   const shown = useMemo(() => libraryAssets.filter(a => (filter === 'all' || a.section === filter)
     && (type === 'all' || assetType(a.mime || a.mime_type || '') === type)
