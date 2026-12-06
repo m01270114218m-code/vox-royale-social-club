@@ -425,8 +425,8 @@ export function Sheet({ open, onClose, children, dark, title, transparent = fals
   useEffect(()=>open?pushBack(()=>close.current()):undefined,[open]);
   if (!open) return null;
   return (
-    <div className="sheet-backdrop fixed inset-0 z-[60] mx-auto flex max-w-[440px] flex-col justify-end" onClick={onClose}>
-      <div className={`sheet-up max-h-[85%] overflow-y-auto rounded-t-[20px] pb-4 ${transparent ? "bg-transparent text-night-foreground shadow-none backdrop-blur-0" : dark ? "sheet-dark text-night-foreground" : "bg-popover text-foreground"}`} onClick={(e) => e.stopPropagation()}>
+    <div className={`fixed inset-0 z-[60] mx-auto flex max-w-[440px] flex-col justify-end ${transparent ? "bg-transparent" : "sheet-backdrop"}`} onClick={onClose}>
+      <div className={`sheet-up max-h-[85%] overflow-y-auto rounded-t-[20px] ${transparent ? "bg-transparent pb-0 text-night-foreground shadow-none backdrop-blur-0" : `pb-4 ${dark ? "sheet-dark text-night-foreground" : "bg-popover text-foreground"}`}`} onClick={(e) => e.stopPropagation()}>
         {!transparent && <div className="mx-auto mt-2 h-1 w-9 rounded-full bg-muted-foreground/30" />}
         {title && (
           <div className="flex items-center justify-between px-4 pb-1 pt-2">
