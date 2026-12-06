@@ -48,7 +48,7 @@ export function ControlPanel() {
   const admin = canAdmin(d?.roles ?? []);
   const catalogAssetsQuery = useQuery({
     queryKey: ['admin-catalog-assets', d?.profile?.id],
-    enabled: !!d?.profile?.id && admin && section !== 'overview',
+    enabled: !!d?.profile?.id && admin && (catalogKinds.includes(section) || ['room_assets', 'asset_sounds', 'voice_wave', 'asset_display', 'updates', 'typography'].includes(section)),
     staleTime: 60000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
