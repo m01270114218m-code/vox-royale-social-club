@@ -214,7 +214,13 @@ export function AuthBridge() {
     });
 
     const initialRevision = revision;
-    void supabase.auth.getSession().then(({ data: sessionData, error }) => {
+    // Never leave the native app on an empty screen if WebView storage or the
+    // initial Supabase session restore stalls. Release the login gate after 10s.
+    let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+    const restoreTimeout = new Promise<never>((_, reject) => {
+      restoreTimer = setTimeout(() => reject(new Error("Session restore timed out")), 10_000);
+    });
+    void Promise.race([supabase.auth.getSession(), restoreTimeout]).then(({ data: sessionData, error }) => {
       if (error) console.warn("[auth] session restore failed:", error.message);
       if (revision === initialRevision) {
         publishSession(sessionData.session?.user.id);
@@ -222,6 +228,8 @@ export function AuthBridge() {
     }).catch((error) => {
       console.warn("[auth] session restore unavailable:", error);
       if (revision === initialRevision) publishSession(undefined);
+    }).finally(() => {
+      if (restoreTimer) clearTimeout(restoreTimer);
     });
 
     return () => {
