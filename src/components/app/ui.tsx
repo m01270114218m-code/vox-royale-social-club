@@ -125,7 +125,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: {
       if (!dead) {
         objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         setRenderSrc(objectUrl);
-        timer = setTimeout(() => ended.current?.(), Math.min(60000, totalMs > 0 ? totalMs : 4200));
+        timer = setTimeout(() => ended.current?.(), totalMs > 0 ? totalMs : 4200);
       }
     }).catch(() => {
       // If cross-origin fetching is unavailable, retain the original image URL.
