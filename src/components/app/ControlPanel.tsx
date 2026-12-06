@@ -48,7 +48,7 @@ export function ControlPanel() {
   const admin = canAdmin(d?.roles ?? []);
   const catalogAssetsQuery = useQuery({
     queryKey: ['admin-catalog-assets', d?.profile?.id],
-    enabled: !!d?.profile?.id && admin && catalogKinds.includes(section),
+    enabled: !!d?.profile?.id && admin && section !== 'overview',
     staleTime: 60000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
@@ -299,7 +299,7 @@ function RoomAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_ui_assets');
   const [group, setGroup] = useState<'main' | 'more'>('main');
-  const imageAssets = p.d.assets.filter(a => {
+  const imageAssets = p.assets.filter(a => {
     const mime = String(a.mime || a.mime_type || '').toLowerCase();
     return mime.startsWith('image/') || mime.startsWith('video/') || mime.includes('svga');
   });
