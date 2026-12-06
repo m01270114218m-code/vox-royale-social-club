@@ -369,8 +369,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      const isTimedEntry = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-      if (!isTimedEntry) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, configuredDuration) : 4500);
+      const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+      const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+      if (!hasNaturalEnd) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, configuredDuration) : isTimedEntry ? 60000 : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
@@ -419,6 +420,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
+    const hasNaturalEnd = !giftMime.includes('apng') && giftExtension !== 'apng' && usesNativeEnd;
     const duration = configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
     const displayScale = Number(gift.display_scale ?? 1) * Number(assetDisplay.giftScale ?? 1);
     const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
@@ -437,7 +439,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }, shrinkMs);
     };
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, phase: "original", onEnd: finish }]);
-    if (configuredDuration > 0 || !usesNativeEnd) timer = window.setTimeout(finish, Math.max(0, duration));
+    if (configuredDuration > 0 || !hasNaturalEnd) timer = window.setTimeout(finish, Math.max(0, duration));
   };
 
   // gift banner queue (luxury + lucky), shown one after another
