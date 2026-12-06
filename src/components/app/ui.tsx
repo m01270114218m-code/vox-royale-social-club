@@ -279,9 +279,12 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
         if (!el.muted) el.muted = true;
         await el.play();
         resumed = true;
-      } catch { /* keep the decoded first frame; the parent will close this failed play */ }
-      if (!resumed) notifyEndedOnce();
-      ready.current?.(el);
+      } catch {
+        // Playback failure is not a natural end. Keep the full-size media layer
+        // mounted and do not notify the gift controller to shrink it early.
+        setStarted(true);
+      }
+      if (resumed) ready.current?.(el);
     });
   };
   const notifyEndedOnce = () => {
@@ -364,11 +367,11 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // drops its decoded surface after a real end, the captured final frame stays
   // visible until the parent completes the synchronized audio/display sequence.
   return <span className={`relative block ${className}`}>
-    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={e => {
-      // A transient decode/network error is not a completed video. Let the
-      // parent start its configured hold timer, but never report natural end
-      // here; otherwise a still-playing gift can shrink as soon as duration hits.
-      ready.current?.(e.currentTarget);
+    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
+      // A decode/network error is not playback completion. Keep the media
+      // at full size and wait for a real ended event or a successful retry;
+      // never start the shrink timer from an error callback.
+      setStarted(true);
     }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
