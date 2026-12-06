@@ -19,19 +19,22 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
     ? (cloudFrame?.url || linkedFrameAsset?.url || null)
     : (frame ? frames[frame]?.img : null);
   const frameMime = isCloudFrame ? (cloudFrame?.mime || linkedFrameAsset?.mime || '') : '';
+  const framePresentation = linkedFrameAsset?.presentation as Record<string, unknown> | undefined;
+  const frameAssetScale = Math.max(0.1, Math.min(10, Number(framePresentation?.['frame_size'] ?? framePresentation?.['display_scale'] ?? 1) || 1));
+  const framePlaybackRate = Math.max(0.1, Math.min(10, Number(framePresentation?.['animation_speed'] ?? 1) || 1));
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
-  const fs = Math.round(actualSize * 1.42 * frameScale);
+  const fs = Math.round(actualSize * 1.42 * frameScale * frameAssetScale);
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
-        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop />
+        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
       </span>}
     </span>
   );
@@ -63,7 +66,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       const parser=new Parser();
       const video=await parser.load(src);
       if(dead||!ref.current){parser.destroy();return;}
-      const player=new Player({container:ref.current,loop:loop?0:1});
+      const player=new Player({container:ref.current,loop:loop?0:1,isCacheFrames:true,isOpenNoExecutionDelay:true});
       await player.mount(video);
       player.onEnd=()=>ended.current?.();
       player.start();
