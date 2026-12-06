@@ -207,7 +207,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return privileges["room_priority"] === true ? level : 0;
   };
   const qc = useQueryClient();
-  const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
+  const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; naturalEnd: boolean; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
@@ -419,9 +419,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     mime?: string | null,
     minimumHoldMs = 0,
   ) => {
-    const duration = Number(durationMs) || 1;
-    const configuredHoldMs = Math.max(0, Number((assetDisplay as any).giftAvatarMs ?? 1000) || 0);
-    const holdMs = Math.max(configuredHoldMs, Math.max(0, Number(minimumHoldMs) || 0));
+    const duration = Math.max(1000, Number(durationMs) || 1400);
+    const kind = mediaKind(img, mime);
+    const extension = img.split(/[?#]/, 1)[0]?.split(".").pop()?.toLowerCase() ?? "";
+    const naturalEnd = kind === "video" || kind === "svga" || (kind === "image" && extension === "gif");
+    // Animated copies stay mounted until their own native end event. Static
+    // images use a fresh 2s hold; old admin fly/hold timers are ignored.
+    const holdMs = naturalEnd ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
@@ -430,35 +434,29 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       dy: target.dy,
       durationMs: duration,
       holdMs,
-      playbackRate: Math.max(0.01, Number(assetDisplay.giftSpeed) || 1),
+      playbackRate: 1,
       scale,
       targetSize: Math.max(Number(target.targetSize ?? 88), 88),
+      naturalEnd,
       phase: "moving" as const,
     }));
     setFlys(current => [...current, ...items]);
     items.forEach(item => {
       window.setTimeout(() => {
         setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "arrived" as const } : x));
-      }, Math.max(0, duration));
-      window.setTimeout(() => {
-        setFlys(current => current.filter(x => x.k !== item.k));
-      }, Math.max(0, duration) + Math.max(0, holdMs));
+      }, duration);
+      if (!item.naturalEnd) {
+        window.setTimeout(() => {
+          setFlys(current => current.filter(x => x.k !== item.k));
+        }, duration + holdMs);
+      }
     });
   };
 
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => {
-    const assetDuration = Number(gift.duration_ms ?? 0);
-    const globalGiftDuration = Number(roomGiftDisplayConfig["gift_duration_ms"] ?? assetDisplay.giftDurationMs ?? 0);
-    const baseDuration = globalGiftDuration > 0 ? globalGiftDuration : assetDuration;
-    const giftRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["gift_repeat_multiplier"] ?? assetDisplay.giftRepeatMultiplier ?? 1) || 1);
-    const configuredDuration = baseDuration > 0 ? baseDuration * giftRepeatMultiplier : 0;
-    const configuredVideoDuration = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? roomGiftDisplayConfig["video_duration_ms"] ?? 0);
-    // Prefer the admin's global video duration when configured; otherwise use
-    // this gift's own asset-presentation duration before the safe 10s default.
-    const videoDurationSetting = configuredVideoDuration > 0
-      ? configuredVideoDuration
-      : assetDuration > 0 ? assetDuration : 0;
-    const videoRepeatCount = 1; // Uploaded videos play once to their actual end; legacy repeat controls are ignored.
+    // Uploaded video/GIF/SVGA files play once at their original playback rate.
+    // All legacy duration/repeat controls are ignored for native media.
+    const videoRepeatCount = 1;
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = mediaKind(gift.img, gift.mime) === "video" || giftMime.startsWith("video/") || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
@@ -477,7 +475,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
     const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(configuredGiftScale) && configuredGiftScale > 0 ? configuredGiftScale : 1);
-    const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
+    const shrinkMs = 2000;
     const k = Date.now() + Math.random();
     let finished = false;
     let timer: number | undefined;
@@ -498,7 +496,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : usesNativeEnd ? duration : 0);
+        showGiftFly(gift.img, targets, 1400, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : 0);
       }, shrinkMs);
     };
     const tryFinish = () => {
@@ -1826,7 +1824,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               muted={bigGift.phase === "shrinking" || !!bigGift.g.soundUrl}
               onReady={bigGift.onMediaReady}
               className={bigGift.g.full || bigGift.g.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(bigGift.g.img) ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
-              playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
+              playbackRate={1}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
               onEnded={mediaKind(bigGift.g.img, bigGift.g.mime) === "video" || ["gif","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
@@ -1856,7 +1854,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               muted={!!fly.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(fly.img)}
               alt=""
               loop={false}
-              playbackRate={fly.playbackRate}
+              playbackRate={1}
+              onEnded={fly.naturalEnd ? () => setFlys(current => current.filter(item => item.k !== fly.k)) : undefined}
               className="relative h-full w-full object-contain drop-shadow-[0_8px_20px_rgba(0,0,0,0.45)]"
             />          </div>
         </div>
