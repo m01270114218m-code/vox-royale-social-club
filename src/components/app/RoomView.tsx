@@ -440,8 +440,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const videoDurationSetting = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? 10000);
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
-    const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
-    const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
+    const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
+    const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     // Video is played exactly once. Keep its final decoded frame visible until
     // the minimum/admin display time AND its matching audio have both finished.
@@ -472,12 +472,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     const tryFinish = () => {
       if (!startedAt || finished) return;
-      const elapsed = Date.now() - startedAt;
-      if (elapsed >= duration && videoEnded && soundEnded) finish();
-      else if (timer) {
-        window.clearTimeout(timer);
-        timer = window.setTimeout(tryFinish, Math.max(40, duration - elapsed));
+      const remaining = duration - (Date.now() - startedAt);
+      if (remaining > 0) {
+        if (timer) window.clearTimeout(timer);
+        timer = window.setTimeout(tryFinish, remaining);
+        return;
       }
+      if (videoEnded && soundEnded) finish();
+      // Once the minimum duration has elapsed, wait for the real media end
+      // events instead of polling or allowing either track to loop.
     };
     const onVideoEnded = () => {
       videoEnded = true;
@@ -1752,7 +1755,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               onReady={bigGift.onMediaReady}
               className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
-              onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","3gp","mpeg","mpg"].includes(bigGift.g.img.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "") ? bigGift.onVideoEnded : bigGift.loop ? undefined : bigGift.onEnd}
+              onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","mkv","avi","flv","ts","3gp","mpeg","mpg"].includes(bigGift.g.img.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "") ? bigGift.onVideoEnded : bigGift.loop ? undefined : bigGift.onEnd}
               loop={bigGift.loop}
             />
           </div>
