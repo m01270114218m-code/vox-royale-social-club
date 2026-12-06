@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { Coin } from './AppShell';
 import { avatarAt } from './data';
+import { Media } from './ui';
 import { signMany, type AssetRow, type CloudData } from './cloud';
 
 export const fieldClass = 'h-10 w-full rounded-xl border border-border bg-secondary px-3 text-[12.5px] text-navy outline-none focus:border-primary';
@@ -211,7 +212,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
         const url = a.url || previewUrls[a.id] || '';
         const kind = assetType(a.mime || a.mime_type || '');
         return <button type="button" key={a.id} title={a.name} onClick={() => onChange(a.id === value ? null : a.id)} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
-          {url && (kind === 'image' || kind === 'gif') ? <img src={url} alt={a.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : url && kind === 'video' ? <video src={url} muted autoPlay loop playsInline preload="metadata" className="h-full w-full object-contain" /> : <span className="px-1 text-center text-[9px] font-bold text-muted-foreground">{url ? kind.toUpperCase() : 'جارٍ تحميل المعاينة'}</span>}
+          {url && ['image', 'gif', 'video', 'svga'].includes(kind) ? <Media src={url} mime={a.mime || a.mime_type || ''} alt={a.name} muted loop controls={false} className="h-full w-full object-contain" /> : <span className="px-1 text-center text-[9px] font-bold text-muted-foreground">{url ? kind.toUpperCase() : 'جارٍ تحميل المعاينة'}</span>}
           {a.id === value && <span className="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}
         </button>;
       })}
