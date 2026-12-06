@@ -224,7 +224,7 @@ export function useCloud() {
 }
 const LIVE_APP_TABLES = [
   "profiles", "app_catalog", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
-  "rooms", "room_controls", "agencies", "agency_hosts", "agency_members",
+  "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls",
   "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
   "gift_transactions", "room_members", "room_seats",
 ] as const;
