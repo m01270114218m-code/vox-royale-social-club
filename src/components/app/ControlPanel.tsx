@@ -1320,15 +1320,11 @@ function AssetDisplay({ d, save, refresh }: P) {
       </div>
       <p className="mt-2 text-[10.5px] text-muted-foreground">1.00 = الحجم الحالي. التغيير يُحفظ في قاعدة البيانات ويصبح متاحًا للتطبيق بدون تحديث APK.</p>
     </Block>
-    <Block title="وقت الدخوليات والهدايا وعرضها على الشاشة">
+    <Block title="إعدادات عرض الهدايا">
       <div className="grid grid-cols-2 gap-2">
-        <Field label="حجم عرض الهدايا">
-          <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
-            onBlur={e => setGiftDisplay({ gift_scale: Number(e.target.value) || 1 })} />
-        </Field>
-        <Field label="حجم عرض الإطارات">
-          <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['frame_scale'] ?? 1)}
-            onBlur={e => setGiftDisplay({ frame_scale: Number(e.target.value) || 1 })} />
+        <Field label="حجم عرض الهدية">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ gift_scale: value }); }} />
         </Field>
         <Field label="مدة عرض الهدية بالمللي ثانية (0 = مدة الأصل)">
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
@@ -1338,7 +1334,32 @@ function AssetDisplay({ d, save, refresh }: P) {
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_repeat_multiplier'] ?? 1)}
             onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ gift_repeat_multiplier: value }); }} />
         </Field>
-        <Field label="مدة عرض الدخولية بالمللي ثانية (0 = حتى نهاية الأصل)">
+        <Field label="مدة التصغير ونسخ الهدية (ms)">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_shrink_ms'] ?? 2000)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0) setGiftDisplay({ gift_shrink_ms: value }); }} />
+        </Field>
+        <Field label="مدة التوزيع إلى صور المستلمين (ms)">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 2500)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0) setGiftDisplay({ gift_fly_ms: value }); }} />
+        </Field>
+        <Field label="مدة ظهور الهدية فوق صورة المستلم (ms)">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_avatar_ms'] ?? 2000)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0) setGiftDisplay({ gift_avatar_ms: value }); }} />
+        </Field>
+        <Field label="سرعة تشغيل ملف الهدية">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_speed'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ gift_speed: value }); }} />
+        </Field>
+      </div>
+      <p className="text-[10.5px] text-muted-foreground">تتكرر الهدية تلقائيًا دون فواصل طوال المدة المحددة. اجعل المدة 1000 والمضاعف 60 لعرضها دقيقة كاملة، ويمكن إدخال قيم عشرية مثل 50.57.</p>
+    </Block>
+    <Block title="إعدادات عرض الدخوليات">
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم عرض الدخولية">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['entry_scale'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ entry_scale: value }); }} />
+        </Field>
+        <Field label="مدة عرض الدخولية بالمللي ثانية (0 = مدة الأصل)">
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['entry_duration_ms'] ?? 0)}
             onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0) setGiftDisplay({ entry_duration_ms: value }); }} />
         </Field>
@@ -1346,31 +1367,19 @@ function AssetDisplay({ d, save, refresh }: P) {
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['entry_repeat_multiplier'] ?? 1)}
             onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ entry_repeat_multiplier: value }); }} />
         </Field>
-        <Field label="مدة التصغير ونسخ الهدية قبل التوزيع (ms)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_shrink_ms'] ?? 2000)}
-            onBlur={e => setGiftDisplay({ gift_shrink_ms: Number(e.target.value) || 0 })} />
-        </Field>
-        <Field label="مدة التوزيع إلى صور المستلمين (ms)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_fly_ms'] ?? 2500)}
-            onBlur={e => setGiftDisplay({ gift_fly_ms: Number(e.target.value) || 0 })} />
-        </Field>
-        <Field label="مدة ظهور الهدية فوق صورة المستلم (ms)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_avatar_ms'] ?? 2000)}
-            onBlur={e => setGiftDisplay({ gift_avatar_ms: Number(e.target.value) || 0 })} />
-        </Field>
-        <Field label="سرعة تشغيل ملف الهدية">
-          <Input type="number" step=".1" className={fieldClass} defaultValue={String(giftDisplay['gift_speed'] ?? 1)}
-            onBlur={e => setGiftDisplay({ gift_speed: Number(e.target.value) || 1 })} />
+        <Field label="حجم عرض الإطارات">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['frame_scale'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ frame_scale: value }); }} />
         </Field>
       </div>
-      <Field label="عرض الإطار/الدخولية">
+      <Field label="طريقة عرض الدخولية">
         <select className={fieldClass} defaultValue={String(giftDisplay['fullscreen'] !== false)}
           onChange={e => setGiftDisplay({ fullscreen: e.target.value === 'true' })}>
           <option value="true">ملء مساحة الشاشة مع الحفاظ على النسبة</option>
           <option value="false">الحجم الطبيعي</option>
         </select>
       </Field>
-      <p className="text-[10.5px] text-muted-foreground">التسلسل: الهدية الأصلية تظهر في المنتصف، ثم تتصغر وتُنسخ لمدة الإعداد، وبعدها تتحرك النسخ ببطء إلى جميع المستلمين في نفس الوقت، وتغطي صورة كل مستلم للمدة المحددة ثم تختفي. لا توجد حدود دنيا أو عليا لهذه القيم.</p>
+      <p className="text-[10.5px] text-muted-foreground">مدة 0 تستخدم مدة الأصل المسجلة. عند تحديد مدة، يعاد تشغيل ملف الدخولية تلقائيًا دون فواصل حتى تنتهي المدة. كل الإعدادات تُحفظ في Supabase وتظهر دون تحديث التطبيق.</p>
     </Block>
     <Block title="خلفية زخرفية خلف رقم الـ ID">
       <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
