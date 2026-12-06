@@ -9,7 +9,7 @@ import { addStat, findUser, setProfile, setRoomMedia, spendCoins, toggleFollow, 
 import { can, roleLabel, type Role } from "./permissions";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
-import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
+import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, mediaKind, UserName, UserBadges } from "./ui";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -458,23 +458,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const videoDurationSetting = configuredVideoDuration > 0
       ? configuredVideoDuration
       : assetDuration > 0 ? assetDuration : 0;
-    const videoRepeatCount = Math.max(1, Math.min(20, Math.floor(Number(roomGiftDisplayConfig["video_gift_repeat_count"] ?? 1) || 1)));
+    const videoRepeatCount = 1; // Uploaded videos play once to their actual end; legacy repeat controls are ignored.
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
-    const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
+    const isVideoGift = mediaKind(gift.img, gift.mime) === "video" || giftMime.startsWith("video/") || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
     const usesNativeEnd = ['gif', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.startsWith('video/') || giftMime.includes('svga');
     // Video repeats the configured number of complete plays. Keep its final
     // decoded frame visible until the admin minimum duration and matching audio
     // have both finished; never cut off a source that runs longer than the minimum.
-    const timedAnimatedLoop = !isVideoGift && usesNativeEnd && (configuredDuration > 0 || assetDuration > 0);
+    const timedAnimatedLoop = false; // Never loop or truncate uploaded animation because of legacy duration controls.
     // Never shrink a video gift on a timer while its source is still playing.
     // Let the native player reach its real end (and complete configured repeats);
     // the configured duration is a minimum hold, not permission to cut the clip.
     const loopVideoGiftForDuration = false;
-    const duration = isVideoGift
-      ? Math.max(0, Number.isFinite(videoDurationSetting) ? videoDurationSetting : 0)
-      : configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : usesNativeEnd ? 0 : 4200;
+    const duration = usesNativeEnd ? 0 : configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : 4200;
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
@@ -540,9 +538,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     const onMediaReady = (video?: HTMLVideoElement) => {
       if (video && Number.isFinite(video.duration) && video.duration > 0) actualVideoDurationMs = video.duration * 1000;
-      // If the source genuinely failed to load, do not leave an invisible
-      // gift mounted forever. The configured hold duration still applies.
-      if (video?.error) mediaEnded = true;
+      // A decode/network failure is not completion. Keep the original-size gift visible;
+      // only a confirmed native ended event may start the shrink transition.
       if (startedAt) return;
       startedAt = Date.now();
       if (gift.soundUrl) {
