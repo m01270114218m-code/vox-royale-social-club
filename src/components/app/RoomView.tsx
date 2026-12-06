@@ -137,7 +137,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const comboTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
-  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; phase: "original" | "shrinking"; onEnd: () => void; onMediaReady: () => void }>>([]);
+  const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; phase: "original" | "shrinking"; onEnd: () => void; onVideoEnded: () => void; onMediaReady: () => void }>>([]);
   const cloudState = useCloudState();
   const roomGiftDisplayRaw = cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
   const roomGiftDisplayConfig = roomGiftDisplayRaw && typeof roomGiftDisplayRaw === "object" && !Array.isArray(roomGiftDisplayRaw)
@@ -432,21 +432,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => {
-    // Keep the visual and its optional external sound on one playback clock.
     const assetDuration = Number(gift.duration_ms ?? 0);
     const globalGiftDuration = Number(roomGiftDisplayConfig["gift_duration_ms"] ?? assetDisplay.giftDurationMs ?? 0);
     const baseDuration = globalGiftDuration > 0 ? globalGiftDuration : assetDuration;
     const giftRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["gift_repeat_multiplier"] ?? assetDisplay.giftRepeatMultiplier ?? 1) || 1);
     const configuredDuration = baseDuration > 0 ? baseDuration * giftRepeatMultiplier : 0;
+    const videoDurationSetting = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? 10000);
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
-    // Video gifts must never disappear on their first short clip: loop them for
-    // at least ten seconds, or for the longer duration selected in the admin.
-    const hasConfiguredDuration = configuredDuration > 0 || isVideoGift;
-    const duration = isVideoGift ? Math.max(10000, configuredDuration) : configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
+    // Video is played exactly once. Keep its final decoded frame visible until
+    // the minimum/admin display time AND its matching audio have both finished.
+    const duration = isVideoGift
+      ? Math.max(10000, Number.isFinite(videoDurationSetting) ? videoDurationSetting : 10000)
+      : configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
     const displayScale = Number(gift.display_scale ?? 1) * Number(roomGiftDisplayConfig["gift_scale"] ?? assetDisplay.giftScale ?? 1);
     const shrinkMs = Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000);
     const k = Date.now() + Math.random();
@@ -454,7 +455,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     let timer: number | undefined;
     let shrinkTimer: number | undefined;
     let startedAt = 0;
-    let soundEnded = !gift.soundUrl || isVideoGift;
+    let videoEnded = !isVideoGift;
+    let soundEnded = !gift.soundUrl;
     const finish = () => {
       if (finished) return;
       finished = true;
@@ -468,13 +470,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime);
       }, shrinkMs);
     };
-    const finishWhenReady = () => {
+    const tryFinish = () => {
+      if (!startedAt || finished) return;
       const elapsed = Date.now() - startedAt;
-      if (elapsed >= duration && soundEnded) finish();
-      else if (timer) window.clearTimeout(timer);
-      if (!finished) timer = window.setTimeout(() => {
-        if (soundEnded) finish();
-      }, Math.max(0, duration - elapsed));
+      if (elapsed >= duration && videoEnded && soundEnded) finish();
+      else if (timer) {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(tryFinish, Math.max(40, duration - elapsed));
+      }
+    };
+    const onVideoEnded = () => {
+      videoEnded = true;
+      tryFinish();
     };
     const onMediaReady = () => {
       if (startedAt) return;
@@ -482,18 +489,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (gift.soundUrl) {
         const audio = new Audio(gift.soundUrl);
         audio.preload = "auto";
-        audio.loop = isVideoGift;
+        audio.loop = false;
         audio.volume = 0.9;
-        audio.onended = () => { soundEnded = true; finishWhenReady(); };
-        audio.onerror = () => { soundEnded = true; finishWhenReady(); };
+        audio.onended = () => { soundEnded = true; tryFinish(); };
+        audio.onerror = () => { soundEnded = true; tryFinish(); };
         giftAudioRef.current.set(k, audio);
-        void audio.play().catch(() => { soundEnded = true; finishWhenReady(); });
+        void audio.play().catch(() => { soundEnded = true; tryFinish(); });
       }
-      timer = window.setTimeout(() => {
-        if (soundEnded) finish();
-      }, duration);
+      timer = window.setTimeout(tryFinish, duration);
     };
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop: hasConfiguredDuration, phase: "original", onEnd: finish, onMediaReady }]);
+    const loop = !isVideoGift && configuredDuration > 0;
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, phase: "original", onEnd: finish, onVideoEnded, onMediaReady }]);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -1746,7 +1752,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               onReady={bigGift.onMediaReady}
               className={bigGift.g.full ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
-              onEnded={bigGift.loop ? undefined : bigGift.onEnd}
+              onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","3gp","mpeg","mpg"].includes(bigGift.g.img.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "") ? bigGift.onVideoEnded : bigGift.loop ? undefined : bigGift.onEnd}
               loop={bigGift.loop}
             />
           </div>
