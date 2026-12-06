@@ -168,8 +168,8 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
     const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
     // Show the native GIF immediately; only fetch bytes in the background to
     // learn its real frame duration or adjust speed.
-    if (rate === 1) setRenderSrc(src);
-    else setRenderSrc("");
+    // Always render the original immediately. A speed-adjusted copy replaces it only after decoding.
+    setRenderSrc(src);
     void fetchMediaBytes(src).then(buffer => {
       if (dead) return;
       const bytes = new Uint8Array(buffer);
