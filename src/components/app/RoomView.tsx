@@ -493,7 +493,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? Math.max(duration, actualVideoDurationMs) : usesNativeEnd ? duration : 0);
+        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : usesNativeEnd ? duration : 0);
       }, shrinkMs);
     };
     const tryFinish = () => {
@@ -568,7 +568,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       timer = window.setTimeout(tryFinish, duration);
     };
     const loop = timedAnimatedLoop || loopVideoGiftForDuration;
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? (loopVideoGiftForDuration ? 1 : videoRepeatCount) : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -1816,14 +1816,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               src={bigGift.g.img}
               mime={bigGift.g.mime}
               introSkipSeconds={0}
-              muted={!!bigGift.g.soundUrl}
+              muted={bigGift.phase === "shrinking" || !!bigGift.g.soundUrl}
               onReady={bigGift.onMediaReady}
               className={bigGift.g.full || bigGift.g.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(bigGift.g.img) ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
               onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","mkv","avi","flv","ts","3gp","mpeg","mpg","gif","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
-              loop={bigGift.loop}
+              loop={bigGift.phase === "original" && bigGift.loop}
             />
           </div>
         </div>
@@ -1846,7 +1846,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               src={fly.img}
               mime={fly.mime}
               autoPlay
-              muted={false}
+              muted={!!fly.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(fly.img)}
               alt=""
               loop={false}
               playbackRate={fly.playbackRate}
