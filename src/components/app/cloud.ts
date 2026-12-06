@@ -349,7 +349,7 @@ export function CloudBridge() {
         // The initial query is already running/fresh on first mount. Avoid a
         // second full snapshot fetch immediately after the first one completes.
         const state = queryClient.getQueryState(cloudQueryKey);
-        if (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000) refresh();
+        if (state?.fetchStatus !== 'fetching' && (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000)) refresh();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.warn("[cloud] live data subscription:", status);
         refresh();
@@ -357,7 +357,7 @@ export function CloudBridge() {
     });
     const refreshIfStale = () => {
       const state = queryClient.getQueryState(cloudQueryKey);
-      if (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000) refresh();
+      if (state?.fetchStatus !== 'fetching' && (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000)) refresh();
     };
     const onForeground = () => {
       if (document.visibilityState === "visible") refreshIfStale();
