@@ -540,6 +540,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     const onMediaReady = (video?: HTMLVideoElement) => {
       if (video && Number.isFinite(video.duration) && video.duration > 0) actualVideoDurationMs = video.duration * 1000;
+      // If the source genuinely failed to load, do not leave an invisible
+      // gift mounted forever. The configured hold duration still applies.
+      if (video?.error) mediaEnded = true;
       if (startedAt) return;
       startedAt = Date.now();
       if (gift.soundUrl) {
