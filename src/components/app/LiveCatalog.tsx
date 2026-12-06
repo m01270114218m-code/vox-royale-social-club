@@ -36,7 +36,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
       const { data: result, error } = await (supabase as any).rpc("purchase_catalog_item_with_vip_discount", { p_catalog_id: sel.id });
       if (error) throw new Error(error.message);
       if (!result?.ok) throw new Error("لم يؤكد الخادم إتمام الشراء");
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      void qc.invalidateQueries({ queryKey: ["cloud"] });
       const discount = Number(result.discount_percent ?? 0);
       toast.success(discount > 0 ? "تم الشراء بخصم VIP " + discount + "%" : "تم الشراء بنجاح");
       setSelected(null);
@@ -64,5 +64,5 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
     {sel.kind === 'bubble' && <p className="absolute inset-x-6 text-center text-[13px] font-semibold text-navy">أهلاً بالجميع، نورتوا الغرفة</p>}
   </div>{sel.description && <p className="text-center text-[12px] text-muted-foreground">{sel.description}</p>}
     <p className="text-center text-[12px] font-bold text-navy">{ownedItem ? `المتبقي: ${remainingLabel(ownedItem.expires_at, now)}` : `المدة: ${sel.duration_days ? `${sel.duration_days} يوم` : 'دائم'}`}</p>
-    {OWN.includes(sel.kind) && <Button disabled={!data?.profile || busy || ownedItem?.equipped} className="h-11 w-full font-black" onClick={() => void purchase()}>{busy ? 'جارٍ الحفظ' : ownedItem?.equipped ? 'مُرتدى' : ownedItem ? 'ارتداء' : <>شراء <Coin n={sel.price} /></>}</Button>}</div>}</Sheet></>;
+    {OWN.includes(sel.kind) && <Button disabled={!data?.profile || busy || ownedItem?.equipped} className="h-11 w-full font-black" onClick={() => void purchase()}>{ownedItem?.equipped ? 'مُرتدى' : ownedItem ? 'ارتداء' : <>شراء <Coin n={sel.price} /></>}</Button>}</div>}</Sheet></>;
 }
