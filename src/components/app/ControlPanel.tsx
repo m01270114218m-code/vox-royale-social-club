@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, Smile, type LucideIcon } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
@@ -310,6 +310,39 @@ function RoomAssetsSettings(p: P) {
 }
 
 function Assets({ d, busy, save, refresh }: P) {
+  const qc = useQueryClient();
+  const libraryQuery = useQuery({
+    queryKey: ['admin-assets', d.profile?.id],
+    enabled: !!d.profile?.id,
+    staleTime: 120000,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const rows: any[] = [];
+      const pageSize = 500;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from('app_assets').select('*')
+          .order('created_at', { ascending: false }).range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < pageSize) break;
+      }
+      return rows;
+    },
+  });
+  const libraryAssets = useMemo(() => {
+    const live = new Map(d.assets.map(asset => [asset.id, asset]));
+    return (libraryQuery.data ?? d.assets).map((asset: any) => {
+      const current = live.get(asset.id);
+      const presentation = current?.presentation ?? d.assetPresentation.find(row => row.asset_id === asset.id);
+      return { ...asset, url: current?.url ?? '', mime: current?.mime ?? asset.mime ?? asset.mime_type ?? '', presentation };
+    });
+  }, [libraryQuery.data, d.assets, d.assetPresentation]);
+  const saveLibrary: Save = async (fn, ok) => {
+    const saved = await save(fn, ok);
+    if (saved) void qc.invalidateQueries({ queryKey: ['admin-assets', d.profile?.id] });
+    return saved;
+  };
+
   const [target, setTarget] = useState('gift');
   const [filter, setFilter] = useState('all');
   const [type, setType] = useState('all');
@@ -349,16 +382,16 @@ function Assets({ d, busy, save, refresh }: P) {
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined && v !== ''));
     await save(() => supabase.from('asset_presentation_controls').upsert({ asset_id: assetId, ...clean, updated_by: d.profile?.id ?? null }), 'تم حفظ إعدادات العرض');
   };
-  const shown = useMemo(() => d.assets.filter(a => (filter === 'all' || a.section === filter)
+  const shown = useMemo(() => libraryAssets.filter(a => (filter === 'all' || a.section === filter)
     && (type === 'all' || assetType(a.mime || a.mime_type || '') === type)
-    && (!assetSearch.trim() || a.name.toLocaleLowerCase().includes(assetSearch.trim().toLocaleLowerCase()))), [d.assets, filter, type, assetSearch]);
-  const sectionCounts = useMemo(() => d.assets.reduce<Record<string, number>>((counts, asset) => {
+    && (!assetSearch.trim() || a.name.toLocaleLowerCase().includes(assetSearch.trim().toLocaleLowerCase()))), [libraryAssets, filter, type, assetSearch]);
+  const sectionCounts = useMemo(() => libraryAssets.reduce<Record<string, number>>((counts, asset) => {
     counts[asset.section] = (counts[asset.section] ?? 0) + 1;
     return counts;
   }, {}), [d.assets]);
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string | null>>({});
   useEffect(() => {
-    const pending = shown.slice(0, visibleAssets).filter(a => !a.url && !(a.id in assetPreviewUrls) && !!a.path);
+    const pending = shown.slice(0, visibleAssets).filter(a => assetType(a.mime || a.mime_type || '') === 'image' && !a.url && !(a.id in assetPreviewUrls) && !!a.path);
     if (!pending.length) return;
     let active = true;
     void signMany(pending.map(a => a.path)).then(resolve => {
@@ -369,8 +402,8 @@ function Assets({ d, busy, save, refresh }: P) {
       if (active) setAssetPreviewUrls(current => ({ ...current, ...Object.fromEntries(pending.map(a => [a.id, null])) }));
     });
     return () => { active = false; };
-  }, [d.assets, filter, type, assetSearch, visibleAssets, assetPreviewUrls]);
-  const count = (k: string) => k === 'all' ? d.assets.length : (sectionCounts[k] ?? 0);
+  }, [libraryAssets, filter, type, assetSearch, visibleAssets, assetPreviewUrls]);
+  const count = (k: string) => k === 'all' ? libraryAssets.length : (sectionCounts[k] ?? 0);
   return <>
     <Block title="رفع ملفات جديدة">
       <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => setTarget(e.target.value)}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
@@ -397,8 +430,8 @@ function Assets({ d, busy, save, refresh }: P) {
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
       <div className="grid grid-cols-[1fr_auto] gap-1.5">
-        <select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
-        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
+        <select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void saveLibrary(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
+        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void saveLibrary(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
       </div>
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {shown.length > visibleAssets && <button type="button" className="w-full rounded-xl bg-secondary py-2 text-xs font-bold text-navy" onClick={() => setVisibleAssets(n => n + 12)}>عرض 12 أصلًا إضافيًا ({shown.length - visibleAssets} متبقية)</button>}
