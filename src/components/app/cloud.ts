@@ -110,7 +110,8 @@ export async function fetchCloud() {
   }
   const now = Date.now();
   let url = (path: string) => signed.get(path)?.url ?? '';
-  const activeAssetRows = (assets.data ?? []).filter(a => a.is_active !== false);
+  const allAssetRows = assets.data ?? [];
+  const activeAssetRows = allAssetRows.filter(a => a.is_active !== false);
   const splashValue = (settings.data ?? []).find(s => s.key === 'splash')?.value;
   const splashAssetId = splashValue && typeof splashValue === 'object' && !Array.isArray(splashValue)
     ? String((splashValue as Record<string, unknown>)['asset_id'] ?? '')
@@ -118,8 +119,11 @@ export async function fetchCloud() {
   // Sign only assets actually referenced by the app plus a small recent window
   // for the admin library. Signing 1,000+ unused uploads on every refresh caused
   // dozens of Storage requests and made low-memory Android devices stutter.
-  const knownIds = new Set(activeAssetRows.map(a => String(a.id)));
-  const knownKeys = new Set(activeAssetRows.map(a => String(a.asset_key ?? '')).filter(Boolean));
+  // References may point to an asset that was later marked inactive in the
+  // library. If a catalog item is still equipped/published, its exact Storage
+  // object must remain resolvable; inactivity must not silently blank the media.
+  const knownIds = new Set(allAssetRows.map(a => String(a.id)));
+  const knownKeys = new Set(allAssetRows.map(a => String(a.asset_key ?? '')).filter(Boolean));
   const referenced = new Set<string>();
   const collectAssetRefs = (value: unknown): void => {
     if (typeof value === 'string') {
@@ -135,9 +139,12 @@ export async function fetchCloud() {
   collectAssetRefs(catalog.data ?? []);
   const recentAssetIds = new Set(activeAssetRows.slice(0, 120).map(a => String(a.id)));
   // Before login, sign only the explicitly selected splash asset.
+  const referencedRows = allAssetRows.filter(a =>
+    referenced.has(String(a.id)) || referenced.has(String(a.asset_key ?? ''))
+  );
   const signableRows = id
-    ? activeAssetRows.filter(a => recentAssetIds.has(String(a.id)) || referenced.has(String(a.id)) || referenced.has(String(a.asset_key ?? '')))
-    : activeAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
+    ? [...new Map([...activeAssetRows.filter(a => recentAssetIds.has(String(a.id))), ...referencedRows].map(a => [String(a.id), a])).values()]
+    : allAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
   try {
     url = await signMany(signableRows.map(a => a.path));
   } catch (error) {
@@ -145,7 +152,10 @@ export async function fetchCloud() {
   }
   // Attach the asset row version to every Storage URL. The silent Android/WebView
   // service worker uses it as a durable cache key and refreshes only changed files.
-  const art = activeAssetRows.map(a => {
+  const displayAssetRows = id
+    ? [...new Map([...activeAssetRows, ...referencedRows].map(a => [String(a.id), a])).values()]
+    : signableRows;
+  const art = displayAssetRows.map(a => {
     const base = url(a.path);
     let versionedUrl = base;
     if (base) {
@@ -157,11 +167,11 @@ export async function fetchCloud() {
     }
     return { ...a, url: versionedUrl };
   });
-  const assetsSyncReady = !!id && !assets.error && art.length === signableRows.length;
+  const assetsSyncReady = !!id && !assets.error && signableRows.every(a => !!url(a.path));
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
-  const list: CatalogItem[] = (catalog.data ?? []).filter(c => isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id)).map(c => { const a = art.find(x => x.id === c.asset_id); return { ...c, url: a?.url ?? '', mime: a?.mime ?? '' }; });
+  const list: CatalogItem[] = (catalog.data ?? []).filter(c => isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id)).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: a?.mime_type ?? a?.mime ?? '' }; });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
   const people = (profiles.data ?? []).map(p => liveVip(p as typeof p & { country?: string | null }));
   const own = id ? await supabase.from('profiles').select('*').eq('id', id).maybeSingle() : { data: null };
