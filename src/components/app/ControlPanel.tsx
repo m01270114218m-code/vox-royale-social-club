@@ -1335,7 +1335,7 @@ function AssetDisplay({ d, save, refresh }: P) {
       </div>
       <p className="mt-2 text-[10.5px] text-muted-foreground">1.00 = الحجم الحالي. التغيير يُحفظ في قاعدة البيانات ويصبح متاحًا للتطبيق بدون تحديث APK.</p>
     </Block>
-    <Block title="إعدادات عرض الهدايا">
+    <Block title="إعدادات الهدايا العادية">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الهدية">
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
@@ -1345,7 +1345,7 @@ function AssetDisplay({ d, save, refresh }: P) {
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
             onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0) setGiftDisplay({ gift_duration_ms: value }); }} />
         </Field>
-        <Field label="مضاعف مدة الهدية × (1 أصلية، 2 ضعف، 3 ثلاثة أضعاف)">
+        <Field label="مضاعف مدة تكرار الهدية العادية × (1 أصلية، 2 ضعف، 3 ثلاثة أضعاف)">
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_repeat_multiplier'] ?? 1)}
             onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ gift_repeat_multiplier: value }); }} />
         </Field>
