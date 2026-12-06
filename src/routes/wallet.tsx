@@ -32,15 +32,24 @@ function WalletPage() {
   const [coins, setCoins] = useState(0);
   const [txs, setTxs] = useState<Tx[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
 
   const load = async () => {
-    if (!user) return;
-    const [{ data: w }, { data: rows }] = await Promise.all([
+    if (!user) { setLoading(false); setLoadError("سجّل الدخول لعرض محفظتك"); return; }
+    setLoading(true);
+    setLoadError(null);
+    const [walletResult, transactionsResult] = await Promise.all([
       supabase.from("wallets").select("coins").eq("user_id", user.id).maybeSingle(),
       supabase.from("wallet_transactions").select("id,currency,amount,reason,kind,note,created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(200),
     ]);
-    setCoins(Number(w?.coins ?? 0));
-    setTxs((rows ?? []).map((x) => ({ ...x, amount: Number(x.amount) })) as Tx[]);
+    if (walletResult.error || transactionsResult.error) {
+      setLoadError(walletResult.error?.message || transactionsResult.error?.message || "تعذر تحميل بيانات المحفظة");
+      setLoading(false);
+      return;
+    }
+    setCoins(Number(walletResult.data?.coins ?? 0));
+    setTxs((transactionsResult.data ?? []).map((x) => ({ ...x, amount: Number(x.amount) })) as Tx[]);
     setLoading(false);
   };
 
@@ -52,7 +61,7 @@ function WalletPage() {
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "wallets", filter: `user_id=eq.${user.id}` }, () => void load())
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [user]);
+  }, [user, retry]);
 
   const spending = useMemo(() => txs.filter(isRealSpend), [txs]);
   const spent = spending.reduce((n,t) => n + Math.abs(t.amount), 0);
@@ -76,7 +85,7 @@ function WalletPage() {
       <div className="absolute -left-16 -top-16 h-44 w-44 rounded-full bg-gold/15 blur-3xl" />
       <div className="relative flex items-center gap-4">
         <img src={icons3d.wallet} alt="" className="h-20 w-20 object-contain drop-shadow-2xl" />
-        <div><div className="text-xs text-muted-foreground">رصيدك الحالي الحقيقي</div><div className="text-4xl font-black text-gold">{loading ? "…" : coins.toLocaleString()} <span className="text-sm">عملة</span></div><div className="mt-1 text-[11px] text-muted-foreground">متزامن مباشرة مع سجل المحفظة</div></div>
+        <div><div className="text-xs text-muted-foreground">رصيدك الحالي الحقيقي</div><div className="text-4xl font-black text-gold">{loading ? "…" : loadError ? "—" : coins.toLocaleString()} <span className="text-sm">عملة</span></div><div className="mt-1 text-[11px] text-muted-foreground">{loadError ? "لم يتم تأكيد الرصيد من الخادم" : "متزامن مباشرة مع سجل المحفظة"}</div></div>
       </div>
     </div>
 
@@ -103,7 +112,7 @@ function WalletPage() {
 
     <section className="glass mt-4 rounded-3xl p-4">
       <div className="mb-3 flex items-center gap-2 font-bold"><History className="h-5 w-5 text-gold" /> سجل المحفظة الحقيقي</div>
-      {loading ? <p className="text-sm text-muted-foreground" role="status">جارٍ تحميل سجل المحفظة…</p> : txs.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد سجلات بعد.</p> : txs.map((t) => <div key={t.id} className="flex items-center justify-between gap-3 border-b border-border/50 py-3 last:border-0">
+      {loadError ? <div className="space-y-3 text-sm text-destructive" role="alert"><p>تعذر تحميل المحفظة: {loadError}</p><button type="button" onClick={() => setRetry((value) => value + 1)} className="rounded-xl border border-gold/30 px-4 py-2 font-bold text-gold">إعادة المحاولة</button></div> : loading ? <p className="text-sm text-muted-foreground" role="status">جارٍ تحميل سجل المحفظة…</p> : txs.length === 0 ? <p className="text-sm text-muted-foreground">لا توجد سجلات بعد.</p> : txs.map((t) => <div key={t.id} className="flex items-center justify-between gap-3 border-b border-border/50 py-3 last:border-0">
         <div className="min-w-0"><div className="truncate font-semibold">{labelOf(t)}</div><div className="text-[11px] text-muted-foreground">{new Date(t.created_at).toLocaleString("ar-EG")}</div></div>
         <div className={t.amount < 0 ? "shrink-0 font-bold text-destructive" : "shrink-0 font-bold text-primary"}>{t.amount > 0 ? "+" : ""}{t.amount.toLocaleString()} {t.currency === "coins" ? "🪙" : "💎"}</div>
       </div>)}
