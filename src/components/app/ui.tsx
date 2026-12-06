@@ -92,6 +92,31 @@ function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt
   return <img src={processed || src} alt={alt} loading="eager" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={onReady} />;
 }
 
+/** Share small animation downloads between the central gift and recipient copies. */
+const mediaBytesCache = new Map<string, Promise<ArrayBuffer>>();
+function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
+  let pending = mediaBytesCache.get(src);
+  if (pending) return pending;
+  pending = fetch(src).then(async response => {
+    if (!response.ok) throw new Error("asset media download failed");
+    return response.arrayBuffer();
+  }).then(buffer => {
+    // Avoid retaining large videos in memory on low-end phones.
+    if (buffer.byteLength > 16 * 1024 * 1024) mediaBytesCache.delete(src);
+    return buffer;
+  }).catch(error => {
+    mediaBytesCache.delete(src);
+    throw error;
+  });
+  mediaBytesCache.set(src, pending);
+  while (mediaBytesCache.size > 3) {
+    const oldest = mediaBytesCache.keys().next().value;
+    if (!oldest || oldest === src) break;
+    mediaBytesCache.delete(oldest);
+  }
+  return pending;
+}
+
 /** Plays one natural GIF cycle and reports its original frame-duration total. */
 function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number; onReady?: (() => void) | undefined }) {
   const ended = useRef(onEnded);
@@ -104,10 +129,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let objectUrl: string | undefined;
     setRenderSrc("");
-    void fetch(src).then(response => {
-      if (!response.ok) throw new Error("GIF asset request failed");
-      return response.arrayBuffer();
-    }).then(buffer => {
+    void fetchMediaBytes(src).then(buffer => {
       if (dead) return;
       const bytes = new Uint8Array(buffer);
       const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
@@ -163,11 +185,9 @@ async function preloadImageOnce(src: string): Promise<Blob> {
 }
 
 async function preloadVideoOnce(src: string): Promise<Blob> {
-  const response = await fetch(src);
-  if (!response.ok) throw new Error("asset video download failed");
-  const blob = await response.blob();
-  if (!blob.size) throw new Error("asset video is empty");
-  return blob;
+  const bytes = await fetchMediaBytes(src);
+  if (!bytes.byteLength) throw new Error("asset video is empty");
+  return new Blob([bytes]);
 }
 
 function preloadFullAssetOnce(src: string, kind: "audio") {
