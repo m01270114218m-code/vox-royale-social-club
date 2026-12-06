@@ -1491,7 +1491,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const isTyping = !!u && (s.uid === "me" ? !!text.trim() : typingUids.has(u.id));
             // Agora uses the numeric profiles.uid; accept every stable profile identifier
             // so the activity indicator still resolves when a seat stores auth id or special ID.
-            const speakerKeys = u ? [u.uid, u.id, u.sid, s.uid].filter((value): value is string | number => value !== null && value !== undefined && String(value).length > 0).map(String) : [];
+            const speakerKeys = u ? [u.uid, u.id, u.sid, s.uid].filter((value): value is string => typeof value === "string" && value.length > 0) : [];
             const speaking = !!u && !s.muted && speakerKeys.some(key => speakingUids.has(key));
             const speakingLevel = speakerKeys.reduce((level, key) => Math.max(level, speakingLevels.get(key) ?? 0), 0);
             const e = s.uid ? emo[s.uid] : undefined;
