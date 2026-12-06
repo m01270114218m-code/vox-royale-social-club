@@ -227,6 +227,7 @@ function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: stri
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: (() => void) | undefined }) {
   const [started, setStarted] = useState(false);
+  const [frozenFrame, setFrozenFrame] = useState("");
   const ready = useRef(onReady);
   const seekReady = useRef(false);
   const dataReady = useRef(false);
@@ -234,6 +235,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   ready.current = onReady;
   useEffect(() => {
     setStarted(false);
+    setFrozenFrame("");
     seekReady.current = false;
     dataReady.current = false;
     startedRef.current = false;
@@ -246,6 +248,25 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     // the same event turn so both playback clocks begin together.
     void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
     ready.current?.();
+  };
+  const freezeFinalFrame = (el: HTMLVideoElement) => {
+    // Android browsers may clear the video surface after "ended". Preserve
+    // the final decoded frame as an image while the companion audio finishes
+    // and the room's minimum gift-display timer is still running.
+    try {
+      if (el.videoWidth > 0 && el.videoHeight > 0) {
+        const canvas = document.createElement("canvas");
+        canvas.width = el.videoWidth;
+        canvas.height = el.videoHeight;
+        const context = canvas.getContext("2d");
+        context?.drawImage(el, 0, 0, canvas.width, canvas.height);
+        const frame = context ? canvas.toDataURL("image/png") : "";
+        if (frame) setFrozenFrame(frame);
+      }
+    } catch (error) {
+      console.warn("[gift-video] final frame snapshot unavailable:", error);
+    }
+    onEnded?.();
   };
   const startAfterIntro = (el: HTMLVideoElement) => {
     if (seekReady.current || startedRef.current) return;
@@ -263,8 +284,10 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     }
   };
   // Wait for the requested seek AND a decoded frame, then reveal the video.
-  // This prevents a blank flash while still streaming instead of downloading a full file.
-  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={onEnded} onError={() => { ready.current?.(); onEnded?.(); }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  // If the browser clears its video surface at the end, keep the captured
+  // final frame visible until the parent gift sequence removes this asset.
+  if (frozenFrame) return <img src={frozenFrame} alt="" className={`object-contain ${className}`} decoding="sync" />;
+  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => freezeFinalFrame(e.currentTarget)} onError={() => { ready.current?.(); freezeFinalFrame(document.createElement("video")); }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:(()=>void)|undefined}){
