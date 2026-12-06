@@ -635,7 +635,7 @@ function VipProtectionSettings(p: P) {
   const privilegeGiftIds = Array.isArray(tierCfg['privilege_gift_catalog_ids']) ? (tierCfg['privilege_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const privilegeOptions = [['birthday_gift','هدية عيد الميلاد'],['room_priority','الأولوية في قائمة الغرفة'],['privilege_gift','هدايا الامتياز'],['block_stranger_calls','رفض اتصالات ورسائل الغرباء'],['store_discount','خصم المتجر لمرة واحدة'],['stealth','الجلسة الغامضة'],['kick_guard','الوقاية من الطرد'],['gif_background','خلفية غرفة GIF'],['gif_avatar','صورة حساب GIF'],['rename','تعديل الاسم والـ ID'],['server_megaphone','بوق الخادم'],['anti_ban','مضاد الكتم'] ] as const;
   const assetList = p.d.assets.filter(a => a.is_active !== false);
-  const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker assets={assetList} section="vip" value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
+  const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker assets={assetList} section="vip" value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id, ...(key === 'frame_asset_id' && asset_id ? { force_frame: true } : {}) })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
   return <>
     <Block title="صلاحيات VIP العامة">
       <Field label="أقل مستوى VIP للحماية">
@@ -706,7 +706,7 @@ function VipProtectionSettings(p: P) {
         </Field>
         {vipAssetPicker('badge_asset_id', 'استبدال أصل شارة VIP مباشرة')}
         <Field label="إطار الصورة من كتالوج الإطارات">
-          <select className={fieldClass} value={tierValue('frame_catalog_id')} onChange={e => saveTier({ frame_catalog_id: e.target.value || null, frame_asset_id: null })}><option value="">استخدم الإطار العام أو الأصل المباشر</option>{vipCatalog('frame').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+          <select className={fieldClass} value={tierValue('frame_catalog_id')} onChange={e => saveTier({ frame_catalog_id: e.target.value || null, frame_asset_id: null, ...(e.target.value ? { force_frame: true } : {}) })}><option value="">استخدم الإطار العام أو الأصل المباشر</option>{vipCatalog('frame').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Field>
         {vipAssetPicker('frame_asset_id', 'استبدال إطار صورة VIP مباشرة (أي صيغة مدعومة)')}
         <Field label="دخولية المستخدم">
