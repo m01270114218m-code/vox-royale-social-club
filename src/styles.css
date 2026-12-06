@@ -886,3 +886,8 @@
   0%, 100% { transform: scale(.88); opacity: .82; }
   50% { transform: scale(1.12); opacity: 1; }
 }
+
+
+/* Keep the room canvas anchored to the stable viewport while the Android keyboard overlays it. */
+.room-view-root { position: fixed; inset-block-start: 0; inset-block-end: auto; height: 100svh; min-height: 100svh; max-height: 100svh; overflow: hidden; overscroll-behavior: none; }
+.room-view-root input { scroll-margin-block: 0; }
