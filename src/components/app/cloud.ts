@@ -259,7 +259,7 @@ export function CloudBridge() {
 export function useCloudActions() {
   const qc = useQueryClient();
   return async (action: string, payload: Record<string, Json>, done = 'تم حفظ التغيير') => {
-    try { await cloudAction(action, payload); await qc.invalidateQueries({ queryKey: ['cloud'] }); if (done) toast.success(done); return true; }
+    try { await cloudAction(action, payload); void qc.invalidateQueries({ queryKey: ['cloud'] }); if (done) toast.success(done); return true; }
     catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الحفظ'); return false; }
   };
 }
