@@ -164,11 +164,11 @@ export async function fetchCloud() {
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
   const auth = useAuth();
-  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 10000, refetchInterval: 20000, retry: 1 });
+  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 30000, refetchOnWindowFocus: false, retry: 1 });
 }
 const LIVE_APP_TABLES = [
-  "profiles", "app_catalog", "app_assets", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
-  "rooms", "room_controls", "asset_presentation_controls", "agencies", "agency_hosts", "agency_members",
+  "profiles", "app_catalog", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
+  "rooms", "room_controls", "agencies", "agency_hosts", "agency_members",
   "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
   "gift_transactions", "room_members", "room_seats",
 ] as const;
@@ -176,57 +176,22 @@ const LIVE_APP_TABLES = [
 export function CloudBridge() {
   const { data } = useCloud();
   const queryClient = useQueryClient();
-  const lastAssetManifest = useRef('');
-  const assetRetryTimer = useRef<number | undefined>(undefined);
+  const assetWorkerRegistered = useRef(false);
   useEffect(() => {
     if (!data) return;
     installCatalog(data.catalog);
     installRooms(data.roomList);
     publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime_type })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
-    // Background-only synchronization: no UI, toast, or loading state. Files are
-    // retained on-device and versioned so replacing an upload downloads only its
-    // new bytes; removed/disabled assets are pruned only from an authoritative manifest.
-    if (data.assetsSyncReady && data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const urls = data.assets.map(a => a.url).filter(Boolean);
-      const manifest = urls.join('\n');
-      if (manifest !== lastAssetManifest.current) {
-        lastAssetManifest.current = manifest;
-        void (async () => {
-          try {
-            if (navigator.storage?.persist) await navigator.storage.persist();
-            const registration = await navigator.serviceWorker.register('/asset-cache-sw.js');
-            await navigator.serviceWorker.ready;
-            const worker = navigator.serviceWorker.controller ?? registration.active ?? registration.waiting;
-            if (!worker) throw new Error('Asset cache worker is not active yet');
-            worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: data.assetsSyncReady });
-          } catch (error) {
-            lastAssetManifest.current = '';
-            console.warn('[assets] background cache sync unavailable:', error);
-          }
-        })();
-      }
+    // Register the on-demand cache only. Never pre-download the entire asset
+    // library in the background: that saturated mobile bandwidth, memory and CPU.
+    if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !assetWorkerRegistered.current) {
+      assetWorkerRegistered.current = true;
+      void navigator.serviceWorker.register('/asset-cache-sw.js').catch(error => {
+        assetWorkerRegistered.current = false;
+        console.warn('[assets] on-demand cache registration unavailable:', error);
+      });
     }
   }, [data]);
-  useEffect(() => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-    const onAssetSyncMessage = (event: MessageEvent) => {
-      if (event.data?.type !== 'VOX_ASSETS_SYNCED' || !event.data.failed) return;
-      lastAssetManifest.current = '';
-      if (assetRetryTimer.current !== undefined) window.clearTimeout(assetRetryTimer.current);
-      // Retry silently after a short pause; do not loop rapidly on a bad URL or
-      // a temporary Storage outage.
-      assetRetryTimer.current = window.setTimeout(() => {
-        assetRetryTimer.current = undefined;
-        void queryClient.invalidateQueries({ queryKey: ['cloud'] });
-      }, 15000);
-    };
-    navigator.serviceWorker.addEventListener('message', onAssetSyncMessage);
-    return () => {
-      navigator.serviceWorker.removeEventListener('message', onAssetSyncMessage);
-      if (assetRetryTimer.current !== undefined) window.clearTimeout(assetRetryTimer.current);
-    };
-  }, [queryClient]);
-
   // Keep a real server timestamp for app-wide online status, including users
   // who are not currently inside a voice room.
   useEffect(() => {
