@@ -375,6 +375,7 @@ function Assets({ d, busy, save, refresh }: P) {
       catch (e) { const error = e instanceof Error ? e.message : 'تعذّر الرفع'; setQueue(list => list.map((x, j) => j === i ? { ...x, state: 'err', error } : x)); }
     }
     await refresh();
+    void qc.invalidateQueries({ queryKey: ['admin-assets', d.profile?.id] });
     setWorking(false); setFilter(target);
     toast(ok === files.length ? `تم رفع ${ok} ملف إلى ${sectionName(target)}` : `تم رفع ${ok} من ${files.length}`);
   };
@@ -388,7 +389,7 @@ function Assets({ d, busy, save, refresh }: P) {
   const sectionCounts = useMemo(() => libraryAssets.reduce<Record<string, number>>((counts, asset) => {
     counts[asset.section] = (counts[asset.section] ?? 0) + 1;
     return counts;
-  }, {}), [d.assets]);
+  }, {}), [libraryAssets]);
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string | null>>({});
   useEffect(() => {
     const pending = shown.slice(0, visibleAssets).filter(a => assetType(a.mime || a.mime_type || '') === 'image' && !a.url && !(a.id in assetPreviewUrls) && !!a.path);
