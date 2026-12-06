@@ -7,9 +7,17 @@ import { pushBack } from './back';
 
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
-  const { catalog, settings } = useCloudState();
-  const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
-  const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
+  const { catalog, assets, settings } = useCloudState();
+  const isCloudFrame = typeof frame === "string" && frame.startsWith("cloud-");
+  const cloudFrame = isCloudFrame ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame") : undefined;
+  // Resolve the exact uploaded Storage object through the catalog's asset_id.
+  // Never substitute a bundled decorative frame when a cloud asset is missing or fails.
+  const linkedFrameAsset = cloudFrame?.asset_id
+    ? assets.find(asset => asset.id === cloudFrame.asset_id)
+    : undefined;
+  const frameImage = isCloudFrame
+    ? (cloudFrame?.url || linkedFrameAsset?.url || null)
+    : (frame ? frames[frame]?.img : null);
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
@@ -21,7 +29,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <img src={frameImage} alt="" loading="lazy" decoding="sync" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={(e) => { const el=e.currentTarget; if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=frames.ice.img;}else{el.style.display="none";} }} />}
+      {frameImage && <img key={frameImage} src={frameImage} alt="" loading="eager" decoding="async" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={e => { e.currentTarget.remove(); }} />}
     </span>
   );
 }
