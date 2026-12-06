@@ -257,19 +257,9 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     endedRef.current = true;
     onEnded?.();
   };
-  const holdLastVideoFrame = (el: HTMLVideoElement) => {
-    if (loop || endedRef.current) return;
-    // Pause the actual video element on its final decoded frame before Android
-    // tears down the video surface. Keep this video mounted (never replace it
-    // with a screenshot/image) while the companion audio/minimum gift time runs.
-    if (el.readyState >= 2 && Number.isFinite(el.duration) && el.duration > 0) {
-      const finalFrameTime = Math.max(0, el.duration - 0.08);
-      if (el.currentTime >= finalFrameTime) {
-        el.pause();
-        notifyEndedOnce();
-      }
-    }
-  };
+  // Do not infer completion from currentTime: Android/WebView can report a
+  // rounded duration or deliver timeupdate early. Only the native "ended"
+  // event is authoritative, so the video is never paused before its last frame.
   const handleNativeEnded = (el: HTMLVideoElement) => {
     if (!loop) {
       // Leave the ended video element mounted so its native final frame remains
@@ -295,9 +285,10 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       finishStart(el);
     }
   };
-  // Keep the original video player mounted through the complete playback and
-  // hold its last native frame until the parent removes the gift overlay.
-  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onTimeUpdate={e => holdLastVideoFrame(e.currentTarget)} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => { ready.current?.(); notifyEndedOnce(); }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  // Keep the original video player mounted through the complete playback.
+  // The browser's native "ended" event alone releases the parent gift lifecycle;
+  // timeupdate/duration heuristics must never terminate a video early.
+  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => { /* A load/decode error is not successful video completion. */ }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
