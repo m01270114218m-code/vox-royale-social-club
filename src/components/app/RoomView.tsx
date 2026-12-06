@@ -1876,7 +1876,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 }
 
 
-function RoomAssetIcon({ asset, Icon, className = "h-5 w-5", full = false }: { asset?: { url: string; mime?: string | null } | undefined; Icon: any; className?: string; full?: boolean }) {
+function RoomAssetIcon({ asset, Icon, className = "h-5 w-5", full = true }: { asset?: { url: string; mime?: string | null } | undefined; Icon: any; className?: string; full?: boolean }) {
   if (!asset?.url) return <Icon className={className} />;
   return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={full ? "pointer-events-none absolute inset-0 z-0 h-full w-full rounded-full object-cover" : className + " object-contain"} />;
 }
