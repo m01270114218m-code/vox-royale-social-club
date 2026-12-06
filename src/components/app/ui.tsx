@@ -282,7 +282,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     // seeking back by one frame and pausing keeps the final image rendered while
     // the configured display duration and companion audio finish.
     try {
-      const frameBackstep = 1 / Math.max(12, Number(el.getVideoPlaybackQuality?.().totalVideoFrames ? 30 : 24));
+      const frameBackstep = 0.04;
       const holdAt = Number.isFinite(duration) && duration > 0
         ? Math.max(0, duration - frameBackstep)
         : Math.max(0, el.currentTime - frameBackstep);
