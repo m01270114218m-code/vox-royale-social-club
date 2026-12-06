@@ -46,7 +46,7 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <section className="profile-card-shell relative isolate mx-3 -mt-20 min-h-[432px] overflow-hidden rounded-2xl">
+      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl">
         {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
         {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
         <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">
@@ -66,7 +66,7 @@ function UserPage() {
             </button>
           </div>
           <div className="flex min-w-0 items-center justify-center overflow-x-auto overflow-y-hidden rounded-xl border border-slate-200 bg-white/95 px-2 shadow-md">
-            <UserBadges userId={id === "me" ? data?.profile?.id ?? "" : u.id} />
+            <UserBadges userId={id === "me" ? data?.profile?.id ?? "" : u.id} nowrap />
           </div>
           <div className="flex min-w-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-slate-200 bg-white/95 px-2 text-slate-950 shadow-md">
             <GenderChip g={u.gender} />
