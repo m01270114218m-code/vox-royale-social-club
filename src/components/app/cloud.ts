@@ -257,15 +257,19 @@ export function useCloud() {
   return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 120000, refetchInterval: 300000, refetchOnWindowFocus: false, retry: 1 });
 }
 const LIVE_APP_TABLES = [
-  "profiles", "app_catalog", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
+  // Only low-frequency shared configuration and inventory changes invalidate
+  // the full snapshot. High-volume room/gift/ledger events are handled by their
+  // room-local channels or the profile row patch below.
+  "app_catalog", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls",
-  "app_notifications", "coin_ledger", "recharge_requests", "user_vips", "vip_packages",
-  "gift_transactions", "room_members", "room_seats",
+  "app_notifications", "recharge_requests", "user_vips", "vip_packages",
 ] as const;
 
 export function CloudBridge() {
   const { data } = useCloud();
+  const auth = useAuth();
   const queryClient = useQueryClient();
+  const cloudQueryKey = ["cloud", auth?.userId ?? "public"] as const;
   const assetWorkerRegistered = useRef(false);
   useEffect(() => {
     if (!data) return;
@@ -295,26 +299,67 @@ export function CloudBridge() {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { void queryClient.invalidateQueries({ queryKey: ["cloud"] }); }, 300);
+      refreshTimer = setTimeout(() => {
+        void queryClient.invalidateQueries({ queryKey: cloudQueryKey, exact: true });
+      }, 700);
     };
     let channel = supabase.channel("sada-app-live-data");
     for (const table of LIVE_APP_TABLES) {
       channel = channel.on("postgres_changes", { event: "*", schema: "public", table }, refresh);
     }
+    // Profile heartbeats and balance/name updates are frequent. Patch the
+    // existing snapshot instead of refetching catalog, assets, wallet and rooms
+    // on every profile UPDATE.
+    channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload: any) => {
+      const row = payload.new as Record<string, any> | undefined;
+      const id = String(row?.id ?? payload.old?.id ?? "");
+      if (!id) return;
+      if (payload.eventType === "DELETE") {
+        queryClient.setQueryData(cloudQueryKey, (current: any) => current ? {
+          ...current,
+          profiles: (current.profiles ?? []).filter((profile: any) => profile.id !== id),
+          profile: current.profile?.id === id ? null : current.profile,
+        } : current);
+        return;
+      }
+      if (!row) return;
+      const meaningful = [
+        "name", "display_name", "username", "avatar_url", "avatar", "bio", "country",
+        "vip", "vip_until", "level", "special_id", "coins", "diamonds", "gift_value",
+        "role", "account_status", "banned", "name_color", "id_color",
+      ];
+      queryClient.setQueryData(cloudQueryKey, (current: any) => {
+        if (!current) return current;
+        const existing = (current.profiles ?? []).find((profile: any) => profile.id === id);
+        const changed = !existing || meaningful.some(key => existing[key] !== row[key]);
+        if (!changed && current.profile?.id !== id) return current;
+        const normalized = row.vip_until && Date.parse(row.vip_until) <= Date.now() ? { ...row, vip: 0 } : row;
+        const profiles = existing
+          ? (current.profiles ?? []).map((profile: any) => profile.id === id ? { ...profile, ...normalized } : profile)
+          : [...(current.profiles ?? []), normalized];
+        return {
+          ...current,
+          profiles,
+          profile: current.profile?.id === id ? { ...current.profile, ...normalized } : current.profile,
+        };
+      });
+    });
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") {
-        // Reconcile a fresh snapshot after every successful connection/reconnection;
-        // this also catches changes made while this device was offline.
         refresh();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.warn("[cloud] live data subscription:", status);
         refresh();
       }
     });
-    const onForeground = () => {
-      if (document.visibilityState === "visible") refresh();
+    const refreshIfStale = () => {
+      const state = queryClient.getQueryState(cloudQueryKey);
+      if (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000) refresh();
     };
-    const onOnline = () => refresh();
+    const onForeground = () => {
+      if (document.visibilityState === "visible") refreshIfStale();
+    };
+    const onOnline = () => refreshIfStale();
     document.addEventListener("visibilitychange", onForeground);
     window.addEventListener("online", onOnline);
     return () => {
@@ -323,7 +368,7 @@ export function CloudBridge() {
       window.removeEventListener("online", onOnline);
       void supabase.removeChannel(channel);
     };
-  }, [queryClient]);
+  }, [queryClient, auth?.userId]);
   return null;
 }
 export function useCloudActions() {
