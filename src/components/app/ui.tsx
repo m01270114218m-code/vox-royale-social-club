@@ -174,6 +174,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
   const visibleAt = useRef<number | null>(null);
   const totalDuration = useRef(0);
   const inspectionDone = useRef(false);
+  const finalSrc = useRef<string | null>(null);
   const endTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [renderSrc, setRenderSrc] = useState("");
   ended.current = onEnded;
@@ -190,6 +191,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
     visibleAt.current = null;
     totalDuration.current = 0;
     inspectionDone.current = false;
+    finalSrc.current = null;
     if (endTimer.current) clearTimeout(endTimer.current);
     endTimer.current = undefined;
     const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
@@ -217,6 +219,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
       // Always use the inspected copy for a one-shot gift. Keeping the source
       // loop extension was why GIF gifts restarted at their first few seconds.
       objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+      finalSrc.current = objectUrl;
       setRenderSrc(objectUrl);
     }).catch(() => {
       if (dead) return;
@@ -234,7 +237,8 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [src, playbackRate, loop]);
-  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={() => {
+  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={event => {
+    if (!loop && finalSrc.current && event.currentTarget.src !== finalSrc.current) return;
     if (loop) {
       if (visibleAt.current === null) { visibleAt.current = Date.now(); ready.current?.(); }
       return;
