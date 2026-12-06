@@ -1879,8 +1879,8 @@ function RouletteWinBanner({ event, gameImageUrl, barAsset, onReady }: { event: 
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
-      <div className="gift-banner gb gb-gold gb-style-lucky relative mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] items-center" style={{ animation: "rouletteTickerIn 450ms ease-out both" }}>
-        {barAsset?.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" onReady={notifyReady} />}
+      <div className="gift-banner gb gb-gold gb-style-lucky relative isolate mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] max-w-[360px] items-center overflow-hidden rounded-[18px]" style={{ width: "min(94vw, 360px)", height: 48, minHeight: 48, maxHeight: 48, animation: "rouletteTickerIn 450ms ease-out both" }}>
+        {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full object-contain" onReady={notifyReady} /></div>}
         {!barAsset?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         <div className="gb-frame absolute inset-0 z-10 rounded-[20px] p-[2px]" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none" } : undefined}>
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none" } : undefined}>
