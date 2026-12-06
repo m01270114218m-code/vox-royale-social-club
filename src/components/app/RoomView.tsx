@@ -444,7 +444,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const baseDuration = globalGiftDuration > 0 ? globalGiftDuration : assetDuration;
     const giftRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["gift_repeat_multiplier"] ?? assetDisplay.giftRepeatMultiplier ?? 1) || 1);
     const configuredDuration = baseDuration > 0 ? baseDuration * giftRepeatMultiplier : 0;
-    const videoDurationSetting = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? roomGiftDisplayConfig["video_duration_ms"] ?? 10000);
+    const configuredVideoDuration = Number(roomGiftDisplayConfig["video_gift_duration_ms"] ?? roomGiftDisplayConfig["video_duration_ms"] ?? 0);
+    // Prefer the admin's global video duration when configured; otherwise use
+    // this gift's own asset-presentation duration before the safe 10s default.
+    const videoDurationSetting = configuredVideoDuration > 0
+      ? configuredVideoDuration
+      : assetDuration > 0 ? assetDuration : 10000;
     const videoRepeatCount = Math.max(1, Math.min(20, Math.floor(Number(roomGiftDisplayConfig["video_gift_repeat_count"] ?? 1) || 1)));
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
