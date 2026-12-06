@@ -308,6 +308,8 @@ function Assets({ d, busy, save, refresh }: P) {
   const [target, setTarget] = useState('gift');
   const [filter, setFilter] = useState('all');
   const [type, setType] = useState('all');
+  const [assetSearch, setAssetSearch] = useState('');
+  const [visibleAssets, setVisibleAssets] = useState(24);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [working, setWorking] = useState(false);
   const [drag, setDrag] = useState(false);
@@ -342,7 +344,9 @@ function Assets({ d, busy, save, refresh }: P) {
     const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => v !== undefined && v !== ''));
     await save(() => supabase.from('asset_presentation_controls').upsert({ asset_id: assetId, ...clean, updated_by: d.profile?.id ?? null }), 'تم حفظ إعدادات العرض');
   };
-  const shown = d.assets.filter(a => (filter === 'all' || a.section === filter) && (type === 'all' || assetType(a.mime ?? '') === type));
+  const shown = d.assets.filter(a => (filter === 'all' || a.section === filter)
+    && (type === 'all' || assetType(a.mime ?? '') === type)
+    && (!assetSearch.trim() || a.name.toLocaleLowerCase().includes(assetSearch.trim().toLocaleLowerCase())));
   const count = (k: string) => d.assets.filter(a => k === 'all' || a.section === k).length;
   return <>
     <Block title="رفع ملفات جديدة">
@@ -359,9 +363,11 @@ function Assets({ d, busy, save, refresh }: P) {
       </button>
       {queue.length > 0 && <div className="space-y-1">{queue.map((x, i) => <div key={`${x.name}${i}`} className="flex items-center gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px]">{x.state === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" /> : x.state === 'err' ? <XCircle className="h-4 w-4 shrink-0 text-destructive" /> : <Loader2 className={`h-4 w-4 shrink-0 text-muted-foreground ${x.state === 'up' ? 'animate-spin' : ''}`} />}<span className="min-w-0 flex-1 truncate font-bold text-navy" dir="ltr">{x.name}</span>{x.error && <span className="shrink-0 text-destructive">{x.error}</span>}</div>)}</div>}
     </Block>
-    <Pills value={filter} onChange={setFilter} options={[{ k: 'all', n: `الكل (${count('all')})` }, ...ASSET_SECTIONS.filter(s => count(s.k) > 0).map(s => ({ k: s.k, n: `${s.n} (${count(s.k)})` }))]} />
-    <Pills value={type} onChange={setType} options={[{ k: 'all', n: 'كل الأنواع' }, { k: 'image', n: 'صور' }, { k: 'gif', n: 'GIF' }, { k: 'svga', n: 'SVGA' }, { k: 'video', n: 'فيديو' }, { k: 'audio', n: 'صوت' }]} />
-    <div className="grid grid-cols-2 gap-2">{shown.map(a => { const used = d.catalog.some(c => c.asset_id === a.id); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
+    <Pills value={filter} onChange={v => { setFilter(v); setVisibleAssets(24); }} options={[{ k: 'all', n: `الكل (${count('all')})` }, ...ASSET_SECTIONS.filter(s => count(s.k) > 0).map(s => ({ k: s.k, n: `${s.n} (${count(s.k)})` }))]} />
+    <Pills value={type} onChange={v => { setType(v); setVisibleAssets(24); }} options={[{ k: 'all', n: 'كل الأنواع' }, { k: 'image', n: 'صور' }, { k: 'gif', n: 'GIF' }, { k: 'svga', n: 'SVGA' }, { k: 'video', n: 'فيديو' }, { k: 'audio', n: 'صوت' }]} />
+    <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(24); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
+    <p className="text-[10px] text-muted-foreground">يتم عرض 24 أصلًا فقط في كل دفعة لتقليل بطء لوحة التحكم.</p>
+    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
       <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted"><Media src={a.url} mime={a.mime} alt={a.name} controls={['audio','video'].includes(assetType(a.mime ?? ''))} className="max-h-28 w-full" /></div>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
@@ -370,6 +376,7 @@ function Assets({ d, busy, save, refresh }: P) {
         <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
       </div>
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
+    {shown.length > visibleAssets && <button type="button" className="w-full rounded-xl bg-secondary py-2 text-xs font-bold text-navy" onClick={() => setVisibleAssets(n => n + 24)}>عرض 24 أصلًا إضافيًا ({shown.length - visibleAssets} متبقية)</button>}
     {!shown.length && <Empty text="لا توجد أصول في هذا القسم" />}
   </>;
 }
