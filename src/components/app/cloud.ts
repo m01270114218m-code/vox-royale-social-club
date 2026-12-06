@@ -237,7 +237,7 @@ export function CloudBridge() {
     if (!data) return;
     installCatalog(data.catalog);
     installRooms(data.roomList);
-    publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
+    publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime, presentation: a.presentation ?? null })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
     // Register the on-demand cache only. Never pre-download the entire asset
     // library in the background: that saturated mobile bandwidth, memory and CPU.
     if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !assetWorkerRegistered.current) {
