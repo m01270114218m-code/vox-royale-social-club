@@ -411,9 +411,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     durationMs = assetDisplay.giftFlyMs,
     scale = 1,
     mime?: string | null,
+    minimumHoldMs = 0,
   ) => {
     const duration = Number(durationMs) || 1;
-    const holdMs = Number((assetDisplay as any).giftAvatarMs ?? 1000) || 1000;
+    const configuredHoldMs = Math.max(0, Number((assetDisplay as any).giftAvatarMs ?? 1000) || 0);
+    const holdMs = Math.max(configuredHoldMs, Math.max(0, Number(minimumHoldMs) || 0));
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
@@ -473,6 +475,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     let timer: number | undefined;
     let shrinkTimer: number | undefined;
     let startedAt = 0;
+    let actualVideoDurationMs = 0;
     let mediaEnded = !usesNativeEnd;
     let soundEnded = !gift.soundUrl;
     const finish = () => {
@@ -487,7 +490,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime);
+        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? Math.max(duration, actualVideoDurationMs) : duration);
       }, shrinkMs);
     };
     const tryFinish = () => {
@@ -515,6 +518,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       void audio.play().catch(() => { soundEnded = true; tryFinish(); });
     };
     const onMediaReady = (video?: HTMLVideoElement) => {
+      if (video && Number.isFinite(video.duration) && video.duration > 0) actualVideoDurationMs = video.duration * 1000;
       if (startedAt) return;
       startedAt = Date.now();
       if (gift.soundUrl) {
