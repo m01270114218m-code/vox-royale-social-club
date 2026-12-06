@@ -265,6 +265,7 @@ const ROOM_UI_ASSET_SLOTS = [
   { k: 'minimize', n: 'زر تصغير الغرفة' },
   { k: 'close', n: 'زر إغلاق الغرفة' },
   { k: 'send', n: 'زر إرسال الرسالة' },
+  { k: 'resend', n: 'زر إعادة إرسال الهدية' },
   { k: 'megaphone', n: 'زر بوق الخادم' },
 ] as const;
 
