@@ -50,22 +50,25 @@ export async function signedAsset(path: string) {
 }
 function assetMime(row: { mime_type?: string | null; mime?: string | null; path?: string | null }, metadata?: unknown): string {
   const meta = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata as Record<string, unknown> : {};
-  const candidates = [row.mime_type, row.mime, meta['mime_type'], meta['mime']];
-  const explicit = candidates.find(value => typeof value === 'string' && value.trim() && !['application/octet-stream', 'binary/octet-stream', 'application/x-download'].includes(value.trim().toLowerCase()));
-  if (typeof explicit === 'string') return explicit.trim().toLowerCase();
-  const path = String(row.path ?? '').split(/[?#]/, 1)[0] ?? '';
-  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  let path = String(row.path ?? '').split(/[?#]/, 1)[0] ?? '';
+  try { path = decodeURIComponent(path); } catch { /* use the stored path unchanged */ }
+  const ext = path.split('/').pop()?.split('.').pop()?.toLowerCase() ?? '';
   const byExtension: Record<string, string> = {
     mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', ogv: 'video/ogg', ogg: 'audio/ogg', mkv: 'video/x-matroska', avi: 'video/x-msvideo', '3gp': 'video/3gpp', mpg: 'video/mpeg', mpeg: 'video/mpeg', ts: 'video/mp2t', flv: 'video/x-flv',
     gif: 'image/gif', apng: 'image/apng', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif',
     svga: 'application/x-svga', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', flac: 'audio/flac', opus: 'audio/opus', mid: 'audio/midi', midi: 'audio/midi'
   };
+  // The stored path is the most reliable discriminator when a mobile uploader
+  // writes a generic or incorrect MIME value for an otherwise named media file.
   if (byExtension[ext]) return byExtension[ext]!;
   const declared = String(meta['media_type'] ?? meta['type'] ?? meta['format'] ?? '').toLowerCase();
   if (declared === 'video') return 'video/mp4';
   if (declared === 'svga') return 'application/x-svga';
   if (declared === 'gif') return 'image/gif';
   if (declared === 'audio') return 'audio/mpeg';
+  const candidates = [row.mime_type, row.mime, meta['mime_type'], meta['mime']];
+  const explicit = candidates.find(value => typeof value === 'string' && value.trim() && !['application/octet-stream', 'binary/octet-stream', 'application/x-download'].includes(value.trim().toLowerCase()));
+  if (typeof explicit === 'string') return explicit.trim().toLowerCase();
   return String(row.mime_type ?? row.mime ?? '').trim().toLowerCase();
 }
 const none = Promise.resolve({ data: [], error: null });
