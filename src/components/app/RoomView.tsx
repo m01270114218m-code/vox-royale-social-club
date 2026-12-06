@@ -1727,7 +1727,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </Sheet>
 
-      <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} transparent>
+      <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} transparent title="أدوات الغرفة">
         <div className="relative isolate overflow-hidden rounded-t-[20px]">
           {roomUiAsset("tools_card_bg") && <Media src={roomUiAsset("tools_card_bg")!.url} mime={roomUiAsset("tools_card_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className="relative z-[1] grid grid-cols-4 gap-x-1 gap-y-2 px-2 pt-1.5 pb-2">
