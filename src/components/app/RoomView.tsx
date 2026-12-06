@@ -1489,9 +1489,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const userSeatArt = micTierArt || seatArt;
             const myMicOff = !!u && !s.micEnabled;
             const isTyping = !!u && (s.uid === "me" ? !!text.trim() : typingUids.has(u.id));
-            const speakerUid = u?.uid ? String(u.uid) : "";
-            const speaking = !!u && !s.muted && speakingUids.has(speakerUid);
-            const speakingLevel = speakingLevels.get(speakerUid) ?? 0;
+            // Agora uses the numeric profiles.uid; accept every stable profile identifier
+            // so the activity indicator still resolves when a seat stores auth id or special ID.
+            const speakerKeys = u ? [u.uid, u.id, u.sid, s.uid].filter((value): value is string | number => value !== null && value !== undefined && String(value).length > 0).map(String) : [];
+            const speaking = !!u && !s.muted && speakerKeys.some(key => speakingUids.has(key));
+            const speakingLevel = speakerKeys.reduce((level, key) => Math.max(level, speakingLevels.get(key) ?? 0), 0);
             const e = s.uid ? emo[s.uid] : undefined;
             return (
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
@@ -1586,11 +1588,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
 
         {/* bottom dock */}
-        <div className="room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] items-center gap-1.5 overflow-hidden rounded-2xl p-1.5" style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
+        <div className="room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5" style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
           {roomUiAsset("bottom_bar_bg") && <Media src={roomUiAsset("bottom_bar_bg")!.url} mime={roomUiAsset("bottom_bar_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           {roomUiAsset("chat_bar") && <Media src={roomUiAsset("chat_bar")!.url} mime={roomUiAsset("chat_bar")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-          <div className="dock-input relative z-[1] flex h-14 min-h-14 min-w-0 flex-1 items-center overflow-hidden rounded-xl bg-white/95 ps-3 pe-2 shadow-inner">
-            <input dir="rtl" style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 bg-transparent text-[16px] font-medium leading-normal text-slate-900 outline-none placeholder:text-slate-500" />
+          <div className="dock-input relative z-[1] flex h-14 min-h-14 min-w-0 flex-[1_1_0%] basis-0 items-center overflow-hidden rounded-xl bg-transparent ps-2 pe-1">
+            <input dir="rtl" style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
             {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
             {text.trim() && <button onClick={send} aria-label="إرسال" className={`pop-in relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
