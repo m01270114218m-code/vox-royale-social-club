@@ -46,34 +46,78 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <div className="relative isolate mx-3 -mt-20 overflow-hidden rounded-2xl">
-        {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-        {/* Keep the equipped VIP artwork as the sole card background; no second blended artwork layer. */}
-        <div className="relative z-[1] mx-2 mt-2 flex flex-col items-center rounded-2xl px-3 pb-3 pt-1 text-center">
-        <Avatar img={u.avatar} frame={u.frame} size={96} className="mx-6 mb-5 mt-2" ring="border-2 border-secondary shadow-lg" />
-        <h1 className="flex max-w-full items-center justify-center gap-1 rounded-full border-2 border-slate-950/80 bg-white/95 px-3 py-1 text-[19px] font-black text-slate-950 shadow-[0_2px_8px_rgba(0,0,0,.75)]"><UserName uid={u.uid} name={u.name} className="!text-slate-950"/><span className="text-[14px]">{u.flag}</span></h1>
-        <button onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="mt-1 flex items-center gap-1 rounded-full border-2 border-slate-950/80 bg-white/95 px-3 py-1 text-slate-950 shadow-[0_2px_8px_rgba(0,0,0,.75)]"><SpecialId uid={u.uid} sid={u.sid} /><Copy className="h-3.5 w-3.5 opacity-70" /></button>
-        <div className="mt-1 max-w-full rounded-xl border-2 border-slate-950/80 bg-white/95 px-2 py-1 shadow-[0_2px_8px_rgba(0,0,0,.75)]"><UserBadges userId={id==='me'?data?.profile?.id ?? '':u.id}/></div>
-        <div className="mt-1.5 flex items-center gap-1 rounded-full border-2 border-slate-950/80 bg-white/95 px-2 py-1 text-slate-950 shadow-[0_2px_8px_rgba(0,0,0,.75)]"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /></div>
-        {u.bio && <p className="mt-2 max-w-full rounded-xl border-2 border-slate-950/80 bg-white/95 px-3 py-1.5 text-[12.5px] font-semibold text-slate-950 shadow-[0_2px_8px_rgba(0,0,0,.75)]">{u.bio}</p>}
-        </div>
-        <div className="relative z-[1] px-3.5 pb-3 pt-2">
-        <div className="grid grid-cols-3 rounded-xl border-2 border-slate-950/80 bg-white/95 py-2 text-center shadow-[0_2px_8px_rgba(0,0,0,.75)]">
-          {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[16px] font-black text-slate-950">{(n as number).toLocaleString("en")}</p><p className="text-[11px] font-semibold text-slate-700">{l}</p></div>)}
-        </div>
-        </div>
-      </div>
-      <div className="space-y-3 px-3.5 pt-3">
-        <div className="surface p-2.5">
-          <p className="mb-2 text-[13px] font-extrabold text-navy">جدار الهدايا</p>
-          <div className="grid grid-cols-4 gap-2">
-            {u.gifts.map(([gi, c]) => <div key={gi} className="flex flex-col items-center rounded-xl bg-gradient-to-b from-accent/60 to-transparent py-1.5"><img src={gifts[gi]!.img} alt="" className="h-10 w-10" /><span className="text-[10.5px] font-bold text-navy">{gifts[gi]!.n}</span><span className="text-[10px] text-muted-foreground">×{c}</span></div>)}
+      <section className="profile-card-shell relative isolate mx-3 -mt-20 min-h-[432px] overflow-hidden rounded-2xl">
+        {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
+        {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
+        <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">
+          <div className="flex min-w-0 items-center justify-center">
+            <Avatar img={u.avatar} frame={u.frame} size={96} className="shrink-0" ring="border-2 border-white shadow-[0_3px_12px_rgba(0,0,0,.45)]" />
+          </div>
+          <div className="flex min-w-0 items-center justify-center">
+            <h1 className="flex h-[34px] max-w-full min-w-0 items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-3 text-[17px] font-black text-slate-950 shadow-md">
+              <span className="min-w-0 truncate"><UserName uid={u.uid} name={u.name} className="!text-slate-950" /></span>
+              <span className="shrink-0 text-[14px]">{u.flag}</span>
+            </h1>
+          </div>
+          <div className="flex min-w-0 items-center justify-center">
+            <button type="button" aria-label="نسخ رقم المستخدم" onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="inline-flex h-[30px] max-w-full items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-3 text-slate-950 shadow-md">
+              <SpecialId uid={u.uid} sid={u.sid} />
+              <Copy className="h-3.5 w-3.5 shrink-0 opacity-70" />
+            </button>
+          </div>
+          <div className="flex min-w-0 items-center justify-center overflow-x-auto overflow-y-hidden rounded-xl border border-slate-200 bg-white/95 px-2 shadow-md">
+            <UserBadges userId={id === "me" ? data?.profile?.id ?? "" : u.id} />
+          </div>
+          <div className="flex min-w-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-slate-200 bg-white/95 px-2 text-slate-950 shadow-md">
+            <GenderChip g={u.gender} />
+            <LevelChip level={u.level} />
+            <VipChip vip={u.vip} uid={u.uid} />
+          </div>
+          <div className="flex min-w-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-slate-900 shadow-md">
+            <p className="line-clamp-2 w-full break-words text-[12px] font-semibold leading-[18px]">{u.bio?.trim() || "لا توجد نبذة تعريفية"}</p>
+          </div>
+          <div className="grid min-w-0 grid-cols-3 items-center divide-x divide-x-reverse divide-slate-200 rounded-xl border border-slate-200 bg-white/95 px-1 py-1 text-center shadow-md">
+            {[
+              { label: "المتابعون", value: u.fans },
+              { label: "المتابَعون", value: u.following },
+              { label: "الكاريزما", value: u.charm },
+            ].map((stat) => (
+              <div key={stat.label} className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-1">
+                <p className="max-w-full truncate text-[15px] font-black leading-5 tabular-nums text-slate-950">{Number(stat.value ?? 0).toLocaleString("en")}</p>
+                <p className="max-w-full truncate text-[10px] font-bold leading-4 text-slate-600">{stat.label}</p>
+              </div>
+            ))}
           </div>
         </div>
-        <div className="surface p-2.5">
-          <p className="mb-2 text-[13px] font-extrabold text-navy">المقتنيات</p>
-          {items.length ? <div className="grid grid-cols-3 gap-2">{items.map((d) => <div key={d.l} className="flex flex-col items-center rounded-xl bg-gradient-to-b from-accent/60 to-transparent py-1.5"><img src={d.img} alt="" className="h-11 w-14 object-contain" /><span className="text-[10px] text-muted-foreground">{d.l}</span><span className="w-full truncate px-1 text-[11px] font-bold text-navy">{d.n}</span></div>)}</div> : <p className="text-center text-[12px] text-muted-foreground">لا توجد مقتنيات بعد</p>}
-        </div>
+      </section>
+      <div className="space-y-3 px-3.5 pt-3">
+        <section className="overflow-hidden rounded-2xl border border-border/70 bg-card p-3 shadow-sm">
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-[13px] font-extrabold text-navy">جدار الهدايا</p>
+            <span className="text-[10px] font-semibold text-muted-foreground">{u.gifts.length} هدية</span>
+          </div>
+          {u.gifts.length ? (
+            <div className="grid grid-cols-4 gap-2">
+              {u.gifts.map(([gi, c]) => <div key={gi} className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-border/60 bg-secondary/70 px-1 py-2">
+                <img src={gifts[gi]!.img} alt="" loading="lazy" decoding="async" className="h-11 w-11 object-contain" />
+                <span className="w-full truncate text-center text-[10px] font-bold text-navy">{gifts[gi]!.n}</span>
+                <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-black tabular-nums text-muted-foreground">×{c}</span>
+              </div>)}
+            </div>
+          ) : <p className="rounded-xl bg-secondary/60 px-3 py-4 text-center text-[12px] text-muted-foreground">لا توجد هدايا بعد</p>}
+        </section>
+        <section className="overflow-hidden rounded-2xl border border-border/70 bg-card p-3 shadow-sm">
+          <p className="mb-3 text-[13px] font-extrabold text-navy">المقتنيات</p>
+          {items.length ? (
+            <div className="grid grid-cols-3 gap-2">
+              {items.map((d) => <div key={d.l} className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-border/60 bg-secondary/70 px-1 py-2">
+                <img src={d.img} alt="" loading="lazy" decoding="async" className="h-12 w-14 object-contain" />
+                <span className="text-[10px] font-semibold text-muted-foreground">{d.l}</span>
+                <span className="w-full truncate px-1 text-center text-[11px] font-bold text-navy">{d.n}</span>
+              </div>)}
+            </div>
+          ) : <p className="rounded-xl bg-secondary/60 px-3 py-4 text-center text-[12px] text-muted-foreground">لا توجد مقتنيات بعد</p>}
+        </section>
       </div>
       <div className="fixed bottom-0 left-1/2 z-40 grid w-full max-w-[440px] -translate-x-1/2 grid-cols-3 gap-2 border-t bg-background/95 px-3 py-2.5 backdrop-blur">
         {self ? (
