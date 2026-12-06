@@ -317,7 +317,7 @@ export function useCloudActions() {
       // that confirmed result into the local cache immediately so avatars and
       // profile cards do not wait for a full cloud refresh.
       if (action === 'equip' || action === 'unequip' || action === 'discard_item') {
-        const requestedId = String(payload.id ?? '');
+        const requestedId = String(payload['id'] ?? '');
         qc.setQueriesData({ queryKey: ['cloud'] }, (previous: any) => {
           if (!previous?.profile?.id || !requestedId) return previous;
           const ownId = previous.profile.id;
