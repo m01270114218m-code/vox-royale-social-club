@@ -34,7 +34,7 @@ const when = (s: string) => new Date(s).toLocaleString('ar', { dateStyle: 'short
 const obj = (v: Json | undefined): Record<string, Json> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, Json>) : {});
 
 type Save = (fn: () => PromiseLike<{ error: { message: string } | null }>, ok?: string) => Promise<boolean>;
-type P = { d: CloudData; busy: boolean; save: Save; action: ReturnType<typeof useCloudActions>; uid: string; setUid: (v: string) => void; go: (k: string) => void; refresh: () => Promise<void> };
+type P = { d: CloudData; assets: CloudData['assets']; busy: boolean; save: Save; action: ReturnType<typeof useCloudActions>; uid: string; setUid: (v: string) => void; go: (k: string) => void; refresh: () => Promise<void> };
 
 export function ControlPanel() {
   const q = useCloud();
@@ -46,6 +46,31 @@ export function ControlPanel() {
   const [uid, setUid] = useState('');
   const [busy, setBusy] = useState(false);
   const admin = canAdmin(d?.roles ?? []);
+  const catalogAssetsQuery = useQuery({
+    queryKey: ['admin-catalog-assets', d?.profile?.id],
+    enabled: !!d?.profile?.id && admin && catalogKinds.includes(section),
+    staleTime: 60000,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const rows: any[] = [];
+      const pageSize = 500;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await supabase.from('app_assets').select('*')
+          .order('created_at', { ascending: false }).range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        rows.push(...(data ?? []));
+        if ((data ?? []).length < pageSize) break;
+      }
+      return rows;
+    },
+  });
+  const catalogAssets = useMemo(() => {
+    const live = new Map((d?.assets ?? []).map(asset => [asset.id, asset]));
+    return (catalogAssetsQuery.data ?? d?.assets ?? []).map((asset: any) => {
+      const current = live.get(asset.id);
+      return { ...asset, url: current?.url ?? '', mime: current?.mime ?? asset.mime ?? asset.mime_type ?? '' };
+    }) as CloudData['assets'];
+  }, [catalogAssetsQuery.data, d?.assets]);
   const supervisor = !!d?.roles.includes('supervisor') && !admin;
   const [supervisorPermissions, setSupervisorPermissions] = useState<Record<string, boolean>>({});
   const [permissionsLoaded, setPermissionsLoaded] = useState(false);
@@ -73,7 +98,7 @@ export function ControlPanel() {
     catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الحفظ'); return false; }
     finally { setBusy(false); }
   };
-  const p: P = { d, busy, save, action, uid, setUid, go: setSection, refresh };
+  const p: P = { d, assets: catalogAssets, busy, save, action, uid, setUid, go: setSection, refresh };
   const supervisorSections: Sec[] = [
     ...(supervisorPermissions['send_items'] ? [{ k: 'supervisor_items', n: 'إرسال العناصر', i: Send }] : []),
     ...(supervisorPermissions['send_notifications'] ? [{ k: 'supervisor_notifications', n: 'إرسال الرسائل', i: Bell }] : []),
@@ -901,7 +926,7 @@ function LevelBadgeSettings({ d, save }: P) {
 }
 
 function Catalog({ kind, ...p }: P & { kind: string }) {
-  const { d, busy, save, refresh } = p;
+  const { d, assets, busy, save, refresh } = p;
   const [editor, setEditor] = useState<CatalogInsert | null>(null);
   const [publishDays, setPublishDays] = useState(-1);
   const name = allSections.find(s => s.k === kind)?.n ?? kind;
@@ -935,9 +960,9 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
     {own && <DirectSend kind={kind} {...p} />}
     <Sheet open={!!editor} onClose={() => setEditor(null)} title={editor?.id ? `تعديل · ${name}` : `إضافة · ${name}`}><div className="space-y-3 px-4 pt-2">{editor && <>
       <Field label={kind === 'sid' ? 'رقم ID المميز' : 'الاسم'}><Input className={fieldClass} value={editor.name} onChange={e => setEditor({ ...editor, name: e.target.value })} /></Field>
-      <AssetPicker assets={d.assets} section={kind} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
-      {editor.asset_id && <div className="grid place-items-center rounded-xl bg-muted p-2"><Media src={d.assets.find(a => a.id === editor.asset_id)?.url ?? ''} mime={d.assets.find(a => a.id === editor.asset_id)?.mime} controls className="max-h-40 w-full" /></div>}
-      {kind === 'gift' && <><Field label="خلفية بطاقة الهدية" hint="اختر صورة الخلفية التي تظهر خلف صورة واسم الهدية داخل قائمة الهدايا."><AssetPicker assets={d.assets} section="banner" value={typeof meta['card_background_asset_id'] === 'string' ? meta['card_background_asset_id'] : null} onChange={card_background_asset_id => setEditor({ ...editor, metadata: { ...meta, card_background_asset_id } })} userId={d.profile?.id ?? ''} onUploaded={refresh} /></Field><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
+      <AssetPicker assets={assets} section={kind} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      {editor.asset_id && <div className="grid place-items-center rounded-xl bg-muted p-2"><Media src={assets.find(a => a.id === editor.asset_id)?.url ?? ''} mime={assets.find(a => a.id === editor.asset_id)?.mime} controls className="max-h-40 w-full" /></div>}
+      {kind === 'gift' && <><Field label="خلفية بطاقة الهدية" hint="اختر صورة الخلفية التي تظهر خلف صورة واسم الهدية داخل قائمة الهدايا."><AssetPicker assets={assets} section="banner" value={typeof meta['card_background_asset_id'] === 'string' ? meta['card_background_asset_id'] : null} onChange={card_background_asset_id => setEditor({ ...editor, metadata: { ...meta, card_background_asset_id } })} userId={d.profile?.id ?? ''} onUploaded={refresh} /></Field><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
         <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>عرض بملء الشاشة عند الإرسال</span><Switch checked={meta['full'] === true} onCheckedChange={full => setEditor({ ...editor, metadata: { ...meta, full } })} /></div>
         <div className="grid grid-cols-2 gap-2">
@@ -968,7 +993,7 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
 // Optional audio for catalog gifts and entry effects is stored by asset key.
 const privateKinds = ['frame', 'entry', 'bubble', 'seat', 'badge'];
 /** Send an item to one user only: from the store, or a private asset that never appears in the store. */
-function DirectSend({ d, busy, action, uid, setUid, refresh, kind }: P & { kind?: string }) {
+function DirectSend({ d, assets, busy, action, uid, setUid, refresh, kind }: P & { kind?: string }) {
   const [mode, setMode] = useState<'store' | 'private'>('store');
   const [item, setItem] = useState('');
   const [days, setDays] = useState(7);
@@ -984,7 +1009,7 @@ function DirectSend({ d, busy, action, uid, setUid, refresh, kind }: P & { kind?
     if (!asset || !user) return;
     setWorking(true);
     try {
-      const { data, error } = await supabase.from('app_catalog').insert({ kind: pKind, name: pName.trim() || d.assets.find(a => a.id === asset)?.name || 'هدية خاصة', asset_id: asset, price: 0, enabled: true, in_store: false, duration_days: days }).select('id').single();
+      const { data, error } = await supabase.from('app_catalog').insert({ kind: pKind, name: pName.trim() || assets.find(a => a.id === asset)?.name || 'هدية خاصة', asset_id: asset, price: 0, enabled: true, in_store: false, duration_days: days }).select('id').single();
       if (error) throw new Error(error.message);
       if (await action('grant', { uid, id: data.id, days }, `تم الإرسال إلى ${user.name} فقط`)) { setAsset(null); setPName(''); }
     } catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الإرسال'); }
@@ -1000,7 +1025,7 @@ function DirectSend({ d, busy, action, uid, setUid, refresh, kind }: P & { kind?
     </> : <>
       {!kind && <Field label="نوع العنصر"><Pills value={pKind} onChange={v => { setPKind(v); setAsset(null); }} options={privateKinds.map(k => ({ k, n: sectionName(k) }))} /></Field>}
       <Field label="الاسم (اختياري)"><Input className={fieldClass} value={pName} onChange={e => setPName(e.target.value)} /></Field>
-      <AssetPicker assets={d.assets} section={pKind} value={asset} onChange={setAsset} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <AssetPicker assets={assets} section={pKind} value={asset} onChange={setAsset} userId={d.profile?.id ?? ''} onUploaded={refresh} />
     </>}
     <DurationPicker label="مدة العنصر عند المستخدم" value={days} onChange={setDays} />
     {mode === 'store' || !canPrivate
