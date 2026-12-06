@@ -31,10 +31,16 @@ export async function signMany(paths: string[]) {
     const missing = batch.filter(path => !signed.get(path)?.url);
     if (error || missing.length) {
       if (error) console.warn('[cloud] signed asset batch failed; retrying individually:', error.message);
-      for (const path of missing) {
-        const { data: one, error: oneError } = await supabase.storage.from('app-assets').createSignedUrl(path, SIGN_SECONDS);
-        if (!oneError && one?.signedUrl) store({ path, signedUrl: one.signedUrl });
-        else console.warn('[cloud] private asset signing failed:', path, oneError?.message ?? 'signed URL missing');
+      // Retry isolated failures with a small bounded concurrency instead of
+      // awaiting every Storage request serially on the mobile startup path.
+      for (let retryOffset = 0; retryOffset < missing.length; retryOffset += 8) {
+        const retryBatch = missing.slice(retryOffset, retryOffset + 8);
+        const results = await Promise.all(retryBatch.map(async path => {
+          const { data: one, error: oneError } = await supabase.storage.from('app-assets').createSignedUrl(path, SIGN_SECONDS);
+          if (!oneError && one?.signedUrl) store({ path, signedUrl: one.signedUrl });
+          else console.warn('[cloud] private asset signing failed:', path, oneError?.message ?? 'signed URL missing');
+        }));
+        void results;
       }
     }
   }
@@ -178,8 +184,12 @@ export async function fetchCloud() {
   const referencedRows = allAssetRows.filter(a =>
     referenced.has(String(a.id)) || referenced.has(String(a.asset_key ?? ''))
   );
+  // Only sign assets that are actually used by the running app. The admin
+  // library signs visible previews on demand through AssetPicker; signing 120
+  // unrelated recent uploads on every cold start adds latency without helping
+  // the user-facing screens.
   const signableRows = id
-    ? [...new Map([...activeAssetRows.filter(a => recentAssetIds.has(String(a.id))), ...referencedRows].map(a => [String(a.id), a])).values()]
+    ? referencedRows
     : allAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
   try {
     url = await signMany(signableRows.map(a => a.path));
