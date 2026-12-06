@@ -1587,15 +1587,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         {/* bottom dock */}
         <div className="room-dock relative isolate mx-2.5 mb-3 flex items-center gap-1.5 overflow-hidden rounded-full p-1.5">
           {roomUiAsset("bottom_bar_bg") && <Media src={roomUiAsset("bottom_bar_bg")!.url} mime={roomUiAsset("bottom_bar_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-          <div className="dock-input relative z-[1] flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-full ps-3.5 pe-1.5">{roomUiAsset("chat_bar") && <Media src={roomUiAsset("chat_bar")!.url} mime={roomUiAsset("chat_bar")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
-            <input style={{ position: "relative", zIndex: 1 }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-night-foreground/55" />
+          <div className="dock-input relative z-[1] flex h-10 min-w-0 flex-1 items-center overflow-hidden rounded-full ps-2.5 pe-1.5">{roomUiAsset("chat_bar") && <Media src={roomUiAsset("chat_bar")!.url} mime={roomUiAsset("chat_bar")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+            <input dir="rtl" style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 bg-transparent text-[13px] leading-none outline-none placeholder:text-night-foreground/55" />
             {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
             {text.trim() && <button onClick={send} aria-label="إرسال" className={`pop-in relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
-          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className={`dock-btn relative z-[1] ${roomUiAsset("emoji") ? "overflow-hidden !bg-transparent !shadow-none" : ""}`}><RoomAssetIcon asset={roomUiAsset("emoji")} Icon={Smile} className="h-[18px] w-[18px]" full /></button>
-          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn ${micOn && mySeat >= 0 && !roomUiAsset("mic_on") ? "dock-btn-on" : ""} ${roomUiAsset(micOn && mySeat >= 0 ? "mic_on" : "mic_off") ? "relative overflow-hidden !bg-transparent !shadow-none" : ""}`}>{micOn && mySeat >= 0 ? <RoomAssetIcon asset={roomUiAsset("mic_on")} Icon={Mic} className="h-[18px] w-[18px]" full /> : <RoomAssetIcon asset={roomUiAsset("mic_off")} Icon={MicOff} className="h-[18px] w-[18px] opacity-80" full />}</button>
-          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className={`dock-btn relative z-[1] ${roomUiAsset("games") ? "overflow-hidden !bg-transparent !shadow-none" : ""}`}><RoomAssetIcon asset={roomUiAsset("games")} Icon={Dices} className="h-[18px] w-[18px]" full /></button>
-          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className={`dock-btn relative z-[1] ${roomUiAsset("menu") ? "overflow-hidden !bg-transparent !shadow-none" : ""}`}><RoomAssetIcon asset={roomUiAsset("menu")} Icon={LayoutGrid} className="h-[18px] w-[18px]" full /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
+          <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className={`dock-btn relative z-[1] ${roomUiAsset("emoji") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset("emoji")} Icon={Smile} className="h-[18px] w-[18px]" full /></button>
+          <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn relative z-[1] ${micOn && mySeat >= 0 && !roomUiAsset("mic_on") ? "dock-btn-on" : ""} ${roomUiAsset(micOn && mySeat >= 0 ? "mic_on" : "mic_off") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}>{micOn && mySeat >= 0 ? <RoomAssetIcon asset={roomUiAsset("mic_on")} Icon={Mic} className="h-[18px] w-[18px]" full /> : <RoomAssetIcon asset={roomUiAsset("mic_off")} Icon={MicOff} className="h-[18px] w-[18px] opacity-80" full />}</button>
+          <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className={`dock-btn relative z-[1] ${roomUiAsset("games") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset("games")} Icon={Dices} className="h-[18px] w-[18px]" full /></button>
+          <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className={`dock-btn relative z-[1] ${roomUiAsset("menu") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset("menu")} Icon={LayoutGrid} className="h-[18px] w-[18px]" full /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
           <button onClick={() => { setGiftQuick(false); setQuickGift(null); setComboCount(0); clearTimeout(quickGiftTimer.current); clearTimeout(comboTimer.current); setGiftMulti([]); setGiftMulti([]); setGiftTo(giftTargets[0] ?? room.hostId); setGiftMulti(giftTargets[0] ? [giftTargets[0]] : []); setSheet({ kind: "gift" }); }} aria-label="الهدايا" className={`press relative z-[1] grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("gift") ? "bg-transparent shadow-none" : "gift-box-3d text-navy"}`}>
             <RoomAssetIcon asset={roomUiAsset("gift")} Icon={GiftIcon} className="h-5 w-5" full />
           </button>
@@ -1728,7 +1728,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div className="relative z-[1] grid grid-cols-4 gap-y-3 px-3 pt-2 pb-3">
           {tools.map((t) => (
             <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-1">
-              <span className="tool-tile grid h-12 w-12 place-items-center rounded-2xl"><RoomAssetIcon asset={roomUiAsset(t.assetKey ?? "")} Icon={t.i} className="h-6 w-6 text-ice drop-shadow" /></span>
+              <span className={`tool-tile relative grid h-12 w-12 place-items-center overflow-hidden rounded-2xl ${roomUiAsset(t.assetKey ?? "") ? "!bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset(t.assetKey ?? "")} Icon={t.i} className="h-full w-full text-ice drop-shadow" /></span>
               <span className="text-[10.5px]">{t.n}</span>
             </button>
           ))}
@@ -1794,10 +1794,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       </Sheet>
 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
-        <div className="gift-tray-anim relative isolate overflow-hidden">
+        <div className="gift-tray-anim relative isolate -mt-1 max-h-[min(68vh,520px)] overflow-y-auto overflow-x-hidden">
         {roomUiAsset("gift_box_bg") && <Media src={roomUiAsset("gift_box_bg")!.url} mime={roomUiAsset("gift_box_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-        <div className="relative z-[1] px-3 pb-2 pt-1">
-          <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="relative z-[1] px-3 pb-1 pt-0.5">
+          <div className="mb-1 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="text-[12px] font-black text-night-foreground">إرسال الهدية إلى</span>
               <span className="rounded-full bg-primary/15 px-2 py-0.5 text-[10px] font-bold text-primary">{selectedGiftTargets.length} محدد</span>
@@ -1806,13 +1806,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               {selectedGiftTargets.length === giftTargets.length && giftTargets.length > 0 ? "إلغاء تحديد الكل" : "تحديد الكل"}
             </button>
           </div>
-          <div className="no-scrollbar flex items-start gap-3 overflow-x-auto pb-1">
+          <div className="no-scrollbar flex items-start gap-2 overflow-x-auto pb-0.5">
             {giftTargets.map((uid) => {
               const target = user(uid);
               const si = seats.findIndex((s) => s.uid === uid);
               const selected = selectedGiftTargets.includes(uid);
               return (
-                <button type="button" key={uid} aria-pressed={selected} aria-label={`تحديد ${target.name} لإرسال الهدية`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex w-14 shrink-0 flex-col items-center gap-1">
+                <button type="button" key={uid} aria-pressed={selected} aria-label={`تحديد ${target.name} لإرسال الهدية`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex w-12 shrink-0 flex-col items-center gap-0.5">
                   <span className="relative">
                     <img src={target.avatar} alt="" className={`h-10 w-10 rounded-full border-2 object-cover transition ${selected ? "gold-ring border-primary" : "border-transparent opacity-65"}`} />
                     {selected && <span className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-[9px] text-navy"><Check className="h-3 w-3" /></span>}
@@ -1836,13 +1836,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <Link to="/wallet" onClick={() => setSheet(null)} className="flex items-center gap-1 text-[11.5px]"><Coin n={profile.coins} /><span className="text-gold">›</span></Link>
         </div>
-        <div dir="rtl" className="relative z-[1] no-scrollbar flex min-h-[176px] snap-x snap-mandatory gap-1.5 overflow-x-auto px-3 pt-2">
+        <div dir="rtl" className="relative z-[1] no-scrollbar flex min-h-[136px] snap-x snap-mandatory gap-1 overflow-x-auto px-3 pt-1">
           {Array.from({ length: Math.ceil(activeGiftList.length / 8) }, (_, page) => (
-            <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1.5">
+            <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1">
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
-                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-xl py-1.5 ${gSel === i ? "gift-cell-on" : ""}`}>
-                  <Media src={g.img} mime={g.mime} alt={g.n} className={`h-11 w-11 ${gSel === i ? "gift-bob" : ""}`} />
+                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
+                  <Media src={g.img} mime={g.mime} alt={g.n} className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
                 </button>;
@@ -1851,11 +1851,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ))}
           {!activeGiftList.length && <p className="w-full py-8 text-center text-[12px] text-night-foreground/70">{showGiftBag ? "لا توجد هدايا مستلمة في حقيبتك بعد" : "لا توجد هدايا منشورة حاليًا"}</p>}
         </div>
-        <div className="relative z-[1] mt-3 flex items-center gap-2 px-3">
+        <div className="relative z-[1] mt-1.5 flex items-center gap-2 px-3 pb-1">
           <div className="no-scrollbar flex flex-1 gap-1 overflow-x-auto">
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
-          <button disabled={giftSending || !giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } if (showGiftBag) void sendGiftFromBag(activeGiftList[gSel]!, selectedGiftTargets, qty); else void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-9 shrink-0 items-center gap-1.5 rounded-full gold-bg px-4 text-[12px] font-black text-navy shadow-lg disabled:opacity-50">
+          <button disabled={giftSending || !giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } if (showGiftBag) void sendGiftFromBag(activeGiftList[gSel]!, selectedGiftTargets, qty); else void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-8 shrink-0 items-center gap-1.5 rounded-full gold-bg px-3.5 text-[11px] font-black text-navy shadow-lg disabled:opacity-50">
             <span>{giftSending ? "جارٍ..." : showGiftBag ? "إرسال من الحقيبة" : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
             {showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">×{Number((activeGiftList[gSel] as any).quantity ?? 1)}</span>}
             {!showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(activeGiftList[gSel]!.p * qty).toLocaleString("en")}</span>}
