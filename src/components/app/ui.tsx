@@ -81,7 +81,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       ready.current?.();
       stop=()=>{player.destroy();parser.destroy();};
       if(dead)stop();
-    })().catch(()=>{ ended.current?.(); ready.current?.(); });
+    })().catch(error=>{ console.warn('[assets] SVGA load failed; keeping original-size layer mounted:', error); ready.current?.(); });
     return ()=>{dead=true;stop?.();};
   },[src,loop]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
@@ -115,7 +115,7 @@ function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt
     img.src=src;
     return ()=>{dead=true;};
   },[src,color,tolerance]);
-  return <img src={processed || src} alt={alt} loading="eager" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={onReady} />;
+  return <img src={processed || src} alt={alt} loading="eager" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
 }
 
 /** Share small animation downloads between the central gift and recipient copies. */
@@ -143,7 +143,31 @@ function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
   return pending;
 }
 
-/** Plays one natural GIF cycle and reports its original frame-duration total. */
+/** Remove GIF application loop extensions so a gift plays exactly one complete source cycle. */
+function withoutGifLoopExtension(bytes: Uint8Array): Uint8Array {
+  const out: number[] = [];
+  const loopIds = ["NETSCAPE2.0", "ANIMEXTS1.0"];
+  for (let i = 0; i < bytes.length;) {
+    let matched = false;
+    if (bytes[i] === 0x21 && bytes[i + 1] === 0xff && bytes[i + 2] === 0x0b) {
+      const app = String.fromCharCode(...bytes.slice(i + 3, i + 14));
+      if (loopIds.includes(app)) {
+        let cursor = i + 14;
+        while (cursor < bytes.length) {
+          const blockSize = bytes[cursor++] ?? 0;
+          if (blockSize === 0) break;
+          cursor += blockSize;
+        }
+        i = Math.min(cursor, bytes.length);
+        matched = true;
+      }
+    }
+    if (!matched) out.push(bytes[i++]!);
+  }
+  return new Uint8Array(out);
+}
+
+/** Plays one complete GIF cycle; it never substitutes an arbitrary timeout for a failed inspection. */
 function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false, onReady }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number; loop?: boolean; onReady?: (() => void) | undefined }) {
   const ended = useRef(onEnded);
   const ready = useRef(onReady);
@@ -160,11 +184,6 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
     const remaining = Math.max(0, totalDuration.current - (Date.now() - visibleAt.current));
     endTimer.current = setTimeout(() => ended.current?.(), remaining);
   };
-  const scheduleFallbackEnd = () => {
-    if (loop || !inspectionDone.current || visibleAt.current === null || totalDuration.current > 0) return;
-    if (endTimer.current) clearTimeout(endTimer.current);
-    endTimer.current = setTimeout(() => ended.current?.(), 4200);
-  };
   useEffect(() => {
     let dead = false;
     let objectUrl: string | undefined;
@@ -174,13 +193,10 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
     if (endTimer.current) clearTimeout(endTimer.current);
     endTimer.current = undefined;
     const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
-    // Show the native GIF immediately; only fetch bytes in the background to
-    // learn its real frame duration or adjust speed.
-    // Always render the original immediately. A speed-adjusted copy replaces it only after decoding.
     setRenderSrc(src);
     void fetchMediaBytes(src).then(buffer => {
       if (dead) return;
-      const bytes = new Uint8Array(buffer);
+      let bytes = new Uint8Array(buffer);
       let totalMs = 0;
       for (let i = 0; i + 7 < bytes.length; i++) {
         if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 0x04) {
@@ -194,24 +210,22 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
           i += 7;
         }
       }
+      if (!loop) bytes = withoutGifLoopExtension(bytes);
       if (dead) return;
       totalDuration.current = totalMs;
       inspectionDone.current = true;
-      if (rate !== 1) {
-        objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
-        setRenderSrc(objectUrl);
-      }
-      // The animation duration is measured from its first displayed frame,
-      // never from the start of a potentially slow network download.
-      scheduleEnd();
-      scheduleFallbackEnd();
+      // Always use the inspected copy for a one-shot gift. Keeping the source
+      // loop extension was why GIF gifts restarted at their first few seconds.
+      objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
+      setRenderSrc(objectUrl);
     }).catch(() => {
-      if (!dead) {
-        inspectionDone.current = true;
-        // Byte inspection can be blocked by CORS or a transient network issue.
-        // Keep the original GIF visible instead of leaving an empty placeholder.
-        setRenderSrc(src);
-        scheduleFallbackEnd();
+      if (dead) return;
+      inspectionDone.current = true;
+      // If the original duration cannot be verified, keep the source visible
+      // and do not claim it ended. This deliberately prevents early shrinking.
+      if (visibleAt.current === null) {
+        visibleAt.current = Date.now();
+        ready.current?.();
       }
     });
     return () => {
@@ -221,11 +235,17 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
     };
   }, [src, playbackRate, loop]);
   return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={() => {
-    if (visibleAt.current === null) visibleAt.current = Date.now();
+    if (loop) {
+      if (visibleAt.current === null) { visibleAt.current = Date.now(); ready.current?.(); }
+      return;
+    }
+    if (!inspectionDone.current) return;
+    if (visibleAt.current === null) { visibleAt.current = Date.now(); ready.current?.(); }
     scheduleEnd();
-    scheduleFallbackEnd();
-    ready.current?.();
-  }} onError={() => { ended.current?.(); ready.current?.(); }} /> : <span aria-hidden="true" className={`block ${className}`} />;
+  }} onError={() => {
+    // A broken/blocked GIF is not a completed animation.
+    console.warn('[assets] GIF preview failed; retaining its lifecycle without a false end event');
+  }} /> : <span aria-hidden="true" className={`block ${className}`} />;
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
@@ -238,7 +258,7 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
   // Render the exact uploaded file. A failed request must never be replaced by
   // a bundled mascot or another unrelated image; still release media lifecycle.
-  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { e.currentTarget.remove(); onReady?.(); }} />;
+  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
 }
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
