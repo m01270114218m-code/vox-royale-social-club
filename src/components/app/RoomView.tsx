@@ -454,7 +454,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
-    const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
+    const usesNativeEnd = ['gif', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     // Video repeats the configured number of complete plays. Keep its final
     // decoded frame visible until the admin minimum duration and matching audio
