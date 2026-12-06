@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { Coin } from './AppShell';
 import { avatarAt } from './data';
-import { Media } from './ui';
+import { Media, Sheet } from './ui';
 import { signMany, type AssetRow, type CloudData } from './cloud';
 
 export const fieldClass = 'h-10 w-full rounded-xl border border-border bg-secondary px-3 text-[12.5px] text-navy outline-none focus:border-primary';
@@ -174,6 +174,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
   const [search, setSearch] = useState('');
   const [visibleCount, setVisibleCount] = useState(20);
   const [previewUrls, setPreviewUrls] = useState<Record<string, string | null>>({});
+  const [previewAsset, setPreviewAsset] = useState<AssetRow | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = assets.filter(a => (all || a.section === section || a.id === value)
     && (!search.trim() || a.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
@@ -209,15 +210,34 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
     <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto">
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className="press flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-[10.5px] font-black text-primary"><Upload className="h-5 w-5" />{busy ? 'جارٍ الرفع' : 'رفع ملفات'}</button>
       {list.slice(0, visibleCount).map(a => {
-        const url = a.url || previewUrls[a.id] || '';
         const kind = assetType(a.mime || a.mime_type || '');
-        return <button type="button" key={a.id} title={a.name} onClick={() => onChange(a.id === value ? null : a.id)} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
-          {url && ['image', 'gif', 'video', 'svga'].includes(kind) ? <Media src={url} mime={a.mime || a.mime_type || ''} alt={a.name} muted loop controls={false} className="h-full w-full object-contain" /> : <span className="px-1 text-center text-[9px] font-bold text-muted-foreground">{url ? kind.toUpperCase() : 'جارٍ تحميل المعاينة'}</span>}
+        return <button type="button" key={a.id} title={a.name} onClick={() => { onChange(a.id); setPreviewAsset(a); }} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
+          <span className="px-1 text-center text-[9px] font-bold text-muted-foreground">{kind.toUpperCase()}</span>
           {a.id === value && <span className="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}
         </button>;
       })}
     </div>
     {list.length > visibleCount && <button type="button" className="w-full rounded-lg bg-secondary py-1.5 text-[11px] font-bold text-navy" onClick={() => setVisibleCount(n => n + 20)}>عرض 20 أصلًا إضافيًا ({list.length - visibleCount} متبقية)</button>}
+    <Sheet open={!!previewAsset} onClose={() => setPreviewAsset(null)} title={previewAsset?.name ?? 'معاينة الأصل'}>
+      {previewAsset && <div className="space-y-3 px-4 py-3">
+        <div className="grid min-h-48 place-items-center overflow-hidden rounded-xl bg-slate-950 p-3">
+          {(() => {
+            const previewUrl = previewAsset.url || previewUrls[previewAsset.id] || '';
+            const previewKind = assetType(previewAsset.mime || previewAsset.mime_type || '');
+            if (!previewUrl) return <span className="text-xs font-bold text-white">جارٍ تجهيز المعاينة…</span>;
+            if (previewKind === 'audio') return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} controls className="w-full" />;
+            if (previewKind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
+            if (previewAsset.section === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
+              <img src={avatarAt(0)} alt="صورة مستخدم للمعاينة" className="h-24 w-24 rounded-full object-cover" />
+              <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+            </div>;
+            return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={previewKind === 'video'} className="max-h-64 w-full object-contain" />;
+          })()}
+        </div>
+        <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
+        <p className="text-center text-[10px] text-muted-foreground">{sectionName(previewAsset.section)} · {assetType(previewAsset.mime || previewAsset.mime_type || '').toUpperCase()}</p>
+      </div>}
+    </Sheet>
     {error && <p className="text-[11px] font-bold text-destructive">{error}</p>}
     {!list.length && <p className="text-[10.5px] text-muted-foreground">لا توجد ملفات في هذا القسم بعد؛ ارفع ملفاً أو اعرض كل الأقسام.</p>}
   </div>;
