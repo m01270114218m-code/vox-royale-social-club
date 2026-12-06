@@ -36,10 +36,13 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
       const { data: result, error } = await (supabase as any).rpc("purchase_catalog_item_with_vip_discount", { p_catalog_id: sel.id });
       if (error) throw new Error(error.message);
       if (!result?.ok) throw new Error("لم يؤكد الخادم إتمام الشراء");
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
+      // The server RPC has already equipped the purchased frame. Close the
+      // purchase sheet immediately; reconcile the full cloud snapshot in the
+      // background so a large asset library cannot block the user's action.
+      setSelected(null);
       const discount = Number(result.discount_percent ?? 0);
       toast.success(discount > 0 ? "تم الشراء بخصم VIP " + discount + "%" : "تم الشراء بنجاح");
-      setSelected(null);
+      void qc.invalidateQueries({ queryKey: ["cloud"] }).catch(error => console.warn("[store] background refresh failed:", error));
     } catch (error) { toast(error instanceof Error ? error.message : "تعذّر إتمام الشراء"); }
     finally { setBusy(false); }
   };
