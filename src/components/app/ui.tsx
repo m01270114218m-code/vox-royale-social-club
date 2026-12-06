@@ -225,7 +225,7 @@ function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: stri
   return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { const wasFallback = e.currentTarget.dataset['fallback'] === "1"; onError(e); if (wasFallback) onReady?.(); }} />;
 }
 
-function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
+function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
   const [started, setStarted] = useState(false);
   const [endedFrame, setEndedFrame] = useState<string | null>(null);
   const ready = useRef(onReady);
@@ -234,7 +234,10 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   const dataReady = useRef(false);
   const startedRef = useRef(false);
   const endedRef = useRef(false);
+  const replayCallback = useRef(onReplay);
+  const repeatsRemaining = useRef(Math.max(0, Math.floor(Number(repeatCount) || 1) - 1));
   ready.current = onReady;
+  replayCallback.current = onReplay;
   endedCallback.current = onEnded;
   useEffect(() => {
     setStarted(false);
@@ -243,7 +246,8 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     dataReady.current = false;
     startedRef.current = false;
     endedRef.current = false;
-  }, [src]);
+    repeatsRemaining.current = Math.max(0, Math.floor(Number(repeatCount) || 1) - 1);
+  }, [src, repeatCount]);
   const finishStart = (el: HTMLVideoElement) => {
     if (!seekReady.current || !dataReady.current || startedRef.current) return;
     startedRef.current = true;
@@ -265,8 +269,13 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   // final segment has played. Treat that as an interrupted playback and resume;
   // never let an early native event release the room gift.
   const handleNativeEnded = (el: HTMLVideoElement) => {
-    if (loop) {
-      endedCallback.current?.();
+    if (loop) return;
+    if (repeatsRemaining.current > 0) {
+      repeatsRemaining.current -= 1;
+      try { el.currentTime = 0; } catch { /* the native ended event already reset playback */ }
+      void el.play().then(() => replayCallback.current?.()).catch(() => {
+        // Do not claim completion if Android refuses a requested replay.
+      });
       return;
     }
     const duration = el.duration;
@@ -332,12 +341,12 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   if(!src)return null;
   const k=mediaKind(src,mime);
   if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
   if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
-  if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
+  if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
