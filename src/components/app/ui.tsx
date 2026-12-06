@@ -8,17 +8,25 @@ import { pushBack } from './back';
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
   const { catalog, assets, settings } = useCloudState();
+  const isAssetFrame = typeof frame === "string" && frame.startsWith("asset-");
   const isCloudFrame = typeof frame === "string" && frame.startsWith("cloud-");
-  const cloudFrame = isCloudFrame ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame") : undefined;
-  // Resolve the exact uploaded Storage object through the catalog's asset_id.
-  // Never substitute a bundled decorative frame when a cloud asset is missing or fails.
-  const linkedFrameAsset = cloudFrame?.asset_id
-    ? assets.find(asset => asset.id === cloudFrame.asset_id || asset.asset_key === cloudFrame.asset_id)
+  const directFrameAsset = isAssetFrame
+    ? assets.find(asset => asset.id === frame.slice(6) || asset.asset_key === frame.slice(6))
     : undefined;
-  const frameImage = isCloudFrame
-    ? (cloudFrame?.url || linkedFrameAsset?.url || null)
-    : (frame ? frames[frame]?.img : null);
-  const frameMime = isCloudFrame ? (cloudFrame?.mime || linkedFrameAsset?.mime || '') : '';
+  const cloudFrame = isCloudFrame ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame") : undefined;
+  // Resolve VIP's direct uploaded asset before the equipped catalog frame.
+  // This lets admins replace avatar frames without first creating a catalog item.
+  const linkedFrameAsset = directFrameAsset ?? (cloudFrame?.asset_id
+    ? assets.find(asset => asset.id === cloudFrame.asset_id || asset.asset_key === cloudFrame.asset_id)
+    : undefined);
+  const frameImage = isAssetFrame
+    ? (directFrameAsset?.url || null)
+    : isCloudFrame
+      ? (cloudFrame?.url || linkedFrameAsset?.url || null)
+      : (frame ? frames[frame]?.img : null);
+  const frameMime = isAssetFrame || isCloudFrame
+    ? (directFrameAsset?.mime || cloudFrame?.mime || linkedFrameAsset?.mime || '')
+    : '';
   const framePresentation = linkedFrameAsset?.presentation as Record<string, unknown> | undefined;
   const frameAssetScale = Math.max(0.1, Math.min(10, Number(framePresentation?.['frame_size'] ?? framePresentation?.['display_scale'] ?? 1) || 1));
   const framePlaybackRate = Math.max(0.1, Math.min(10, Number(framePresentation?.['animation_speed'] ?? 1) || 1));
