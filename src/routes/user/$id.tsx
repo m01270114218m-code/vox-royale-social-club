@@ -49,17 +49,17 @@ function UserPage() {
       <div className="relative isolate mx-3 -mt-20 overflow-hidden rounded-2xl">
         {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
         {profileCardAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-black/20 via-transparent to-white/35" />}
-        <div className="relative z-[1] flex flex-col items-center px-4 pb-2 text-center">
-        <Avatar img={u.avatar} frame={u.frame} size={96} className="mx-6 mb-6 mt-3" ring="border-2 border-secondary shadow-lg" />
-        <h1 className="flex items-center gap-1 rounded-full bg-white/85 px-3 py-1 text-[19px] font-black text-slate-950 shadow-sm [text-shadow:0_1px_0_rgba(255,255,255,0.9)]"><UserName uid={u.uid} name={u.name}/><span className="text-[14px]">{u.flag}</span></h1>
-        <button onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="mt-1 flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 text-slate-950 shadow-sm"><SpecialId uid={u.uid} sid={u.sid} /><Copy className="h-3.5 w-3.5 opacity-60" /></button>
-        <UserBadges userId={id==='me'?data?.profile?.id ?? '':u.id}/>
-        <div className="mt-1.5 flex items-center gap-1 rounded-full bg-white/85 px-2 py-1 shadow-sm"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /></div>
-        <p className="mt-2 max-w-full rounded-xl bg-white/85 px-3 py-1.5 text-[12.5px] font-semibold text-slate-900 shadow-sm">{u.bio}</p>
+        <div className={`relative z-[1] mx-2 mt-2 flex flex-col items-center rounded-2xl px-3 pb-3 pt-1 text-center ${profileCardAsset?.url ? "border border-white/20 bg-slate-950/80 shadow-xl backdrop-blur-[2px]" : ""}`}>
+        <Avatar img={u.avatar} frame={u.frame} size={96} className="mx-6 mb-5 mt-2" ring="border-2 border-secondary shadow-lg" />
+        <h1 className={`flex max-w-full items-center justify-center gap-1 rounded-full px-3 py-1 text-[19px] font-black shadow-sm ${profileCardAsset?.url ? "bg-black/65 text-white" : "bg-white/85 text-slate-950"}`}><UserName uid={u.uid} name={u.name} className={profileCardAsset?.url ? "text-white" : "text-slate-950"}/><span className="text-[14px]">{u.flag}</span></h1>
+        <button onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className={`mt-1 flex items-center gap-1 rounded-full px-3 py-1 shadow-sm ${profileCardAsset?.url ? "bg-black/65 text-white" : "bg-white/90 text-slate-950"}`}><SpecialId uid={u.uid} sid={u.sid} /><Copy className="h-3.5 w-3.5 opacity-70" /></button>
+        <div className={profileCardAsset?.url ? "mt-1 rounded-xl bg-black/45 px-2 py-1" : ""}><UserBadges userId={id==='me'?data?.profile?.id ?? '':u.id}/></div>
+        <div className={`mt-1.5 flex items-center gap-1 rounded-full px-2 py-1 shadow-sm ${profileCardAsset?.url ? "bg-black/65 text-white" : "bg-white/85"}`}><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /></div>
+        {u.bio && <p className={`mt-2 max-w-full rounded-xl px-3 py-1.5 text-[12.5px] font-semibold shadow-sm ${profileCardAsset?.url ? "bg-black/65 text-white" : "bg-white/85 text-slate-900"}`}>{u.bio}</p>}
         </div>
         <div className="relative z-[1] px-3.5 pb-3 pt-2">
-        <div className={`grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "bg-white/90 shadow-sm" : "surface"}`}>
-          {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[16px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[11px] text-muted-foreground">{l}</p></div>)}
+        <div className={`grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "border border-white/15 bg-slate-950/85 shadow-lg" : "surface"}`}>
+          {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className={`text-[16px] font-black ${profileCardAsset?.url ? "text-white" : "text-navy"}`}>{(n as number).toLocaleString("en")}</p><p className={`text-[11px] ${profileCardAsset?.url ? "text-white/80" : "text-muted-foreground"}`}>{l}</p></div>)}
         </div>
         </div>
       </div>
