@@ -269,7 +269,10 @@ function RoomAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_ui_assets');
   const [group, setGroup] = useState<'main' | 'more'>('main');
-  const imageAssets = p.d.assets.filter(a => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const imageAssets = p.d.assets.filter(a => {
+    const mime = String(a.mime ?? '').toLowerCase();
+    return mime.startsWith('image/') || mime.startsWith('video/') || mime.includes('svga');
+  });
   const groups = [
     { id: 'main' as const, title: 'القسم الأول · الأزرار الأساسية', slots: ROOM_UI_ASSET_SLOTS.slice(0, 12) },
     { id: 'more' as const, title: 'القسم الثاني · بقية أصول الغرفة', slots: ROOM_UI_ASSET_SLOTS.slice(12) },
