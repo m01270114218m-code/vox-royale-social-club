@@ -462,9 +462,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // decoded frame visible until the admin minimum duration and matching audio
     // have both finished; never cut off a source that runs longer than the minimum.
     const timedAnimatedLoop = !isVideoGift && usesNativeEnd && (configuredDuration > 0 || assetDuration > 0);
-    // A configured video duration is a presentation window: loop the source
-    // and its companion audio together until that window expires.
-    const loopVideoGiftForDuration = isVideoGift && videoDurationSetting > 0;
+    // Never shrink a video gift on a timer while its source is still playing.
+    // Let the native player reach its real end (and complete configured repeats);
+    // the configured duration is a minimum hold, not permission to cut the clip.
+    const loopVideoGiftForDuration = false;
     const duration = isVideoGift
       ? Math.max(0, Number.isFinite(videoDurationSetting) ? videoDurationSetting : 0)
       : configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : usesNativeEnd ? 0 : 4200;
@@ -504,7 +505,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         timer = window.setTimeout(tryFinish, remaining);
         return;
       }
-      if (loopVideoGiftForDuration || ((mediaEnded || (timedAnimatedLoop && soundEnded)) && soundEnded)) finish();
+      if (mediaEnded && soundEnded) finish();
       // Once the minimum duration has elapsed, wait for the real media end
       // events instead of polling or allowing either track to loop.
     };
@@ -568,7 +569,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       timer = window.setTimeout(tryFinish, duration);
     };
     const loop = timedAnimatedLoop || loopVideoGiftForDuration;
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? (loopVideoGiftForDuration ? 1 : videoRepeatCount) : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
+    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -2326,7 +2327,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
-  const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
+  const entryBarAsset=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url);
+  const entryBar=entryBarAsset?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const isTimedMedia = isVideo || /gif|apng|svga/i.test(cloud?.mime ?? "") || /\.(gif|apng|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const giftDisplaySettings = settings.find(item => item.key === "gift_display")?.value;
@@ -2404,7 +2406,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        {entryBar && <img src={entryBar} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" onError={e=>{e.currentTarget.src=`/vip-new/vip${Math.min(6,Math.max(1,Number(u.vip)||1))}/entry_bar.webp`;}} />}
+        {entryBar && <Media src={entryBar} mime={entryBarAsset?.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm">
