@@ -451,7 +451,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // this gift's own asset-presentation duration before the safe 10s default.
     const videoDurationSetting = configuredVideoDuration > 0
       ? configuredVideoDuration
-      : assetDuration > 0 ? assetDuration : 10000;
+      : assetDuration > 0 ? assetDuration : 0;
     const videoRepeatCount = Math.max(1, Math.min(20, Math.floor(Number(roomGiftDisplayConfig["video_gift_repeat_count"] ?? 1) || 1)));
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
@@ -463,7 +463,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // have both finished; never cut off a source that runs longer than the minimum.
     const timedAnimatedLoop = !isVideoGift && usesNativeEnd && (configuredDuration > 0 || assetDuration > 0);
     const duration = isVideoGift
-      ? Math.max(1000, Number.isFinite(videoDurationSetting) && videoDurationSetting > 0 ? videoDurationSetting : 10000)
+      ? Math.max(0, Number.isFinite(videoDurationSetting) ? videoDurationSetting : 0)
       : configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : usesNativeEnd ? 0 : 4200;
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
