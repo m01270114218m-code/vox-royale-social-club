@@ -156,6 +156,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       mime: asset?.mime || "",
       enabled: value["roulette_win_bar_enabled"] !== false,
       speed: Math.max(0.25, Math.min(4, Number(value["roulette_win_bar_speed"] ?? 1))),
+      width: Math.max(180, Math.min(520, Number(value["roulette_win_bar_width"] ?? 360))),
+      height: Math.max(36, Math.min(120, Number(value["roulette_win_bar_height"] ?? 48))),
       durationMs: Math.max(1000, Math.min(60000, Number(value["roulette_win_bar_duration_seconds"] ?? 5) * 1000)),
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -427,6 +429,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   const startBannerDuration = (next: Banner) => {
     if (bannerReadyKeyRef.current !== next.k || bannerTimerRef.current) return;
+    // Start the sound on the exact frame the bar and coin effects become visible.
     const duration = Math.max(1000, Math.min(60000, Number(next.durationMs) || 5000));
     bannerTimerRef.current = setTimeout(() => {
       bannerTimerRef.current = undefined;
@@ -1605,7 +1608,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ×{Math.max(1, comboCount)}
         </button>
       )}
-      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarConfig} onReady={() => {
+      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         rouletteWinTimerRef.current = setTimeout(() => {
           setRouletteWinBanner(null);
@@ -1865,7 +1868,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   );
 }
 
-function RouletteWinBanner({ event, gameImageUrl, barAsset, onReady }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; onReady: () => void }) {
+function RouletteWinBanner({ event, gameImageUrl, barAsset, barSize, onReady }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; onReady: () => void }) {
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
   useEffect(() => { if (!barAsset?.url) notifyReady(); }, [barAsset?.url]);
@@ -1881,7 +1884,7 @@ function RouletteWinBanner({ event, gameImageUrl, barAsset, onReady }: { event: 
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
-      <div className="gift-banner gb gb-gold gb-style-lucky relative isolate mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] max-w-[360px] items-center overflow-hidden rounded-[18px]" style={{ width: "min(94vw, 360px)", height: 48, minHeight: 48, maxHeight: 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
+      <div className="gift-banner gb gb-gold gb-style-lucky relative isolate mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] max-w-[360px] items-center overflow-hidden rounded-[18px]" style={{ width: `min(94vw, ${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
         {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
         {!barAsset?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         <div className="gb-frame absolute inset-0 z-10 rounded-[20px] p-[2px]" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none", padding: 0 } : undefined}>
@@ -1929,7 +1932,7 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
-      {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
+      {lucky && mediaReady && (b.win ?? 0) > 0 && bars["lucky_coin_rain"] !== false && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden" style={{ height: `${Math.max(0, Math.min(700, Number(bars["lucky_coin_height"] ?? 300)))}px`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000 / barSpeed)}s` }}>{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
       <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barWidth, height: barHeight, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000 / barSpeed)}s`, animationPlayState: mediaReady ? "running" : "paused", background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
         {!barAsset?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         {barAsset?.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" onReady={() => setBarMediaReady(true)} />}
