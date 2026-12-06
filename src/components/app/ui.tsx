@@ -121,17 +121,28 @@ function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
 function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false, onReady }: { src: string; alt: string; className: string; onEnded?: (() => void) | undefined; playbackRate?: number; loop?: boolean; onReady?: (() => void) | undefined }) {
   const ended = useRef(onEnded);
   const ready = useRef(onReady);
+  const visibleAt = useRef<number | null>(null);
+  const totalDuration = useRef(0);
+  const endTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [renderSrc, setRenderSrc] = useState("");
   ended.current = onEnded;
   ready.current = onReady;
+  const scheduleEnd = () => {
+    if (loop || visibleAt.current === null || totalDuration.current <= 0) return;
+    if (endTimer.current) clearTimeout(endTimer.current);
+    const remaining = Math.max(0, totalDuration.current - (Date.now() - visibleAt.current));
+    endTimer.current = setTimeout(() => ended.current?.(), remaining);
+  };
   useEffect(() => {
     let dead = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
     let objectUrl: string | undefined;
+    visibleAt.current = null;
+    totalDuration.current = 0;
+    if (endTimer.current) clearTimeout(endTimer.current);
+    endTimer.current = undefined;
     const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
-    const startedAt = Date.now();
-    // Start the browser-native GIF immediately. Read its frame timing in the
-    // background so the gift never waits for the full animation download.
+    // Show the native GIF immediately; only fetch bytes in the background to
+    // learn its real frame duration or adjust speed.
     if (rate === 1) setRenderSrc(src);
     else setRenderSrc("");
     void fetchMediaBytes(src).then(buffer => {
@@ -151,18 +162,30 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
         }
       }
       if (dead) return;
+      totalDuration.current = totalMs;
       if (rate !== 1) {
         objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         setRenderSrc(objectUrl);
       }
-      const remaining = Math.max(0, totalMs - (Date.now() - startedAt));
-      if (!loop) timer = setTimeout(() => ended.current?.(), totalMs > 0 ? remaining : 4200);
+      // The animation duration is measured from its first displayed frame,
+      // never from the start of a potentially slow network download.
+      scheduleEnd();
     }).catch(() => {
-      if (!dead && !loop) timer = setTimeout(() => ended.current?.(), 4200);
+      if (!dead && !loop && visibleAt.current !== null) {
+        endTimer.current = setTimeout(() => ended.current?.(), 4200);
+      }
     });
-    return () => { dead = true; if (timer) clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+    return () => {
+      dead = true;
+      if (endTimer.current) clearTimeout(endTimer.current);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
   }, [src, playbackRate, loop]);
-  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={() => ready.current?.()} onError={() => ready.current?.()} /> : <span aria-hidden="true" className={`block ${className}`} />;
+  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={() => {
+    if (visibleAt.current === null) visibleAt.current = Date.now();
+    scheduleEnd();
+    ready.current?.();
+  }} onError={() => ready.current?.()} /> : <span aria-hidden="true" className={`block ${className}`} />;
 }
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
