@@ -182,9 +182,18 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
       // The animation duration is measured from its first displayed frame,
       // never from the start of a potentially slow network download.
       scheduleEnd();
-    }).catch(() => {
-      if (!dead && !loop && visibleAt.current !== null) {
+    }).then(() => {
+      if (!dead && !loop && visibleAt.current !== null && totalDuration.current <= 0) {
         endTimer.current = setTimeout(() => ended.current?.(), 4200);
+      }
+    }).catch(() => {
+      if (!dead) {
+        // Byte inspection can be blocked by CORS or a transient network issue.
+        // Keep the original GIF visible instead of leaving an empty placeholder.
+        setRenderSrc(src);
+        if (!loop && visibleAt.current !== null) {
+          endTimer.current = setTimeout(() => ended.current?.(), 4200);
+        }
       }
     });
     return () => {
