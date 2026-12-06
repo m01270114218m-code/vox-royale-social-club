@@ -389,6 +389,8 @@ function Assets({ d, busy, save, refresh }: P) {
   };
 
   const [target, setTarget] = useState('gift');
+  const [replaceCatalogId, setReplaceCatalogId] = useState('');
+  const replaceableCatalog = useMemo(() => d.catalog.filter(item => item.kind === target).sort((a, b) => a.name.localeCompare(b.name)), [d.catalog, target]);
   const [filter, setFilter] = useState('all');
   const [type, setType] = useState('all');
   const [assetSearch, setAssetSearch] = useState('');
@@ -414,6 +416,13 @@ function Assets({ d, busy, save, refresh }: P) {
           animation_speed: Math.max(.25, Math.min(5, Number(preSpeed) || 1)),
           updated_by: d.profile?.id ?? null,
         });
+        // If an existing catalog item was selected, bind the first uploaded
+        // file to that exact item so it replaces the old artwork immediately.
+        if (replaceCatalogId && i === 0) {
+          const { error: linkError } = await supabase.from('app_catalog').update({ asset_id: assetId }).eq('id', replaceCatalogId);
+          if (linkError) throw new Error(linkError.message);
+          setReplaceCatalogId('');
+        }
         ok++;
         setQueue(list => list.map((x, j) => j === i ? { ...x, state: 'ok' } : x));
       }
@@ -454,7 +463,8 @@ function Assets({ d, busy, save, refresh }: P) {
   const count = (k: string) => k === 'all' ? libraryAssets.length : (sectionCounts[k] ?? 0);
   return <>
     <Block title="رفع ملفات جديدة">
-      <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => setTarget(e.target.value)}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
+      <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => { setTarget(e.target.value); setReplaceCatalogId(''); }}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
+      {replaceableCatalog.length > 0 && <Field label="استبدال أصل عنصر منشور" hint="اختياري: اختر هدية أو إطارًا أو عنصرًا موجودًا؛ أول ملف ترفعه سيحل مكان أصله القديم مباشرة."><select className={fieldClass} value={replaceCatalogId} onChange={e => setReplaceCatalogId(e.target.value)}><option value="">رفع للمكتبة فقط — بدون ربط</option>{replaceableCatalog.map(item => <option key={item.id} value={item.id}>{item.name}{item.asset_id ? ' · استبدال الحالي' : ' · لا يوجد أصل مربوط'}</option>)}</select></Field>}
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم العرض من لحظة الرفع" hint="1.00 = الحجم الحالي. هذا الإعداد يُحفظ مع الأصل ويُستخدم في كل مكان يعرضه."><Input type="number" min=".01" step=".1" className={fieldClass} value={preScale} onChange={e => setPreScale(e.target.value)} /></Field>
         <Field label="سرعة الحركة من لحظة الرفع" hint="1.00 = السرعة الحالية. GIF/SVGA/فيديو تستفيد منه عند العرض."><Input type="number" min=".01" step=".1" className={fieldClass} value={preSpeed} onChange={e => setPreSpeed(e.target.value)} /></Field>
