@@ -1353,6 +1353,14 @@ function AssetDisplay({ d, save, refresh }: P) {
       </div>
       <p className="text-[10.5px] text-muted-foreground">تتكرر الهدية تلقائيًا دون فواصل طوال المدة المحددة. اجعل المدة 1000 والمضاعف 60 لعرضها دقيقة كاملة، ويمكن إدخال قيم عشرية مثل 50.57.</p>
     </Block>
+    <Block title="إعدادات هدايا الفيديو">
+      <p className="mb-2 text-[11px] text-muted-foreground">إعداد مستقل لفيديوهات الهدايا فقط. كل إرسال يشغّل الفيديو مرة واحدة دون تكرار، ويبدأ الصوت المصاحب معه في نفس اللحظة. إذا انتهى الفيديو قبل المدة المحددة تبقى آخر لقطة ظاهرة حتى اكتمال الحد الأدنى.</p>
+      <Field label="مدة عرض هدية الفيديو بالثواني (الحد الأدنى 10)">
+        <Input type="number" min="10" step="0.5" className={fieldClass} defaultValue={String(Math.max(10, Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000))}
+          onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 10) setGiftDisplay({ video_gift_duration_ms: Math.round(value * 1000) }); else e.target.value = String(Math.max(10, Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000)); }} />
+      </Field>
+      <p className="mt-2 text-[10.5px] text-muted-foreground">القيمة محفوظة في Supabase وتُطبّق على كل هدايا الفيديو دون التأثير على مدة الهدايا الثابتة أو الدخوليات.</p>
+    </Block>
     <Block title="إعدادات عرض الدخوليات">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الدخولية">
