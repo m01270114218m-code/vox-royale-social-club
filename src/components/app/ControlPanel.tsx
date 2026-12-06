@@ -268,12 +268,23 @@ const ROOM_UI_ASSET_SLOTS = [
 function RoomAssetsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_ui_assets');
-  const imageAssets = p.d.assets.filter(a => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const [group, setGroup] = useState<'main' | 'more'>('main');
+  const imageAssets = p.d.assets.filter(a => /^(image\\/|video\\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  const groups = [
+    { id: 'main' as const, title: 'القسم الأول · الأزرار الأساسية', slots: ROOM_UI_ASSET_SLOTS.slice(0, 12) },
+    { id: 'more' as const, title: 'القسم الثاني · بقية أصول الغرفة', slots: ROOM_UI_ASSET_SLOTS.slice(12) },
+  ];
+  const active = groups.find(item => item.id === group)!;
   return <>
     <Block title="استبدال أصول وأزرار الغرفة">
-      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصلًا من تخزين Supabase لكل زر أو جزء من الغرفة. عند الحفظ يحل الأصل الجديد مكان الأيقونة القديمة داخل نفس الزر وبنفس مساحة العرض، ولا يُضاف كعنصر منفصل. اترك الاختيار فارغًا للرجوع إلى الأيقونة الأصلية.</p>
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">قسّمنا الأصول إلى قسمين لتقليل الحمل. افتح القسم المطلوب فقط، وابحث باسم الأصل بدل تحميل وعرض كل الملفات مرة واحدة.</p>
+      <div className="grid grid-cols-2 gap-2">
+        {groups.map(item => <button key={item.id} type="button" onClick={() => setGroup(item.id)} className={`rounded-xl border px-3 py-2.5 text-xs font-black ${group === item.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-secondary text-navy'}`}>
+          {item.title}<span className="mt-1 block text-[10px] font-medium opacity-70">{item.slots.length} عنصر</span>
+        </button>)}
+      </div>
       <div className="space-y-3">
-        {ROOM_UI_ASSET_SLOTS.map(slot => {
+        {active.slots.map(slot => {
           const value = typeof cfg[slot.k] === 'string' ? String(cfg[slot.k]) : null;
           return <div key={slot.k} className="rounded-xl border border-border/70 p-2.5">
             <Field label={slot.n}>
@@ -285,7 +296,7 @@ function RoomAssetsSettings(p: P) {
       </div>
     </Block>
     <Block title="طريقة الاستبدال">
-      <p className="text-[11px] leading-relaxed text-muted-foreground">الأصول المختارة تُقرأ مباشرة من مكتبة Supabase، ويظل سلوك الزر الأصلي كما هو: فتح الهدايا، تشغيل/كتم الميك، فتح الإيموجي، إرسال الرسائل، فتح الأغاني وأدوات الغرفة. حذف أو تغيير الربط لا يحذف ملف الأصل من التخزين.</p>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">الأصل المختار يحل محل الأصل القديم في مكانه. لا يحذف تغيير الربط الملف من التخزين، ويظل سلوك الزر كما هو.</p>
     </Block>
   </>;
 }
