@@ -490,7 +490,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? Math.max(duration, actualVideoDurationMs) : duration);
+        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? Math.max(duration, actualVideoDurationMs) : usesNativeEnd ? duration : 0);
       }, shrinkMs);
     };
     const tryFinish = () => {
