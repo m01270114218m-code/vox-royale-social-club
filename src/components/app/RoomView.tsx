@@ -1925,11 +1925,12 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   useEffect(() => { if (giftMediaReady && (barMediaReady || barMediaReadyDefault)) notifyReady(); }, [giftMediaReady, barMediaReady, barMediaReadyDefault]);
   const barHeight = Math.max(36, Math.min(260, Number(bars[lucky ? "lucky_bar_height" : "luxury_bar_height"] ?? 104)));
   const barWidth = Math.max(120, Math.min(420, Number(bars[lucky ? "lucky_bar_width" : "luxury_bar_width"] ?? 260)));
+  const barSpeed = Math.max(0.25, Math.min(4, Number(bars[lucky ? "lucky_bar_speed" : "luxury_bar_speed"] ?? 1)));
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
       {lucky && (b.win ?? 0) > 0 && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden">{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
-      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barWidth, height: barHeight, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000)}s`, animationPlayState: mediaReady ? "running" : "paused" }}>
+      <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barWidth, height: barHeight, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000 / barSpeed)}s`, animationPlayState: mediaReady ? "running" : "paused" }}>
         {!barAsset?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         {barAsset?.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" onReady={() => setBarMediaReady(true)} />}
         <div className="gb-frame absolute inset-0 rounded-[20px] p-[2px]" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none", padding: 0 } : undefined}>
