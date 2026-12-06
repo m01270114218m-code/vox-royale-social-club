@@ -209,7 +209,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className="press flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-[10.5px] font-black text-primary"><Upload className="h-5 w-5" />{busy ? 'جارٍ الرفع' : 'رفع ملفات'}</button>
       {list.slice(0, visibleCount).map(a => {
         const url = a.url || previewUrls[a.id] || '';
-        const kind = assetType(a.mime_type ?? a.mime ?? '');
+        const kind = assetType(a.mime || a.mime_type || '');
         return <button type="button" key={a.id} title={a.name} onClick={() => onChange(a.id === value ? null : a.id)} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
           {url && (kind === 'image' || kind === 'gif') ? <img src={url} alt={a.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : url && kind === 'video' ? <video src={url} muted autoPlay loop playsInline preload="metadata" className="h-full w-full object-contain" /> : <span className="px-1 text-center text-[9px] font-bold text-muted-foreground">{url ? kind.toUpperCase() : 'جارٍ تحميل المعاينة'}</span>}
           {a.id === value && <span className="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}
