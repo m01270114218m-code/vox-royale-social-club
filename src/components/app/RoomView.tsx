@@ -2308,7 +2308,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
   const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(cloud?.url ?? "");
-  const isTimedMedia = isVideo || /gif|svga/i.test(cloud?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
+  const isTimedMedia = isVideo || /gif|apng|svga/i.test(cloud?.mime ?? "") || /\.(gif|apng|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const giftDisplaySettings = settings.find(item => item.key === "gift_display")?.value;
   const giftDisplayConfig = giftDisplaySettings && typeof giftDisplaySettings === "object" && !Array.isArray(giftDisplaySettings) ? giftDisplaySettings as Record<string, unknown> : {};
   const globalEntryDuration = Number(giftDisplayConfig["entry_duration_ms"] ?? 0);
@@ -2316,8 +2316,14 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const entryDuration = entryBaseDuration > 0 ? entryBaseDuration * Math.max(0.01, Number(giftDisplayConfig["entry_repeat_multiplier"] ?? 1) || 1) : 0;
   const entryDisplayScale = Number(presentation?.entry_size ?? 1) * Number(giftDisplayConfig["entry_scale"] ?? 1);
   useEffect(() => {
+    if (!entryDuration || entryDuration <= 0) return;
+    const timer = window.setTimeout(onSkip, Math.max(250, entryDuration));
+    return () => window.clearTimeout(timer);
+  }, [entryDuration, onSkip]);
+  useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
+    audio.preload = "auto";
     audio.volume = 0.9;
     void audio.play().catch(() => undefined);
     return () => { audio.pause(); audio.currentTime = 0; };
