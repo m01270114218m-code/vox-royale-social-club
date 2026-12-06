@@ -309,8 +309,54 @@ export function CloudBridge() {
 export function useCloudActions() {
   const qc = useQueryClient();
   return async (action: string, payload: Record<string, Json>, done = 'تم حفظ التغيير') => {
-    try { await cloudAction(action, payload); void qc.invalidateQueries({ queryKey: ['cloud'] }).catch(error => console.warn('[cloud] background refresh failed:', error)); if (done) toast.success(done); return true; }
-    catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الحفظ'); return false; }
+    try {
+      await cloudAction(action, payload);
+      // Equip/remove operations are already committed by the server. Mirror
+      // that confirmed result into the local cache immediately so avatars and
+      // profile cards do not wait for a full cloud refresh.
+      if (action === 'equip' || action === 'unequip' || action === 'discard_item') {
+        const requestedId = String(payload.id ?? '');
+        qc.setQueriesData({ queryKey: ['cloud'] }, (previous: any) => {
+          if (!previous?.profile?.id || !requestedId) return previous;
+          const ownId = previous.profile.id;
+          const discarded = action === 'discard_item'
+            ? (previous.items ?? []).find((item: any) => item.id === requestedId && item.user_id === ownId)
+            : null;
+          const catalogId = action === 'discard_item' ? String(discarded?.catalog_id ?? '') : requestedId;
+          const catalogItem = (previous.catalog ?? []).find((item: any) => item.id === catalogId);
+          if (!catalogItem) return previous;
+          const sameKindIds = new Set((previous.catalog ?? []).filter((item: any) => item.kind === catalogItem.kind).map((item: any) => item.id));
+          let items = (previous.items ?? []).map((item: any) => {
+            if (item.user_id !== ownId) return item;
+            if (action === 'discard_item' && item.id === requestedId) return null;
+            if (sameKindIds.has(item.catalog_id)) return { ...item, equipped: action === 'equip' && item.catalog_id === catalogId };
+            return item;
+          }).filter(Boolean);
+          let equippedItems = (previous.equippedItems ?? []).filter((item: any) => {
+            if (item.user_id !== ownId) return true;
+            if (action === 'discard_item' && item.id === requestedId) return false;
+            if (sameKindIds.has(item.catalog_id)) return false;
+            return true;
+          });
+          if (action === 'equip') {
+            const ownItem = items.find((item: any) => item.user_id === ownId && item.catalog_id === catalogId);
+            if (ownItem) equippedItems.push({ id: ownItem.id, user_id: ownId, catalog_id: catalogId, equipped: true, expires_at: ownItem.expires_at });
+          }
+          let profile = previous.profile;
+          if (catalogItem.kind === 'vip' && action === 'unequip') profile = { ...profile, vip: 0, vip_until: null };
+          if (catalogItem.kind === 'vip' && action === 'equip') profile = { ...profile, vip: catalogItem.rank, vip_until: items.find((item: any) => item.user_id === ownId && item.catalog_id === catalogId)?.expires_at ?? profile.vip_until };
+          if (catalogItem.kind === 'sid' && action === 'unequip') profile = { ...profile, special_id: null };
+          if (catalogItem.kind === 'sid' && action === 'equip') profile = { ...profile, special_id: catalogItem.name };
+          return { ...previous, profile, items, equippedItems };
+        });
+      }
+      void qc.invalidateQueries({ queryKey: ['cloud'] }).catch(error => console.warn('[cloud] background refresh failed:', error));
+      if (done) toast.success(done);
+      return true;
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'تعذّر الحفظ');
+      return false;
+    }
   };
 }
 export type CatalogInsert = Database['public']['Tables']['app_catalog']['Insert'];
