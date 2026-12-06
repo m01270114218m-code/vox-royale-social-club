@@ -288,8 +288,11 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     if (loop) return;
     const duration = el.duration;
     const remaining = duration - el.currentTime;
-    if (Number.isFinite(duration) && duration > 1 && remaining > Math.max(0.5, duration * 0.015)) {
-      const resumeAt = Math.max(0, Math.min(el.currentTime, duration - 0.1));
+    if (Number.isFinite(duration) && duration > 0.05 && remaining > Math.max(0.12, duration * 0.005)) {
+      // Android WebView can dispatch ended while currentTime is still behind
+      // the real end, including on short clips. Resume from the last decoded
+      // position and do not release the gift until the final segment completes.
+      const resumeAt = Math.max(0, Math.min(el.currentTime, duration - 0.05));
       try { el.currentTime = resumeAt; } catch { /* retry playback at its current position */ }
       void el.play().catch(() => { /* keep the gift visible; do not signal completion */ });
       return;
@@ -353,7 +356,12 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // drops its decoded surface after a real end, the captured final frame stays
   // visible until the parent completes the synchronized audio/display sequence.
   return <span className={`relative block ${className}`}>
-    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={e => { notifyEndedOnce(); ready.current?.(e.currentTarget); }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
+    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={e => {
+      // A transient decode/network error is not a completed video. Let the
+      // parent start its configured hold timer, but never report natural end
+      // here; otherwise a still-playing gift can shrink as soon as duration hits.
+      ready.current?.(e.currentTarget);
+    }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
