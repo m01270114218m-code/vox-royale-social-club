@@ -801,6 +801,21 @@ function AnimatedEmojiSettings({ d, save, refresh }: P) {
         {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.title || asset.asset_key}</option>)}
       </select>
     </Field>
+    <div className="grid grid-cols-2 gap-2">
+      <Field label="مدة ظهور الإيموجي (ms)">
+        <Input type="number" min="250" max="120000" step="100" className={fieldClass} defaultValue={String(cfg['duration_ms'] ?? 2600)}
+          onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 250 && value <= 120000) void update('animated_emoji', { duration_ms: value }); else e.target.value = String(cfg['duration_ms'] ?? 2600); }} />
+      </Field>
+      <Field label="حجم الإيموجي على صورة المستخدم (×)">
+        <Input type="number" min=".25" max="5" step=".05" className={fieldClass} defaultValue={String(cfg['display_scale'] ?? 1)}
+          onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= .25 && value <= 5) void update('animated_emoji', { display_scale: value }); else e.target.value = String(cfg['display_scale'] ?? 1); }} />
+      </Field>
+      <Field label="مضاعف مدة التكرار (×)">
+        <Input type="number" min="1" max="20" step="1" className={fieldClass} defaultValue={String(cfg['repeat_multiplier'] ?? 1)}
+          onBlur={e => { const value = Number(e.target.value); if (Number.isInteger(value) && value >= 1 && value <= 20) void update('animated_emoji', { repeat_multiplier: value }); else e.target.value = String(cfg['repeat_multiplier'] ?? 1); }} />
+      </Field>
+    </div>
+    <p className="text-[10px] text-muted-foreground">تظل الحركة ظاهرة طوال المدة المحسوبة، ويُعاد تشغيل GIF تلقائيًا أثناءها. 1.00 = الحجم الأصلي.</p>
     <p className="text-[10px] text-muted-foreground">ارفع أي صورة أو GIF أو فيديو من مكتبة الأصول أولًا، ثم اختره هنا.</p>
   </Block>;
 }
@@ -1354,12 +1369,22 @@ function AssetDisplay({ d, save, refresh }: P) {
       <p className="text-[10.5px] text-muted-foreground">تتكرر الهدية تلقائيًا دون فواصل طوال المدة المحددة. اجعل المدة 1000 والمضاعف 60 لعرضها دقيقة كاملة، ويمكن إدخال قيم عشرية مثل 50.57.</p>
     </Block>
     <Block title="إعدادات هدايا الفيديو">
-      <p className="mb-2 text-[11px] text-muted-foreground">إعداد مستقل لفيديوهات الهدايا فقط. كل إرسال يشغّل الفيديو مرة واحدة دون تكرار، ويبدأ الصوت المصاحب معه في نفس اللحظة. إذا انتهى الفيديو قبل المدة المحددة تبقى آخر لقطة ظاهرة حتى اكتمال الحد الأدنى.</p>
-      <Field label="مدة عرض هدية الفيديو بالثواني (الحد الأدنى 10)">
-        <Input type="number" min="10" step="0.5" className={fieldClass} defaultValue={String(Math.max(10, Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000))}
-          onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 10) setGiftDisplay({ video_gift_duration_ms: Math.round(value * 1000) }); else e.target.value = String(Math.max(10, Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000)); }} />
-      </Field>
-      <p className="mt-2 text-[10.5px] text-muted-foreground">القيمة محفوظة في Supabase وتُطبّق على كل هدايا الفيديو دون التأثير على مدة الهدايا الثابتة أو الدخوليات.</p>
+      <p className="mb-2 text-[11px] text-muted-foreground">إعدادات مستقلة لفيديو الهدية: مدة الظهور، الحجم، وعدد مرات تشغيل الفيديو. لا يبدأ تصغير الهدية قبل اكتمال كل مرات التشغيل والصوت المصاحب.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="مدة عرض فيديو الهدية (ثانية)">
+          <Input type="number" min="1" max="600" step="0.5" className={fieldClass} defaultValue={String(Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 1 && value <= 600) setGiftDisplay({ video_gift_duration_ms: Math.round(value * 1000) }); else e.target.value = String(Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000); }} />
+        </Field>
+        <Field label="حجم فيديو الهدية على الشاشة (×)">
+          <Input type="number" min=".25" max="5" step=".05" className={fieldClass} defaultValue={String(giftDisplay['video_gift_scale'] ?? giftDisplay['gift_scale'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= .25 && value <= 5) setGiftDisplay({ video_gift_scale: value }); else e.target.value = String(giftDisplay['video_gift_scale'] ?? giftDisplay['gift_scale'] ?? 1); }} />
+        </Field>
+        <Field label="عدد مرات تشغيل الفيديو">
+          <Input type="number" min="1" max="20" step="1" className={fieldClass} defaultValue={String(giftDisplay['video_gift_repeat_count'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isInteger(value) && value >= 1 && value <= 20) setGiftDisplay({ video_gift_repeat_count: value }); else e.target.value = String(giftDisplay['video_gift_repeat_count'] ?? 1); }} />
+        </Field>
+      </div>
+      <p className="mt-2 text-[10.5px] text-muted-foreground">تُحفظ القيم في Supabase وتُقرأ مباشرة في الغرف. إذا كان الفيديو أطول من المدة المحددة، لا يُقطع؛ ينتظر انتهاء الأصل والصوت قبل إخفائه.</p>
     </Block>
     <Block title="إعدادات عرض الدخوليات">
       <div className="grid grid-cols-2 gap-2">
