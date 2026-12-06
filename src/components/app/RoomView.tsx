@@ -368,28 +368,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setTimeout(() => setEmo((e) => { if (e[uid]?.k !== k) return e; const n = { ...e }; delete n[uid]; return n; }), 2600);
   };
 
-  // entry show queue
+  // Entry effects are swapped in-place; never insert a blank three-second gap
+  // between queued users. Configured duration keeps looping media alive until
+  // its exact end time, then the next entry is mounted immediately.
   const playEntry = () => {
     const next = entryQ.current.shift();
     if (!next) { entryBusy.current = false; setEntry(null); return; }
     entryBusy.current = true;
-    setEntry(null);
     clearTimeout(entryTimer.current);
-    // Give every room member's client three seconds to fetch/decode the selected entry asset.
-    entryTimer.current = setTimeout(() => {
-      setEntry({ k: Date.now(), uid: next });
-      const selectedEntry = user(next).entry;
-      const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-      const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-      const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
-      const globalEntryDuration = Number((cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display")?.value as Record<string, unknown> | undefined)?.["entry_duration_ms"] ?? 0);
-      const baseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
-      const configuredDuration = baseDuration > 0 ? baseDuration * Math.max(0.01, Number(assetDisplay.entryRepeatMultiplier ?? 1) || 1) : 0;
-      const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-      const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-      if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
-      else if (!hasNaturalEnd) entryTimer.current = setTimeout(playEntry, isTimedEntry ? 60000 : 4500);
-    }, 3000);
+    setEntry({ k: Date.now(), uid: next });
+    const selectedEntry = user(next).entry;
+    const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
+    const isEntryVideo = /^video\\//i.test(entryCatalog?.mime ?? "") || /\\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+    const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
+    const globalEntryDuration = Number((cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display")?.value as Record<string, unknown> | undefined)?.["entry_duration_ms"] ?? 0);
+    const baseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
+    const configuredDuration = baseDuration > 0 ? baseDuration * Math.max(0.01, Number(assetDisplay.entryRepeatMultiplier ?? 1) || 1) : 0;
+    const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+    const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+    if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
+    else if (!hasNaturalEnd) entryTimer.current = setTimeout(playEntry, isTimedEntry ? 60000 : 4500);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
@@ -2247,7 +2245,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           muted={Boolean(sound)}
           loop={!isTimedMedia || entryDuration > 0}
           onEnded={isTimedMedia && entryDuration <= 0 ? onSkip : undefined}
-          introSkipSeconds={2}
+          introSkipSeconds={0}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
