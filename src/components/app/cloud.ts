@@ -325,7 +325,9 @@ export function useCloudActions() {
           const catalogId = action === 'discard_item' ? String(discarded?.catalog_id ?? '') : requestedId;
           const catalogItem = (previous.catalog ?? []).find((item: any) => item.id === catalogId);
           if (!catalogItem) return previous;
-          const sameKindIds = new Set((previous.catalog ?? []).filter((item: any) => item.kind === catalogItem.kind).map((item: any) => item.id));
+          const sameKindIds = action === 'equip'
+            ? new Set((previous.catalog ?? []).filter((item: any) => item.kind === catalogItem.kind).map((item: any) => item.id))
+            : new Set([catalogId]);
           let items = (previous.items ?? []).map((item: any) => {
             if (item.user_id !== ownId) return item;
             if (action === 'discard_item' && item.id === requestedId) return null;
