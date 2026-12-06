@@ -203,6 +203,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
+  const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -462,8 +463,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       finished = true;
       if (timer) window.clearTimeout(timer);
       if (shrinkTimer) window.clearTimeout(shrinkTimer);
+      const syncTimer = giftAudioSyncRef.current.get(k);
+      if (syncTimer !== undefined) { window.clearInterval(syncTimer); giftAudioSyncRef.current.delete(k); }
       const audio = giftAudioRef.current.get(k);
-      if (audio) { audio.pause(); audio.currentTime = 0; giftAudioRef.current.delete(k); }
+      if (audio) { audio.pause(); audio.currentTime = 0; audio.onended = null; audio.onerror = null; giftAudioRef.current.delete(k); }
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         setBigGifts(current => current.filter(item => item.k !== k));
@@ -486,7 +489,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       videoEnded = true;
       tryFinish();
     };
-    const onMediaReady = () => {
+    const onMediaReady = (video?: HTMLVideoElement) => {
       if (startedAt) return;
       startedAt = Date.now();
       if (gift.soundUrl) {
@@ -497,7 +500,27 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         audio.onended = () => { soundEnded = true; tryFinish(); };
         audio.onerror = () => { soundEnded = true; tryFinish(); };
         giftAudioRef.current.set(k, audio);
-        void audio.play().catch(() => { soundEnded = true; tryFinish(); });
+        const startCompanionAudio = () => {
+          if (finished || !giftAudioRef.current.has(k)) return;
+          // Align the sound to the video's actual playback clock, not to the
+          // time the network happened to finish loading the audio file.
+          if (video && Number.isFinite(video.currentTime)) audio.currentTime = video.currentTime;
+          if (video) audio.playbackRate = video.playbackRate;
+          void audio.play().catch(() => { soundEnded = true; tryFinish(); });
+          if (video) {
+            const syncTimer = window.setInterval(() => {
+              if (finished || videoEnded || audio.ended || audio.paused) return;
+              const drift = video.currentTime - audio.currentTime;
+              if (Math.abs(drift) > 0.12) {
+                try { audio.currentTime = Math.max(0, video.currentTime); } catch { /* wait for next sync tick */ }
+              }
+              audio.playbackRate = video.playbackRate;
+            }, 250);
+            giftAudioSyncRef.current.set(k, syncTimer);
+          }
+        };
+        if (audio.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) startCompanionAudio();
+        else audio.addEventListener("canplay", startCompanionAudio, { once: true });
       }
       timer = window.setTimeout(tryFinish, duration);
     };
