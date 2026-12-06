@@ -40,19 +40,19 @@ const path = require("node:path");
 const [htmlPath, webRoot] = process.argv.slice(2);
 const html = fs.readFileSync(htmlPath, "utf8");
 const refs = [];
-for (const match of html.matchAll(/<(script|link)\\b([^>]*)>/gi)) {
+for (const match of html.matchAll(/<(script|link)\b([^>]*)>/gi)) {
   const tag = match[1].toLowerCase();
   const attrs = match[2];
-  const src = attrs.match(/\\bsrc=["']([^"']+)["']/i)?.[1];
-  const href = attrs.match(/\\bhref=["']([^"']+)["']/i)?.[1];
-  const rel = attrs.match(/\\brel=["']([^"']+)["']/i)?.[1] ?? "";
+  const src = attrs.match(/\bsrc=["']([^"']+)["']/i)?.[1];
+  const href = attrs.match(/\bhref=["']([^"']+)["']/i)?.[1];
+  const rel = attrs.match(/\brel=["']([^"']+)["']/i)?.[1] ?? "";
   const ref = tag === "script" ? src : /stylesheet|modulepreload|preload/i.test(rel) ? href : null;
-  if (!ref || /^(https?:|data:|blob:|#|\\/\\/)/i.test(ref)) continue;
+  if (!ref || /^(https?:|data:|blob:|#|\/\/)/i.test(ref)) continue;
   refs.push(ref);
 }
 if (!refs.length) throw new Error("No local JavaScript/CSS entry assets found in Android index.html");
 const missing = refs.filter(ref => {
-  const pathname = decodeURIComponent(ref.split(/[?#]/, 1)[0]).replace(/^\\//, "");
+  const pathname = decodeURIComponent(ref.split(/[?#]/, 1)[0]).replace(/^\//, "");
   return !fs.existsSync(path.join(webRoot, pathname));
 });
 if (missing.length) {
