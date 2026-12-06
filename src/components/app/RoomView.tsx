@@ -1814,7 +1814,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             className="grid h-full w-full place-items-center"
             style={{
               transform: `scale(${bigGift.displayScale * (bigGift.phase === "shrinking" ? 0.12 : 1)})`,
-              transition: bigGift.phase === "shrinking" ? `transform ${Math.max(0, Number(assetDisplay.giftShrinkMs ?? 2000) || 2000)}ms linear` : "none"
+              transition: bigGift.phase === "shrinking" ? "transform 2000ms linear" : "none"
             }}
           >
             <Media
