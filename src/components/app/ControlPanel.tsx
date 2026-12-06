@@ -1369,11 +1369,11 @@ function AssetDisplay({ d, save, refresh }: P) {
       <p className="text-[10.5px] text-muted-foreground">تتكرر الهدية تلقائيًا دون فواصل طوال المدة المحددة. اجعل المدة 1000 والمضاعف 60 لعرضها دقيقة كاملة، ويمكن إدخال قيم عشرية مثل 50.57.</p>
     </Block>
     <Block title="إعدادات هدايا الفيديو">
-      <p className="mb-2 text-[11px] text-muted-foreground">إعدادات مستقلة لفيديو الهدية: مدة الظهور، الحجم، وعدد مرات تشغيل الفيديو. لا يبدأ تصغير الهدية قبل اكتمال كل مرات التشغيل والصوت المصاحب.</p>
+      <p className="mb-2 text-[11px] text-muted-foreground">إعدادات مستقلة لفيديو الهدية: مدة الظهور، الحجم، وعدد مرات تشغيل الفيديو. اترك المدة 0 ليكمل الفيديو مدته الأصلية، أو حدد مدة أدنى؛ لا يُقص الفيديو إذا كان أطول من المدة المحددة، وينتظر الصوت المصاحب أيضًا.</p>
       <div className="grid grid-cols-2 gap-2">
-        <Field label="مدة عرض فيديو الهدية (ثانية)">
-          <Input type="number" min="1" max="600" step="0.5" className={fieldClass} defaultValue={String(Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000)}
-            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 1 && value <= 600) setGiftDisplay({ video_gift_duration_ms: Math.round(value * 1000) }); else e.target.value = String(Number(giftDisplay['video_gift_duration_ms'] ?? 10000) / 1000); }} />
+        <Field label="مدة عرض فيديو الهدية بالثانية (0 = مدة الأصل)">
+          <Input type="number" min="0" max="600" step="0.5" className={fieldClass} defaultValue={String(Number(giftDisplay['video_gift_duration_ms'] ?? 0) / 1000)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0 && value <= 600) setGiftDisplay({ video_gift_duration_ms: Math.round(value * 1000) }); else e.target.value = String(Number(giftDisplay['video_gift_duration_ms'] ?? 0) / 1000); }} />
         </Field>
         <Field label="حجم فيديو الهدية على الشاشة (×)">
           <Input type="number" min=".25" max="5" step=".05" className={fieldClass} defaultValue={String(giftDisplay['video_gift_scale'] ?? giftDisplay['gift_scale'] ?? 1)}
