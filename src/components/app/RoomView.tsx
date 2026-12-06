@@ -201,6 +201,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = roomRef.current;
+    const viewport = window.visualViewport;
+    if (!root) return;
+    const updateKeyboardInset = () => {
+      const inset = viewport ? Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) : 0;
+      root.style.setProperty("--room-keyboard-inset", `${Math.round(inset)}px`);
+    };
+    viewport?.addEventListener("resize", updateKeyboardInset);
+    viewport?.addEventListener("scroll", updateKeyboardInset);
+    window.addEventListener("resize", updateKeyboardInset);
+    updateKeyboardInset();
+    return () => {
+      viewport?.removeEventListener("resize", updateKeyboardInset);
+      viewport?.removeEventListener("scroll", updateKeyboardInset);
+      window.removeEventListener("resize", updateKeyboardInset);
+      root.style.removeProperty("--room-keyboard-inset");
+    };
+  }, []);
   const [text, setText] = useState("");
   const [megaphoneSending, setMegaphoneSending] = useState(false);
   const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderId: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
@@ -349,7 +368,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0);
-      if (!isEntryVideo) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, Math.min(60000, configuredDuration)) : 4500);
+      const isTimedEntry = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+      if (!isTimedEntry) entryTimer.current = setTimeout(playEntry, configuredDuration > 0 ? Math.max(100, configuredDuration) : 4500);
     }, 3000);
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
@@ -416,7 +436,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }, shrinkMs);
     };
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, phase: "original", onEnd: finish }]);
-    timer = window.setTimeout(finish, Math.max(0, duration));
+    if (configuredDuration > 0 || !usesNativeEnd) timer = window.setTimeout(finish, Math.max(0, duration));
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -2156,6 +2176,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
   const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
+  const isTimedMedia = isVideo || /gif|svga/i.test(cloud?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
@@ -2175,8 +2196,9 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isVideo}
-          onEnded={isVideo ? onSkip : undefined}
+          loop={!isTimedMedia}
+          onEnded={isTimedMedia ? onSkip : undefined}
+          introSkipSeconds={0}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
