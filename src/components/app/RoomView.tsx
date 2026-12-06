@@ -1426,7 +1426,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   ].filter((t) => t.ok);
 
   return (
-    <div ref={roomRef} dir="rtl" className={`fixed inset-0 z-50 mx-auto max-w-[440px] overflow-hidden bg-night text-night-foreground ${minimized ? "hidden" : ""}`}>
+    <div ref={roomRef} dir="rtl" className={`room-view-root fixed inset-x-0 top-0 z-50 mx-auto h-[100svh] min-h-[100svh] max-h-[100svh] max-w-[440px] overflow-hidden bg-night text-night-foreground ${minimized ? "hidden" : ""}`}>
       <img src={roomBg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
       <div className="absolute inset-0 bg-gradient-to-b from-night/50 via-night/10 to-night/90" />
       <div className="relative flex h-full flex-col">
@@ -1500,9 +1500,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 <span data-gift-target-avatar={s.uid ?? undefined} data-gift-target-seat={i} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
                   {speaking && (voiceWaveConfig.url ? (
-                    <span className="pointer-events-none absolute inset-0 z-[5] grid place-items-center overflow-visible">
-                      <span style={{ width: `${voiceWaveConfig.width * voiceWaveConfig.size}px`, height: `${voiceWaveConfig.width * voiceWaveConfig.size}px`, animation: `voice-wave-pulse ${1.2 / voiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
-                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-contain" />
+                    <span className="pointer-events-none absolute left-1/2 top-1/2 z-[5] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-visible">
+                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / voiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
+                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-fill" />
                       </span>
                     </span>
                   ) : (
@@ -1513,7 +1513,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     </>
                   ))}
                   {u ? (
-                    <Avatar img={u.avatar} frame={u.frame} size={avatarSize} ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
+                    <Avatar img={u.avatar} frame={u.frame} size={avatarSize} className="relative z-[10]" ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
                   ) : s.locked ? (
                     <span className="relative grid place-items-center" style={{ width: avatarSize, height: avatarSize }}>
                       <img src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="object-contain opacity-45 grayscale-[60%]" />
@@ -1590,13 +1590,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         {/* bottom dock */}
         <div className="room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5" style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
           {(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar")) && <Media src={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.url} mime={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-          <div className={`dock-input relative z-[1] flex h-14 min-h-14 min-w-0 items-center overflow-hidden rounded-xl bg-transparent ps-2 pe-1 ${text.trim() ? "flex-1 basis-0" : "flex-[1_1_0%] basis-0"}`}>
+          <div className={`dock-input relative z-[1] flex h-14 min-h-14 min-w-0 items-center gap-2 overflow-hidden rounded-xl bg-transparent ps-2 pe-1 ${text.trim() ? "flex-1 basis-0" : "flex-[1_1_0%] basis-0"}`}>
             <input dir="rtl" style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
-            {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
-            {text.trim() && <button onClick={send} aria-label="إرسال" className={`pop-in relative grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
+            {text.trim() && canSendServerMegaphone && <button type="button" disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
+            {text.trim() && <button onClick={send} aria-label="إرسال" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
           {!text.trim() && <>
-            <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className={`dock-btn relative z-[1] ${roomUiAsset("emoji") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset("emoji")} Icon={Smile} className="h-[18px] w-[18px]" full /></button>
+            <button onClick={() => setSheet({ kind: "emoji" })} aria-label="إيموجي" className={`dock-btn relative z-[1] ${roomUiAsset("emoji") ? "overflow-hidden !bg-transparent !shadow-none !border-0 !p-0" : ""}`}>{roomUiAsset("emoji") ? <Media src={roomUiAsset("emoji")!.url} mime={roomUiAsset("emoji")!.mime ?? ""} alt="" className="pointer-events-none block h-full w-full object-fill" /> : <Smile className="h-[18px] w-[18px]" />}</button>
             <button onClick={() => { if (mySeat < 0) { toast("اصعد على مقعد أولاً"); return; } if (seats[mySeat]!.muted) { toast("مايك مكتوم من المشرف"); return; } void toggleMyMic(!micOn); }} aria-label="المايك" className={`dock-btn relative z-[1] ${micOn && mySeat >= 0 && !roomUiAsset("mic_on") ? "dock-btn-on" : ""} ${roomUiAsset(micOn && mySeat >= 0 ? "mic_on" : "mic_off") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}>{micOn && mySeat >= 0 ? <RoomAssetIcon asset={roomUiAsset("mic_on")} Icon={Mic} className="h-[18px] w-[18px]" full /> : <RoomAssetIcon asset={roomUiAsset("mic_off")} Icon={MicOff} className="h-[18px] w-[18px] opacity-80" full />}</button>
             <button onClick={() => setSheet({ kind: "games" })} aria-label="الألعاب" title="الألعاب" className={`dock-btn relative z-[1] ${roomUiAsset("games") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset("games")} Icon={Dices} className="h-[18px] w-[18px]" full /></button>
             <button onClick={() => setSheet({ kind: "menu" })} aria-label="القائمة" className={`dock-btn relative z-[1] ${roomUiAsset("menu") ? "overflow-hidden !bg-transparent !shadow-none !border-0" : ""}`}><RoomAssetIcon asset={roomUiAsset("menu")} Icon={LayoutGrid} className="h-[18px] w-[18px]" full /><span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-badge" /></button>
@@ -1709,9 +1709,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         {sheet?.kind === "seat" && <><p className="pt-2 text-center text-[12px] text-muted-foreground">{sheet.i === 0 ? "مقعد المضيف" : `المقعد No.${sheet.i + 1}`}</p><ActionList items={seatActions(sheet.i)} onClose={() => setSheet((s) => (s?.kind === "seat" ? null : s))} /></>}
       </Sheet>
 
-      <Sheet open={sheet?.kind === "emoji"} onClose={() => setSheet(null)} dark>
-        <div className="relative isolate overflow-hidden rounded-t-[20px]" style={roomUiAsset("tools_card_bg") ? { background: "transparent", border: 0, boxShadow: "none" } : undefined}>
-          {emojiBackground?.url && <Media src={emojiBackground.url} mime={emojiBackground.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-55" />}
+      <Sheet open={sheet?.kind === "emoji"} onClose={() => setSheet(null)} dark transparent={!!emojiBackground?.url}>
+        <div className="relative isolate overflow-hidden rounded-t-[20px]" style={emojiBackground?.url ? { background: "transparent", border: 0, boxShadow: "none" } : undefined}>
+          {emojiBackground?.url && <Media src={emojiBackground.url} mime={emojiBackground.mime} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill opacity-100" />}
           <div className="relative grid grid-cols-6 gap-y-2 px-3 pb-3 pt-3">
             {roomEmojis.map((e) => <button key={e.k} onClick={() => sendEmoji(e.img, e.mime)} className="press grid h-12 place-items-center rounded-xl active:bg-night-foreground/10"><Media src={e.img} mime={e.mime} alt="" className="h-10 w-10 object-contain" /></button>)}
           </div>
