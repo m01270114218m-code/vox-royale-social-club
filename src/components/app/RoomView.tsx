@@ -1345,10 +1345,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (giftSending) return;
     setGiftSending(true);
     try {
-      await sendGiftRpc(g, targetId, quantity);
-      const targetIds = [targetId === "me" ? cloud?.profile?.id : targetId].filter((id): id is string => !!id);
-      const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
+      // Immediate local acknowledgement; server transaction and room-wide Realtime
+      // event remain authoritative for the actual gift, balance and recipient.
       finishGiftQuick(g, targetId, quantity);
+      await sendGiftRpc(g, targetId, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
@@ -1364,13 +1364,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftSending(true);
     try {
       const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
-      // Dispatch all recipient RPCs concurrently so their realtime events form one visual batch.
+      finishGiftQuick(g, uniqueTargets[0]!, quantity);
+      // Dispatch all recipients concurrently; do not serialize network round trips.
       await Promise.all(uniqueTargets.map((uid, i) =>
         sendGiftRpc(g, uid, quantity, batchId, i + 1, uniqueTargets.length)
       ));
-      const targetIds = uniqueTargets.map(uid => uid === "me" ? cloud?.profile?.id : uid).filter((id): id is string => !!id);
-      const targetSeatIndexes = targetIds.map(id => seats.findIndex(seat => seat.uid === id || (id === cloud?.profile?.id && seat.uid === "me")));
-      finishGiftQuick(g, uniqueTargets[0]!, quantity);
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
@@ -1388,13 +1386,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftSending(true);
     let sent = 0;
     try {
-      for (const uid of uniqueTargets) {
+      const results = await Promise.all(uniqueTargets.map(async uid => {
         const recipient = user(uid);
         const { error } = await (supabase as any).rpc("send_owned_catalog_gift", { p_catalog_id: gift.id, p_receiver_id: recipient.id, p_room_id: roomDbId, p_quantity: eachQuantity });
         if (error) throw new Error(error.message);
-        sent++;
-      }
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
+        return uid;
+      }));
+      sent = results.length;
+      void qc.invalidateQueries({ queryKey: ["cloud"] });
       setSheet(null);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
@@ -1902,7 +1901,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             {QTYS.map((q) => <button key={q} onClick={() => setQty(q)} className={`h-7 shrink-0 rounded-full px-2.5 text-[11.5px] font-bold ${qty === q ? "gold-bg text-navy" : "border border-night-foreground/20"}`}>×{q}</button>)}
           </div>
           <button disabled={giftSending || !giftTargets.length || !activeGiftList[gSel]} onClick={() => { if (!activeGiftList[gSel] || !selectedGiftTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; } if (showGiftBag) void sendGiftFromBag(activeGiftList[gSel]!, selectedGiftTargets, qty); else void sendGiftToTargets(activeGiftList[gSel]!, selectedGiftTargets, qty); }} className="press flex h-8 shrink-0 items-center gap-1.5 rounded-full gold-bg px-3.5 text-[11px] font-black text-navy shadow-lg disabled:opacity-50">
-            <span>{giftSending ? "جارٍ..." : showGiftBag ? "إرسال من الحقيبة" : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
+            <span>{showGiftBag ? "إرسال من الحقيبة" : selectedGiftTargets.length === giftTargets.length && giftTargets.length > 1 ? "إرسال للكل" : selectedGiftTargets.length > 1 ? "إرسال للأشخاص المتعددين" : "إرسال"}</span>
             {showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">×{Number((activeGiftList[gSel] as any).quantity ?? 1)}</span>}
             {!showGiftBag && activeGiftList[gSel] && <span className="rounded-full bg-navy/15 px-1.5 py-0.5 text-[10.5px]">{(activeGiftList[gSel]!.p * qty).toLocaleString("en")}</span>}
           </button>
