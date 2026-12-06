@@ -705,9 +705,10 @@ function VipProtectionSettings(p: P) {
           </select>
         </Field>
         {vipAssetPicker('badge_asset_id', 'استبدال أصل شارة VIP مباشرة')}
-        <Field label="إطار الصورة">
-          <select className={fieldClass} value={tierValue('frame_catalog_id')} onChange={e => saveTier({ frame_catalog_id: e.target.value || null })}><option value="">استخدم الإطار العام</option>{vipCatalog('frame').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <Field label="إطار الصورة من كتالوج الإطارات">
+          <select className={fieldClass} value={tierValue('frame_catalog_id')} onChange={e => saveTier({ frame_catalog_id: e.target.value || null, frame_asset_id: null })}><option value="">استخدم الإطار العام أو الأصل المباشر</option>{vipCatalog('frame').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Field>
+        {vipAssetPicker('frame_asset_id', 'استبدال إطار صورة VIP مباشرة (أي صيغة مدعومة)')}
         <Field label="دخولية المستخدم">
           <select className={fieldClass} value={tierValue('entry_catalog_id')} onChange={e => saveTier({ entry_catalog_id: e.target.value || null })}><option value="">استخدم الدخولية العامة</option>{vipCatalog('entry').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Field>
