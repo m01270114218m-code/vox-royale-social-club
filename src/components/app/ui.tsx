@@ -242,8 +242,10 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     if (!seekReady.current || !dataReady.current || startedRef.current) return;
     startedRef.current = true;
     setStarted(true);
-    ready.current?.();
+    // Start the muted/native video first, then launch its companion audio in
+    // the same event turn so both playback clocks begin together.
     void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
+    ready.current?.();
   };
   const startAfterIntro = (el: HTMLVideoElement) => {
     if (seekReady.current || startedRef.current) return;
