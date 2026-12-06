@@ -374,7 +374,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setEntry({ k: Date.now(), uid: next });
       const selectedEntry = user(next).entry;
       const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-      const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "");
+      const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const globalEntryDuration = Number((cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display")?.value as Record<string, unknown> | undefined)?.["entry_duration_ms"] ?? 0);
       const configuredDuration = Number((presentation as any)?.duration_ms ?? 0) || globalEntryDuration;
@@ -2192,7 +2192,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
   const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
-  const isVideo = /^video\//i.test(cloud?.mime ?? "");
+  const isVideo = /^video\//i.test(cloud?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const isTimedMedia = isVideo || /gif|svga/i.test(cloud?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
   const globalEntryDuration = Number(settings.find(item => item.key === "gift_display")?.value && typeof settings.find(item => item.key === "gift_display")?.value === "object" ? (settings.find(item => item.key === "gift_display")!.value as Record<string, unknown>)["entry_duration_ms"] ?? 0 : 0);
   const entryDuration = Number(presentation?.duration_ms ?? 0) || globalEntryDuration;
