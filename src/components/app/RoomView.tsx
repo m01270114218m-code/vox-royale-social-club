@@ -2194,6 +2194,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const entryBar=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)?.url;
   const isVideo = /^video\//i.test(cloud?.mime ?? "");
   const isTimedMedia = isVideo || /gif|svga/i.test(cloud?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
+  const globalEntryDuration = Number(settings.find(item => item.key === "gift_display")?.value && typeof settings.find(item => item.key === "gift_display")?.value === "object" ? (settings.find(item => item.key === "gift_display")!.value as Record<string, unknown>)["entry_duration_ms"] ?? 0 : 0);
+  const entryDuration = Number(presentation?.duration_ms ?? 0) || globalEntryDuration;
   useEffect(() => {
     if (!sound) return;
     const audio = new Audio(sound);
@@ -2213,8 +2215,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isTimedMedia}
-          onEnded={isTimedMedia ? onSkip : undefined}
+          loop={!isTimedMedia || entryDuration > 0}
+          onEnded={isTimedMedia && entryDuration <= 0 ? onSkip : undefined}
           introSkipSeconds={2}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
