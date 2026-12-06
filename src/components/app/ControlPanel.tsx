@@ -1358,12 +1358,15 @@ function AssetDisplay({ d, save, refresh }: P) {
         <Media src={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.mime} className="h-[22px] w-[22px]" />
       </div>}
     </Block>
-    <Block title="موجات الصوت في الغرف">
+    <Block title="موجات الصوت الحقيقية في الغرف">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر صورة أو GIF أو فيديو موجة الصوت. تظهر حول صورة المتحدث عند اكتشاف نشاط الميكروفون، وتُطبّق الإعدادات مباشرة على جميع الغرف.</p>
       <AssetPicker assets={d.assets} section="general" value={waveAssetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
+        <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
         <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
       </div>
+      <p className="mt-1 text-[10.5px] text-muted-foreground">السرعة 1 = طبيعية، أعلى = أسرع، أقل = أبطأ. الحجم يضبط التكبير، والعرض يضبط مساحة الأصل حول صورة المتحدث.</p>
     </Block>
     <Block title="حجم وحركة الأصل + الاسم المزخرف">
       <Field label="اختيار الأصل"><select className={fieldClass} value={assetId} onChange={e => load(e.target.value)}><option value="">اختر أصلاً</option>{d.assets.map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}</select></Field>
