@@ -26,7 +26,7 @@ function UserPage() {
   const vipTierMap = vipSettings["tiers"] && typeof vipSettings["tiers"] === "object" && !Array.isArray(vipSettings["tiers"]) ? vipSettings["tiers"] as Record<string, unknown> : {};
   const vipTierRaw = vipTierMap[String(u.vip)];
   const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
-  const vipProfile = data?.profiles.find((profile: { id?: string; uid?: string; vip_until?: string | null }) => profile.id === u.id || String(profile.uid) === String(u.uid));
+  const vipProfile = data?.profiles.find((profile) => profile.id === u.id || String(profile.uid) === String(u.uid));
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
   const profileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
   const profileCardAsset = profileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === profileCardAssetId && asset.url) : undefined;
