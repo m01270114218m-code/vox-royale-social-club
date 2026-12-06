@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { Json } from '@/integrations/supabase/types';
 import { images, avatarAt } from './data';
 import { SubHeader, Coin } from './AppShell';
-import { useCloud, useCloudActions, type CatalogInsert, type CloudData } from './cloud';
+import { signMany, useCloud, useCloudActions, type CatalogInsert, type CloudData } from './cloud';
 import { canAdmin } from './control-rules';
 import { toast } from './toast';
 import { Sheet, Media, SpecialId, UserName } from './ui';
@@ -352,6 +352,20 @@ function Assets({ d, busy, save, refresh }: P) {
   const shown = d.assets.filter(a => (filter === 'all' || a.section === filter)
     && (type === 'all' || assetType(a.mime ?? '') === type)
     && (!assetSearch.trim() || a.name.toLocaleLowerCase().includes(assetSearch.trim().toLocaleLowerCase())));
+  const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    const pending = shown.slice(0, visibleAssets).filter(a => !a.url && !(a.id in assetPreviewUrls) && !!a.path);
+    if (!pending.length) return;
+    let active = true;
+    void signMany(pending.map(a => a.path)).then(resolve => {
+      const next: Record<string, string | null> = {};
+      for (const asset of pending) next[asset.id] = resolve(asset.path) || null;
+      if (active) setAssetPreviewUrls(current => ({ ...current, ...next }));
+    }).catch(() => {
+      if (active) setAssetPreviewUrls(current => ({ ...current, ...Object.fromEntries(pending.map(a => [a.id, null])) }));
+    });
+    return () => { active = false; };
+  }, [d.assets, filter, type, assetSearch, visibleAssets, assetPreviewUrls]);
   const count = (k: string) => d.assets.filter(a => k === 'all' || a.section === k).length;
   return <>
     <Block title="رفع ملفات جديدة">
@@ -372,8 +386,10 @@ function Assets({ d, busy, save, refresh }: P) {
     <Pills value={type} onChange={v => { setType(v); setVisibleAssets(24); }} options={[{ k: 'all', n: 'كل الأنواع' }, { k: 'image', n: 'صور' }, { k: 'gif', n: 'GIF' }, { k: 'svga', n: 'SVGA' }, { k: 'video', n: 'فيديو' }, { k: 'audio', n: 'صوت' }]} />
     <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(24); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
     <p className="text-[10px] text-muted-foreground">يتم عرض 24 أصلًا فقط في كل دفعة لتقليل بطء لوحة التحكم.</p>
-    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
-      <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted"><span className="text-[11px] font-bold text-muted-foreground">{assetType(a.mime ?? '') === 'video' ? 'ملف فيديو' : assetType(a.mime ?? '') === 'audio' ? 'ملف صوت' : assetType(a.mime ?? '') === 'image' || assetType(a.mime ?? '') === 'gif' ? 'ملف صورة' : 'ملف ' + assetType(a.mime ?? '')}</span></div>
+    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); const previewUrl = a.url || assetPreviewUrls[a.id] || ''; const kind = assetType(a.mime ?? ''); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
+      <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted">
+        {previewUrl && kind === 'video' ? <video src={previewUrl} muted autoPlay loop playsInline preload="metadata" className="h-full w-full object-contain" /> : previewUrl && kind !== 'audio' && kind !== 'other' ? <Media src={previewUrl} mime={a.mime} alt={a.name} className="h-full w-full object-contain" /> : <span className="text-[11px] font-bold text-muted-foreground">{kind === 'audio' ? 'ملف صوت' : kind === 'other' ? 'ملف ' + kind : previewUrl ? 'تم تحميل الأصل' : 'جارٍ تحميل المعاينة'}</span>}
+      </div>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
       <div className="grid grid-cols-[1fr_auto] gap-1.5">
