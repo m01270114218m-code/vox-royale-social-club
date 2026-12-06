@@ -126,7 +126,7 @@ export function VipScreen() {
   };
   const tierTitle = tierRawAsset(["title_asset_id", "vip_title_asset_id"], art(level, "title"));
   const tierBadge = tierRawAsset(["badge_asset_id", "vip_badge_asset_id"], tierTitle);
-  const tierFrameId = String(tierCfg["frame_asset_id"] ?? tierCfg["vip_frame_asset_id"] ?? "");
+  const tierFrameId = [tierCfg["frame_asset_id"], tierCfg["vip_frame_asset_id"]].map(value => String(value ?? "")).find(Boolean) ?? "";
   const tierFrameAsset = cloud?.assets.find(asset => asset.id === tierFrameId);
   const tierFrameCatalog = cloud?.catalog.find(item => item.id === String(tierCfg["frame_catalog_id"] ?? "") && item.kind === "frame" && item.url);
   const tierFrame = tierFrameAsset?.url || tierFrameCatalog?.url || art(level, "frame");
