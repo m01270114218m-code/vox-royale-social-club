@@ -227,7 +227,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
             if (!previewUrl) return <span className="text-xs font-bold text-white">جارٍ تجهيز المعاينة…</span>;
             if (previewKind === 'audio') return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} controls className="w-full" />;
             if (previewKind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
-            if (previewAsset.section === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
+            if (previewAs === 'frame' || previewAsset.section === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
               <img src={avatarAt(0)} alt="صورة مستخدم للمعاينة" className="h-24 w-24 rounded-full object-cover" />
               <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
             </div>;
