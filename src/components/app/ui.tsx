@@ -225,7 +225,7 @@ function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: stri
   return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { const wasFallback = e.currentTarget.dataset['fallback'] === "1"; onError(e); if (wasFallback) onReady?.(); }} />;
 }
 
-function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: (() => void) | undefined }) {
+function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
   const [started, setStarted] = useState(false);
   const ready = useRef(onReady);
   const seekReady = useRef(false);
@@ -244,9 +244,13 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
     if (!seekReady.current || !dataReady.current || startedRef.current) return;
     startedRef.current = true;
     setStarted(true);
-    // Start the video first, then its companion audio in the same event turn.
-    void el.play().catch(() => { /* Native/user playback policy may require a tap. */ });
-    ready.current?.();
+    // Start the video first. Notify the gift controller only after the browser
+    // confirms playback, so its companion audio can align to this exact media time.
+    void el.play().then(() => ready.current?.(el)).catch(() => {
+      // Keep the visual available if the WebView rejects autoplay; the caller
+      // can still show the asset and report readiness without starting audio early.
+      ready.current?.(el);
+    });
   };
   const notifyEndedOnce = () => {
     if (endedRef.current) return;
@@ -296,7 +300,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
   return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onTimeUpdate={e => holdLastVideoFrame(e.currentTarget)} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => { ready.current?.(); notifyEndedOnce(); }} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:(()=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   if(!src)return null;
   const k=mediaKind(src,mime);
   if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
