@@ -21,7 +21,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
@@ -89,6 +89,7 @@ export function ControlPanel() {
       {section === 'supervisor_notifications' && supervisor && supervisorPermissions['send_notifications'] && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
       {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
+      {section === 'room_assets' && <RoomAssetsSettings {...p} />}
       {section === 'room_games' && <RoomGamesSettings {...p} />}
       {section === 'emoji' && <AnimatedEmojiSettings {...p} />}
       {section === 'gift_bars' && <GiftBarsSettings {...p} />}
@@ -235,6 +236,58 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
     <Button disabled={busy || !name.trim()} className="w-full" onClick={() => void persist()}>حفظ بطاقة اللعبة</Button>
     <p className="text-[10px] text-muted-foreground">لرفع صورة جديدة: افتح «مكتبة الأصول»، وارفعها ضمن قسم عام أو بنرات، ثم اخترها هنا.</p>
   </Block>;
+}
+
+
+const ROOM_UI_ASSET_SLOTS = [
+  { k: 'gift', n: 'زر الهدايا' },
+  { k: 'mic_on', n: 'زر فتح الميك' },
+  { k: 'mic_off', n: 'زر كتم الميك' },
+  { k: 'emoji', n: 'زر الإيموجي' },
+  { k: 'chat_bar', n: 'خلفية شريط الكتابة' },
+  { k: 'music', n: 'زر تشغيل الأغاني' },
+  { k: 'games', n: 'زر الألعاب' },
+  { k: 'menu', n: 'زر قائمة أدوات الغرفة' },
+  { k: 'members', n: 'زر المتواجدين' },
+  { k: 'bans', n: 'زر المطرودين' },
+  { k: 'messages', n: 'زر الرسائل' },
+  { k: 'share', n: 'زر مشاركة الغرفة' },
+  { k: 'edit', n: 'زر تعديل الغرفة' },
+  { k: 'clear_chat', n: 'زر مسح الدردشة' },
+  { k: 'lock_seats', n: 'زر قفل المقاعد' },
+  { k: 'unlock_seats', n: 'زر فتح المقاعد' },
+  { k: 'mute_all', n: 'زر كتم الجميع' },
+  { k: 'unmute_all', n: 'زر إلغاء كتم الجميع' },
+  { k: 'exit', n: 'زر الخروج' },
+  { k: 'minimize', n: 'زر تصغير الغرفة' },
+  { k: 'close', n: 'زر إغلاق الغرفة' },
+  { k: 'send', n: 'زر إرسال الرسالة' },
+  { k: 'megaphone', n: 'زر بوق الخادم' },
+] as const;
+
+function RoomAssetsSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('room_ui_assets');
+  const imageAssets = p.d.assets.filter(a => /^(image\/|video\/)/i.test(String(a.mime ?? '')) || /svga/i.test(String(a.mime ?? '')));
+  return <>
+    <Block title="استبدال أصول وأزرار الغرفة">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصلًا من تخزين Supabase لكل زر أو جزء من الغرفة. عند الحفظ يحل الأصل الجديد مكان الأيقونة القديمة داخل نفس الزر وبنفس مساحة العرض، ولا يُضاف كعنصر منفصل. اترك الاختيار فارغًا للرجوع إلى الأيقونة الأصلية.</p>
+      <div className="space-y-3">
+        {ROOM_UI_ASSET_SLOTS.map(slot => {
+          const value = typeof cfg[slot.k] === 'string' ? String(cfg[slot.k]) : null;
+          return <div key={slot.k} className="rounded-xl border border-border/70 p-2.5">
+            <Field label={slot.n}>
+              <AssetPicker assets={imageAssets} section="general" value={value} onChange={asset_id => void update('room_ui_assets', { [slot.k]: asset_id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+            </Field>
+            {value && <button type="button" disabled={p.busy} onClick={() => void update('room_ui_assets', { [slot.k]: null })} className="mt-1 text-[10.5px] font-bold text-destructive">إلغاء الاستبدال والعودة للأصل الافتراضي</button>}
+          </div>;
+        })}
+      </div>
+    </Block>
+    <Block title="طريقة الاستبدال">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">الأصول المختارة تُقرأ مباشرة من مكتبة Supabase، ويظل سلوك الزر الأصلي كما هو: فتح الهدايا، تشغيل/كتم الميك، فتح الإيموجي، إرسال الرسائل، فتح الأغاني وأدوات الغرفة. حذف أو تغيير الربط لا يحذف ملف الأصل من التخزين.</p>
+    </Block>
+  </>;
 }
 
 function Assets({ d, busy, save, refresh }: P) {
