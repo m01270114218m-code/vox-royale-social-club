@@ -213,7 +213,7 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
     setImageId(String(cfg['image_asset_id'] ?? ''));
     setBackgroundId(String(cfg['background_asset_id'] ?? ''));
   }, [d.settings]);
-  const imagesOnly = d.assets.filter(asset => asset.is_active !== false && /^image\//i.test(String(asset.mime_type ?? asset.mime ?? '')));
+  const imagesOnly = d.assets.filter(asset => asset.is_active !== false && /^image\//i.test(String(asset.mime || asset.mime_type || '')));
   const preview = imagesOnly.find(asset => asset.id === imageId);
   const background = imagesOnly.find(asset => asset.id === backgroundId);
   const persist = () => save(() => supabase.from('app_settings').upsert({
@@ -275,7 +275,7 @@ function RoomAssetsSettings(p: P) {
   const cfg = read('room_ui_assets');
   const [group, setGroup] = useState<'main' | 'more'>('main');
   const imageAssets = p.d.assets.filter(a => {
-    const mime = String(a.mime_type ?? a.mime ?? '').toLowerCase();
+    const mime = String(a.mime || a.mime_type || '').toLowerCase();
     return mime.startsWith('image/') || mime.startsWith('video/') || mime.includes('svga');
   });
   const groups = [
@@ -350,7 +350,7 @@ function Assets({ d, busy, save, refresh }: P) {
     await save(() => supabase.from('asset_presentation_controls').upsert({ asset_id: assetId, ...clean, updated_by: d.profile?.id ?? null }), 'تم حفظ إعدادات العرض');
   };
   const shown = d.assets.filter(a => (filter === 'all' || a.section === filter)
-    && (type === 'all' || assetType(a.mime_type ?? a.mime ?? '') === type)
+    && (type === 'all' || assetType(a.mime || a.mime_type || '') === type)
     && (!assetSearch.trim() || a.name.toLocaleLowerCase().includes(assetSearch.trim().toLocaleLowerCase())));
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string | null>>({});
   useEffect(() => {
@@ -386,12 +386,12 @@ function Assets({ d, busy, save, refresh }: P) {
     <Pills value={type} onChange={v => { setType(v); setVisibleAssets(24); }} options={[{ k: 'all', n: 'كل الأنواع' }, { k: 'image', n: 'صور' }, { k: 'gif', n: 'GIF' }, { k: 'svga', n: 'SVGA' }, { k: 'video', n: 'فيديو' }, { k: 'audio', n: 'صوت' }]} />
     <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(24); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
     <p className="text-[10px] text-muted-foreground">يتم عرض 24 أصلًا فقط في كل دفعة لتقليل بطء لوحة التحكم.</p>
-    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); const previewUrl = a.url || assetPreviewUrls[a.id] || ''; const kind = assetType(a.mime_type ?? a.mime ?? ''); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
+    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); const previewUrl = a.url || assetPreviewUrls[a.id] || ''; const kind = assetType(a.mime || a.mime_type || ''); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
       <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted">
-        {previewUrl && kind === 'video' ? <video src={previewUrl} muted autoPlay loop playsInline preload="metadata" className="h-full w-full object-contain" /> : previewUrl && kind !== 'audio' && kind !== 'other' ? <Media src={previewUrl} mime={a.mime_type ?? a.mime} alt={a.name} className="h-full w-full object-contain" /> : <span className="text-[11px] font-bold text-muted-foreground">{kind === 'audio' ? 'ملف صوت' : kind === 'other' ? 'ملف ' + kind : previewUrl ? 'تم تحميل الأصل' : 'جارٍ تحميل المعاينة'}</span>}
+        {previewUrl && kind === 'video' ? <video src={previewUrl} muted autoPlay loop playsInline preload="metadata" className="h-full w-full object-contain" /> : previewUrl && kind !== 'audio' && kind !== 'other' ? <Media src={previewUrl} mime={a.mime || a.mime_type} alt={a.name} className="h-full w-full object-contain" /> : <span className="text-[11px] font-bold text-muted-foreground">{kind === 'audio' ? 'ملف صوت' : kind === 'other' ? 'ملف ' + kind : previewUrl ? 'تم تحميل الأصل' : 'جارٍ تحميل المعاينة'}</span>}
       </div>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
-      <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime_type ?? a.mime ?? '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
+      <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
       <div className="grid grid-cols-[1fr_auto] gap-1.5">
         <select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void save(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
         <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void save(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
@@ -437,7 +437,7 @@ function PolicySettings(p: P) {
 function TypographySettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('app_typography');
-  const fonts = p.d.assets.filter((a: any) => /^font\//.test(String(a.mime_type ?? a.mime ?? '')) || /\.(ttf|otf|woff2?)($|\?)/i.test(String(a.url ?? a.name ?? '')));
+  const fonts = p.d.assets.filter((a: any) => /^font\//.test(String(a.mime || a.mime_type || '')) || /\.(ttf|otf|woff2?)($|\?)/i.test(String(a.url ?? a.name ?? '')));
   const fontId = String(cfg['font_asset_id'] ?? '');
   const size = Math.max(12, Math.min(18, Number(cfg['font_size'] ?? 13.5)));
   const weight = Math.max(400, Math.min(900, Number(cfg['font_weight'] ?? 600)));
@@ -465,8 +465,8 @@ function TypographySettings(p: P) {
 function GiftBarsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_gift_bars');
-  const media = p.d.assets.filter((a: any) => String(a.mime_type ?? a.mime ?? '').startsWith('image/') || String(a.mime_type ?? a.mime ?? '').startsWith('video/') || /svga/i.test(String(a.mime_type ?? a.mime ?? '')));
-  const sounds = p.d.assets.filter((a: any) => String(a.mime_type ?? a.mime ?? '').startsWith('audio/'));
+  const media = p.d.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('image/') || String(a.mime || a.mime_type || '').startsWith('video/') || /svga/i.test(String(a.mime || a.mime_type || '')));
+  const sounds = p.d.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('audio/'));
   const selectAsset = (key: string, label: string) => <Field label={label}><select className={fieldClass} value={String(cfg[key] ?? '')} onChange={e => void update('room_gift_bars', { [key]: e.target.value || null })}><option value="">استخدم التصميم الحالي</option>{media.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>;
   const numberField = (label: string, key: string, min: number, max: number, step = 1) => <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} defaultValue={String(cfg[key] ?? (key.includes('duration') ? 5 : key.includes('height') ? 104 : key.includes('width') ? 260 : key.includes('speed') ? 1 : 76))} onBlur={e => void update('room_gift_bars', { [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })}/></Field>;
   const fields = [{k:'gift_image',n:'صورة الهدية'},{k:'sender',n:'اسم المرسل'},{k:'gift_count',n:'عدد الهدايا'}];
@@ -533,7 +533,7 @@ function LuckySettings(p: P) {
     <Field label="صوت شريط هدايا الحظ" hint="ارفع الصوت من مكتبة الأصول، ثم اختره هنا. يُشغّل عند ظهور شريط الحظ.">
       <select className={fieldClass} value={soundKey} onChange={e => { const value = e.target.value; setSoundKey(value); void update('room_gift_bars', { lucky_bar_sound_asset_key: value || null }); }}>
         <option value="">بدون صوت</option>
-        {p.d.assets.filter((a: any) => String(a.mime_type ?? a.mime ?? '').startsWith('audio/')).map((a: any) => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
+        {p.d.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('audio/')).map((a: any) => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
       </select>
     </Field>
     <p className="text-[10.5px] text-muted-foreground">تُحفظ إعدادات الحظ في Supabase وتظهر للمستخدمين تلقائيًا بدون تحديث التطبيق.</p>
@@ -855,7 +855,7 @@ function LevelBadgeSettings({ d, save }: P) {
       </select>
     </Field>
     {selected?.url && <div className="flex items-center gap-3 rounded-xl bg-secondary p-2.5">
-      <Media src={selected.url} mime={selected.mime_type ?? selected.mime} className="h-12 w-12 rounded-lg" />
+      <Media src={selected.url} mime={selected.mime || selected.mime_type} className="h-12 w-12 rounded-lg" />
       <div className="min-w-0"><p className="text-[12px] font-black text-navy">معاينة الشارة المختارة</p><p className="truncate text-[10px] text-muted-foreground">{selected.name || selected.title || selected.asset_key}</p></div>
     </div>}
     <p className="text-[10.5px] font-bold text-muted-foreground">{saving ? 'جارٍ حفظ التغيير وتحديث بيانات التطبيق…' : artAsset ? 'الشارة البديلة مفعّلة لهذا المستوى لدى الجميع.' : 'الشارة الأصلية هي المستخدمة حاليًا لهذا المستوى.'}</p>
@@ -1209,7 +1209,7 @@ function AssetSounds({ d, save }: P) {
   const selected = d.assets.find(a => a.id === assetId);
   const presentation = d.assetPresentation.find((x: any) => x.asset_id === assetId) as any;
   useEffect(() => { setSoundId(String(presentation?.audio_asset_id ?? '')); }, [assetId, presentation?.audio_asset_id]);
-  const sounds = d.assets.filter(a => (a.mime_type ?? a.mime ?? '').startsWith('audio/'));
+  const sounds = d.assets.filter(a => (a.mime || a.mime_type || '').startsWith('audio/'));
   const sound = sounds.find(a => a.id === soundId);
   const saveSound = () => {
     if (!assetId) return;
@@ -1224,10 +1224,10 @@ function AssetSounds({ d, save }: P) {
       <Field label="اختيار الأصل المرئي">
         <select className={fieldClass} value={assetId} onChange={e => setAssetId(e.target.value)}>
           <option value="">اختر أصلاً</option>
-          {d.assets.filter(a => !(a.mime_type ?? a.mime ?? '').startsWith('audio/')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+          {d.assets.filter(a => !(a.mime || a.mime_type || '').startsWith('audio/')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
         </select>
       </Field>
-      {selected && <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted p-2"><Media src={selected.url} mime={selected.mime_type ?? selected.mime} className="max-h-24 w-full" /></div>}
+      {selected && <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted p-2"><Media src={selected.url} mime={selected.mime || selected.mime_type} className="max-h-24 w-full" /></div>}
       <Field label="الصوت المرتبط">
         <select className={fieldClass} value={soundId} onChange={e => setSoundId(e.target.value)}>
           <option value="">بدون صوت</option>
@@ -1419,7 +1419,7 @@ function AssetDisplay({ d, save, refresh }: P) {
       <Field label="أصل خلفية الـ ID">
         <select className={fieldClass} value={String(read('special_id_frame')['asset_id'] ?? '')} onChange={e => void update('special_id_frame', { asset_id: e.target.value || null })}>
           <option value="">الخلفية الافتراضية</option>
-          {d.assets.filter(a => /^(image\/|image\/gif)/i.test(a.mime_type ?? a.mime ?? '')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+          {d.assets.filter(a => /^(image\/|image\/gif)/i.test(a.mime || a.mime_type || '')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
         </select>
       </Field>
       {d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? '')) && <div className="flex justify-center rounded-xl bg-muted p-3"><Media src={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.mime} className="h-12 w-48 rounded-full object-cover" /></div>}
@@ -1436,7 +1436,7 @@ function AssetDisplay({ d, save, refresh }: P) {
           void update('special_id_badge', {
             asset_id: id ?? null,
             url: asset?.url ?? null,
-            mime: asset?.mime_type ?? asset?.mime ?? null,
+            mime: asset?.mime || asset?.mime_type || null,
           });
         }}
         userId={d.profile?.id ?? ''}
@@ -1452,7 +1452,7 @@ function AssetDisplay({ d, save, refresh }: P) {
       <Field label="اختيار الأصل"><select className={fieldClass} value={assetId} onChange={e => load(e.target.value)}><option value="">اختر أصلاً</option>{d.assets.map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}</select></Field>
       {selected && <div className="grid place-items-center rounded-xl bg-muted p-3"><Media
         src={selected.url}
-        mime={selected.mime_type ?? selected.mime}
+        mime={selected.mime || selected.mime_type}
         className="max-h-32 w-full"
         transparentColor={color}
         colorTolerance={Number(tolerance) || 18}
@@ -1548,7 +1548,7 @@ function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
   const winBarCfg = read('room_gift_bars');
-  const winBarAssets = p.d.assets.filter((asset: any) => String(asset.mime_type ?? asset.mime ?? '').startsWith('image/') || String(asset.mime_type ?? asset.mime ?? '').startsWith('video/') || /svga/i.test(String(asset.mime_type ?? asset.mime ?? '')));
+  const winBarAssets = p.d.assets.filter((asset: any) => String(asset.mime || asset.mime_type || '').startsWith('image/') || String(asset.mime || asset.mime_type || '').startsWith('video/') || /svga/i.test(String(asset.mime || asset.mime_type || '')));
   const [form, setForm] = useState({
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
