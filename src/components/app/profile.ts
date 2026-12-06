@@ -101,7 +101,7 @@ export function useProfile(): Profile {
   if(!cloud.profile)return { ...defaultProfile, name: "جارٍ التحقق من بيانات الحساب" };
   const own=cloud.items.filter(i=>i.user_id===cloud.profile?.id&&i.equipped&&(!i.expires_at||Date.parse(i.expires_at)>Date.now()));
   const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&own.some(i=>i.catalog_id===c.id));
-  return {...local,following:cloud.follows.filter(f=>f.follower_id===cloud.profile?.id).map(f=>f.following_id),name:cloud.profile.name??local.name,bio:cloud.profile.bio??local.bio,avatar:0,customAvatar:null,owned:[],roomMedia:{},dms:{},coins:cloud.profile.coins??local.coins,diamonds:cloud.profile.diamonds??local.diamonds,sid:cloud.profile.special_id,agentEnabled:cloud.roles.includes('host_agent'),bdEnabled:cloud.roles.includes('bd'),frame:worn('frame')?`cloud-${worn('frame')?.id}` as FrameKey:null,entry:worn('entry')?`cloud-${worn('entry')?.id}` as EntryKey:null,bubble:worn('bubble')?`cloud-${worn('bubble')?.id}` as BubbleKey:'none'};
+  return {...local,following:cloud.follows.filter(f=>f.follower_id===cloud.profile?.id).map(f=>f.following_id),name:cloud.profile.name??local.name,bio:cloud.profile.bio??local.bio,avatar:0,customAvatar:null,owned:[],roomMedia:{},dms:{},coins:cloud.profile.coins??local.coins,diamonds:cloud.profile.diamonds??local.diamonds,sid:cloud.profile.special_id,agentEnabled:cloud.roles.includes('host_agent'),bdEnabled:cloud.roles.includes('bd'),frame:findUser('me', local)?.frame ?? (worn('frame')?`cloud-${worn('frame')?.id}` as FrameKey:null),entry:worn('entry')?`cloud-${worn('entry')?.id}` as EntryKey:null,bubble:worn('bubble')?`cloud-${worn('bubble')?.id}` as BubbleKey:'none'};
 }
 
 export const MY_UID = "1031437";
@@ -163,9 +163,15 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   };
   const allowed = (flag: string, asset: string, globalFlag: string) =>
     tierCfg[flag] === undefined ? (tier >= min || !!tierCfg[asset]) && cfg[globalFlag] !== false : tierCfg[flag] !== false;
+  const directFrameAssetId = String(tierCfg['frame_asset_id'] ?? '');
+  const frameAllowed = tierCfg['force_frame'] === undefined
+    ? (tier >= min || !!tierCfg['frame_catalog_id'] || !!directFrameAssetId) && cfg['force_frame'] !== false
+    : tierCfg['force_frame'] !== false;
   return {
     active,
-    frame: allowed('force_frame', 'frame_catalog_id', 'force_frame') ? pick("frame_catalog_id", "frame") : null,
+    frame: frameAllowed
+      ? (directFrameAssetId ? `asset-${directFrameAssetId}` : pick("frame_catalog_id", "frame"))
+      : null,
     entry: allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null,
     bubble: allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null,
   };
