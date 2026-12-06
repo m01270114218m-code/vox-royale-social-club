@@ -329,7 +329,7 @@ function Assets({ d, busy, save, refresh }: P) {
       }
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await supabase.from('asset_presentation_controls').select('*')
-          .range(offset, offset + pageSize - 1);
+          .order('asset_id').range(offset, offset + pageSize - 1);
         if (error) throw error;
         presentations.push(...(data ?? []));
         if ((data ?? []).length < pageSize) break;
