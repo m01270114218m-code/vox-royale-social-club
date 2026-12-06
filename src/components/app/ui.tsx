@@ -128,33 +128,37 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: {
     let dead = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let objectUrl: string | undefined;
-    setRenderSrc("");
+    const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
+    const startedAt = Date.now();
+    // Start the browser-native GIF immediately. Read its frame timing in the
+    // background so the gift never waits for the full animation download.
+    if (rate === 1) setRenderSrc(src);
+    else setRenderSrc("");
     void fetchMediaBytes(src).then(buffer => {
       if (dead) return;
       const bytes = new Uint8Array(buffer);
-      const rate = Math.max(.1, Math.min(10, Number(playbackRate) || 1));
       let totalMs = 0;
       for (let i = 0; i + 7 < bytes.length; i++) {
         if (bytes[i] === 0x21 && bytes[i + 1] === 0xf9 && bytes[i + 2] === 0x04) {
           const originalDelay = bytes[i + 4]! | (bytes[i + 5]! << 8);
           const adjustedDelay = Math.max(2, Math.min(65535, Math.round(Math.max(2, originalDelay) / rate)));
-          bytes[i + 4] = adjustedDelay & 0xff;
-          bytes[i + 5] = (adjustedDelay >> 8) & 0xff;
+          if (rate !== 1) {
+            bytes[i + 4] = adjustedDelay & 0xff;
+            bytes[i + 5] = (adjustedDelay >> 8) & 0xff;
+          }
           totalMs += adjustedDelay * 10;
           i += 7;
         }
       }
-      if (!dead) {
+      if (dead) return;
+      if (rate !== 1) {
         objectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/gif' }));
         setRenderSrc(objectUrl);
-        timer = setTimeout(() => ended.current?.(), totalMs > 0 ? totalMs : 4200);
       }
+      const remaining = Math.max(0, totalMs - (Date.now() - startedAt));
+      timer = setTimeout(() => ended.current?.(), totalMs > 0 ? remaining : 4200);
     }).catch(() => {
-      // If cross-origin fetching is unavailable, retain the original image URL.
-      if (!dead) {
-        setRenderSrc(src);
-        timer = setTimeout(() => ended.current?.(), 4200);
-      }
+      if (!dead) timer = setTimeout(() => ended.current?.(), 4200);
     });
     return () => { dead = true; if (timer) clearTimeout(timer); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [src, playbackRate]);
@@ -163,32 +167,6 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, onReady }: {
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
 const loadedAssetCache = new Map<string, Promise<void>>();
-
-// Download and decode complete media before it is attached to a visible element.
-// The service worker keeps the fetched response in the device's private cache.
-async function preloadImageOnce(src: string): Promise<Blob> {
-  const response = await fetch(src);
-  if (!response.ok) throw new Error("asset image download failed");
-  const blob = await response.blob();
-  if (!blob.size) throw new Error("asset image is empty");
-  const probeUrl = URL.createObjectURL(blob);
-  try {
-    const image = new Image();
-    image.decoding = "async";
-    image.src = probeUrl;
-    if (typeof image.decode === "function") await image.decode();
-    else await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error("asset image decode failed")); });
-  } finally {
-    URL.revokeObjectURL(probeUrl);
-  }
-  return blob;
-}
-
-async function preloadVideoOnce(src: string): Promise<Blob> {
-  const bytes = await fetchMediaBytes(src);
-  if (!bytes.byteLength) throw new Error("asset video is empty");
-  return new Blob([bytes]);
-}
 
 function preloadFullAssetOnce(src: string, kind: "audio") {
   const key = kind + ":" + src;
@@ -219,64 +197,23 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: 
 }
 
 function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement>; onReady?: (() => void) | undefined }) {
-  const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    let objectUrl: string | undefined;
-    setPreparedSrc(null);
-    void preloadImageOnce(src).then(blob => {
-      objectUrl = URL.createObjectURL(blob);
-      if (alive) setPreparedSrc(objectUrl);
-      else URL.revokeObjectURL(objectUrl);
-    }).catch(error => {
-      console.warn("[media] complete image preload failed:", error);
-      if (alive) setPreparedSrc(images.mascot);
-    });
-    return () => { alive = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [src]);
-  if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
-  return <img src={preparedSrc} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { const wasFallback = e.currentTarget.dataset['fallback'] === "1"; onError(e); if (wasFallback) onReady?.(); }} />;
+  // Let the browser stream and decode the image directly instead of waiting for
+  // a complete Blob download before anything can appear on screen.
+  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { const wasFallback = e.currentTarget.dataset['fallback'] === "1"; onError(e); if (wasFallback) onReady?.(); }} />;
 }
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; playbackRate: number; introSkipSeconds: number; onReady?: (() => void) | undefined }) {
-  const [preparedSrc, setPreparedSrc] = useState<string | null>(null);
   const [started, setStarted] = useState(false);
   const ready = useRef(onReady);
+  const startPending = useRef(false);
   ready.current = onReady;
   useEffect(() => {
-    let alive = true;
-    let objectUrl: string | undefined;
-    let probe: HTMLVideoElement | undefined;
-    setPreparedSrc(null);
     setStarted(false);
-    void preloadVideoOnce(src).then(blob => new Promise<void>((resolve, reject) => {
-      if (!alive) { resolve(); return; }
-      objectUrl = URL.createObjectURL(blob);
-      probe = document.createElement("video");
-      probe.preload = "auto";
-      probe.muted = true;
-      probe.playsInline = true;
-      const ready = () => {
-        probe?.removeEventListener("loadeddata", ready);
-        if (!alive) { if (objectUrl) URL.revokeObjectURL(objectUrl); resolve(); return; }
-        setPreparedSrc(objectUrl!);
-        resolve();
-      };
-      const fail = () => reject(new Error("asset video decode failed"));
-      probe.addEventListener("loadeddata", ready, { once: true });
-      probe.addEventListener("error", fail, { once: true });
-      probe.src = objectUrl;
-      probe.load();
-      if (probe.readyState >= 2) ready();
-    })).catch(error => { console.warn("[media] complete video preload failed:", error); ready.current?.(); });
-    return () => {
-      alive = false;
-      if (probe) { probe.removeAttribute("src"); probe.load(); }
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
+    startPending.current = false;
   }, [src]);
-  if (!preparedSrc) return <span aria-hidden="true" className={`block ${className}`} />;
   const startAfterIntro = (el: HTMLVideoElement) => {
+    if (startPending.current) return;
+    startPending.current = true;
     const duration = Number.isFinite(el.duration) ? el.duration : 0;
     const skipTo = Math.min(Math.max(0, introSkipSeconds), Math.max(0, duration - 0.05));
     const begin = () => {
@@ -291,7 +228,9 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, play
       begin();
     }
   };
-  return <video src={preparedSrc} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onEnded={onEnded} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
+  // Native streaming starts on the first playable frames; never download the
+  // entire video into memory before showing a gift or entry animation.
+  return <video src={src} className={`object-contain ${className}`} autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { if (startPending.current && !started) { ready.current?.(); } }} onEnded={onEnded} onError={() => ready.current?.()} style={{ visibility: started ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />;
 }
 
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=2,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:(()=>void)|undefined}){
