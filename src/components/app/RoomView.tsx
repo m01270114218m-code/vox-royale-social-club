@@ -451,10 +451,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const isVideoGift = giftMime.startsWith('video/') || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
       giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
-    // Video is played exactly once. Keep its final decoded frame visible until
-    // the minimum/admin display time AND its matching audio have both finished.
-    // The admin duration is a minimum on-screen time; the native ended event
-    // still guarantees that a longer source video is never cut off early.
+    // Video repeats the configured number of complete plays. Keep its final
+    // decoded frame visible until the admin minimum duration and matching audio
+    // have both finished; never cut off a source that runs longer than the minimum.
     const duration = isVideoGift
       ? Math.max(1000, Number.isFinite(videoDurationSetting) && videoDurationSetting > 0 ? videoDurationSetting : 10000)
       : configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
