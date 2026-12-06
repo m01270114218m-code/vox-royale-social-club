@@ -114,13 +114,21 @@ export async function fetchCloud() {
   // reject the entire app shell and turn every screen into the generic error page.
   let id: string | undefined;
   try {
-    const { data: session, error } = await supabase.auth.getUser();
-    if (error) console.warn('[cloud] auth lookup failed:', error.message);
-    id = session.user?.id;
+    // getSession reads the already-restored local session; getUser added an
+    // avoidable network round-trip to every cloud refresh before any data query.
+    const { data: session, error } = await supabase.auth.getSession();
+    if (error) console.warn('[cloud] auth session lookup failed:', error.message);
+    id = session.session?.user?.id;
   } catch (error) {
-    console.warn('[cloud] auth lookup unavailable:', error);
+    console.warn('[cloud] auth session unavailable:', error);
   }
-  const [catalog, profiles, roles, settings, agencies, hosts, agencyRankings] = await Promise.all([
+  // One request wave: the old implementation waited for three sequential
+  // Promise.all groups before it even began loading asset metadata.
+  const [
+    catalog, profiles, roles, settings, agencies, hosts, agencyRankings,
+    items, equippedItems, follows, notifications, ledger, roomControlsResult,
+    audit, userRooms, recharges, roomMembers, ownResult,
+  ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
     id ? supabase.from('user_roles').select('*') : none,
@@ -128,8 +136,6 @@ export async function fetchCloud() {
     id ? supabase.from('agencies').select('*') : none,
     id ? supabase.from('agency_hosts').select('*') : none,
     id ? supabase.rpc('agency_leaderboard') : none,
-  ]);
-  const [items, equippedItems, follows, notifications, ledger, roomControlsResult, audit, userRooms] = await Promise.all([
     id ? supabase.from('user_items').select('*') : none,
     id ? (supabase as any).from('public_equipped_items').select('*') : none,
     id ? (supabase as any).from('follows').select('*') : none,
@@ -138,10 +144,9 @@ export async function fetchCloud() {
     supabase.from('room_controls').select('*'),
     id ? supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50) : none,
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
-  ]);
-  const [recharges, roomMembers] = await Promise.all([
     id ? supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
+    id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   const assets = await fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? []);
   const assetIdsForPresentation = (assets.data ?? []).map(asset => asset.id);
@@ -194,10 +199,8 @@ export async function fetchCloud() {
   const signableRows = id
     ? referencedRows
     : allAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
-  const ownPromise = id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null });
   try {
-    const [resolver] = await Promise.all([signMany(signableRows.map(a => a.path)), ownPromise]);
-    url = resolver;
+    url = await signMany(signableRows.map(a => a.path));
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
@@ -231,7 +234,7 @@ export async function fetchCloud() {
   ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: assetMime(a ?? { path: '' }, c.metadata) }; });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
   const people = (profiles.data ?? []).map(p => liveVip(p as typeof p & { country?: string | null }));
-  const own = await ownPromise;
+  const own = ownResult;
   const profile = own.data ? liveVip(own.data as typeof own.data & { country?: string | null }) : null;
   const memberCounts = new Map<string, number>();
   for (const member of roomMembers.data ?? []) {
