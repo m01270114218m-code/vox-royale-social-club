@@ -1165,7 +1165,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 if (!pending) return;
                 giftBatches.current.delete(batchId);
                 if (pending.targets.length) showBigGift(pending.gift, pending.targets);
-              }, 180);
+              }, 50);
             }
           } else {
             showBigGift(gift, [target]);
@@ -2201,7 +2201,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           muted={Boolean(sound)}
           loop={!isTimedMedia}
           onEnded={isTimedMedia ? onSkip : undefined}
-          introSkipSeconds={0}
+          introSkipSeconds={2}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
