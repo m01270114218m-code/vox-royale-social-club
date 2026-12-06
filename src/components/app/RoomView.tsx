@@ -2018,6 +2018,8 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const vipTierCfg = vipTierRawCfg && typeof vipTierRawCfg === 'object' && !Array.isArray(vipTierRawCfg) ? vipTierRawCfg as Record<string, unknown> : {};
   const vipProfile = cloudState.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id);
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
+  const profileCardAssetId = vipActive ? String(vipTierCfg['profile_card_asset_id'] ?? '') : '';
+  const profileCardAsset = profileCardAssetId ? cloudState.assets.find(asset => asset.id === profileCardAssetId && asset.url) : undefined;
   const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
@@ -2030,7 +2032,10 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   ];
   const allowed = acts.filter((a) => a.ok);
   return (
-    <div className="px-4">
+    <div className="relative isolate overflow-hidden rounded-t-[20px] px-4">
+      {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
+      {profileCardAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 bg-white/15" />}
+      <div className="relative z-[1]">
       <div className="flex items-start gap-3 pt-3">
         <Avatar img={u.avatar} frame={u.frame} size={72} className="m-3" />
         <div className="min-w-0 flex-1 pt-2">
@@ -2060,6 +2065,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }
