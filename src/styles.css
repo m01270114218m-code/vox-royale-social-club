@@ -891,3 +891,6 @@
 /* Keep the room canvas anchored to the stable viewport while the Android keyboard overlays it. */
 .room-view-root { position: fixed; inset-block-start: 0; inset-block-end: auto; height: 100svh; min-height: 100svh; max-height: 100svh; overflow: hidden; overscroll-behavior: none; }
 .room-view-root input { scroll-margin-block: 0; }
+
+/* Lift only the room composer above the Android keyboard; the room canvas stays anchored. */
+.room-view-root .room-dock { transform: translate3d(0, calc(-1 * var(--room-keyboard-inset, 0px)), 0); transition: transform 120ms ease-out; will-change: transform; }
