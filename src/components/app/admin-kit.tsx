@@ -167,7 +167,7 @@ export function UserPick({ uid, setUid, profiles, label = 'ID المستخدم' 
 export const findProfile = (profiles: CloudData['profiles'], uid: string) => uid ? profiles.find(p => String(p.uid) === uid || p.special_id === uid) : undefined;
 
 /** Grid of library assets to choose from, with one-tap upload straight into the section. */
-export function AssetPicker({ assets, section, value, onChange, userId, onUploaded }: { assets: AssetRow[]; section: string; value: string | null | undefined; onChange: (id: string | null) => void; userId: string; onUploaded: () => Promise<unknown> }) {
+export function AssetPicker({ assets, section, value, onChange, userId, onUploaded, previewAs }: { assets: AssetRow[]; section: string; previewAs?: string; value: string | null | undefined; onChange: (id: string | null) => void; userId: string; onUploaded: () => Promise<unknown> }) {
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
