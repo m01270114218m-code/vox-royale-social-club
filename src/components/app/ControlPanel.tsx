@@ -331,7 +331,7 @@ function RoomAssetsSettings(p: P) {
           const value = typeof cfg[slot.k] === 'string' ? String(cfg[slot.k]) : null;
           return <div key={slot.k} className="rounded-xl border border-border/70 p-2.5">
             <Field label={slot.n}>
-              <AssetPicker assets={imageAssets} section="general" value={value} onChange={asset_id => void update('room_ui_assets', { [slot.k]: asset_id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+              <AssetPicker includeAll assets={imageAssets} section="general" value={value} onChange={asset_id => void update('room_ui_assets', { [slot.k]: asset_id })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
             </Field>
             {value && <button type="button" disabled={p.busy} onClick={() => void update('room_ui_assets', { [slot.k]: null })} className="mt-1 text-[10.5px] font-bold text-destructive">إلغاء الاستبدال والعودة للأصل الافتراضي</button>}
           </div>;
@@ -716,7 +716,7 @@ function VipProtectionSettings(p: P) {
   const privilegeGiftIds = Array.isArray(tierCfg['privilege_gift_catalog_ids']) ? (tierCfg['privilege_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const privilegeOptions = [['birthday_gift','هدية عيد الميلاد'],['room_priority','الأولوية في قائمة الغرفة'],['privilege_gift','هدايا الامتياز'],['block_stranger_calls','رفض اتصالات ورسائل الغرباء'],['store_discount','خصم المتجر لمرة واحدة'],['stealth','الجلسة الغامضة'],['kick_guard','الوقاية من الطرد'],['gif_background','خلفية غرفة GIF'],['gif_avatar','صورة حساب GIF'],['rename','تعديل الاسم والـ ID'],['server_megaphone','بوق الخادم'],['anti_ban','مضاد الكتم'] ] as const;
   const assetList = p.assets;
-  const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker assets={assetList} section="vip" includeAll previewAs={key === "frame_asset_id" ? "frame" : ""} value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id, ...(key === 'frame_asset_id' && asset_id ? { force_frame: true } : {}) })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
+  const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker includeAll assets={assetList} section="vip" includeAll previewAs={key === "frame_asset_id" ? "frame" : ""} value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id, ...(key === 'frame_asset_id' && asset_id ? { force_frame: true } : {}) })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
   return <>
     <Block title="صلاحيات VIP العامة">
       <Field label="أقل مستوى VIP للحماية">
@@ -1016,9 +1016,9 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
     {own && <DirectSend kind={kind} {...p} />}
     <Sheet open={!!editor} onClose={() => setEditor(null)} title={editor?.id ? `تعديل · ${name}` : `إضافة · ${name}`}><div className="space-y-3 px-4 pt-2">{editor && <>
       <Field label={kind === 'sid' ? 'رقم ID المميز' : 'الاسم'}><Input className={fieldClass} value={editor.name} onChange={e => setEditor({ ...editor, name: e.target.value })} /></Field>
-      <AssetPicker assets={assets} section={kind} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <AssetPicker includeAll assets={assets} section={kind} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
       {editor.asset_id && <div className="grid place-items-center rounded-xl bg-muted p-2"><Media src={assets.find(a => a.id === editor.asset_id)?.url ?? ''} mime={assets.find(a => a.id === editor.asset_id)?.mime} controls className="max-h-40 w-full" /></div>}
-      {kind === 'gift' && <><Field label="خلفية بطاقة الهدية" hint="اختر صورة الخلفية التي تظهر خلف صورة واسم الهدية داخل قائمة الهدايا."><AssetPicker assets={assets} section="banner" value={typeof meta['card_background_asset_id'] === 'string' ? meta['card_background_asset_id'] : null} onChange={card_background_asset_id => setEditor({ ...editor, metadata: { ...meta, card_background_asset_id } })} userId={d.profile?.id ?? ''} onUploaded={refresh} /></Field><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
+      {kind === 'gift' && <><Field label="خلفية بطاقة الهدية" hint="اختر صورة الخلفية التي تظهر خلف صورة واسم الهدية داخل قائمة الهدايا."><AssetPicker includeAll assets={assets} section="banner" value={typeof meta['card_background_asset_id'] === 'string' ? meta['card_background_asset_id'] : null} onChange={card_background_asset_id => setEditor({ ...editor, metadata: { ...meta, card_background_asset_id } })} userId={d.profile?.id ?? ''} onUploaded={refresh} /></Field><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
         <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>عرض بملء الشاشة عند الإرسال</span><Switch checked={meta['full'] === true} onCheckedChange={full => setEditor({ ...editor, metadata: { ...meta, full } })} /></div>
         <div className="grid grid-cols-2 gap-2">
@@ -1081,7 +1081,7 @@ function DirectSend({ d, assets, busy, action, uid, setUid, refresh, kind }: P &
     </> : <>
       {!kind && <Field label="نوع العنصر"><Pills value={pKind} onChange={v => { setPKind(v); setAsset(null); }} options={privateKinds.map(k => ({ k, n: sectionName(k) }))} /></Field>}
       <Field label="الاسم (اختياري)"><Input className={fieldClass} value={pName} onChange={e => setPName(e.target.value)} /></Field>
-      <AssetPicker assets={assets} section={pKind} value={asset} onChange={setAsset} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <AssetPicker includeAll assets={assets} section={pKind} value={asset} onChange={setAsset} userId={d.profile?.id ?? ''} onUploaded={refresh} />
     </>}
     <DurationPicker label="مدة العنصر عند المستخدم" value={days} onChange={setDays} />
     {mode === 'store' || !canPrivate
@@ -1376,7 +1376,7 @@ function VoiceWaveSettings(p: P) {
   const assetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <Block title="إعداد موجات الصوت في الغرف">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
-    <AssetPicker assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+    <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
     <div className="grid grid-cols-2 gap-2">
       <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
       <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
@@ -1654,7 +1654,7 @@ function Updates(p: P) {
 
   return <><Block title="إعلان فتح التطبيق" right={<Switch aria-label="تشغيل إعلان الفتح" checked={splash['enabled'] === true} disabled={!adId} onCheckedChange={enabled => void update('splash', { enabled })} />}>
       <p className="text-[11px] text-muted-foreground">صورة أو فيديو يراه المستخدم عند فتح التطبيق لمدة {SPLASH_SECONDS} ثوانٍ مع زر تخطي بالأعلى.</p>
-      <AssetPicker assets={p.assets} section="splash" value={adId} onChange={id => void update('splash', id ? { asset_id: id } : { asset_id: null, enabled: false })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+      <AssetPicker includeAll assets={p.assets} section="splash" value={adId} onChange={id => void update('splash', id ? { asset_id: id } : { asset_id: null, enabled: false })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
     </Block><Block title="وضع الصيانة"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إيقاف التطبيق للصيانة</span><Switch checked={read('maintenance')['enabled'] === true} onCheckedChange={enabled => void update('maintenance', { enabled })} /></div><Field label="رسالة الصيانة"><Input className={fieldClass} defaultValue={String(read('maintenance')['message'] ?? '')} onBlur={e => void update('maintenance', { message: e.target.value })} /></Field></Block>
     <Block title="التحديث الإجباري"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إجبار التحديث</span><Switch checked={updateCfg['forced'] === true} onCheckedChange={forced => void update('update', { forced })} /></div><Field label="أقل إصدار مسموح (مثال: 3 أو 3.0.1)" hint="يُقارن برقم الإصدار المثبت فعليًا على جهاز المستخدم، وليس برقم ثابت داخل التطبيق."><Input className={fieldClass} type="text" inputMode="decimal" placeholder="3 أو 3.0.1" value={minimum} onChange={e => setMinimum(e.target.value)} onBlur={e => saveMinimum(e.target.value)} /></Field><Field label="رابط تحميل التطبيق"><Input className={fieldClass} dir="ltr" type="url" placeholder="https://" value={updateUrl} onChange={e => setUpdateUrl(e.target.value)} onBlur={e => saveUrl(e.target.value)} /></Field></Block></>;
 }
