@@ -18,6 +18,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const frameImage = isCloudFrame
     ? (cloudFrame?.url || linkedFrameAsset?.url || null)
     : (frame ? frames[frame]?.img : null);
+  const frameMime = isCloudFrame ? (cloudFrame?.mime || linkedFrameAsset?.mime || '') : '';
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
@@ -29,7 +30,9 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={img || avatarAt(0)} alt="" loading="lazy" decoding="sync" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <img key={frameImage} src={frameImage} alt="" loading="eager" decoding="async" className="pointer-events-none absolute z-20 max-w-none object-contain" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }} onError={e => { e.currentTarget.remove(); }} />}
+      {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
+        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop />
+      </span>}
     </span>
   );
 }
