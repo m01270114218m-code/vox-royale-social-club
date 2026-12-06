@@ -66,6 +66,12 @@ function createSupabaseClient() {
     global: {
       fetch: createSupabaseFetch(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY),
     },
+    // Keep room events responsive and recover quickly after mobile network changes.
+    realtime: {
+      params: { eventsPerSecond: 20 },
+      heartbeatIntervalMs: 15000,
+      reconnectAfterMs: (tries: number) => Math.min(1000 * 2 ** Math.max(0, tries - 1), 10000),
+    },
     auth: {
       storage: brokeredPreviewStorage(),
       persistSession: true,
