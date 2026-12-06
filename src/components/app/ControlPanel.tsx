@@ -427,8 +427,9 @@ function Assets({ d, busy, save, refresh }: P) {
     return counts;
   }, {}), [libraryAssets]);
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string | null>>({});
+  const [previewAsset, setPreviewAsset] = useState<any | null>(null);
   useEffect(() => {
-    const pending = shown.slice(0, visibleAssets).filter(a => assetType(a.mime || a.mime_type || '') === 'image' && !a.url && !(a.id in assetPreviewUrls) && !!a.path);
+    const pending = shown.slice(0, visibleAssets).filter(a => !a.url && !(a.id in assetPreviewUrls) && !!a.path);
     if (!pending.length) return;
     let active = true;
     void signMany(pending.map(a => a.path)).then(resolve => {
@@ -461,9 +462,9 @@ function Assets({ d, busy, save, refresh }: P) {
     <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(12); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
     <p className="text-[10px] text-muted-foreground">يتم عرض 12 أصلًا فقط في كل دفعة. المعاينات المتحركة لا تعمل تلقائيًا حتى لا تستهلك ذاكرة ومعالج الهاتف.</p>
     <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); const previewUrl = a.url || assetPreviewUrls[a.id] || ''; const kind = assetType(a.mime || a.mime_type || ''); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
-      <div className="grid h-28 place-items-center overflow-hidden rounded-xl bg-muted">
-        {previewUrl && kind === 'image' ? <img src={previewUrl} alt={a.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[11px] font-bold text-muted-foreground">{kind === 'audio' ? 'ملف صوت' : kind === 'video' ? 'فيديو — معاينة عند الطلب' : kind === 'gif' ? 'GIF — معاينة عند الطلب' : kind === 'svga' ? 'SVGA — معاينة عند الطلب' : kind === 'other' ? 'ملف ' + kind : previewUrl ? 'تم تحميل الأصل' : 'جارٍ تحميل المعاينة'}</span>}
-      </div>
+      <button type="button" onClick={() => setPreviewAsset(a)} className="grid h-28 w-full place-items-center overflow-hidden rounded-xl bg-muted">
+        {previewUrl && kind === 'image' ? <img src={previewUrl} alt={a.name} loading="lazy" decoding="async" className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[11px] font-bold text-muted-foreground">{kind === 'audio' ? 'ملف صوت · اضغط للمعاينة' : kind === 'video' ? 'فيديو · اضغط للمعاينة' : kind === 'gif' ? 'GIF · اضغط للمعاينة' : kind === 'svga' ? 'SVGA · اضغط للمعاينة' : kind === 'other' ? 'ملف ' + kind : previewUrl ? 'اضغط للمعاينة' : 'جارٍ تجهيز المعاينة'}</span>}
+      </button>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
       <div className="grid grid-cols-[1fr_auto] gap-1.5">
@@ -473,6 +474,26 @@ function Assets({ d, busy, save, refresh }: P) {
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {shown.length > visibleAssets && <button type="button" className="w-full rounded-xl bg-secondary py-2 text-xs font-bold text-navy" onClick={() => setVisibleAssets(n => n + 12)}>عرض 12 أصلًا إضافيًا ({shown.length - visibleAssets} متبقية)</button>}
     {!shown.length && <Empty text="لا توجد أصول في هذا القسم" />}
+    <Sheet open={!!previewAsset} onClose={() => setPreviewAsset(null)} title={previewAsset?.name ?? 'معاينة الأصل'}>
+      {previewAsset && <div className="space-y-3 px-4 py-3">
+        <div className="grid min-h-48 place-items-center overflow-hidden rounded-xl bg-slate-950 p-3">
+          {(() => {
+            const url = previewAsset.url || assetPreviewUrls[previewAsset.id] || '';
+            const kind = assetType(previewAsset.mime || previewAsset.mime_type || '');
+            if (!url) return <span className="text-xs font-bold text-white">جارٍ تجهيز المعاينة…</span>;
+            if (kind === 'audio') return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls className="w-full" />;
+            if (kind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
+            if (previewAsset.section === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
+              <img src={avatarAt(0)} alt="صورة مستخدم للمعاينة" className="h-24 w-24 rounded-full object-cover" />
+              <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop controls={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+            </div>;
+            return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls={kind === 'video'} muted loop className="max-h-64 w-full object-contain" />;
+          })()}
+        </div>
+        <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
+        <p className="text-center text-[10px] text-muted-foreground">{sectionName(previewAsset.section)} · {assetType(previewAsset.mime || previewAsset.mime_type || '').toUpperCase()}</p>
+      </div>}
+    </Sheet>
   </>;
 }
 
