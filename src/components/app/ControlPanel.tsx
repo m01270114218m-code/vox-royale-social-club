@@ -1329,12 +1329,20 @@ function AssetDisplay({ d, save, refresh }: P) {
             onBlur={e => setGiftDisplay({ frame_scale: Number(e.target.value) || 1 })} />
         </Field>
         <Field label="مدة عرض الهدية بالمللي ثانية (0 = مدة الأصل)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
-            onBlur={e => setGiftDisplay({ gift_duration_ms: Number(e.target.value) || 0 })} />
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_duration_ms'] ?? 0)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0) setGiftDisplay({ gift_duration_ms: value }); }} />
+        </Field>
+        <Field label="مضاعف مدة الهدية × (1 أصلية، 2 ضعف، 3 ثلاثة أضعاف)">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_repeat_multiplier'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ gift_repeat_multiplier: value }); }} />
         </Field>
         <Field label="مدة عرض الدخولية بالمللي ثانية (0 = حتى نهاية الأصل)">
-          <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['entry_duration_ms'] ?? 0)}
-            onBlur={e => setGiftDisplay({ entry_duration_ms: Number(e.target.value) || 0 })} />
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['entry_duration_ms'] ?? 0)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= 0) setGiftDisplay({ entry_duration_ms: value }); }} />
+        </Field>
+        <Field label="مضاعف مدة الدخولية × (1 أصلية، 2 ضعف، 3 ثلاثة أضعاف)">
+          <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['entry_repeat_multiplier'] ?? 1)}
+            onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value > 0) setGiftDisplay({ entry_repeat_multiplier: value }); }} />
         </Field>
         <Field label="مدة التصغير ونسخ الهدية قبل التوزيع (ms)">
           <Input type="number" step="100" className={fieldClass} defaultValue={String(giftDisplay['gift_shrink_ms'] ?? 2000)}
