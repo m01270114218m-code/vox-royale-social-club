@@ -1679,7 +1679,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       ))}
 
-      <Sheet open={sheet?.kind === "user"} onClose={() => setSheet(null)}>
+      <Sheet open={sheet?.kind === "user"} onClose={() => setSheet(null)} transparent>
         {sheet?.kind === "user" && (
           <UserCard u={user(sheet.uid)} self={sheet.uid === "me"} role={roleOf(sheet.uid)} myRole={myRole} onMic={seated.includes(sheet.uid)} muted={!!seats.find((s) => s.uid === sheet.uid)?.muted}
             following={profile.following.includes(sheet.uid)}
@@ -1727,7 +1727,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
       </Sheet>
 
-      <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} dark title="أدوات الغرفة">
+      <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} transparent>
         <div className="relative isolate overflow-hidden rounded-t-[20px]">
           {roomUiAsset("tools_card_bg") && <Media src={roomUiAsset("tools_card_bg")!.url} mime={roomUiAsset("tools_card_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className="relative z-[1] grid grid-cols-4 gap-x-1 gap-y-2 px-2 pt-1.5 pb-2">
@@ -1798,7 +1798,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         />
       </Sheet>
 
-      <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} dark>
+      <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} transparent>
         <div className="gift-tray-anim relative isolate -mt-1 max-h-[min(68vh,520px)] overflow-y-auto overflow-x-hidden">
         {roomUiAsset("gift_box_bg") && <Media src={roomUiAsset("gift_box_bg")!.url} mime={roomUiAsset("gift_box_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
         <div className="relative z-[1] px-2 pb-0.5 pt-0.5">
