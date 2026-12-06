@@ -13,7 +13,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   // Resolve the exact uploaded Storage object through the catalog's asset_id.
   // Never substitute a bundled decorative frame when a cloud asset is missing or fails.
   const linkedFrameAsset = cloudFrame?.asset_id
-    ? assets.find(asset => asset.id === cloudFrame.asset_id)
+    ? assets.find(asset => asset.id === cloudFrame.asset_id || asset.asset_key === cloudFrame.asset_id)
     : undefined;
   const frameImage = isCloudFrame
     ? (cloudFrame?.url || linkedFrameAsset?.url || null)
@@ -227,10 +227,10 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false }: { src: 
   return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} className={className} onEnded={onEnded} />;
 }
 
-function LoadedAssetImage({ src, alt, className, onError, onReady }: { src: string; alt: string; className: string; onError: React.ReactEventHandler<HTMLImageElement>; onReady?: (() => void) | undefined }) {
-  // Let the browser stream and decode the image directly instead of waiting for
-  // a complete Blob download before anything can appear on screen.
-  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { const wasFallback = e.currentTarget.dataset['fallback'] === "1"; onError(e); if (wasFallback) onReady?.(); }} />;
+function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
+  // Render the exact uploaded file. A failed request must never be replaced by
+  // a bundled mascot or another unrelated image; still release media lifecycle.
+  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={e => { e.currentTarget.remove(); onReady?.(); }} />;
 }
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
@@ -361,7 +361,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng'].includes(ext);
   if(chroma) return <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
   if (ext === 'gif' && (onEnded || playbackRate !== 1 || loop)) return <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
-  return <LoadedAssetImage src={src} alt={alt} className={className} onReady={onReady} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.mascot; } }} />;
+  return <LoadedAssetImage src={src} alt={alt} className={className} onReady={onReady} />;
 }
 
 /** Color the admin set for a user's ID / name. */
