@@ -459,9 +459,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Video repeats the configured number of complete plays. Keep its final
     // decoded frame visible until the admin minimum duration and matching audio
     // have both finished; never cut off a source that runs longer than the minimum.
+    const timedAnimatedLoop = !isVideoGift && usesNativeEnd && (configuredDuration > 0 || assetDuration > 0);
     const duration = isVideoGift
       ? Math.max(1000, Number.isFinite(videoDurationSetting) && videoDurationSetting > 0 ? videoDurationSetting : 10000)
-      : configuredDuration > 0 ? configuredDuration : usesNativeEnd ? 60000 : 4200;
+      : configuredDuration > 0 ? configuredDuration : assetDuration > 0 ? assetDuration : usesNativeEnd ? 0 : 4200;
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
@@ -472,7 +473,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     let timer: number | undefined;
     let shrinkTimer: number | undefined;
     let startedAt = 0;
-    let videoEnded = !isVideoGift;
+    let mediaEnded = !usesNativeEnd;
     let soundEnded = !gift.soundUrl;
     const finish = () => {
       if (finished) return;
@@ -497,17 +498,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         timer = window.setTimeout(tryFinish, remaining);
         return;
       }
-      if (videoEnded && soundEnded) finish();
+      if ((mediaEnded || (timedAnimatedLoop && soundEnded)) && soundEnded) finish();
       // Once the minimum duration has elapsed, wait for the real media end
       // events instead of polling or allowing either track to loop.
     };
     const onVideoEnded = () => {
-      videoEnded = true;
+      mediaEnded = true;
       tryFinish();
     };
     const onVideoReplay = () => {
       const audio = giftAudioRef.current.get(k);
       if (!audio || finished) return;
+      mediaEnded = false;
       soundEnded = false;
       try { audio.currentTime = 0; } catch { /* the audio element will reset on play */ }
       void audio.play().catch(() => { soundEnded = true; tryFinish(); });
@@ -532,7 +534,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           void audio.play().catch(() => { soundEnded = true; tryFinish(); });
           if (video) {
             const syncTimer = window.setInterval(() => {
-              if (finished || videoEnded || audio.ended || audio.paused) return;
+              if (finished || mediaEnded || audio.ended || audio.paused) return;
               const drift = video.currentTime - audio.currentTime;
               if (Math.abs(drift) > 0.12) {
                 try { audio.currentTime = Math.max(0, video.currentTime); } catch { /* wait for next sync tick */ }
@@ -547,7 +549,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }
       timer = window.setTimeout(tryFinish, duration);
     };
-    const loop = !isVideoGift && configuredDuration > 0;
+    const loop = timedAnimatedLoop;
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
 
@@ -1802,7 +1804,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               playbackRate={Math.max(0.01, Number(bigGift.g.animation_speed ?? 1) * Number(assetDisplay.giftSpeed ?? 1) || 1)}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
-              onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","mkv","avi","flv","ts","3gp","mpeg","mpg"].includes(bigGift.g.img.split("?")[0]?.split(".").pop()?.toLowerCase() ?? "") ? bigGift.onVideoEnded : bigGift.loop ? undefined : bigGift.onEnd}
+              onEnded={bigGift.g.mime?.toLowerCase().startsWith("video/") || ["mp4","webm","mov","m4v","ogv","mkv","avi","flv","ts","3gp","mpeg","mpg","gif","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
               loop={bigGift.loop}
             />
           </div>
