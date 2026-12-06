@@ -48,7 +48,7 @@ function UserPage() {
       </div>
       <div className="relative isolate mx-3 -mt-20 overflow-hidden rounded-2xl">
         {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-        {profileCardAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-black/20 via-transparent to-white/35" />}
+        {/* Keep the equipped VIP artwork as the sole card background; no second blended artwork layer. */}
         <div className={`relative z-[1] mx-2 mt-2 flex flex-col items-center rounded-2xl px-3 pb-3 pt-1 text-center ${profileCardAsset?.url ? "border border-white/20 bg-slate-950/80 shadow-xl backdrop-blur-[2px]" : ""}`}>
         <Avatar img={u.avatar} frame={u.frame} size={96} className="mx-6 mb-5 mt-2" ring="border-2 border-secondary shadow-lg" />
         <h1 className={`flex max-w-full items-center justify-center gap-1 rounded-full px-3 py-1 text-[19px] font-black shadow-sm ${profileCardAsset?.url ? "bg-black/65 text-white" : "bg-white/85 text-slate-950"}`}><UserName uid={u.uid} name={u.name} className={profileCardAsset?.url ? "text-white" : "text-slate-950"}/><span className="text-[14px]">{u.flag}</span></h1>
