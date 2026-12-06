@@ -2375,7 +2375,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isTimedMedia || entryDuration > 0}
+          loop={!isTimedMedia || (!isVideo && entryDuration > 0)}
           onEnded={isTimedMedia && entryDuration <= 0 ? onSkip : undefined}
           introSkipSeconds={0}
           className="h-full w-full object-contain"
