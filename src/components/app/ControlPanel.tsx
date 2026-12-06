@@ -92,14 +92,19 @@ export function ControlPanel() {
   }, [d, admin, supervisor, nav, permissionsLoaded, supervisorPermissions['send_items'], supervisorPermissions['send_notifications']]);
   if (!d || (!admin && !supervisor) || (supervisor && !permissionsLoaded)) return <div className="grid min-h-screen place-items-center">{q.isError ? <Button onClick={() => void q.refetch()}>إعادة المحاولة</Button> : <Loader2 className="h-6 w-6 animate-spin text-primary" />}</div>;
   const refresh = async () => {
-    void Promise.all([
-      qc.invalidateQueries({ queryKey: ['cloud'] }),
+    // Wait for the admin asset catalog before returning from an upload, so the
+    // newly-created row is immediately selectable instead of leaving the old one.
+    await Promise.all([
       qc.invalidateQueries({ queryKey: ['admin-catalog-assets', d.profile?.id] }),
-    ]).catch(error => console.warn('[admin] background refresh failed:', error));
+      qc.invalidateQueries({ queryKey: ['admin-assets', d.profile?.id] }),
+    ]);
+    // App-wide signed media refresh stays in the background; do not block the
+    // admin UI on reloading unrelated profile, wallet, and room data.
+    void qc.invalidateQueries({ queryKey: ['cloud'] }).catch(error => console.warn('[admin] cloud refresh failed:', error));
   };
   const save: Save = async (fn, ok = 'تم الحفظ') => {
     setBusy(true);
-    try { const { error } = await fn(); if (error) throw new Error(error.message); await refresh(); toast.success(ok); return true; }
+    try { const { error } = await fn(); if (error) throw new Error(error.message); void refresh().catch(error => console.warn('[admin] background refresh failed:', error)); toast.success(ok); return true; }
     catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الحفظ'); return false; }
     finally { setBusy(false); }
   };
@@ -544,7 +549,7 @@ function PolicySettings(p: P) {
 function TypographySettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('app_typography');
-  const fonts = p.d.assets.filter((a: any) => /^font\//.test(String(a.mime || a.mime_type || '')) || /\.(ttf|otf|woff2?)($|\?)/i.test(String(a.url ?? a.name ?? '')));
+  const fonts = p.assets.filter((a: any) => /^font\//.test(String(a.mime || a.mime_type || '')) || /\.(ttf|otf|woff2?)($|\?)/i.test(String(a.url ?? a.name ?? '')));
   const fontId = String(cfg['font_asset_id'] ?? '');
   const size = Math.max(12, Math.min(18, Number(cfg['font_size'] ?? 13.5)));
   const weight = Math.max(400, Math.min(900, Number(cfg['font_weight'] ?? 600)));
@@ -572,8 +577,8 @@ function TypographySettings(p: P) {
 function GiftBarsSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('room_gift_bars');
-  const media = p.d.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('image/') || String(a.mime || a.mime_type || '').startsWith('video/') || /svga/i.test(String(a.mime || a.mime_type || '')));
-  const sounds = p.d.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('audio/'));
+  const media = p.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('image/') || String(a.mime || a.mime_type || '').startsWith('video/') || /svga/i.test(String(a.mime || a.mime_type || '')));
+  const sounds = p.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('audio/'));
   const selectAsset = (key: string, label: string) => <Field label={label}><select className={fieldClass} value={String(cfg[key] ?? '')} onChange={e => void update('room_gift_bars', { [key]: e.target.value || null })}><option value="">استخدم التصميم الحالي</option>{media.map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>;
   const numberField = (label: string, key: string, min: number, max: number, step = 1) => <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} defaultValue={String(cfg[key] ?? (key.includes('duration') ? 5 : key.includes('height') ? 104 : key.includes('width') ? 260 : key.includes('speed') ? 1 : 76))} onBlur={e => void update('room_gift_bars', { [key]: Math.max(min, Math.min(max, Number(e.target.value) || min)) })}/></Field>;
   const fields = [{k:'gift_image',n:'صورة الهدية'},{k:'sender',n:'اسم المرسل'},{k:'gift_count',n:'عدد الهدايا'}];
@@ -640,7 +645,7 @@ function LuckySettings(p: P) {
     <Field label="صوت شريط هدايا الحظ" hint="ارفع الصوت من مكتبة الأصول، ثم اختره هنا. يُشغّل عند ظهور شريط الحظ.">
       <select className={fieldClass} value={soundKey} onChange={e => { const value = e.target.value; setSoundKey(value); void update('room_gift_bars', { lucky_bar_sound_asset_key: value || null }); }}>
         <option value="">بدون صوت</option>
-        {p.d.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('audio/')).map((a: any) => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
+        {p.assets.filter((a: any) => String(a.mime || a.mime_type || '').startsWith('audio/')).map((a: any) => <option key={a.id} value={a.asset_key}>{a.name}</option>)}
       </select>
     </Field>
     <p className="text-[10.5px] text-muted-foreground">تُحفظ إعدادات الحظ في Supabase وتظهر للمستخدمين تلقائيًا بدون تحديث التطبيق.</p>
@@ -685,8 +690,8 @@ function VipProtectionSettings(p: P) {
   const privilegeFlags = obj(tierCfg['privileges']);
   const privilegeGiftIds = Array.isArray(tierCfg['privilege_gift_catalog_ids']) ? (tierCfg['privilege_gift_catalog_ids'] as Json[]).filter((x): x is string => typeof x === 'string') : [];
   const privilegeOptions = [['birthday_gift','هدية عيد الميلاد'],['room_priority','الأولوية في قائمة الغرفة'],['privilege_gift','هدايا الامتياز'],['block_stranger_calls','رفض اتصالات ورسائل الغرباء'],['store_discount','خصم المتجر لمرة واحدة'],['stealth','الجلسة الغامضة'],['kick_guard','الوقاية من الطرد'],['gif_background','خلفية غرفة GIF'],['gif_avatar','صورة حساب GIF'],['rename','تعديل الاسم والـ ID'],['server_megaphone','بوق الخادم'],['anti_ban','مضاد الكتم'] ] as const;
-  const assetList = p.d.assets.filter(a => a.is_active !== false);
-  const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker assets={assetList} section="vip" previewAs={key === "frame_asset_id" ? "frame" : ""} value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id, ...(key === 'frame_asset_id' && asset_id ? { force_frame: true } : {}) })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
+  const assetList = p.assets.filter(a => a.is_active !== false);
+  const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker assets={assetList} section="vip" includeAll previewAs={key === "frame_asset_id" ? "frame" : ""} value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id, ...(key === 'frame_asset_id' && asset_id ? { force_frame: true } : {}) })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
   return <>
     <Block title="صلاحيات VIP العامة">
       <Field label="أقل مستوى VIP للحماية">
@@ -1346,7 +1351,7 @@ function VoiceWaveSettings(p: P) {
   const assetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <Block title="إعداد موجات الصوت في الغرف">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
-    <AssetPicker assets={p.d.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+    <AssetPicker assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
     <div className="grid grid-cols-2 gap-2">
       <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
       <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
@@ -1624,7 +1629,7 @@ function Updates(p: P) {
 
   return <><Block title="إعلان فتح التطبيق" right={<Switch aria-label="تشغيل إعلان الفتح" checked={splash['enabled'] === true} disabled={!adId} onCheckedChange={enabled => void update('splash', { enabled })} />}>
       <p className="text-[11px] text-muted-foreground">صورة أو فيديو يراه المستخدم عند فتح التطبيق لمدة {SPLASH_SECONDS} ثوانٍ مع زر تخطي بالأعلى.</p>
-      <AssetPicker assets={p.d.assets} section="splash" value={adId} onChange={id => void update('splash', id ? { asset_id: id } : { asset_id: null, enabled: false })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+      <AssetPicker assets={p.assets} section="splash" value={adId} onChange={id => void update('splash', id ? { asset_id: id } : { asset_id: null, enabled: false })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
     </Block><Block title="وضع الصيانة"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إيقاف التطبيق للصيانة</span><Switch checked={read('maintenance')['enabled'] === true} onCheckedChange={enabled => void update('maintenance', { enabled })} /></div><Field label="رسالة الصيانة"><Input className={fieldClass} defaultValue={String(read('maintenance')['message'] ?? '')} onBlur={e => void update('maintenance', { message: e.target.value })} /></Field></Block>
     <Block title="التحديث الإجباري"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إجبار التحديث</span><Switch checked={updateCfg['forced'] === true} onCheckedChange={forced => void update('update', { forced })} /></div><Field label="أقل إصدار مسموح (مثال: 3 أو 3.0.1)" hint="يُقارن برقم الإصدار المثبت فعليًا على جهاز المستخدم، وليس برقم ثابت داخل التطبيق."><Input className={fieldClass} type="text" inputMode="decimal" placeholder="3 أو 3.0.1" value={minimum} onChange={e => setMinimum(e.target.value)} onBlur={e => saveMinimum(e.target.value)} /></Field><Field label="رابط تحميل التطبيق"><Input className={fieldClass} dir="ltr" type="url" placeholder="https://" value={updateUrl} onChange={e => setUpdateUrl(e.target.value)} onBlur={e => saveUrl(e.target.value)} /></Field></Block></>;
 }
@@ -1637,7 +1642,7 @@ function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
   const winBarCfg = read('room_gift_bars');
-  const winBarAssets = p.d.assets.filter((asset: any) => String(asset.mime || asset.mime_type || '').startsWith('image/') || String(asset.mime || asset.mime_type || '').startsWith('video/') || /svga/i.test(String(asset.mime || asset.mime_type || '')));
+  const winBarAssets = p.assets.filter((asset: any) => String(asset.mime || asset.mime_type || '').startsWith('image/') || String(asset.mime || asset.mime_type || '').startsWith('video/') || /svga/i.test(String(asset.mime || asset.mime_type || '')));
   const [form, setForm] = useState({
     enabled: cfg['enabled'] !== false,
     bet_seconds: String(cfg['bet_seconds'] ?? 15),
