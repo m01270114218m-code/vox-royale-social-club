@@ -1668,7 +1668,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-3.5 w-3.5" /></span>}
-                  {e && <Media key={e.k} src={e.img} mime={e.mime} alt="" className="emoji-pop pointer-events-none absolute z-20 object-contain" style={{ width: 48 * e.scale, height: 48 * e.scale }} />}
+                  {e && <span className="emoji-pop pointer-events-none absolute z-20" style={{ width: 48 * e.scale, height: 48 * e.scale }}><Media key={e.k} src={e.img} mime={e.mime} alt="" className="h-full w-full object-contain" /></span>}
                   {isTyping && !e && (
                     <span className="typing-bubble pop-in absolute -top-5 left-1/2 z-10 flex h-4 -translate-x-1/2 items-center gap-[2px] rounded-full px-1.5">
                       <i className="typing-dot" /><i className="typing-dot" /><i className="typing-dot" />
