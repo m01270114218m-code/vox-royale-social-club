@@ -5,7 +5,7 @@ import { toast } from "@/components/app/toast";
 import { SubHeader } from "@/components/app/AppShell";
 import { images, gifts, frames, entries, bubbles } from "@/components/app/data";
 import { findUser, useProfile } from "@/components/app/profile";
-import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName } from "@/components/app/ui";
+import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName, Media } from "@/components/app/ui";
 import { useCloud } from '@/components/app/cloud';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -21,6 +21,15 @@ function UserPage() {
   const p = useProfile();
   const u = findUser(id, p);
   if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">المستخدم غير موجود</p></div>;
+  const vipSettingsRaw = data?.settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value;
+  const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === "object" && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
+  const vipTierMap = vipSettings["tiers"] && typeof vipSettings["tiers"] === "object" && !Array.isArray(vipSettings["tiers"]) ? vipSettings["tiers"] as Record<string, unknown> : {};
+  const vipTierRaw = vipTierMap[String(u.vip)];
+  const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
+  const vipProfile = data?.profiles.find((profile: { id?: string; uid?: string; vip_until?: string | null }) => profile.id === u.id || String(profile.uid) === String(u.uid));
+  const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
+  const profileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
+  const profileCardAsset = profileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === profileCardAssetId && asset.url) : undefined;
   const self = id === "me";
   const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
   const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? data?.catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
@@ -37,18 +46,24 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <div className="-mt-20 flex flex-col items-center px-4 text-center">
+      <div className="relative isolate mx-3 -mt-20 overflow-hidden rounded-2xl">
+        {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
+        {profileCardAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 bg-white/15" />}
+        <div className="relative z-[1] flex flex-col items-center px-4 pb-2 text-center">
         <Avatar img={u.avatar} frame={u.frame} size={96} className="mx-6 mb-6 mt-3" ring="border-2 border-secondary shadow-lg" />
         <h1 className="flex items-center gap-1 text-[19px] font-black text-navy"><UserName uid={u.uid} name={u.name}/><span className="text-[14px]">{u.flag}</span></h1>
         <button onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="mt-1 flex items-center gap-1 text-navy"><SpecialId uid={u.uid} sid={u.sid} /><Copy className="h-3.5 w-3.5 opacity-60" /></button>
         <UserBadges userId={id==='me'?data?.profile?.id ?? '':u.id}/>
         <div className="mt-1.5 flex items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} /></div>
         <p className="mt-2 text-[12.5px] text-muted-foreground">{u.bio}</p>
-      </div>
-      <div className="space-y-3 px-3.5 pt-3">
-        <div className="surface grid grid-cols-3 py-2 text-center">
+        </div>
+        <div className="relative z-[1] px-3.5 pb-3 pt-2">
+        <div className={`grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "bg-white/65 backdrop-blur-sm" : "surface"}`}>
           {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[16px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[11px] text-muted-foreground">{l}</p></div>)}
         </div>
+        </div>
+      </div>
+      <div className="space-y-3 px-3.5 pt-3">
         <div className="surface p-2.5">
           <p className="mb-2 text-[13px] font-extrabold text-navy">جدار الهدايا</p>
           <div className="grid grid-cols-4 gap-2">
