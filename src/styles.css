@@ -880,3 +880,9 @@
 
 }
 
+
+
+@keyframes voice-wave-pulse {
+  0%, 100% { transform: scale(.88); opacity: .82; }
+  50% { transform: scale(1.12); opacity: 1; }
+}
