@@ -377,7 +377,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
       const globalEntryDuration = Number((cloud?.settings?.find((x: { key?: string }) => x.key === "gift_display")?.value as Record<string, unknown> | undefined)?.["entry_duration_ms"] ?? 0);
-      const configuredDuration = Number((presentation as any)?.duration_ms ?? 0) || globalEntryDuration;
+      const configuredDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
       const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
       if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
@@ -425,7 +425,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Original gift stays large for its configured duration, then visibly shrinks for 2 seconds.
     // Copies are prepared during that shrink phase and are released together at its end.
     const assetDuration = Number(gift.duration_ms ?? 0);
-    const configuredDuration = assetDuration > 0 ? assetDuration : assetDisplay.giftDurationMs;
+    const configuredDuration = Number(assetDisplay.giftDurationMs) > 0 ? Number(assetDisplay.giftDurationMs) : assetDuration;
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const usesNativeEnd = ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv'].includes(giftExtension) ||
