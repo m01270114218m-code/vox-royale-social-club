@@ -163,7 +163,7 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   };
   const allowed = (flag: string, asset: string, globalFlag: string) =>
     tierCfg[flag] === undefined ? (tier >= min || !!tierCfg[asset]) && cfg[globalFlag] !== false : tierCfg[flag] !== false;
-  const directFrameAssetId = String(tierCfg['frame_asset_id'] ?? '');
+  const directFrameAssetId = String(tierCfg['frame_asset_id'] ?? tierCfg['vip_frame_asset_id'] ?? '');
   const frameAllowed = tierCfg['force_frame'] === undefined
     ? (tier >= min || !!tierCfg['frame_catalog_id'] || !!directFrameAssetId) && cfg['force_frame'] !== false
     : tierCfg['force_frame'] !== false;
