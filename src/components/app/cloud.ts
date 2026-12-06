@@ -312,7 +312,7 @@ export function CloudBridge() {
     // on every profile UPDATE.
     channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload: any) => {
       const row = payload.new as Record<string, any> | undefined;
-      const id = String(row?.id ?? payload.old?.id ?? "");
+      const id = String(row?.['id'] ?? payload.old?.['id'] ?? "");
       if (!id) return;
       if (payload.eventType === "DELETE") {
         queryClient.setQueryData(cloudQueryKey, (current: any) => current ? {
@@ -333,7 +333,7 @@ export function CloudBridge() {
         const existing = (current.profiles ?? []).find((profile: any) => profile.id === id);
         const changed = !existing || meaningful.some(key => existing[key] !== row[key]);
         if (!changed && current.profile?.id !== id) return current;
-        const normalized = row.vip_until && Date.parse(row.vip_until) <= Date.now() ? { ...row, vip: 0 } : row;
+        const normalized = row['vip_until'] && Date.parse(row['vip_until']) <= Date.now() ? { ...row, vip: 0 } : row;
         const profiles = existing
           ? (current.profiles ?? []).map((profile: any) => profile.id === id ? { ...profile, ...normalized } : profile)
           : [...(current.profiles ?? []), normalized];
