@@ -698,7 +698,7 @@ function VipProtectionSettings(p: P) {
       entry_bar_asset_id: 'vip_entry_bar_asset_id',
       mount_asset_id: 'vip_mount_asset_id',
     };
-    return String(tierCfg[key] ?? (aliases[key] ? tierCfg[aliases[key]!] : '') ?? '');
+    return String(tierCfg[key] || (aliases[key] ? tierCfg[aliases[key]!] : '') || '');
   };
   const [priceText, setPriceText] = useState(String(tierCfg['price_coins'] ?? tierCatalog?.price ?? [0, 800000, 2000000, 5000000, 10000000, 18000000, 30000000][selectedTier]));
   const [durationText, setDurationText] = useState(String(tierCfg['duration_days'] ?? tierCatalog?.duration_days ?? 30));
