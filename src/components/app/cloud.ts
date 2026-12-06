@@ -22,28 +22,31 @@ export async function signMany(paths: string[]) {
   const store = (row: { path?: string | null; signedUrl?: string | null }) => {
     if (row.path && row.signedUrl) signed.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
   };
-  // app-assets is a private bucket: never fall back to a public URL that cannot
-  // authorize a private object. Retry failed batches individually to isolate one bad path.
-  for (let offset = 0; offset < need.length; offset += 40) {
-    const batch = need.slice(offset, offset + 40);
-    const { data, error } = await supabase.storage.from('app-assets').createSignedUrls(batch, SIGN_SECONDS);
-    if (!error) for (const row of data ?? []) store(row);
-    const missing = batch.filter(path => !signed.get(path)?.url);
-    if (error || missing.length) {
-      if (error) console.warn('[cloud] signed asset batch failed; retrying individually:', error.message);
-      // Retry isolated failures with a small bounded concurrency instead of
-      // awaiting every Storage request serially on the mobile startup path.
-      for (let retryOffset = 0; retryOffset < missing.length; retryOffset += 8) {
-        const retryBatch = missing.slice(retryOffset, retryOffset + 8);
-        const results = await Promise.all(retryBatch.map(async path => {
-          const { data: one, error: oneError } = await supabase.storage.from('app-assets').createSignedUrl(path, SIGN_SECONDS);
-          if (!oneError && one?.signedUrl) store({ path, signedUrl: one.signedUrl });
-          else console.warn('[cloud] private asset signing failed:', path, oneError?.message ?? 'signed URL missing');
-        }));
-        void results;
+  // Sign in a small bounded pool: sequential batches delayed startup, while an
+  // unbounded Promise.all can overwhelm low-memory Android devices.
+  const batches: string[][] = [];
+  for (let offset = 0; offset < need.length; offset += 40) batches.push(need.slice(offset, offset + 40));
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
+    while (cursor < batches.length) {
+      const batch = batches[cursor++];
+      const { data, error } = await supabase.storage.from('app-assets').createSignedUrls(batch, SIGN_SECONDS);
+      if (!error) for (const row of data ?? []) store(row);
+      const missing = batch.filter(path => !signed.get(path)?.url);
+      if (error || missing.length) {
+        if (error) console.warn('[cloud] signed asset batch failed; retrying individually:', error.message);
+        for (let retryOffset = 0; retryOffset < missing.length; retryOffset += 8) {
+          const retryBatch = missing.slice(retryOffset, retryOffset + 8);
+          await Promise.all(retryBatch.map(async path => {
+            const { data: one, error: oneError } = await supabase.storage.from('app-assets').createSignedUrl(path, SIGN_SECONDS);
+            if (!oneError && one?.signedUrl) store({ path, signedUrl: one.signedUrl });
+            else console.warn('[cloud] private asset signing failed:', path, oneError?.message ?? 'signed URL missing');
+          }));
+        }
       }
     }
-  }
+  });
+  await Promise.all(workers);
   return (path: string) => {
     if (!path) return '';
     if (bundledAssets[path]) return bundledAssets[path];
@@ -191,8 +194,10 @@ export async function fetchCloud() {
   const signableRows = id
     ? referencedRows
     : allAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
+  const ownPromise = id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null });
   try {
-    url = await signMany(signableRows.map(a => a.path));
+    const [resolver] = await Promise.all([signMany(signableRows.map(a => a.path)), ownPromise]);
+    url = resolver;
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
@@ -226,7 +231,7 @@ export async function fetchCloud() {
   ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: assetMime(a ?? { path: '' }, c.metadata) }; });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
   const people = (profiles.data ?? []).map(p => liveVip(p as typeof p & { country?: string | null }));
-  const own = id ? await supabase.from('profiles').select('*').eq('id', id).maybeSingle() : { data: null };
+  const own = await ownPromise;
   const profile = own.data ? liveVip(own.data as typeof own.data & { country?: string | null }) : null;
   const memberCounts = new Map<string, number>();
   for (const member of roomMembers.data ?? []) {
