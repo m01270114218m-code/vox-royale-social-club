@@ -471,11 +471,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       window.setTimeout(() => {
         setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "arrived" as const } : x));
       }, duration);
-      if (!item.naturalEnd) {
-        window.setTimeout(() => {
-          setFlys(current => current.filter(x => x.k !== item.k));
-        }, duration + holdMs);
-      }
+      // A gift flight ends at the recipient avatar. Do not keep a stale
+      // copy mounted while the media's source file continues playing.
+      window.setTimeout(() => {
+        setFlys(current => current.filter(x => x.k !== item.k));
+      }, duration);
     });
   };
 
@@ -2279,10 +2279,10 @@ function VideoGiftBar({ item, asset, height }: {
       : `${item.receivers.slice(0, 2).map(receiver => receiver.name).join("، ")} +${item.receivers.length - 2}`;
   return <div
     dir="rtl"
-    className="relative isolate flex h-full w-full items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-amber-200/50 px-2 text-white shadow-[0_5px_20px_rgba(0,0,0,.38)]"
+    className={`relative isolate flex h-full w-full items-center justify-between gap-1.5 overflow-hidden rounded-2xl px-2 text-white shadow-[0_5px_20px_rgba(0,0,0,.38)] ${asset?.url ? "border-0" : "border border-amber-200/50"}`}
     style={{ width: "100%", height, background: asset?.url ? "transparent" : "linear-gradient(110deg,rgba(12,19,42,.96),rgba(65,38,94,.94),rgba(13,21,43,.96))" }}
   >
-    {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" />}
+    {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} alt="" autoPlay muted loop className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" />}
     <div className="relative z-[1] flex min-w-0 flex-1 items-center gap-1.5">
       <Avatar img={item.sender.avatar} frame={item.sender.frame} size={30} />
       <div className="min-w-0 flex-1 leading-tight">
