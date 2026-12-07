@@ -266,18 +266,9 @@ export function NativeMediaLayer({
           if (typeof event.duration === "number") clockRef.current.duration = event.duration;
           if (typeof event.playbackRate === "number") clockRef.current.playbackRate = event.playbackRate;
           if (event.event === "ready") {
+            // Preserve the app's original CSS geometry; media intrinsic dimensions
+            // must never override the existing layout.
             readySent.current = true;
-            if ((event.intrinsicWidth ?? 0) > 0 && (event.intrinsicHeight ?? 0) > 0) {
-              const computed = getComputedStyle(element);
-              const widthAuto = computed.width === "0px" || computed.width === "auto";
-              const heightAuto = computed.height === "0px" || computed.height === "auto";
-              if (widthAuto && heightAuto) {
-                element.style.width = String(event.intrinsicWidth) + "px";
-                element.style.height = String(event.intrinsicHeight) + "px";
-              } else if (widthAuto || heightAuto) {
-                element.style.aspectRatio = String(event.intrinsicWidth) + " / " + String(event.intrinsicHeight);
-              }
-            }
             callbackRef.current.onReady?.(kind === "video" ? clock : undefined);
           }
           else if (event.event === "ended") callbackRef.current.onEnded?.();
@@ -322,9 +313,7 @@ export function NativeMediaLayer({
   return (
     <span
       ref={elementRef}
-      className={kind === "video"
-        ? `${/(?:^|\s)(?:absolute|fixed|relative|sticky|static)(?:\s|$)/.test(className) ? "" : "relative"} block ${className}`
-        : `inline-block ${className}`}
+      className={`inline-block ${className}`}
       style={style}
       role={alt ? "img" : undefined}
       aria-label={alt || undefined}
