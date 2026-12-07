@@ -327,7 +327,7 @@ export function NativeMediaLayer({
       ref={elementRef}
       className={kind === "video"
         ? `${/(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className) ? "" : "relative"} block ${className}`
-        : `inline-block ${className}`}
+        : `block ${className}`}
       style={style}
       role={alt ? "img" : undefined}
       aria-label={alt || undefined}
