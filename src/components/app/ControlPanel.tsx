@@ -714,7 +714,7 @@ function ServerMegaphoneSettings(p: P) {
     setMegaphoneDuration(String(megaphoneDisplay['duration_seconds'] ?? 12));
     setMegaphoneTop(String(megaphoneDisplay['top_offset_px'] ?? 12));
   }, [p.d.settings]);
-  return     <Block title="أصل شريط بوق الخادم">
+  return <Block title="أصل شريط بوق الخادم">
       <p className="mb-2 text-[10.5px] text-muted-foreground">يظهر الأصل المختار مع رسالة بوق الخادم في كل غرفة للمستخدمين المتصلين. الأصل القديم يظل محفوظًا في مكتبة الأصول ويمكن الرجوع إليه باختياره.</p>
       <Field label="الأصل المرئي لشريط البوق">
         <select className={fieldClass} value={megaphoneAssetId} onChange={e => void update('server_megaphone_display', { asset_id: e.target.value || null })}>
@@ -738,8 +738,7 @@ function ServerMegaphoneSettings(p: P) {
         </select>
       </Field>
       <p className="text-[10px] text-muted-foreground">يتم تطبيق المدة والموضع فورًا على جميع الغرف دون تحديث التطبيق. الحد الأقصى للمدة 60 ثانية.</p>
-    </Block>
-;
+    </Block>;
 }
 
 function VipProtectionSettings(p: P) {
@@ -882,7 +881,6 @@ function VipProtectionSettings(p: P) {
         {vipAssetPicker('vip_id_frame_asset_id', 'إطار ID')}
         {vipAssetPicker('title_asset_id', 'أصل لقب VIP')}
         {vipAssetPicker('card_asset_id', 'خلفية بطاقة VIP')}
-        {vipAssetPicker('profile_card_asset_id', `فقاعة بطاقة عرض الملف الشخصي · VIP ${selectedTier}`)}
         {vipAssetPicker('entry_bar_asset_id', 'أصل شريط دخول VIP')}
         {vipAssetPicker('mount_asset_id', 'أصل الركوبة / حركة الدخول')}
         <Field label="لون اسم VIP في التطبيق">
