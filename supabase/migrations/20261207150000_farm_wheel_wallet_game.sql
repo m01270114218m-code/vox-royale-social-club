@@ -41,7 +41,19 @@ begin
     chance_total:=chance_total+greatest(0,least(10000,coalesce((cfg->('chance_'||ids[index_no]))::integer,defaults[index_no])));
   end loop;
   if chance_total<=0 then raise exception 'INVALID_GAME_WEIGHTS'; end if;
-  roll:=floor(random()*chance_total)::integer;
+  -- Cryptographically secure result; the browser never selects the winning food.
+  declare
+  v_bytes bytea;
+  v_raw bigint;
+  begin
+  loop
+    v_bytes:=extensions.gen_random_bytes(4);
+    v_raw:=get_byte(v_bytes,0)::bigint*16777216+get_byte(v_bytes,1)::bigint*65536+
+      get_byte(v_bytes,2)::bigint*256+get_byte(v_bytes,3)::bigint;
+    exit when v_raw<4294960000;
+  end loop;
+  roll:=(v_raw%chance_total)::integer;
+  end;
   for index_no in 1..8 loop
     cursor_value:=cursor_value+greatest(0,least(10000,coalesce((cfg->('chance_'||ids[index_no]))::integer,defaults[index_no])));
     if roll<cursor_value then outcome:=ids[index_no]; exit; end if;
