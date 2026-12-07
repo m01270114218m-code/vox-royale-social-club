@@ -103,6 +103,7 @@ public class NativeMediaPlugin extends Plugin {
         int colorTolerance;
         String scaleMode = "contain";
         String clipShape = "none";
+        float cornerRadiusCss;
     }
 
     @PluginMethod
@@ -132,6 +133,7 @@ public class NativeMediaPlugin extends Plugin {
                 slot.colorTolerance = Math.max(0, Math.min(255, options.optInt("colorTolerance", 18)));
                 slot.scaleMode = options.optString("scaleMode", "contain");
                 slot.clipShape = options.optString("clipShape", "none");
+                slot.cornerRadiusCss = (float) Math.max(0.0, Math.min(128.0, options.optDouble("cornerRadius", 0.0)));
                 int repeats = options.optInt("repeatCount", 1);
                 slot.repeatsRemaining = Math.max(0, Math.min(100, repeats) - 1);
                 slot.frame = new FrameLayout(getActivity());
@@ -585,6 +587,17 @@ public class NativeMediaPlugin extends Plugin {
         int clipBottom = Math.max(0, (int) Math.round(bounds.optDouble("clipBottom", 0.0) * scale));
         slot.frame.setClipBounds(new Rect(clipLeft, clipTop, Math.max(clipLeft, w - clipRight), Math.max(clipTop, h - clipBottom)));
         slot.frame.setAlpha((float) Math.max(0.0, Math.min(1.0, bounds.optDouble("alpha", 1.0))));
+        if ("circle".equals(slot.clipShape) || "roundRect".equals(slot.clipShape)) {
+            slot.frame.setClipToOutline(true);
+            slot.frame.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    if ("circle".equals(slot.clipShape)) outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                    else outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), slot.cornerRadiusCss * scale);
+                }
+            });
+        } else {
+            slot.frame.setClipToOutline(false);
+        }
         slot.frame.setTranslationZ((float) Math.max(-1000.0, Math.min(1000.0, bounds.optDouble("zIndex", 0.0))));
         slot.frame.setVisibility(View.VISIBLE);
     }
