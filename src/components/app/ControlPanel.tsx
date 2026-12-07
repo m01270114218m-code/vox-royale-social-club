@@ -827,13 +827,15 @@ function VipProtectionSettings(p: P) {
       </Field>
       <p className="text-[10px] text-muted-foreground">يتم تطبيق المدة والموضع فورًا على جميع الغرف دون تحديث التطبيق. الحد الأقصى للمدة 60 ثانية.</p>
     </Block>
-    <Block title="تخصيص كل مستوى VIP وأصوله">
+    <Block title="اختيار مستوى VIP">
       <Field label="اختر مستوى VIP">
         <div className="grid grid-cols-4 gap-1.5">
           {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
         </div>
       </Field>
       <p className="text-[10.5px] font-bold text-muted-foreground">كل مستوى له أصول وصلاحيات وسعر ومدة منفصلة. إذا تركت أصلًا فارغًا، يستخدم الإعداد العام أو الأصل العام.</p>
+    </Block>
+    <Block title={`سعر ومدة اشتراك VIP ${selectedTier}`}>
       <div className="grid grid-cols-2 gap-2">
         <Field label="سعر VIP بالعملات">
           <Input type="number" min="0" className={fieldClass} value={priceText} onChange={e => setPriceText(e.target.value)} onBlur={() => saveTier({ price_coins: Math.max(0, Math.floor(Number(priceText) || 0)) })} />
@@ -842,6 +844,8 @@ function VipProtectionSettings(p: P) {
           <Input type="number" min="1" max="3650" className={fieldClass} value={durationText} onChange={e => setDurationText(e.target.value)} onBlur={() => saveTier({ duration_days: Math.max(1, Math.min(3650, Math.floor(Number(durationText) || 30))) })} />
         </Field>
       </div>
+    </Block>
+    <Block title={`أصول ومظهر VIP ${selectedTier}`}>
       <div className="mt-2 space-y-2">
         <Field label={`شارة VIP ${selectedTier}`}>
           <select className={fieldClass} value={tierValue('badge_catalog_id')} onChange={e => saveTier({ badge_catalog_id: e.target.value || null })}>
@@ -882,6 +886,8 @@ function VipProtectionSettings(p: P) {
           <input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(tierValue('vip_id_color') || String(cfg['vip_id_color'] ?? '')) ? (tierValue('vip_id_color') || String(cfg['vip_id_color'])) : '#FFD54A'} onChange={e => saveTier({ vip_id_color: e.target.value })} aria-label="لون VIP ID" />
         </Field>
       </div>
+    </Block>
+    <Block title={`إعداد ID الخاص بـ VIP ${selectedTier}`}>
       <Field label={`رقم بداية ID الخاص بـ VIP ${selectedTier}`} hint="هذا العداد مستقل عن باقي مستويات VIP. مثال: VIP 1 يبدأ 10002، وVIP 2 يبدأ 20002.">
         <Input dir="ltr" inputMode="numeric" type="text" className={fieldClass} value={String(tierCfg['vip_id_start'] ?? ([0, 1000, 2000, 3000, 4000, 5000, 6000][selectedTier] ?? 1000))} onChange={e => saveTier({ vip_id_start: e.target.value.replace(/[^0-9]/g, '').slice(0, 18) })} />
       </Field>
@@ -905,6 +911,8 @@ function VipProtectionSettings(p: P) {
         </div>
         <p className="text-[10px] text-muted-foreground">الرقم المعروض هو أول رقم لهذا المستوى؛ كل عملية شراء لاحقة تزيده واحداً دون التأثير على بقية المستويات.</p>
       </Block>
+    </Block>
+    <Block title={`صلاحيات VIP ${selectedTier}`}>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {([
           ['protect_kick','حماية من الطرد'], ['protect_ban','حماية من الحظر'],
