@@ -291,7 +291,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     startedRef.current = false;
     endedRef.current = false;
     repeatsRemaining.current = Math.max(0, Math.floor(Number(repeatCount) || 1) - 1);
-  }, [src, repeatCount]);
+  }, [src, repeatCount, autoPlay]);
   const finishStart = (el: HTMLVideoElement) => {
     if (!seekReady.current || !dataReady.current || startedRef.current) return;
     startedRef.current = true;
