@@ -214,6 +214,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; naturalEnd: boolean; phase: "start" | "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; sender: User; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receivers: User[]; receiverIds: Set<string>; total: number; quantity: number; timer?: number }>>(new Map());
+  // Track local optimistic displays so the sender sees the gift immediately
+  // without replaying the same animation when the authoritative row arrives.
+  const optimisticGiftEventsRef = useRef<Map<string, { count: number; expiresAt: number }>>(new Map());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
@@ -686,14 +689,54 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const presentGiftInRoom = (gift: ShopGift, sender: User, receivers: User[], targets: Array<{ dx: number; dy: number; targetSize?: number }>, quantity: number) => {
     // Every gift type gets the new room-local ticker. The legacy lucky/luxury
-    // ticker remains on its separate app-wide subscription and is not replaced.
+    // ticker remains independent and global.
     enqueueRoomGiftBar(gift, sender, receivers, quantity);
-    if (isVideoGift(gift)) {
-      // Video gifts stay in the ticker only; never shrink or clone the source video.
-      return;
-    }
-    // Preserve the existing in-room animation for non-video gifts.
+    if (isVideoGift(gift)) return; // Video is played in the room-local ticker itself.
     showBigGift(gift, targets);
+  };
+  const optimisticGiftKey = (catalogId: string, receiverId: string) => `${catalogId}:${receiverId}`;
+  const markOptimisticGiftEvents = (gift: ShopGift, receiverIds: string[]) => {
+    const expiresAt = Date.now() + 20000;
+    for (const uid of receiverIds) {
+      const receiver = user(uid);
+      const key = optimisticGiftKey(String(gift.id ?? ""), String(receiver.id || (uid === "me" ? cloud?.profile?.id : uid)));
+      const previous = optimisticGiftEventsRef.current.get(key);
+      optimisticGiftEventsRef.current.set(key, { count: (previous?.expiresAt ?? 0) > Date.now() ? previous.count + 1 : 1, expiresAt });
+    }
+  };
+  const consumeOptimisticGiftEvent = (catalogId: string, receiverId: string) => {
+    const key = optimisticGiftKey(catalogId, receiverId);
+    const pending = optimisticGiftEventsRef.current.get(key);
+    if (!pending || pending.expiresAt < Date.now()) {
+      optimisticGiftEventsRef.current.delete(key);
+      return false;
+    }
+    if (pending.count <= 1) optimisticGiftEventsRef.current.delete(key);
+    else optimisticGiftEventsRef.current.set(key, { ...pending, count: pending.count - 1 });
+    return true;
+  };
+  const presentOptimisticGift = (gift: ShopGift, receiverIds: string[], quantity: number) => {
+    const uniqueIds = [...new Set(receiverIds)];
+    if (!uniqueIds.length) return;
+    markOptimisticGiftEvents(gift, uniqueIds);
+    const root = roomRef.current?.getBoundingClientRect();
+    const receivers = uniqueIds.map(uid => user(uid));
+    const targets = uniqueIds.map((uid, index) => {
+      const receiver = receivers[index]!;
+      const receiverId = receiver.id || (uid === "me" ? cloud?.profile?.id ?? "" : uid);
+      const seatIndex = seats.findIndex(seat => seat.uid === uid || seat.uid === receiverId);
+      const seatEl = seatIndex >= 0
+        ? roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-seat="${seatIndex}"]`)?.getBoundingClientRect()
+        : roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-avatar="${receiverId}"]`)?.getBoundingClientRect();
+      return {
+        dx: root && seatEl ? seatEl.left + seatEl.width / 2 - (root.left + root.width / 2) : 0,
+        dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
+        targetSize: seatEl ? Math.max(seatEl.width, seatEl.height) * 1.35 : 96,
+      };
+    });
+    // Paint synchronously in this click turn; the database confirms balances,
+    // ownership and delivery in parallel without blocking the animation.
+    presentGiftInRoom(gift, user("me"), receivers, targets, quantity);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -784,8 +827,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   useEffect(() => {
-    const t0 = setTimeout(() => { sys("دخل الغرفة", "me"); enqueueEntry("me"); }, 500);
-    return () => clearTimeout(t0);
+    // Do not add an artificial half-second delay before the room owner's entry.
+    sys("دخل الغرفة", "me");
+    enqueueEntry("me");
   }, []);
 
   // A single database membership row prevents the same account from appearing twice.
@@ -1409,12 +1453,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             dy: root && seatEl ? seatEl.top + seatEl.height / 2 - (root.top + root.height * 0.42) : -200,
             targetSize: seatEl ? Math.max(seatEl.width, seatEl.height) * 1.35 : 96,
           };
-          // Persisted room_gift_events are the single source of truth for the
-          // animation. Group multi-recipient sends so one large gift fans out to
-          // all selected users together, including users who are not seated.
+          // The sender already rendered an optimistic local copy at tap time.
+          // Consume its matching persisted row to avoid a duplicate animation.
+          const wasOptimistic = event.sender_id === cloud?.profile?.id &&
+            consumeOptimisticGiftEvent(event.catalog_id, event.receiver_id);
+          // Persisted room_gift_events remain authoritative for everyone else.
           const batchId = String(event.metadata?.["batch_id"] ?? "");
           const batchTotal = Math.max(1, Number(event.metadata?.["batch_total"] ?? 1) || 1);
-          if (batchId && batchTotal > 1) {
+          if (!wasOptimistic && batchId && batchTotal > 1) {
             let batch = giftBatches.current.get(batchId);
             if (!batch) {
               batch = { gift, sender, targets: [], receivers: [], receiverIds: new Set<string>(), total: batchTotal, quantity: amount };
@@ -1435,8 +1481,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               if (pending.targets.length) presentGiftInRoom(pending.gift, pending.sender, pending.receivers, pending.targets, pending.quantity);
             };
             if (batch.receiverIds.size >= batch.total) flush();
-            else batch.timer = window.setTimeout(flush, 450);
-          } else if (isVideoGift(gift)) {
+            else batch.timer = window.setTimeout(flush, 80);
+          } else if (!wasOptimistic && isVideoGift(gift)) {
             // Bag sends use a legacy RPC without batch metadata. Briefly group
             // same-sender/same-gift events so a multi-select still produces one
             // ticker with every recipient instead of several separate bars.
@@ -1459,8 +1505,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               if (!grouped) return;
               giftBatches.current.delete(pendingKey);
               if (grouped.targets.length) presentGiftInRoom(grouped.gift, grouped.sender, grouped.receivers, grouped.targets, grouped.quantity);
-            }, 260);
-          } else {
+            }, 80);
+          } else if (!wasOptimistic) {
             presentGiftInRoom(gift, sender, [receiver], [target], amount);
           }
         }
@@ -1654,6 +1700,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     try {
       // Immediate local acknowledgement; server transaction and room-wide Realtime
       // event remain authoritative for the actual gift, balance and recipient.
+      presentOptimisticGift(g, [targetId], quantity);
       finishGiftQuick(g, targetId, quantity);
       await sendGiftRpc(g, targetId, quantity);
       // Profile balance changes arrive through the profile realtime channel;
@@ -1673,6 +1720,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (giftSending) return;
     setGiftSending(true);
     try {
+      presentOptimisticGift(g, uniqueTargets, quantity);
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
       // The RPC caps one animation batch at 100 recipients. Split larger rooms
       // into bounded batches and keep only four database transactions in flight.
@@ -1715,6 +1763,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftSending(true);
     let sent = 0;
     try {
+      // Bag gifts used to wait for all RPCs and then for Realtime before
+      // showing anything. Render once immediately, then reconcile inventory.
+      presentOptimisticGift(gift, uniqueTargets, eachQuantity);
+      setSheet(null);
       let cursor = 0;
       const results: Array<PromiseSettledResult<string>> = new Array(uniqueTargets.length);
       await Promise.all(Array.from({ length: Math.min(4, uniqueTargets.length) }, async () => {
@@ -1736,7 +1788,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }));
       sent = results.filter(result => result?.status === "fulfilled").length;
       if (sent !== uniqueTargets.length) throw new Error("تعذّر إرسال بعض الهدايا");
-      setSheet(null);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
       toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
