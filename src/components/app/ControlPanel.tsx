@@ -1892,15 +1892,32 @@ function Development(p: P) {
 function FarmWheelSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('farm_wheel_game');
+  const [gameName, setGameName] = useState(String(cfg['name'] ?? 'عجلة المزرعة'));
+  const [imageId, setImageId] = useState(String(cfg['image_asset_id'] ?? ''));
   const [form, setForm] = useState({ enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 15), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) });
+  useEffect(() => {
+    setGameName(String(cfg['name'] ?? 'عجلة المزرعة'));
+    setImageId(String(cfg['image_asset_id'] ?? ''));
+    setForm(current => ({ ...current, enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 15), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) }));
+  }, [p.d.settings]);
+  const imageAssets = p.assets.filter(asset => asset.is_active !== false && /^image\//i.test(String(asset.mime || asset.mime_type || '')));
+  const selectedImage = imageAssets.find(asset => asset.id === imageId);
   const saveAll = () => {
-    const values: Record<string, Json> = { enabled: form.enabled };
+    const values: Record<string, Json> = { enabled: form.enabled, name: gameName.trim() || 'عجلة المزرعة', image_asset_id: imageId || null };
     for (const [key, raw] of Object.entries(form)) { if (key === 'enabled') continue; const n = Number(raw); if (!Number.isFinite(n) || n < 1 || n > 1000) { toast('المضاعفات يجب أن تكون بين 1 و1000'); return; } values[key] = n; }
     if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 3 || Number(form.spin_seconds) > 30) { toast('مدة الجولة خارج الحدود'); return; }
     void update('farm_wheel_game', values);
   };
   const field = (key: keyof typeof form, label: string) => <Field label={label}><Input type='number' min={1} max={1000} className={fieldClass} value={String(form[key])} onChange={e => setForm(v => ({...v,[key]:e.target.value}))} /></Field>;
-  return <><Block title='إعدادات عجلة المزرعة — مستقلة عن روليت 77'>
+  return <><Block title='اسم وصورة عجلة المزرعة داخل الغرف'>
+    <p className='mb-2 text-[11px] text-muted-foreground'>الصورة والاسم يظهران داخل بطاقة اللعبة في شريط ألعاب الغرفة، ويمكن تغييرهما من هنا دون تحديث التطبيق.</p>
+    <Field label='اسم اللعبة'><Input value={gameName} onChange={e => setGameName(e.target.value)} placeholder='عجلة المزرعة' /></Field>
+    <Field label='صورة اللعبة من مكتبة الأصول'><select className={fieldClass} value={imageId} onChange={e => setImageId(e.target.value)}><option value=''>الصورة الأصلية للعبة</option>{imageAssets.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
+    <div className='mx-auto flex w-40 flex-col items-center gap-2 rounded-2xl border border-amber-300/40 bg-slate-950 p-3'>
+      <div className='grid aspect-square w-full place-items-center overflow-hidden rounded-xl bg-slate-800'>{selectedImage?.url ? <img src={selectedImage.url} alt={gameName} className='h-full w-full object-cover' /> : <span className='text-4xl'>🎡</span>}</div>
+      <span className='max-w-full truncate text-xs font-black text-white'>{gameName || 'عجلة المزرعة'}</span>
+    </div>
+  </Block><Block title='إعدادات عجلة المزرعة — مستقلة عن روليت 77'>
     <div className='flex items-center justify-between text-[12.5px] font-bold text-navy'><span>تفعيل اللعبة والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(v => ({...v,enabled}))}/></div>
     <p className='text-[11px] text-muted-foreground'>تُحفظ هذه القيم في farm_wheel_game فقط ولا تغيّر إعدادات روليت 77.</p>
     <div className='grid grid-cols-2 gap-2'><Field label='مدة الرهان بالثواني'><Input type='number' min={5} max={60} className={fieldClass} value={form.bet_seconds} onChange={e=>setForm(v=>({...v,bet_seconds:e.target.value}))}/></Field><Field label='مدة دوران العجلة'><Input type='number' min={3} max={30} className={fieldClass} value={form.spin_seconds} onChange={e=>setForm(v=>({...v,spin_seconds:e.target.value}))}/></Field></div>
