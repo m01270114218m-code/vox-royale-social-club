@@ -293,21 +293,21 @@ export function CloudBridge() {
   const auth = useAuth();
   const queryClient = useQueryClient();
   const cloudQueryKey = ["cloud", auth?.userId ?? "public"] as const;
-  const assetWorkerRegistered = useRef(false);
+  // Start the cache worker as soon as the app bridge mounts, in parallel with
+  // the first cloud snapshot. Registering only after fetchCloud completed meant
+  // the first batch of signed media could be requested before the worker was
+  // controlling this WebView, so those first-use downloads were not cached.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    void navigator.serviceWorker.register('/asset-cache-sw.js').catch(error => {
+      console.warn('[assets] on-demand cache registration unavailable:', error);
+    });
+  }, []);
   useEffect(() => {
     if (!data) return;
     installCatalog(data.catalog);
     installRooms(data.roomList);
     publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime, presentation: a.presentation ?? null })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
-    // Register the on-demand cache only. Never pre-download the entire asset
-    // library in the background: that saturated mobile bandwidth, memory and CPU.
-    if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !assetWorkerRegistered.current) {
-      assetWorkerRegistered.current = true;
-      void navigator.serviceWorker.register('/asset-cache-sw.js').catch(error => {
-        assetWorkerRegistered.current = false;
-        console.warn('[assets] on-demand cache registration unavailable:', error);
-      });
-    }
   }, [data]);
   // Keep a real server timestamp for app-wide online status, including users
   // who are not currently inside a voice room.
