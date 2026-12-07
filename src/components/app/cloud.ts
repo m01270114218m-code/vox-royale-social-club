@@ -335,7 +335,7 @@ export function CloudBridge() {
     // on every profile UPDATE.
     // Gift sends create one notification per receiver. Keep the receiver's
     // inbox current without triggering a full cloud snapshot for each gift.
-    channel = channel.on("postgres_changes", {
+    channel = (channel as any).on("postgres_changes", {
       event: "*", schema: "public", table: "app_notifications",
       filter: auth?.userId ? `user_id=eq.${auth.userId}` : undefined,
     }, (payload: any) => {
