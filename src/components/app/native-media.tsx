@@ -14,7 +14,7 @@ type NativeMediaEvent = {
 
 type NativeMediaPlugin = {
   attach(options: {
-    id: string; src: string; kind: "video" | "image" | "gif" | "svga";
+    id: string; src: string; mime: string; kind: "video" | "image" | "gif" | "svga";
     loop: boolean; controls: boolean; muted: boolean; playbackRate: number;
     introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill"; clipShape: "none" | "circle"; zIndex: number;
     x: number; y: number; width: number; height: number; visible: boolean;
@@ -151,10 +151,11 @@ export type NativeVideoClock = HTMLVideoElement;
 
 /** A native Android media surface aligned to the existing DOM layout box. */
 export function NativeMediaLayer({
-  src, kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
+  src, mime = "", kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
   onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", lazy = false,
 }: {
   src: string;
+  mime?: string;
   kind: "video" | "image" | "gif" | "svga";
   className: string;
   loop: boolean;
@@ -256,7 +257,7 @@ export function NativeMediaLayer({
         });
         const bounds = collectBounds(nativeId, element);
         await NativeMedia.attach({
-          id: nativeId, src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
+          id: nativeId, src, mime, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
           x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
           transparentColor: transparentColor ?? "", colorTolerance,
           scaleMode: className.includes("object-cover") ? "cover" : className.includes("object-fill") ? "fill" : "contain",
