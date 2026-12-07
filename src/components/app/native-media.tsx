@@ -88,6 +88,21 @@ function collectBounds(id: string, element: HTMLElement) {
 }
 
 
+function inferAncestorClip(element: HTMLElement) {
+  let ancestor = element.parentElement;
+  while (ancestor) {
+    const style = getComputedStyle(ancestor);
+    if (/(hidden|clip)/.test(style.overflow + style.overflowX + style.overflowY)) {
+      const radiusText = style.borderTopLeftRadius;
+      const radius = Number.parseFloat(radiusText) || 0;
+      if (radiusText.includes("%") && radius >= 40) return { shape: "circle" as const, radius: 0 };
+      if (radius > 0) return { shape: "roundRect" as const, radius };
+    }
+    ancestor = ancestor.parentElement;
+  }
+  return { shape: "none" as const, radius: 0 };
+}
+
 function hasHigherOverlappingSibling(element: HTMLElement) {
   const mediaRect = element.getBoundingClientRect();
   let node: HTMLElement | null = element;
@@ -268,13 +283,16 @@ export function NativeMediaLayer({
           else if (event.event === "error") { console.error("[native-media] renderer error:", event.message); if (!readySent.current) setNativeFailed(true); }
         });
         const bounds = collectBounds(nativeId, element);
+        const ancestorClip = inferAncestorClip(element);
+        const finalClipShape = inferredClipShape !== "none" ? inferredClipShape : ancestorClip.shape;
+        const finalCornerRadius = inferredCornerRadius > 0 ? inferredCornerRadius : ancestorClip.radius;
         await NativeMedia.attach({
           id: nativeId, src, mime: mime ?? "", kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
           x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
           transparentColor: transparentColor ?? "", colorTolerance,
           scaleMode: className.includes("object-cover") ? "cover" : className.includes("object-fill") ? "fill" : "contain",
-          clipShape: inferredClipShape,
-          cornerRadius: inferredCornerRadius,
+          clipShape: finalClipShape,
+          cornerRadius: finalCornerRadius,
           zIndex: bounds.zIndex,
         });
         if (!alive) {
