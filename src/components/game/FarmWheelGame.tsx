@@ -326,7 +326,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     };
     const staked = totalStaked(betsRef.current);
     if (staked === 0) {
-      run(pickOutcome(Math.random()), top, Number(profile?.coins ?? state.balance));
+      run(pickOutcome(Math.random(), state.history[0] ?? null), top, Number(profile?.coins ?? state.balance));
     } else {
       const p_bets = ITEM_IDS.filter((id) => (betsRef.current[id] ?? 0) > 0)
         .map((selection) => ({ selection, amount: betsRef.current[selection]! }));
