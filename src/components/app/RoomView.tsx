@@ -1928,7 +1928,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ? (cfg.vertical === "center" ? "translate(-50%, -50%)" : "translateX(-50%)")
           : (cfg.vertical === "center" ? "translateY(-50%)" : undefined);
         return <div key={bar.k} className="pointer-events-none absolute z-[86]" style={{ ...horizontalStyle, ...verticalStyle, width: `min(94vw, ${cfg.width}px)`, height: cfg.height, transform }}>
-          <VideoGiftBar item={bar} asset={cfg.asset} width={cfg.width} height={cfg.height} />
+          <VideoGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
       {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
@@ -2208,10 +2208,9 @@ function RoomAssetIcon({ asset, Icon, className = "h-5 w-5", full = true }: { as
   return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={full ? "pointer-events-none block h-full w-full max-h-full max-w-full object-contain" : className + " max-h-full max-w-full object-contain"} />;
 }
 
-function VideoGiftBar({ item, asset, width, height }: {
+function VideoGiftBar({ item, asset, height }: {
   item: VideoGiftBarItem;
   asset?: { url: string; mime?: string | null } | undefined;
-  width: number;
   height: number;
 }) {
   const receiverNames = item.receivers.length === 1
@@ -2222,7 +2221,7 @@ function VideoGiftBar({ item, asset, width, height }: {
   return <div
     dir="rtl"
     className="relative isolate flex h-full w-full items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-amber-200/50 px-2 text-white shadow-[0_5px_20px_rgba(0,0,0,.38)]"
-    style={{ width, height, background: asset?.url ? "transparent" : "linear-gradient(110deg,rgba(12,19,42,.96),rgba(65,38,94,.94),rgba(13,21,43,.96))" }}
+    style={{ width: "100%", height, background: asset?.url ? "transparent" : "linear-gradient(110deg,rgba(12,19,42,.96),rgba(65,38,94,.94),rgba(13,21,43,.96))" }}
   >
     {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" />}
     <div className="relative z-[1] flex min-w-0 flex-1 items-center gap-1.5">
