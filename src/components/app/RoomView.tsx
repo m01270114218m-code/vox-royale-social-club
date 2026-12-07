@@ -23,6 +23,7 @@ type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean; durationMs?: number };
+type VideoGiftBarItem = { k: number; comboKey: string; gift: ShopGift; sender: User; receivers: User[]; section: GiftTab; count: number; updatedAt: number };
 type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven" };
 
 const QTYS = [1, 10, 66, 99, 520];
@@ -212,7 +213,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; naturalEnd: boolean; phase: "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; sender: User; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receivers: User[]; receiverIds: Set<string>; total: number; quantity: number; timer?: number }>>(new Map());
-  const videoGiftBatches = useRef<Map<string, { gift: ShopGift; sender: User; receivers: User[]; receiverIds: Set<string>; quantity: number; total: number; timer?: number }>>(new Map());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -1316,6 +1316,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         event: "INSERT",
         schema: "public",
         table: "room_gift_events",
+        filter: `room_id=eq.${roomDbId}`,
       }, (payload) => {
         const event = payload.new as {
           id: string; room_id: string; sender_id: string; receiver_id: string; catalog_id: string; created_at?: string;
@@ -1356,28 +1357,27 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           if (batchId && batchTotal > 1) {
             let batch = giftBatches.current.get(batchId);
             if (!batch) {
-              batch = { gift, targets: [], receiverIds: new Set<string>(), total: batchTotal };
+              batch = { gift, sender, targets: [], receivers: [], receiverIds: new Set<string>(), total: batchTotal, quantity: amount };
               giftBatches.current.set(batchId, batch);
             }
             batch.total = Math.max(batch.total, batchTotal);
+            batch.quantity = Math.max(batch.quantity, amount);
             if (!batch.receiverIds.has(event.receiver_id)) {
               batch.receiverIds.add(event.receiver_id);
               batch.targets.push(target);
+              batch.receivers.push(receiver);
             }
             if (batch.timer) window.clearTimeout(batch.timer);
-            if (batch.receiverIds.size >= batch.total) {
+            const flush = () => {
+              const pending = giftBatches.current.get(batchId);
+              if (!pending) return;
               giftBatches.current.delete(batchId);
-              showBigGift(batch.gift, batch.targets);
-            } else {
-              batch.timer = window.setTimeout(() => {
-                const pending = giftBatches.current.get(batchId);
-                if (!pending) return;
-                giftBatches.current.delete(batchId);
-                if (pending.targets.length) showBigGift(pending.gift, pending.targets);
-              }, 3000);
-            }
+              if (pending.targets.length) presentGiftInRoom(pending.gift, pending.sender, pending.receivers, pending.targets, pending.quantity);
+            };
+            if (batch.receiverIds.size >= batch.total) flush();
+            else batch.timer = window.setTimeout(flush, 450);
           } else {
-            showBigGift(gift, [target]);
+            presentGiftInRoom(gift, sender, [receiver], [target], amount);
           }
         }
 
@@ -1396,7 +1396,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         } else if (gift.animated && giftBarConfig.luxury.enabled) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
-        if (senderId === "me") void qc.invalidateQueries({ queryKey: ["cloud"] });
+        // Gift inventory, notifications and balances are patched by their own
+        // realtime channels; avoid a full cold-start snapshot after every send.
       })
       .subscribe();
     giftLiveChannelRef.current = channel;
