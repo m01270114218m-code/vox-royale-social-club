@@ -168,12 +168,19 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
   const frameAllowed = tierCfg['force_frame'] === undefined
     ? (tier >= min || !!tierCfg['frame_catalog_id'] || !!directFrameAssetId) && cfg['force_frame'] !== false
     : tierCfg['force_frame'] !== false;
+  const directEntryAssetId = [tierCfg['vip_entrance_asset_id'], tierCfg['entrance_asset_id']]
+    .map(value => String(value ?? '')).find(Boolean) ?? '';
+  const entryAllowed = tierCfg['force_entry'] === undefined
+    ? (tier >= min || !!tierCfg['entry_catalog_id'] || !!directEntryAssetId) && cfg['force_entry'] !== false
+    : tierCfg['force_entry'] !== false;
   return {
     active,
     frame: frameAllowed
       ? (directFrameAssetId ? `asset-${directFrameAssetId}` : pick("frame_catalog_id", "frame"))
       : null,
-    entry: allowed('force_entry', 'entry_catalog_id', 'force_entry') ? pick("entry_catalog_id", "entry") : null,
+    entry: entryAllowed
+      ? (pick("entry_catalog_id", "entry") || (directEntryAssetId ? `asset-${directEntryAssetId}` : null))
+      : null,
     bubble: allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null,
   };
 }
@@ -181,7 +188,7 @@ function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud
 export function findUser(id: string, p: Profile): User | undefined {
   const cloud=readCloud();
   const row=cloud.profiles.find(u=>u.id===id||String(u.uid)===id||u.special_id===id) ?? (id === "me" ? cloud.profile : null);
-  if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null;country?:string|null};const own=(id==="me"?cloud.items.filter(i=>i.user_id===row.id):cloud.equippedItems.filter(i=>i.user_id===row.id)).filter(i=>i.equipped&&(!i.expires_at||Date.parse(i.expires_at)>Date.now()));const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row,cloud);const vipFrame=vip.frame ? (vip.frame.startsWith("asset-") ? vip.frame : `cloud-${vip.frame}`) : null;const vipEntry=vip.entry ? `cloud-${vip.entry}` : null;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:nameFields.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
+  if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null;country?:string|null};const own=(id==="me"?cloud.items.filter(i=>i.user_id===row.id):cloud.equippedItems.filter(i=>i.user_id===row.id)).filter(i=>i.equipped&&(!i.expires_at||Date.parse(i.expires_at)>Date.now()));const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row,cloud);const vipFrame=vip.frame ? (vip.frame.startsWith("asset-") ? vip.frame : `cloud-${vip.frame}`) : null;const vipEntry=vip.entry ? (vip.entry.startsWith('asset-') ? vip.entry : `cloud-${vip.entry}`) : null;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:nameFields.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
   return undefined;
 }
 
