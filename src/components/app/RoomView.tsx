@@ -1969,7 +1969,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {speaking && (waveConfig.url ? (
                     <span className="pointer-events-none absolute left-1/2 top-1/2 z-[5] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-visible">
                       <span style={{ width: `${Math.max(avatarSize + 16, Math.min(waveConfig.width * waveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(waveConfig.width * waveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / waveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
-                        <Media src={waveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-fill" />
+                        <Media src={waveConfig.url} mime={waveConfig.mime} className="h-full w-full object-fill" />
                       </span>
                     </span>
                   ) : (
