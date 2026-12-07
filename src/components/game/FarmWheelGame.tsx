@@ -2,13 +2,27 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCloud } from "@/components/app/cloud";
 
-const art = {
-  sky: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/sky.webp", bird: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/bird.webp", cabin: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/cabin.webp", lion: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/lion.webp",
-  coin: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/coin.webp", chip: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/chip.webp", trophy: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/trophy.webp", help: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/btn-help.webp",
-  music: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/btn-music.webp", close: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/btn-close.webp", salad: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/salad.webp", pizza: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/pizza.webp",
-  chicken: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/chicken.webp", octopus: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/octopus.webp", fish: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/fish.webp", meat: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/meat.webp",
-  grapes: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/grapes.webp", lettuce: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/lettuce.webp", corn: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/corn.webp", strawberry: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/strawberry.webp",
-};
+import bird from "@/assets/game/bird.webp";
+import btnClose from "@/assets/game/btn-close.webp";
+import btnHelp from "@/assets/game/btn-help.webp";
+import btnMusic from "@/assets/game/btn-music.webp";
+import cabin from "@/assets/game/cabin.webp";
+import chicken from "@/assets/game/chicken.webp";
+import chip from "@/assets/game/chip.webp";
+import coin from "@/assets/game/coin.webp";
+import corn from "@/assets/game/corn.webp";
+import fish from "@/assets/game/fish.webp";
+import grapes from "@/assets/game/grapes.webp";
+import lettuce from "@/assets/game/lettuce.webp";
+import lion from "@/assets/game/lion.webp";
+import meat from "@/assets/game/meat.webp";
+import octopus from "@/assets/game/octopus.webp";
+import pizza from "@/assets/game/pizza.webp";
+import salad from "@/assets/game/salad.webp";
+import sky from "@/assets/game/sky.webp";
+import strawberry from "@/assets/game/strawberry.webp";
+import trophy from "@/assets/game/trophy.webp";
+const art = { sky: sky, bird: bird, cabin: cabin, lion: lion, coin: coin, chip: chip, trophy: trophy, help: btnHelp, music: btnMusic, close: btnClose, salad: salad, pizza: pizza, chicken: chicken, octopus: octopus, fish: fish, meat: meat, grapes: grapes, lettuce: lettuce, corn: corn, strawberry: strawberry };
 const foods = [
   { id:"chicken",name:"دجاج",mult:45 },{ id:"octopus",name:"أخطبوط",mult:25 },
   { id:"fish",name:"سمك",mult:15 },{ id:"meat",name:"لحم",mult:15 },
