@@ -395,15 +395,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     clearTimeout(entryTimer.current);
     setEntry({ k: Date.now(), uid: next });
     const selectedEntry = user(next).entry;
+    const directEntryAssetId = selectedEntry?.startsWith("asset-") ? selectedEntry.slice(6) : "";
     const entryCatalog = selectedEntry?.startsWith("cloud-") ? cloud?.catalog.find(c => `cloud-${c.id}` === selectedEntry) : undefined;
-    const isEntryVideo = /^video\//i.test(entryCatalog?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-    const presentation = entryCatalog?.asset_id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryCatalog.asset_id) : undefined;
+    const directEntryAsset = directEntryAssetId ? cloud?.assets.find(asset => asset.id === directEntryAssetId) : undefined;
+    const entryAsset = entryCatalog ?? directEntryAsset;
+    const entryMime = entryAsset?.mime ?? "";
+    const entryUrl = entryAsset?.url ?? "";
+    const isEntryVideo = mediaKind(entryUrl, entryMime) === "video";
+    const presentation = entryAsset?.id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryAsset.id) : undefined;
     const globalEntryDuration = Number(roomGiftDisplayConfig["entry_duration_ms"] ?? 0);
     const baseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
     const entryRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["entry_repeat_multiplier"] ?? assetDisplay.entryRepeatMultiplier ?? 1) || 1);
     const configuredDuration = baseDuration > 0 ? baseDuration * entryRepeatMultiplier : 0;
-    const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-    const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
+    const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryMime) || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryUrl);
+    const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryMime) || /\.(gif|svga)(?:[?#]|$)/i.test(entryUrl);
     // Never let an admin duration timer cut off a video/GIF/SVGA entry.
     // Native animated media advances the queue only after its real end event.
     if (!hasNaturalEnd) entryTimer.current = setTimeout(
@@ -2354,7 +2359,13 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const {catalog, assets, settings, profiles}=useCloudState();
   const {data:cloudData}=useCloud();
-  const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
+  const directEntryAssetId = u.entry?.startsWith("asset-") ? u.entry.slice(6) : "";
+  const directEntryAsset = directEntryAssetId ? assets.find(asset => asset.id === directEntryAssetId) : undefined;
+  const cloud = u.entry?.startsWith("cloud-")
+    ? catalog.find(c=>`cloud-${c.id}`===u.entry)
+    : directEntryAsset
+      ? { id: directEntryAsset.id, asset_id: directEntryAsset.id, url: directEntryAsset.url, mime: directEntryAsset.mime, metadata: {} }
+      : undefined;
   const presentation = (cloud?.asset_id ? cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === cloud.asset_id) : undefined) as any;
   const meta=(cloud?.metadata ?? {}) as Record<string, unknown>;
   const audioKey=typeof meta["audio_asset_key"] === "string" ? meta["audio_asset_key"] : "";
