@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, Smile, type LucideIcon } from 'lucide-react';
@@ -14,7 +14,7 @@ import { Sheet, Media, SpecialId, UserName } from './ui';
 import { remainingLabel } from './daily';
 import { SupervisorPanel } from './SupervisorPanel';
 import { SPLASH_SECONDS } from './splash';
-import { ACCEPT, ASSET_SECTIONS, AssetPicker, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset, prepareUploadFile } from './admin-kit';
+import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset, prepareUploadFile } from './admin-kit';
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
@@ -66,17 +66,6 @@ const obj = (v: Json | undefined): Record<string, Json> => (v && typeof v === 'o
 
 type Save = (fn: () => PromiseLike<{ error: { message: string } | null }>, ok?: string) => Promise<boolean>;
 type P = { d: CloudData; assets: CloudData['assets']; busy: boolean; save: Save; action: ReturnType<typeof useCloudActions>; uid: string; setUid: (v: string) => void; go: (k: string) => void; refresh: () => Promise<void> };
-
-function PanelFold({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
-  return <details open className="surface overflow-hidden">
-    <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 [&::-webkit-details-marker]:hidden">
-      <span className="min-w-0 flex-1 text-[14px] font-black text-navy">{title}</span>
-      {right && <span className="shrink-0" onClick={event => event.stopPropagation()}>{right}</span>}
-      <ChevronLeft className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground transition-transform" />
-    </summary>
-    <div className="space-y-3 border-t border-border/60 px-3.5 py-3">{children}</div>
-  </details>;
-}
 
 export function ControlPanel() {
   const q = useCloud();
@@ -156,7 +145,7 @@ export function ControlPanel() {
     ...(supervisorPermissions['send_notifications'] ? [{ k: 'supervisor_notifications', n: 'إرسال الرسائل', i: Bell }] : []),
   ];
   const current = [...allSections, ...supervisorSections].find(s => s.k === section);
-  if (supervisor && !supervisorSections.some(s => s.k === section)) return <div className='p-4'><SubHeader title='المهام المسموحة' /><PanelFold title='لا توجد صلاحية لهذا القسم'><Empty text='هذا القسم غير متاح لحساب المشرف.' /></PanelFold></div>;
+  if (supervisor && !supervisorSections.some(s => s.k === section)) return <div className='p-4'><SubHeader title='المهام المسموحة' /><Block title='لا توجد صلاحية لهذا القسم'><Empty text='هذا القسم غير متاح لحساب المشرف.' /></Block></div>;
   return <div className="pb-8">
     <SubHeader title={current?.n ?? 'لوحة التحكم'} right={section !== 'overview' ? <Button variant="ghost" size="sm" className="text-[12px] font-bold text-primary" onClick={() => setSection(supervisor ? (supervisorSections[0]?.k ?? 'none') : 'overview')}>الرئيسية</Button> : undefined} />
     <div className="space-y-3 px-3.5">
@@ -164,7 +153,7 @@ export function ControlPanel() {
       {supervisor && supervisorSections.length > 0 && <div className='grid grid-cols-2 gap-2'>{supervisorSections.map(item => <Button key={item.k} variant={section === item.k ? 'default' : 'outline'} onClick={() => setSection(item.k)}>{item.n}</Button>)}</div>}
       {section === 'supervisor_items' && supervisor && supervisorPermissions['send_items'] && <SupervisorPanel mode="items" />}
       {section === 'supervisor_notifications' && supervisor && supervisorPermissions['send_notifications'] && <SupervisorPanel mode="notifications" canSendCoins={!!supervisorPermissions['send_coins']} />}
-      {supervisor && supervisorSections.length === 0 && <PanelFold title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></PanelFold>}
+      {supervisor && supervisorSections.length === 0 && <Block title="صلاحيات المشرف"><Empty text="لم يتم تعيين أي صلاحية إرسال لهذا الحساب بعد." /></Block>}
       {section === 'assets' && <Assets {...p} />}
       {section === 'room_assets' && <RoomAssetsSettings {...p} />}
       {section === 'room_games' && <RoomGamesSettings {...p} />}
@@ -192,7 +181,7 @@ export function ControlPanel() {
       {section === 'development' && <Development {...p} />}
       {section === 'roulette' && <RouletteSettings {...p} />}
       {section === 'notifications' && <Notify {...p} />}
-      {section === 'audit' && <PanelFold title="آخر العمليات">{d.audit.map(a => <div key={a.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><b className="text-navy">{a.action}</b><span className="text-muted-foreground">{when(a.created_at)}</span></div>)}{!d.audit.length && <Empty text="لا توجد عمليات مسجلة" />}</PanelFold>}
+      {section === 'audit' && <Block title="آخر العمليات">{d.audit.map(a => <div key={a.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><b className="text-navy">{a.action}</b><span className="text-muted-foreground">{when(a.created_at)}</span></div>)}{!d.audit.length && <Empty text="لا توجد عمليات مسجلة" />}</Block>}
     </div>
   </div>;
 }
@@ -232,7 +221,7 @@ function AccountRequests() {
       setBusyId("");
     }
   };
-  return <PanelFold title="طلبات إنشاء الحسابات">
+  return <Block title="طلبات إنشاء الحسابات">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">تظهر هنا الحسابات الإضافية التي تحتاج موافقة. بعد الموافقة، يعيد المستخدم التسجيل بنفس البريد وكلمة المرور التي اختارها؛ كلمة المرور لا تُحفظ في لوحة الإدارة.</p>
     <div className="mb-3 flex justify-end"><Button size="sm" variant="outline" onClick={() => void load()} disabled={loading || !!busyId}>تحديث الطلبات</Button></div>
     {loading ? <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-primary" /></div> : items.length ? <div className="space-y-2">
@@ -248,7 +237,7 @@ function AccountRequests() {
         </div>
       </div>)}
     </div> : <Empty text="لا توجد طلبات حسابات معلقة" />}
-  </PanelFold>;
+  </Block>;
 }
 
 function Overview({ d, go }: P) {
@@ -269,10 +258,10 @@ function Overview({ d, go }: P) {
       </div>
       <div className="relative mt-3 grid grid-cols-3 gap-2">{stats.map(x => <div key={x.n} className="night-glass rounded-xl px-1 py-2 text-center"><b className="block text-[16px] font-black leading-tight">{x.v.toLocaleString('en')}</b><span className="text-[9.5px] opacity-85">{x.n}</span></div>)}</div>
     </div>
-    {(pendingRecharge > 0 || pendingAgencies > 0) && <PanelFold title="بانتظار قرارك">
+    {(pendingRecharge > 0 || pendingAgencies > 0) && <Block title="بانتظار قرارك">
       {pendingRecharge > 0 && <button onClick={() => go('recharge_requests')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Wallet className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات شحن جديدة</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingRecharge}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
       {pendingAgencies > 0 && <button onClick={() => go('agencies')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Building2 className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات وكالات</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingAgencies}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
-    </PanelFold>}
+    </Block>}
     <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="البحث في أقسام الإدارة" placeholder="ابحث عن قسم" className={`${fieldClass} pr-9`} value={search} onChange={e => setSearch(e.target.value)} /></div>
     {groups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
   </>;
@@ -298,7 +287,7 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
     key: 'room_games', setting_key: 'room_games',
     value: { name: name.trim() || 'روليت 77', enabled, image_asset_id: imageId || null, background_asset_id: backgroundId || null },
   } as any), 'تم تحديث بطاقة الألعاب');
-  return <PanelFold title="إعداد بطاقة الألعاب في الغرفة">
+  return <Block title="إعداد بطاقة الألعاب في الغرفة">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر اسم اللعبة وصورتها وخلفية البطاقة من مكتبة أصول Supabase. التغييرات تظهر داخل نافذة الألعاب في الغرف دون تحديث التطبيق.</p>
     <Field label="اسم اللعبة"><Input value={name} onChange={e => setName(e.target.value)} placeholder="روليت 77" /></Field>
     <Field label="صورة اللعبة"><select className={fieldClass} value={imageId} onChange={e => setImageId(e.target.value)}><option value="">أيقونة افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
@@ -314,7 +303,7 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
     </div>
     <Button disabled={busy || !name.trim()} className="w-full" onClick={() => void persist()}>حفظ بطاقة اللعبة</Button>
     <p className="text-[10px] text-muted-foreground">لرفع صورة جديدة: افتح «مكتبة الأصول»، وارفعها ضمن قسم عام أو بنرات، ثم اخترها هنا.</p>
-  </PanelFold>;
+  </Block>;
 }
 
 
@@ -362,7 +351,7 @@ function RoomAssetsSettings(p: P) {
   ];
   const active = groups.find(item => item.id === group)!;
   return <>
-    <PanelFold title="استبدال أصول وأزرار الغرفة">
+    <Block title="استبدال أصول وأزرار الغرفة">
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">قسّمنا الأصول إلى قسمين لتقليل الحمل. افتح القسم المطلوب فقط، وابحث باسم الأصل بدل تحميل وعرض كل الملفات مرة واحدة.</p>
       <div className="grid grid-cols-2 gap-2">
         {groups.map(item => <button key={item.id} type="button" onClick={() => setGroup(item.id)} className={`rounded-xl border px-3 py-2.5 text-xs font-black ${group === item.id ? 'border-primary bg-primary/10 text-primary' : 'border-border bg-secondary text-navy'}`}>
@@ -380,10 +369,10 @@ function RoomAssetsSettings(p: P) {
           </div>;
         })}
       </div>
-    </PanelFold>
-    <PanelFold title="طريقة الاستبدال">
+    </Block>
+    <Block title="طريقة الاستبدال">
       <p className="text-[11px] leading-relaxed text-muted-foreground">الأصل المختار يحل محل الأصل القديم في مكانه. لا يحذف تغيير الربط الملف من التخزين، ويظل سلوك الزر كما هو.</p>
-    </PanelFold>
+    </Block>
   </>;
 }
 
@@ -510,7 +499,7 @@ function Assets({ d, busy, save, refresh }: P) {
   }, [libraryAssets, filter, type, assetSearch, visibleAssets, assetPreviewUrls]);
   const count = (k: string) => k === 'all' ? libraryAssets.length : (sectionCounts[k] ?? 0);
   return <>
-    <PanelFold title="رفع ملفات جديدة">
+    <Block title="رفع ملفات جديدة">
       <Field label="قسم الأصل" hint="الملفات تُحفظ في القسم المختار وتظهر عند إضافة عنصر في نفس القسم."><select className={fieldClass} value={target} onChange={e => { setTarget(e.target.value); setReplaceCatalogId(''); }}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select></Field>
       {replaceableCatalog.length > 0 && <Field label="استبدال أصل عنصر منشور" hint="اختياري: اختر هدية أو إطارًا أو عنصرًا موجودًا؛ أول ملف ترفعه سيحل مكان أصله القديم مباشرة."><select className={fieldClass} value={replaceCatalogId} onChange={e => setReplaceCatalogId(e.target.value)}><option value="">رفع للمكتبة فقط — بدون ربط</option>{replaceableCatalog.map(item => <option key={item.id} value={item.id}>{item.name}{item.asset_id ? ' · استبدال الحالي' : ' · لا يوجد أصل مربوط'}</option>)}</select></Field>}
       <div className="grid grid-cols-2 gap-2">
@@ -524,7 +513,7 @@ function Assets({ d, busy, save, refresh }: P) {
         <span className="text-[10.5px] text-muted-foreground">صور · GIF · WebP · SVGA · فيديو · أغاني وأصوات — حتى {MAX_UPLOAD_MB}MB للملف</span>
       </button>
       {queue.length > 0 && <div className="space-y-1">{queue.map((x, i) => <div key={`${x.name}${i}`} className="flex items-center gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-[11px]">{x.state === 'ok' ? <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" /> : x.state === 'err' ? <XCircle className="h-4 w-4 shrink-0 text-destructive" /> : <Loader2 className={`h-4 w-4 shrink-0 text-muted-foreground ${x.state === 'up' ? 'animate-spin' : ''}`} />}<span className="min-w-0 flex-1 truncate font-bold text-navy" dir="ltr">{x.name}</span>{x.error && <span className="shrink-0 text-destructive">{x.error}</span>}</div>)}</div>}
-    </PanelFold>
+    </Block>
     <Pills value={filter} onChange={v => { setFilter(v); setVisibleAssets(12); }} options={[{ k: 'all', n: `الكل (${count('all')})` }, ...ASSET_SECTIONS.filter(s => count(s.k) > 0).map(s => ({ k: s.k, n: `${s.n} (${count(s.k)})` }))]} />
     <Pills value={type} onChange={v => { setType(v); setVisibleAssets(12); }} options={[{ k: 'all', n: 'كل الأنواع' }, { k: 'image', n: 'صور' }, { k: 'gif', n: 'GIF' }, { k: 'svga', n: 'SVGA' }, { k: 'video', n: 'فيديو' }, { k: 'audio', n: 'صوت' }]} />
     <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(12); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
@@ -597,11 +586,11 @@ function PolicySettings(p: P) {
   const cfg = read('privacy_policy');
   const [value, setValue] = useState(String(cfg['text'] ?? ''));
   useEffect(() => setValue(String(cfg['text'] ?? '')), [cfg['text']]);
-  return <PanelFold title="شروط الاستخدام وسياسة الخصوصية">
+  return <Block title="شروط الاستخدام وسياسة الخصوصية">
     <p className="text-[11px] leading-relaxed text-muted-foreground">يظهر هذا النص في البطاقة العائمة قبل تسجيل الدخول. لن يسمح التطبيق بتسجيل الدخول حتى يفعّل المستخدم مربع الموافقة.</p>
     <Field label="نص السياسة والشروط"><textarea rows={12} maxLength={8000} className="w-full rounded-xl border border-border bg-secondary px-3 py-2.5 text-[12px] leading-6 text-navy outline-none focus:border-primary" value={value} onChange={e => setValue(e.target.value)} /></Field>
     <Button className="w-full" disabled={p.busy} onClick={() => void update('privacy_policy', { text: value.trim() })}>حفظ ونشر السياسة</Button>
-  </PanelFold>;
+  </Block>;
 }
 
 function TypographySettings(p: P) {
@@ -613,7 +602,7 @@ function TypographySettings(p: P) {
   const weight = Math.max(400, Math.min(900, Number(cfg['font_weight'] ?? 600)));
   const style = cfg['font_style'] === 'italic' ? 'italic' : 'normal';
   const decoration = String(cfg['decoration'] ?? 'soft');
-  return <PanelFold title="زخرفة وتنسيق كتابة التطبيق">
+  return <Block title="زخرفة وتنسيق كتابة التطبيق">
     <p className="text-[11px] leading-relaxed text-muted-foreground">يُطبّق الخط على واجهات التطبيق كلها. ارفع ملف الخط من مكتبة الأصول ثم اختره هنا.</p>
     <Field label="ملف الخط المرفوع إلى Supabase">
       <select className={fieldClass} value={fontId} onChange={e => void update('app_typography', { font_asset_id: e.target.value || null })}>
@@ -629,7 +618,7 @@ function TypographySettings(p: P) {
     </div>
     <div className="rounded-xl bg-muted px-3 py-3 text-center text-navy" style={{ fontSize: size, fontWeight: weight, fontStyle: style, textShadow: decoration === 'none' ? 'none' : decoration === 'glow' ? '0 0 7px currentColor' : '0 1px 1px rgba(0,0,0,.16)' }}>معاينة شكل الكتابة في التطبيق</div>
     <p className="text-[10.5px] text-muted-foreground">لرفع خط جديد: افتح مكتبة الأصول واختر قسم «الخطوط»، ثم ارجع واختر الملف هنا.</p>
-  </PanelFold>;
+  </Block>;
 }
 
 function GiftBarsSettings(p: P) {
@@ -645,7 +634,7 @@ function GiftBarsSettings(p: P) {
     return <div className="grid grid-cols-2 gap-2">{fields.map(f => <label key={f.k} className="flex items-center gap-2 rounded-lg bg-muted px-2 py-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={current.includes(f.k)} onChange={e => { const next = e.target.checked ? [...current,f.k] : current.filter(x=>x!==f.k); void update('room_gift_bars',{[key]:next}); }}/>{f.n}</label>)}</div>;
   };
   return <>
-    <PanelFold title="شريط هدايا الحظ">
+    <Block title="شريط هدايا الحظ">
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['lucky_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{lucky_bar_enabled:v})}/></div>
       {selectAsset('lucky_bar_asset_id','أصل الشريط من Supabase')}
       <Field label="صوت الشريط"><select className={fieldClass} value={String(cfg['lucky_bar_sound_asset_key'] ?? '')} onChange={e => void update('room_gift_bars',{lucky_bar_sound_asset_key:e.target.value || null})}><option value="">بدون صوت</option>{sounds.map((a:any)=><option key={a.id} value={a.asset_key}>{a.name}</option>)}</select></Field>
@@ -654,15 +643,15 @@ function GiftBarsSettings(p: P) {
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['lucky_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{lucky_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('lucky_bar_fields')}
       <label className="flex items-center gap-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={cfg['lucky_coin_rain'] !== false} onChange={e => void update('room_gift_bars',{lucky_coin_rain:e.target.checked})}/>إظهار عملات متطايرة عند الفوز</label>
-    </PanelFold>
-    <PanelFold title="شريط الهدايا الفاخرة">
+    </Block>
+    <Block title="شريط الهدايا الفاخرة">
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['luxury_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{luxury_bar_enabled:v})}/></div>
       {selectAsset('luxury_bar_asset_id','أصل الشريط من Supabase')}
       <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','luxury_bar_height',36,260)}{numberField('عرض الشريط','luxury_bar_width',120,420)}{numberField('سرعة الحركة','luxury_bar_speed',.25,4,.25)}</div>
       <p className="text-[10.5px] text-muted-foreground">مدة الشريط تلقائية: 3 ثوانٍ عند وجود شريط منتظر، و5 ثوانٍ إذا لم يوجد شريط بعده.</p>
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
-    </PanelFold>
+    </Block>
     
     <p className="px-1 text-[10.5px] leading-relaxed text-muted-foreground">يظهر الشريط في واجهات التطبيق كلها، بينما صوت الشريط يُشغّل فقط للمستخدم الموجود في نفس الغرفة التي أُرسلت منها الهدية. يمكن رفع صور وفيديو وصوت الشريط من مكتبة الأصول.</p>
   </>;
@@ -694,7 +683,7 @@ function LuckySettings(p: P) {
     if (!values.length) return;
     void update('room_gift_bars', { lucky_multipliers: values });
   };
-  return <PanelFold title="إعدادات شريط هدايا الحظ">
+  return <Block title="إعدادات شريط هدايا الحظ">
     <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>تشغيل نظام الحظ</span><Switch checked={enabled} onCheckedChange={v => void update('room_gift_bars', { lucky_enabled: v })} /></div>
     <div className="grid grid-cols-2 gap-2">
       <Field label="نسبة الحظ %"><Input type="number" min="0" max="100" className={fieldClass} value={chanceText} onChange={e => setChanceText(e.target.value)} onBlur={() => commitNumber('lucky_chance_percent', chanceText)} /></Field>
@@ -707,7 +696,7 @@ function LuckySettings(p: P) {
       </select>
     </Field>
     <p className="text-[10.5px] text-muted-foreground">تُحفظ إعدادات الحظ في Supabase وتظهر للمستخدمين تلقائيًا بدون تحديث التطبيق.</p>
-  </PanelFold>;
+  </Block>;
 }
 
 function VipProtectionSettings(p: P) {
@@ -793,7 +782,7 @@ function VipProtectionSettings(p: P) {
   const assetList = p.assets;
   const vipAssetPicker = (key: string, label: string) => <Field label={label} hint="يمكنك اختيار أصل من أي قسم أو رفع ملف جديد مباشرة. يدعم الصور وGIF وSVGA والفيديو، ويتم تطبيق الاختيار على هذا المستوى فقط."><AssetPicker includeAll assets={assetList} section="vip" previewAs={key === "frame_asset_id" ? "frame" : ""} value={tierValue(key) || null} onChange={asset_id => saveTier({ [key]: asset_id, ...(key === 'frame_asset_id' && asset_id ? { force_frame: true } : {}) })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} /></Field>;
   return <>
-    <PanelFold title="صلاحيات VIP العامة">
+    <Block title="صلاحيات VIP العامة">
       <Field label="أقل مستوى VIP للحماية">
         <Input type="number" min="1" max="100" className={fieldClass} value={minVip} onChange={e => setMinVip(e.target.value)} onBlur={saveNum} />
       </Field>
@@ -812,8 +801,8 @@ function VipProtectionSettings(p: P) {
         ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={cfg[key] !== false} onCheckedChange={v => void update('vip_protection', { [key]: v })} /></label>)}
       </div>
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">هذه إعدادات افتراضية عامة، ويمكن تخصيص كل مستوى VIP بشكل مستقل أدناه.</p>
-    </PanelFold>
-    <PanelFold title="أصل شريط بوق الخادم">
+    </Block>
+    <Block title="أصل شريط بوق الخادم">
       <p className="mb-2 text-[10.5px] text-muted-foreground">يظهر الأصل المختار مع رسالة بوق الخادم في كل غرفة للمستخدمين المتصلين. الأصل القديم يظل محفوظًا في مكتبة الأصول ويمكن الرجوع إليه باختياره.</p>
       <Field label="الأصل المرئي لشريط البوق">
         <select className={fieldClass} value={megaphoneAssetId} onChange={e => void update('server_megaphone_display', { asset_id: e.target.value || null })}>
@@ -837,8 +826,8 @@ function VipProtectionSettings(p: P) {
         </select>
       </Field>
       <p className="text-[10px] text-muted-foreground">يتم تطبيق المدة والموضع فورًا على جميع الغرف دون تحديث التطبيق. الحد الأقصى للمدة 60 ثانية.</p>
-    </PanelFold>
-    <PanelFold title="تخصيص كل مستوى VIP وأصوله">
+    </Block>
+    <Block title="تخصيص كل مستوى VIP وأصوله">
       <Field label="اختر مستوى VIP">
         <div className="grid grid-cols-4 gap-1.5">
           {Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}
@@ -896,7 +885,7 @@ function VipProtectionSettings(p: P) {
       <Field label={`رقم بداية ID الخاص بـ VIP ${selectedTier}`} hint="هذا العداد مستقل عن باقي مستويات VIP. مثال: VIP 1 يبدأ 10002، وVIP 2 يبدأ 20002.">
         <Input dir="ltr" inputMode="numeric" type="text" className={fieldClass} value={String(tierCfg['vip_id_start'] ?? ([0, 1000, 2000, 3000, 4000, 5000, 6000][selectedTier] ?? 1000))} onChange={e => saveTier({ vip_id_start: e.target.value.replace(/[^0-9]/g, '').slice(0, 18) })} />
       </Field>
-      <PanelFold title={`تنسيق ID وتسلسله لـ VIP ${selectedTier}`}>
+      <Block title={`تنسيق ID وتسلسله لـ VIP ${selectedTier}`}>
         <p className="mb-2 text-[10.5px] text-muted-foreground">يُنشأ ID فريد تلقائياً من عدّاد مستقل لهذا المستوى عند شراء VIP. كل مستوى له رقم بداية خاص به. استخدم {'{level}'} لإظهار رقم VIP داخل البادئة أو اللاحقة.</p>
         <div className="grid grid-cols-2 gap-2">
           <Field label="بادئة ID">
@@ -915,7 +904,7 @@ function VipProtectionSettings(p: P) {
           {String(tierCfg['vip_id_prefix'] ?? 'VIP{level}-').replaceAll('{level}', String(selectedTier))}{String(tierCfg['vip_id_start'] ?? (selectedTier * 10000 + 1)).padStart(Number(tierCfg['vip_id_digits'] ?? 6), '0')}{String(tierCfg['vip_id_suffix'] ?? '')}
         </div>
         <p className="text-[10px] text-muted-foreground">الرقم المعروض هو أول رقم لهذا المستوى؛ كل عملية شراء لاحقة تزيده واحداً دون التأثير على بقية المستويات.</p>
-      </PanelFold>
+      </Block>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {([
           ['protect_kick','حماية من الطرد'], ['protect_ban','حماية من الحظر'],
@@ -925,7 +914,7 @@ function VipProtectionSettings(p: P) {
           ['special_seat','تفعيل شكل الميك الخاص'], ['exclusive_gifts','تفعيل هدايا VIP الحصرية'],
         ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={tierBool(key)} onCheckedChange={v => saveTier({ [key]: v })} /></label>)}
       </div>
-      <PanelFold title={`امتيازات إضافية لـ VIP ${selectedTier}`}>
+      <Block title={`امتيازات إضافية لـ VIP ${selectedTier}`}>
         <p className="mb-2 text-[10.5px] text-muted-foreground">فعّل الامتيازات التي يحصل عليها هذا المستوى فقط. تحفظ الإعدادات منفصلة لكل مستوى.</p>
         <div className="grid grid-cols-2 gap-2">{privilegeOptions.map(([key,label]) => <label key={key} className="flex items-center justify-between gap-2 rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={privilegeFlags[key] === true} onCheckedChange={v => saveTier({ privileges: { ...privilegeFlags, [key]: v } as Json })} /></label>)}</div>
         <Field label="هدية عيد الميلاد التي تُضاف لحقيبة العضو"><select className={fieldClass} value={tierValue('birthday_gift_catalog_id')} onChange={e => saveTier({ birthday_gift_catalog_id: e.target.value || null })}><option value="">بدون هدية محددة</option>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
@@ -937,9 +926,9 @@ function VipProtectionSettings(p: P) {
           <Field label="فرص الجلسة الغامضة يوميًا"><Input type="number" min="1" max="100" className={fieldClass} value={String(tierCfg['stealth_daily_limit'] ?? 1)} onChange={e => saveTier({ stealth_daily_limit: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })} /></Field>
         </div>
         <Field label="هدايا الامتياز الخاصة بالمستوى"><select multiple size={4} className={fieldClass} value={privilegeGiftIds} onChange={e => saveTier({ privilege_gift_catalog_ids: Array.from(e.target.selectedOptions).map(o => o.value) })}>{vipCatalog('gift').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field>
-      </PanelFold>
+      </Block>
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">إعدادات الامتيازات محفوظة لكل VIP على حدة. الوظائف التي تحتاج قواعد بيانات أو صلاحيات خادم لن تُعد مفعّلة فعليًا قبل ربطها واختبارها.</p>
-    </PanelFold>
+    </Block>
   </>;
 }
 
@@ -951,12 +940,12 @@ function DailyGiftSettings(p: P) {
   const [quantityText, setQuantityText] = useState(String(quantity));
   useEffect(() => setQuantityText(String(quantity)), [quantity]);
   const gifts = p.d.catalog.filter(item => item.kind === "gift" && item.enabled && !!item.url);
-  return <PanelFold title="هدية مكافأة الدخول اليومية">
+  return <Block title="هدية مكافأة الدخول اليومية">
     <p className="mb-2 text-[11px] text-muted-foreground">تُضاف الهدية تلقائيًا إلى حقيبة المستخدم عند نجاح مكافأة الدخول اليومية، وتُجمع الكمية في الحقيبة إذا تكرر الاستلام.</p>
     <div className="flex items-center justify-between py-2 text-[12px] font-bold text-navy"><span>تفعيل هدية الدخول</span><Switch checked={cfg["enabled"] === true} onCheckedChange={enabled => void update("daily_reward_gift", { enabled })} /></div>
     <Field label="الهدية التي يحصل عليها المستخدم"><select className={fieldClass} value={giftId} onChange={e => void update("daily_reward_gift", { catalog_id: e.target.value || null })}><option value="">اختر هدية</option>{gifts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
     <Field label="عدد نسخ الهدية لكل دخول"><Input type="number" min="1" max="100" className={fieldClass} value={quantityText} onChange={e => setQuantityText(e.target.value)} onBlur={() => void update("daily_reward_gift", { quantity: Math.max(1, Math.min(100, Number(quantityText) || 1)) })} /></Field>
-  </PanelFold>;
+  </Block>;
 }
 function AnimatedEmojiSettings({ d, save, refresh }: P) {
   const { read, update } = useSetting({ d, save });
@@ -979,7 +968,7 @@ function AnimatedEmojiSettings({ d, save, refresh }: P) {
     } catch (error) { toast(error instanceof Error ? error.message : 'تعذّر رفع أصل الإيموجي'); }
     finally { setUploading(false); }
   };
-  return <PanelFold title="إعدادات الإيموجي">
+  return <Block title="إعدادات الإيموجي">
     <p className="mb-2 text-[11px] text-muted-foreground">اختر الأصول التي تظهر في لوحة الإيموجي، وحدد أصلًا مستقلًا كخلفية للوحة. تُحفظ الاختيارات وتظهر للمستخدمين بعد مزامنة إعدادات التطبيق.</p>
     <input ref={uploadInput} type="file" className="sr-only" multiple accept={ACCEPT} onChange={e => { void uploadEmojiAssets(Array.from(e.target.files ?? [])); e.target.value = ''; }} />
     <button type="button" disabled={uploading} onClick={() => uploadInput.current?.click()} className="press flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 px-3 py-3 text-[12px] font-black text-primary"><Upload className="h-4 w-4" />{uploading ? 'جارٍ رفع الأصول…' : 'رفع أصول الإيموجي مباشرة'}</button>
@@ -1011,7 +1000,7 @@ function AnimatedEmojiSettings({ d, save, refresh }: P) {
     </div>
     <p className="text-[10px] text-muted-foreground">تظل الحركة ظاهرة طوال المدة المحسوبة، ويُعاد تشغيل GIF تلقائيًا أثناءها. 1.00 = الحجم الأصلي.</p>
     <p className="text-[10px] text-muted-foreground">ارفع أي صورة أو GIF أو فيديو من مكتبة الأصول أولًا، ثم اختره هنا.</p>
-  </PanelFold>;
+  </Block>;
 }
 
 function LevelBadgeSettings({ d, save }: P) {
@@ -1035,7 +1024,7 @@ function LevelBadgeSettings({ d, save }: P) {
       setSaving(false);
     }
   };
-  return <PanelFold title="تبديل شارة المستوى لجميع المستخدمين">
+  return <Block title="تبديل شارة المستوى لجميع المستخدمين">
     <p className="text-[11px] leading-relaxed text-muted-foreground">اختر رقم المستوى ثم حدد الشارة البديلة. سيتم استبدال الشارة الحالية لهذا المستوى في الغرف والملفات الشخصية وأي مكان تظهر فيه شارة المستوى لدى جميع المستخدمين. لا يتم حذف الأصل الأصلي.</p>
     <Field label="رقم المستوى">
       <select className={fieldClass} value={artLevel} onChange={e => setArtLevel(e.target.value)}>
@@ -1053,7 +1042,7 @@ function LevelBadgeSettings({ d, save }: P) {
       <div className="min-w-0"><p className="text-[12px] font-black text-navy">معاينة الشارة المختارة</p><p className="truncate text-[10px] text-muted-foreground">{selected.name || selected.title || selected.asset_key}</p></div>
     </div>}
     <p className="text-[10.5px] font-bold text-muted-foreground">{saving ? 'جارٍ حفظ التغيير وتحديث بيانات التطبيق…' : artAsset ? 'الشارة البديلة مفعّلة لهذا المستوى لدى الجميع.' : 'الشارة الأصلية هي المستخدمة حاليًا لهذا المستوى.'}</p>
-  </PanelFold>;
+  </Block>;
 }
 
 function Catalog({ kind, ...p }: P & { kind: string }) {
@@ -1165,7 +1154,7 @@ function DirectSend({ d, assets, busy, action, uid, setUid, refresh, kind }: P &
     } catch (e) { toast(e instanceof Error ? e.message : 'تعذّر الإرسال'); }
     finally { setWorking(false); }
   };
-  return <PanelFold title="إرسال مباشر لمستخدم واحد">
+  return <Block title="إرسال مباشر لمستخدم واحد">
     <p className="text-[11px] text-muted-foreground">يصل للمستخدم صاحب الـ ID فقط مع رسالة في قسم «مكافأة»، ولا يُرسل لأي شخص آخر.</p>
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     {canPrivate && <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">{([['store', 'عنصر من القائمة'], ['private', 'أصل خاص خارج المتجر']] as const).map(([k, n]) => <button type="button" key={k} onClick={() => setMode(k)} className={`h-8 rounded-lg text-[11.5px] font-bold ${mode === k ? 'bg-secondary text-primary shadow-sm' : 'text-muted-foreground'}`}>{n}</button>)}</div>}
@@ -1181,7 +1170,7 @@ function DirectSend({ d, assets, busy, action, uid, setUid, refresh, kind }: P &
     {mode === 'store' || !canPrivate
       ? <Button className="h-11 w-full font-black" disabled={busy || !item || !user} onClick={() => void action('grant', { uid, id: item, days }, `تم الإرسال إلى ${user?.name ?? ''}`)}>إرسال إلى {user?.name ?? 'المستخدم'}</Button>
       : <Button className="h-11 w-full font-black" disabled={working || !asset || !user} onClick={() => void sendPrivate()}>{working ? 'جارٍ الإرسال…' : `إرسال خاص إلى ${user?.name ?? 'المستخدم'}`}</Button>}
-  </PanelFold>;
+  </Block>;
 }
 
 function SpecialIdSend({ d, uid, setUid, refresh }: P) {
@@ -1201,13 +1190,13 @@ function SpecialIdSend({ d, uid, setUid, refresh }: P) {
     } catch (error) { toast(error instanceof Error ? error.message : 'تعذّر نقل الإيدي المميز'); }
     finally { setWorking(false); }
   };
-  return <PanelFold title="إرسال إيدي مميز">
+  return <Block title="إرسال إيدي مميز">
     <p className="text-[11px] text-muted-foreground">يتم إرسال الإيدي مباشرةً للمستخدم المحدد ويستبدل إيديه الحالي إن كان لديه إيدي آخر.</p>
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} label="المستخدم المستلم" />
     <Field label="الإيدي المميز المراد إرساله"><Input dir="auto" className={fieldClass} value={specialId} onChange={e => setSpecialId(e.target.value)} placeholder="اكتب الإيدي المميز" /></Field>
     {specialId.trim() && <p className="text-[10.5px] text-muted-foreground">{previousOwner ? 'المالك الحالي: ' + previousOwner.name + ' · سيتم إرساله للمستخدم المحدد.' : 'هذا الإيدي غير مسجل حاليًا؛ سيتم إرساله للمستخدم المحدد.'}</p>}
     <Button className="h-11 w-full font-black" disabled={working || !target || !specialId.trim()} onClick={() => void send()}>{working ? 'جارٍ الإرسال…' : 'إرسال الإيدي إلى ' + (target?.name ?? 'المستخدم')}</Button>
-  </PanelFold>;
+  </Block>;
 }
 function Levels({ d, action, uid, setUid, busy, save }: P) {
   const user = findProfile(d.profiles, uid);
@@ -1219,7 +1208,7 @@ function Levels({ d, action, uid, setUid, busy, save }: P) {
   const [vip, setVip] = useState('0');
   const [days, setDays] = useState(0);
   useEffect(() => { if (user) { setLevel(String(user.level)); setVip(String(user.vip)); } }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <PanelFold title="المستوى و VIP">
+  return <Block title="المستوى و VIP">
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     {user?.vip_until && <p className="text-[11px] font-bold text-primary">VIP الحالي ينتهي بعد {remainingLabel(user.vip_until, Date.now())}</p>}
     <div className="grid grid-cols-2 gap-2"><Field label="المستوى"><Input type="number" min="1" max="100" className={fieldClass} value={level} onChange={e => setLevel(e.target.value)} /></Field><Field label="VIP"><Input type="number" min="0" max="12" className={fieldClass} value={vip} onChange={e => setVip(e.target.value)} /></Field></div>
@@ -1244,7 +1233,7 @@ function Levels({ d, action, uid, setUid, busy, save }: P) {
       />
     </Field>
     <Button disabled={!user} className="h-11 w-full font-black" onClick={() => void action('levels', { uid, level: Number(level), vip: Number(vip), days })}>حفظ</Button>
-  </PanelFold>;
+  </Block>;
 }
 
 function UsersList({ d, action, setUid, go, refresh }: P) {
@@ -1353,11 +1342,11 @@ function CoinsSec({ d, action, uid, setUid }: P) {
   const user = findProfile(d.profiles, uid);
   const label: Record<string, string> = { credit: 'شحن إداري', recharge: 'طلب شحن', transfer: 'تحويل وكيل', gift: 'هدية', lucky: 'ربح حظ', daily: 'دخول يومي' };
   return <>
-    <PanelFold title="شحن حساب مباشرة"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
+    <Block title="شحن حساب مباشرة"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
       <Field label="عدد العملات"><Input type="number" min="1" inputMode="numeric" className={fieldClass} value={amount} onChange={e => setAmount(e.target.value)} /></Field>
       <div className="grid grid-cols-4 gap-1.5">{[10000, 50000, 100000, 1000000].map(n => <button type="button" key={n} onClick={() => setAmount(String(n))} className={`chip press justify-center ${Number(amount) === n ? 'chip-active' : ''}`}>{n >= 1000000 ? `${n / 1000000}M` : `${n / 1000}K`}</button>)}</div>
-      <Button disabled={!user || Number(amount) <= 0} className="h-11 w-full font-black" onClick={() => { if (window.confirm(`شحن ${Number(amount).toLocaleString('en')} عملة إلى ${user?.name}؟`)) void action('credit', { uid, amount: Number(amount) }); }}>إضافة العملات</Button></PanelFold>
-    <PanelFold title="آخر حركات العملات">{d.ledger.map(t => <div key={t.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><span className="min-w-0"><b className="block truncate text-navy">{d.profiles.find(x => x.id === t.recipient_id)?.name ?? 'مستخدم'}</b><span className="text-muted-foreground">{label[t.kind] ?? t.kind} · {when(t.created_at)}</span></span><Coin n={t.amount} className="text-navy" /></div>)}{!d.ledger.length && <Empty text="لا توجد حركات" />}</PanelFold>
+      <Button disabled={!user || Number(amount) <= 0} className="h-11 w-full font-black" onClick={() => { if (window.confirm(`شحن ${Number(amount).toLocaleString('en')} عملة إلى ${user?.name}؟`)) void action('credit', { uid, amount: Number(amount) }); }}>إضافة العملات</Button></Block>
+    <Block title="آخر حركات العملات">{d.ledger.map(t => <div key={t.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><span className="min-w-0"><b className="block truncate text-navy">{d.profiles.find(x => x.id === t.recipient_id)?.name ?? 'مستخدم'}</b><span className="text-muted-foreground">{label[t.kind] ?? t.kind} · {when(t.created_at)}</span></span><Coin n={t.amount} className="text-navy" /></div>)}{!d.ledger.length && <Empty text="لا توجد حركات" />}</Block>
   </>;
 }
 
@@ -1387,10 +1376,10 @@ function RoleToggle({ d, action, uid, setUid, role, title }: P & { role: string;
   const user = findProfile(d.profiles, uid);
   const on = !!user && d.allRoles.some(r => r.user_id === user.id && r.role === role);
   const holders = d.profiles.filter(u => d.allRoles.some(r => r.user_id === u.id && r.role === role));
-  return <><PanelFold title={title}><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
+  return <><Block title={title}><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     {user && <p className={`text-[12px] font-bold ${on ? 'text-primary' : 'text-muted-foreground'}`}>{on ? 'مفعّلة لهذا المستخدم' : 'غير مفعّلة'}</p>}
-    <div className="grid grid-cols-2 gap-2"><Button disabled={!user || on} onClick={() => void action('role', { uid, role, enabled: true })}>تفعيل</Button><Button variant="outline" disabled={!user || !on} onClick={() => void action('role', { uid, role, enabled: false })}>إيقاف</Button></div></PanelFold>
-    <PanelFold title={`${roleNames[role] ?? role} (${holders.length})`}>{holders.map(u => <button key={u.id} onClick={() => setUid(String(u.uid))} className="flex w-full items-center justify-between border-b border-border/60 py-2 text-[12px] last:border-0"><b className="text-navy">{u.name}</b><span className="text-muted-foreground" dir="ltr">ID {u.special_id ?? u.uid}</span></button>)}{!holders.length && <Empty text="لا يوجد" />}</PanelFold></>;
+    <div className="grid grid-cols-2 gap-2"><Button disabled={!user || on} onClick={() => void action('role', { uid, role, enabled: true })}>تفعيل</Button><Button variant="outline" disabled={!user || !on} onClick={() => void action('role', { uid, role, enabled: false })}>إيقاف</Button></div></Block>
+    <Block title={`${roleNames[role] ?? role} (${holders.length})`}>{holders.map(u => <button key={u.id} onClick={() => setUid(String(u.uid))} className="flex w-full items-center justify-between border-b border-border/60 py-2 text-[12px] last:border-0"><b className="text-navy">{u.name}</b><span className="text-muted-foreground" dir="ltr">ID {u.special_id ?? u.uid}</span></button>)}{!holders.length && <Empty text="لا يوجد" />}</Block></>;
 }
 function Roles(p: P) {
   const [role, setRole] = useState('supervisor');
@@ -1401,19 +1390,19 @@ function Style({ d, action, uid, setUid }: P) {
   const [nameColor, setNameColor] = useState('#f5c542');
   const [idColor, setIdColor] = useState('#4fc3f7');
   const user = findProfile(d.profiles, uid);
-  return <PanelFold title="تلوين الاسم والـ ID"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
+  return <Block title="تلوين الاسم والـ ID"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
     <div className="grid grid-cols-2 gap-2"><Field label="لون الاسم"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={nameColor} onChange={e => setNameColor(e.target.value)} /></Field><Field label="لون الـ ID"><input type="color" className="h-10 w-full rounded-xl bg-secondary p-1" value={idColor} onChange={e => setIdColor(e.target.value)} /></Field></div>
     <div className="flex flex-col items-center gap-2 rounded-xl bg-muted py-4"><b className="name-tinted text-[16px]" style={{ ['--nc' as string]: nameColor }}>{user?.name ?? 'اسم المستخدم'}</b><span className="id-glass inline-flex rounded-full px-3 text-[12px] font-black leading-[22px]" style={{ ['--idc' as string]: idColor }} dir="ltr">ID {user?.special_id ?? user?.uid ?? '0000'}</span></div>
     <div className="grid grid-cols-2 gap-2"><Button disabled={!user} onClick={() => void action('style', { uid, name_color: nameColor, id_color: idColor })}>نشر الألوان</Button><Button variant="outline" disabled={!user} onClick={() => void action('style', { uid, name_color: '', id_color: '' })}>إزالة الألوان</Button></div>
     {user && <p className="text-center text-[11px] text-muted-foreground">الحالي: <UserName uid={String(user.uid)} name={user.name} /> · <SpecialId uid={String(user.uid)} sid={user.special_id} /></p>}
-  </PanelFold>;
+  </Block>;
 }
 
 function Agencies({ d, action, uid, setUid }: P) {
   const [name, setName] = useState('');
   const user = findProfile(d.profiles, uid);
-  return <><PanelFold title="فتح وكالة مضيفين بالـ ID"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} /><Field label="اسم الوكالة"><Input className={fieldClass} value={name} onChange={e => setName(e.target.value)} /></Field><Button className="w-full" disabled={!user} onClick={() => void action('create_agency', { uid, name })}>تفعيل الوكالة</Button></PanelFold>
-    <PanelFold title="الوكالات والطلبات">{d.agencies.map(a => { const owner = d.profiles.find(x => x.id === a.owner_id); return <div key={a.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0"><div className="flex items-center justify-between"><div><p className="text-[13px] font-black text-navy">{a.name || owner?.name || 'طلب وكالة'}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {owner?.uid}</p></div><span className={`rounded-full px-2 text-[10.5px] font-bold ${a.status === 'approved' ? 'bg-primary/10 text-primary' : a.status === 'pending' ? 'bg-gold/25 text-navy' : 'bg-destructive/10 text-destructive'}`}>{a.status === 'pending' ? 'بانتظار القرار' : a.status === 'approved' ? 'مفعّلة' : 'مرفوضة'}</span></div><div className="grid grid-cols-2 gap-2"><Button size="sm" disabled={a.status === 'approved'} onClick={() => void action('agency_decide', { id: a.id, status: 'approved' })}>قبول</Button><Button variant="outline" size="sm" disabled={a.status === 'rejected'} onClick={() => void action('agency_decide', { id: a.id, status: 'rejected' })}>رفض / إيقاف</Button></div></div>; })}{!d.agencies.length && <Empty text="لا توجد وكالات" />}</PanelFold></>;
+  return <><Block title="فتح وكالة مضيفين بالـ ID"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} /><Field label="اسم الوكالة"><Input className={fieldClass} value={name} onChange={e => setName(e.target.value)} /></Field><Button className="w-full" disabled={!user} onClick={() => void action('create_agency', { uid, name })}>تفعيل الوكالة</Button></Block>
+    <Block title="الوكالات والطلبات">{d.agencies.map(a => { const owner = d.profiles.find(x => x.id === a.owner_id); return <div key={a.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0"><div className="flex items-center justify-between"><div><p className="text-[13px] font-black text-navy">{a.name || owner?.name || 'طلب وكالة'}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {owner?.uid}</p></div><span className={`rounded-full px-2 text-[10.5px] font-bold ${a.status === 'approved' ? 'bg-primary/10 text-primary' : a.status === 'pending' ? 'bg-gold/25 text-navy' : 'bg-destructive/10 text-destructive'}`}>{a.status === 'pending' ? 'بانتظار القرار' : a.status === 'approved' ? 'مفعّلة' : 'مرفوضة'}</span></div><div className="grid grid-cols-2 gap-2"><Button size="sm" disabled={a.status === 'approved'} onClick={() => void action('agency_decide', { id: a.id, status: 'approved' })}>قبول</Button><Button variant="outline" size="sm" disabled={a.status === 'rejected'} onClick={() => void action('agency_decide', { id: a.id, status: 'rejected' })}>رفض / إيقاف</Button></div></div>; })}{!d.agencies.length && <Empty text="لا توجد وكالات" />}</Block></>;
 }
 
 function AssetSounds({ d, save }: P) {
@@ -1433,7 +1422,7 @@ function AssetSounds({ d, save }: P) {
     } as any), soundId ? 'تم ربط الصوت بالأصل' : 'تم حفظ الأصل بدون صوت');
   };
   return <>
-    <PanelFold title="ربط صوت بأي أصل">
+    <Block title="ربط صوت بأي أصل">
       <Field label="اختيار الأصل المرئي">
         <select className={fieldClass} value={assetId} onChange={e => setAssetId(e.target.value)}>
           <option value="">اختر أصلاً</option>
@@ -1450,8 +1439,8 @@ function AssetSounds({ d, save }: P) {
       {sound && <div className="rounded-xl bg-muted p-2"><p className="mb-1 text-[11px] font-bold text-navy">{sound.name}</p><Media src={sound.url} mime={sound.mime} controls className="w-full" /></div>}
       <Button className="h-11 w-full font-black" disabled={!assetId} onClick={saveSound}>حفظ ربط الصوت</Button>
       <p className="text-[10.5px] text-muted-foreground">اختر صوتاً للأصل أو اتركه «بدون صوت». لا يتم تعديل الملف الأصلي. يتم تشغيل الصوت المرتبط عند عرض الدخولية أو إرسال الهدية.</p>
-    </PanelFold>
-    <PanelFold title={`الأصول التي لها أصوات (${d.assetPresentation.filter((x: any) => x.audio_asset_id).length})`}>
+    </Block>
+    <Block title={`الأصول التي لها أصوات (${d.assetPresentation.filter((x: any) => x.audio_asset_id).length})`}>
       {d.assets.filter(a => (d.assetPresentation as any[]).some(x => x.asset_id === a.id && x.audio_asset_id)).map(a => {
         const row = (d.assetPresentation as any[]).find(x => x.asset_id === a.id);
         const audio = sounds.find(x => x.id === row?.audio_asset_id);
@@ -1460,7 +1449,7 @@ function AssetSounds({ d, save }: P) {
           <span className="text-[10px] font-bold text-primary">تعديل</span>
         </button>;
       })}
-    </PanelFold>
+    </Block>
   </>;
 }
 
@@ -1478,10 +1467,10 @@ function VoiceWaveSettings(p: P) {
     if (id) next[waveUser.id] = id; else delete next[waveUser.id];
     void update('voice_wave', { users: next as Json });
   };
-  return <PanelFold title="إعداد موجات الصوت في الغرف">
+  return <Block title="إعداد موجات الصوت في الغرف">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
     <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
-    <PanelFold title="تخصيص موجة صوت لمستخدم محدد">
+    <Block title="تخصيص موجة صوت لمستخدم محدد">
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">أدخل ID المستخدم واختر أصل الموجة الخاص به. عند تحدثه على الميكروفون تظهر موجته المخصصة، وباقي المستخدمين يستمرون على الموجة العامة.</p>
       <UserPick uid={waveUserId} setUid={setWaveUserId} profiles={p.d.profiles} />
       <AssetPicker includeAll assets={p.assets} section="general" value={assignedWaveId || null} onChange={saveUserWave} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
@@ -1489,14 +1478,14 @@ function VoiceWaveSettings(p: P) {
         <span className="min-w-0 truncate text-[11px] font-bold text-navy">الموجة المخصصة: {p.assets.find(a => a.id === assignedWaveId)?.name ?? (assignedWaveId ? 'الأصل غير موجود' : 'استخدام الموجة العامة')}</span>
         <Button size="sm" variant="outline" disabled={!assignedWaveId || p.busy} onClick={() => saveUserWave(null)}>إزالة التخصيص</Button>
       </div>}
-    </PanelFold>
+    </Block>
     <div className="grid grid-cols-2 gap-2">
       <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
       <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
       <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
     </div>
     <p className="mt-1 text-[10.5px] text-muted-foreground">السرعة 1 = طبيعية، أعلى = أسرع، أقل = أبطأ. الحجم يضبط التكبير، والعرض يضبط مساحة الأصل حول صورة المتحدث.</p>
-  </PanelFold>;
+  </Block>;
 }
 
 
@@ -1532,15 +1521,15 @@ function ProfileCardSettings(p: P) {
     void update('profile_card_display', { user_cards: next as Json });
   };
   return <>
-    <PanelFold title="بطاقة الملف الشخصي حسب مستوى VIP">
+    <Block title="بطاقة الملف الشخصي حسب مستوى VIP">
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر بطاقة مستقلة لكل مستوى. إذا لم يكن للمستخدم أصل بطاقة محدد أو لم يكن لديه VIP نشط، تظهر مساحة البطاقة فارغة بدون استعارة بطاقة مستخدم آخر أو صورة افتراضية.</p>
       <Field label="مستوى VIP">
         <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}</div>
       </Field>
       <AssetPicker includeAll assets={p.assets} section="vip" value={typeof tier['profile_card_asset_id'] === 'string' ? tier['profile_card_asset_id'] : null} onChange={saveTierCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
       <div className="rounded-xl border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">بدون أصل محدد = بطاقة فارغة. يتم عرض بيانات المستخدم فوق البطاقة فقط مع مساحة قراءة واضحة.</div>
-    </PanelFold>
-    <PanelFold title="تخصيص بطاقة ملف تعريف المستخدم لمستخدم محدد">
+    </Block>
+    <Block title="تخصيص بطاقة ملف تعريف المستخدم لمستخدم محدد">
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">أدخل ID المستخدم، ثم اختر أصل الخلفية الذي سيظهر خلف بيانات ملفه الشخصي فقط. هذا التخصيص يتقدم على بطاقة VIP لهذا المستخدم، ولا يغيّر مقاس البطاقة أو أماكن عناصرها.</p>
       <UserPick uid={cardUserId} setUid={setCardUserId} profiles={p.d.profiles} />
       <AssetPicker includeAll assets={p.assets} section="profile_card" value={assignedUserCard || null} onChange={saveUserCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
@@ -1548,8 +1537,8 @@ function ProfileCardSettings(p: P) {
         <span className="min-w-0 truncate text-[11px] font-bold text-navy">الأصل المخصص: {p.assets.find(a => a.id === assignedUserCard)?.name ?? (assignedUserCard ? 'الأصل غير موجود' : 'لا يوجد تخصيص')}</span>
         <Button size="sm" variant="outline" disabled={!assignedUserCard || p.busy} onClick={() => saveUserCard(null)}>إزالة التخصيص</Button>
       </div>}
-    </PanelFold>
-    <PanelFold title="وضوح الكتابة والبيانات على البطاقة">
+    </Block>
+    <Block title="وضوح الكتابة والبيانات على البطاقة">
       <p className="mb-2 text-[11px] text-muted-foreground">تُطبّق الإعدادات على الاسم والـ ID والشارات والنبذة والإحصائيات، مع إبقاء أبعاد البطاقة ومواقع عناصرها كما هي.</p>
       <div className="grid grid-cols-2 gap-2">
         <Field label="تكبير الكتابة (0.9–1.4)">
@@ -1568,7 +1557,7 @@ function ProfileCardSettings(p: P) {
         <p className="mt-1 text-center text-xs">المتابعون · المتابَعون · الكاريزما</p>
       </div>
       <p className="text-[10px] text-muted-foreground">تُظهر الطبقة الداكنة تفاصيل الأصل وتمنع ألوانه من التشويش على الكتابة. لا يتم تغيير مقاس البطاقة أو أماكن عناصرها.</p>
-    </PanelFold>
+    </Block>
   </>;
 }
 
@@ -1626,7 +1615,7 @@ function AssetDisplay({ d, save, refresh }: P) {
   const wave = read('voice_wave');
   const waveAssetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <>
-    <PanelFold title="حجم صور المستخدمين والإطارات في التطبيق">
+    <Block title="حجم صور المستخدمين والإطارات في التطبيق">
       <p className="mb-2 text-[11px] text-muted-foreground">تحكم مركزي في الحجم النسبي لصورة المستخدم والإطار حولها في واجهات التطبيق، مع الحفاظ على التصميم الحالي.</p>
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم صورة المستخدم">
@@ -1639,8 +1628,8 @@ function AssetDisplay({ d, save, refresh }: P) {
         </Field>
       </div>
       <p className="mt-2 text-[10.5px] text-muted-foreground">1.00 = الحجم الحالي. التغيير يُحفظ في قاعدة البيانات ويصبح متاحًا للتطبيق بدون تحديث APK.</p>
-    </PanelFold>
-    <PanelFold title="إعدادات الهدايا العادية">
+    </Block>
+    <Block title="إعدادات الهدايا العادية">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الهدية">
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['gift_scale'] ?? 1)}
@@ -1672,15 +1661,15 @@ function AssetDisplay({ d, save, refresh }: P) {
         </Field>
       </div>
       <p className="text-[10.5px] text-muted-foreground">تتكرر الهدية تلقائيًا دون فواصل طوال المدة المحددة. اجعل المدة 1000 والمضاعف 60 لعرضها دقيقة كاملة، ويمكن إدخال قيم عشرية مثل 50.57.</p>
-    </PanelFold>
-    <PanelFold title="حجم نسخة فيديو الهدية على صورة المستلم">
+    </Block>
+    <Block title="حجم نسخة فيديو الهدية على صورة المستلم">
       <p className="mb-2 text-[11px] text-muted-foreground">فيديو الهدية لا يفتح على كامل الشاشة ولا يعرض زر إغلاق. يظهر الشريط المستقل داخل الغرفة، وتتحرك نسخة صغيرة من الهدية إلى صورة كل مستلم ثم تختفي بعد ثانية واحدة.</p>
       <Field label="حجم نسخة الهدية فوق صورة المستلم (×)">
         <Input type="number" min=".25" max="1.25" step=".05" className={fieldClass} defaultValue={String(giftDisplay['video_gift_avatar_scale'] ?? .55)}
           onBlur={e => { const value = Number(e.target.value); if (Number.isFinite(value) && value >= .25 && value <= 1.25) setGiftDisplay({ video_gift_avatar_scale: value }); else e.target.value = String(giftDisplay['video_gift_avatar_scale'] ?? .55); }} />
       </Field>
-    </PanelFold>
-    <PanelFold title="أشرطة هدايا الفيديو المستقلة داخل الغرفة">
+    </Block>
+    <Block title="أشرطة هدايا الفيديو المستقلة داخل الغرفة">
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">هذه أشرطة جديدة مستقلة تمامًا عن أشرطة الحظ والفخامة والبوق واللعبة القديمة. يظهر شريط الفيديو في الغرفة التي أُرسلت فيها الهدية فقط، ويعرض المرسل والمستلمين وصورة الهدية وعدد الإرسال المتتابع. يمكن ضبط أصل وحجم ومدة ومكان كل قسم منفصلًا.</p>
       {([
         { key: 'static', title: 'شريط فيديو الهدايا الثابتة' },
@@ -1731,8 +1720,8 @@ function AssetDisplay({ d, save, refresh }: P) {
         </div>;
       })}
       <p className="text-[10.5px] text-muted-foreground">ترك أصل الخلفية فارغًا يستخدم تصميمًا افتراضيًا. لا تتغير الأشرطة القديمة ولا تُستبدل بهذه الأشرطة.</p>
-    </PanelFold>
-    <PanelFold title="إعدادات عرض الدخوليات">
+    </Block>
+    <Block title="إعدادات عرض الدخوليات">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الدخولية">
           <Input type="number" step="any" className={fieldClass} defaultValue={String(giftDisplay['entry_scale'] ?? 1)}
@@ -1759,8 +1748,8 @@ function AssetDisplay({ d, save, refresh }: P) {
         </select>
       </Field>
       <p className="text-[10.5px] text-muted-foreground">مدة 0 تستخدم مدة الأصل المسجلة. عند تحديد مدة، يعاد تشغيل ملف الدخولية تلقائيًا دون فواصل حتى تنتهي المدة. كل الإعدادات تُحفظ في Supabase وتظهر دون تحديث التطبيق.</p>
-    </PanelFold>
-    <PanelFold title="خلفية زخرفية خلف رقم الـ ID">
+    </Block>
+    <Block title="خلفية زخرفية خلف رقم الـ ID">
       <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
       <Field label="أصل خلفية الـ ID">
         <select className={fieldClass} value={String(read('special_id_frame')['asset_id'] ?? '')} onChange={e => void update('special_id_frame', { asset_id: e.target.value || null })}>
@@ -1770,8 +1759,8 @@ function AssetDisplay({ d, save, refresh }: P) {
       </Field>
       {d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? '')) && <div className="flex justify-center rounded-xl bg-muted p-3"><Media src={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.mime} className="h-12 w-48 rounded-full object-cover" /></div>}
       <p className="text-[10.5px] text-muted-foreground">التغيير يُحفظ في Supabase ويظهر للمستخدمين دون تحديث التطبيق.</p>
-    </PanelFold>
-    <PanelFold title="شارة ID عامة لكل المستخدمين">
+    </Block>
+    <Block title="شارة ID عامة لكل المستخدمين">
       <p className="mb-2 text-[11px] text-muted-foreground">اختر أصلاً واحداً فقط ليظهر بجوار رقم الـID الأصلي عند جميع المستخدمين. عند تفعيل الشارة العامة تُعرض بدلاً من شارة ID الخاصة بمستوى VIP حتى لا تتكرر الشارات. يمكن تغييرها أو إخفاؤها من هنا دون تحديث التطبيق.</p>
       <AssetPicker
         assets={d.assets}
@@ -1792,9 +1781,9 @@ function AssetDisplay({ d, save, refresh }: P) {
         <span className="text-[12px] font-black text-navy" dir="ltr">123456</span>
         <Media src={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.mime} className="h-[22px] w-[22px]" />
       </div>}
-    </PanelFold>
+    </Block>
 
-    <PanelFold title="حجم وحركة الأصل + الاسم المزخرف">
+    <Block title="حجم وحركة الأصل + الاسم المزخرف">
       <Field label="اختيار الأصل"><select className={fieldClass} value={assetId} onChange={e => load(e.target.value)}><option value="">اختر أصلاً</option>{d.assets.map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}</select></Field>
       {selected && <div className="grid place-items-center rounded-xl bg-muted p-3"><Media
         src={selected.url}
@@ -1821,7 +1810,7 @@ function AssetDisplay({ d, save, refresh }: P) {
       </div>
       <Button className="h-11 w-full font-black" disabled={!assetId} onClick={() => void saveAsset()}>حفظ إعدادات الأصل</Button>
       <p className="text-[10.5px] text-muted-foreground">إعدادات اللون والتسامح تُحفظ مع الأصل لاستخدامها عند معالجة نسخة شفافة منه؛ لا يتم تغيير التصميم الحالي أو استبدال الأصل الأصلي تلقائياً.</p>
-    </PanelFold>
+    </Block>
   </>;
 }
 
@@ -1834,14 +1823,14 @@ function Rooms({ d, busy, save }: P) {
   const persist = (nextPinned: string[], nextOrder: string[]) => update('room_display_order', { pinned: nextPinned, order: nextOrder });
   const move = (id: string, delta: number) => { const ids = [...(order.length ? order : all.map(r => r.id))]; const index = ids.indexOf(id); const target = index + delta; if (index < 0 || target < 0 || target >= ids.length) return; [ids[index], ids[target]] = [ids[target]!, ids[index]!]; void persist(pinned, ids); };
   const frames = d.catalog.filter(c => c.kind === 'room_frame' || c.kind === 'frame').map(c => ({ id: c.asset_id, name: c.name })).filter((c): c is { id: string; name: string } => Boolean(c.id) && d.assets.some(a => a.id === c.id));
-  return <PanelFold title={`الغرف (${all.length})`}><p className="mb-2 text-[11px] text-muted-foreground">ثبّت الغرف المهمة بالأعلى، واستخدم السهمين لتحديد ترتيب ظهورها في الصفحة الرئيسية. التغييرات تُحفظ مباشرة.</p>{all.map(r => { const roomDbId = r.dbId; if (!roomDbId) return null; const control = d.roomControls.find(c => c.room_id === roomDbId); const isPinned = pinned.includes(r.id); const ids = order.length ? order : all.map(x => x.id); const pos = ids.indexOf(r.id); return <div key={r.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0">
+  return <Block title={`الغرف (${all.length})`}><p className="mb-2 text-[11px] text-muted-foreground">ثبّت الغرف المهمة بالأعلى، واستخدم السهمين لتحديد ترتيب ظهورها في الصفحة الرئيسية. التغييرات تُحفظ مباشرة.</p>{all.map(r => { const roomDbId = r.dbId; if (!roomDbId) return null; const control = d.roomControls.find(c => c.room_id === roomDbId); const isPinned = pinned.includes(r.id); const ids = order.length ? order : all.map(x => x.id); const pos = ids.indexOf(r.id); return <div key={r.id} className="space-y-2 border-b border-border/60 py-2.5 last:border-0">
     <div className="flex items-center gap-2.5"><img src={r.img} alt="" className="h-11 w-11 rounded-xl object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-[13px] font-black text-navy">{r.name}</p><p className="text-start text-[10.5px] text-muted-foreground" dir="ltr">ID {r.id}</p></div>
       <Button variant={isPinned ? 'default' : 'outline'} disabled={busy} size="sm" className="h-8 px-2 text-[11px]" onClick={() => void persist(isPinned ? pinned.filter(x => x !== r.id) : [...pinned, r.id], ids)}><Pin className="me-1 h-3.5 w-3.5" />{isPinned ? 'مثبتة' : 'تثبيت'}</Button>
       <Button variant="outline" disabled={busy || pos <= 0} size="icon" className="h-8 w-8" aria-label="رفع ترتيب الغرفة" onClick={() => move(r.id, -1)}><ArrowUp className="h-4 w-4" /></Button>
       <Button variant="outline" disabled={busy || pos < 0 || pos >= ids.length - 1} size="icon" className="h-8 w-8" aria-label="خفض ترتيب الغرفة" onClick={() => move(r.id, 1)}><ArrowDown className="h-4 w-4" /></Button>
       <Button variant={control?.banned ? 'outline' : 'destructive'} disabled={busy} size="sm" className="h-8 text-[11px]" onClick={() => void save(() => supabase.from('room_controls').upsert({ room_id: roomDbId, banned: !control?.banned, frame_id: control?.frame_id && d.assets.some(a => a.id === control.frame_id) ? control.frame_id : null }))}>{control?.banned ? 'فك الحظر' : 'حظر'}</Button></div>
     <select aria-label={`إطار ${r.name}`} disabled={busy} className={fieldClass} value={control?.frame_id ?? ''} onChange={e => void save(() => supabase.from('room_controls').upsert({ room_id: roomDbId, frame_id: e.target.value && d.assets.some(a => a.id === e.target.value) ? e.target.value : null, banned: control?.banned ?? false }))}><option value="">بدون إطار</option>{frames.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-  </div>; })}</PanelFold>;
+  </div>; })}</Block>;
 }
 function useSetting({ d, save }: Pick<P, 'd' | 'save'>) {
   // Keep an optimistic per-key snapshot so two quick asset selections cannot
@@ -1894,15 +1883,15 @@ function Updates(p: P) {
     }
   };
 
-  return <><PanelFold title="إعلان فتح التطبيق" right={<Switch aria-label="تشغيل إعلان الفتح" checked={splash['enabled'] === true} disabled={!adId} onCheckedChange={enabled => void update('splash', { enabled })} />}>
+  return <><Block title="إعلان فتح التطبيق" right={<Switch aria-label="تشغيل إعلان الفتح" checked={splash['enabled'] === true} disabled={!adId} onCheckedChange={enabled => void update('splash', { enabled })} />}>
       <p className="text-[11px] text-muted-foreground">صورة أو فيديو يراه المستخدم عند فتح التطبيق لمدة {SPLASH_SECONDS} ثوانٍ مع زر تخطي بالأعلى.</p>
       <AssetPicker includeAll assets={p.assets} section="splash" value={adId} onChange={id => void update('splash', id ? { asset_id: id } : { asset_id: null, enabled: false })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
-    </PanelFold><PanelFold title="وضع الصيانة"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إيقاف التطبيق للصيانة</span><Switch checked={read('maintenance')['enabled'] === true} onCheckedChange={enabled => void update('maintenance', { enabled })} /></div><Field label="رسالة الصيانة"><Input className={fieldClass} defaultValue={String(read('maintenance')['message'] ?? '')} onBlur={e => void update('maintenance', { message: e.target.value })} /></Field></PanelFold>
-    <PanelFold title="التحديث الإجباري"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إجبار التحديث</span><Switch checked={updateCfg['forced'] === true} onCheckedChange={forced => void update('update', { forced })} /></div><Field label="أقل إصدار مسموح (مثال: 3 أو 3.0.1)" hint="يُقارن برقم الإصدار المثبت فعليًا على جهاز المستخدم، وليس برقم ثابت داخل التطبيق."><Input className={fieldClass} type="text" inputMode="decimal" placeholder="3 أو 3.0.1" value={minimum} onChange={e => setMinimum(e.target.value)} onBlur={e => saveMinimum(e.target.value)} /></Field><Field label="رابط تحميل التطبيق"><Input className={fieldClass} dir="ltr" type="url" placeholder="https://" value={updateUrl} onChange={e => setUpdateUrl(e.target.value)} onBlur={e => saveUrl(e.target.value)} /></Field></PanelFold></>;
+    </Block><Block title="وضع الصيانة"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إيقاف التطبيق للصيانة</span><Switch checked={read('maintenance')['enabled'] === true} onCheckedChange={enabled => void update('maintenance', { enabled })} /></div><Field label="رسالة الصيانة"><Input className={fieldClass} defaultValue={String(read('maintenance')['message'] ?? '')} onBlur={e => void update('maintenance', { message: e.target.value })} /></Field></Block>
+    <Block title="التحديث الإجباري"><div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>إجبار التحديث</span><Switch checked={updateCfg['forced'] === true} onCheckedChange={forced => void update('update', { forced })} /></div><Field label="أقل إصدار مسموح (مثال: 3 أو 3.0.1)" hint="يُقارن برقم الإصدار المثبت فعليًا على جهاز المستخدم، وليس برقم ثابت داخل التطبيق."><Input className={fieldClass} type="text" inputMode="decimal" placeholder="3 أو 3.0.1" value={minimum} onChange={e => setMinimum(e.target.value)} onBlur={e => saveMinimum(e.target.value)} /></Field><Field label="رابط تحميل التطبيق"><Input className={fieldClass} dir="ltr" type="url" placeholder="https://" value={updateUrl} onChange={e => setUpdateUrl(e.target.value)} onBlur={e => saveUrl(e.target.value)} /></Field></Block></>;
 }
 function Development(p: P) {
   const { read, update } = useSetting(p);
-  return <PanelFold title="تشغيل وإيقاف الميزات">{[{ k: 'gifts', n: 'الهدايا' }, { k: 'store', n: 'المتجر' }, { k: 'agency_requests', n: 'طلبات الوكالات' }].map(x => <div key={x.k} className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>{x.n}</span><Switch checked={read('features')[x.k] !== false} onCheckedChange={v => void update('features', { [x.k]: v })} /></div>)}</PanelFold>;
+  return <Block title="تشغيل وإيقاف الميزات">{[{ k: 'gifts', n: 'الهدايا' }, { k: 'store', n: 'المتجر' }, { k: 'agency_requests', n: 'طلبات الوكالات' }].map(x => <div key={x.k} className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>{x.n}</span><Switch checked={read('features')[x.k] !== false} onCheckedChange={v => void update('features', { [x.k]: v })} /></div>)}</Block>;
 }
 
 function RouletteSettings(p: P) {
@@ -1954,20 +1943,20 @@ function RouletteSettings(p: P) {
   const field = (key: keyof typeof form, label: string, min: number, max: number, step = 1) =>
     <Field label={label}><Input type="number" min={min} max={max} step={step} className={fieldClass} value={String(form[key])} onChange={e => setForm(current => ({ ...current, [key]: e.target.value }))} /></Field>;
   return <>
-    <PanelFold title="تشغيل لعبة روليت 77">
+    <Block title="تشغيل لعبة روليت 77">
       <div className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>السماح باللعب والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(current => ({ ...current, enabled }))} /></div>
       <p className="text-[11px] text-muted-foreground">الرصيد والرهانات والنتائج تُسجّل على خادم التطبيق ومحفظة المستخدم الحقيقية، وتظهر الجولة نفسها لكل اللاعبين.</p>
       <div className="grid grid-cols-2 gap-2">{field('bet_seconds','مدة الرهان بالثواني',5,60)}{field('spin_seconds','مدة دوران العجلة (6 إلى 60 ثانية)',6,60,.5)}</div>
-    </PanelFold>
-    <PanelFold title="نسب النتائج">
+    </Block>
+    <Block title="نسب النتائج">
       <div className="grid grid-cols-3 gap-2">{field('chance_seven','77 ٪',0,100)}{field('chance_melon','بطيخ ٪',0,100)}{field('chance_grape','زيتون ٪',0,100)}</div>
       <p className={`text-[11px] font-bold ${total === 100 ? 'text-primary' : 'text-destructive'}`}>مجموع النسب: {Number.isFinite(total) ? total : 0}٪ — يجب أن يساوي 100٪.</p>
-    </PanelFold>
-    <PanelFold title="مضاعفات المكسب">
+    </Block>
+    <Block title="مضاعفات المكسب">
       <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف الزيتون',1,50)}</div>
       <Button className="h-11 w-full font-black" disabled={p.busy || total !== 100} onClick={saveAll}>حفظ إعدادات اللعبة</Button>
-    </PanelFold>
-     <PanelFold title="شريط مكاسب الروليت في كل الغرف">
+    </Block>
+     <Block title="شريط مكاسب الروليت في كل الغرف">
        <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب</span><Switch checked={winBarCfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
        <Field label="أصل شريط مكاسب اللعبة من Supabase">
          <select className={fieldClass} value={String(winBarCfg['roulette_win_bar_asset_id'] ?? '')} onChange={e => void update('room_gift_bars',{roulette_win_bar_asset_id:e.target.value || null})}>
@@ -1989,7 +1978,7 @@ function RouletteSettings(p: P) {
          <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_min_coins'] ?? 10000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||10000)))})}/>
        </Field>
        <p className="text-[10.5px] text-muted-foreground">يعرض صورة الفائز واسمه ومبلغ المكسب، ويختصر العملات تلقائيًا مثل 1K و1M و1B. يظهر الشريط في جميع الغرف المتصلة بنفس التصميم الحالي.</p>
-     </PanelFold>
+     </Block>
   </>;
 }
 
@@ -2000,12 +1989,12 @@ function Notify({ d, action, uid, setUid }: P) {
   const [coins, setCoins] = useState('');
   const user = findProfile(d.profiles, uid);
   const send = async () => { if (await action('notify', { ...(uid ? { uid } : {}), title, body, kind, ...(kind === 'reward' && Number(coins) > 0 ? { coins: Number(coins) } : {}) }, uid ? `تم الإرسال إلى ${user?.name ?? ''}` : 'تم الإرسال للجميع')) { setTitle(''); setBody(''); setCoins(''); } };
-  return <><PanelFold title="إرسال رسالة">
+  return <><Block title="إرسال رسالة">
     <Field label="القسم الذي تظهر فيه عند المستخدم"><div className="grid grid-cols-3 gap-1.5">{kindNames.map(k => <button type="button" key={k.k} onClick={() => setKind(k.k)} className={`chip press justify-center ${kind === k.k ? 'chip-active' : ''}`}>{k.n}</button>)}</div></Field>
     <UserPick uid={uid} setUid={setUid} profiles={d.profiles} label="ID المستخدم · اتركه فارغاً للإرسال للجميع" />
     <Field label="العنوان"><Input className={fieldClass} maxLength={80} value={title} onChange={e => setTitle(e.target.value)} /></Field>
     <Field label="نص الرسالة"><textarea className={`${fieldClass} h-24 py-2`} maxLength={600} value={body} onChange={e => setBody(e.target.value)} /></Field>
     {kind === 'reward' && <Field label="عملات مع المكافأة (اختياري)" hint="تُضاف لرصيد المستخدم المحدد فقط."><Input type="number" min="0" inputMode="numeric" className={fieldClass} value={coins} onChange={e => setCoins(e.target.value)} /></Field>}
-    <Button disabled={!title.trim() || !body.trim() || (!!uid && !user) || (Number(coins) > 0 && !user)} className="h-11 w-full font-black" onClick={() => void send()}>{uid ? `إرسال إلى ${user?.name ?? '…'}` : 'إرسال للجميع'}</Button></PanelFold>
-    <PanelFold title="المرسلة سابقًا">{d.notifications.map(n => { const to = d.profiles.find(x => x.id === n.user_id); return <div key={n.id} className="border-b border-border/60 py-2 text-[11.5px] last:border-0"><div className="flex items-center gap-1.5"><span className="rounded-full bg-primary/10 px-1.5 text-[9.5px] font-bold text-primary">{kindNames.find(k => k.k === n.kind)?.n ?? 'رسمي'}</span><b className="min-w-0 flex-1 truncate text-navy">{n.title}</b></div><p className="mt-0.5 text-navy/80">{n.body}</p><p className="text-[10.5px] text-muted-foreground">{n.user_id ? `إلى ${to?.name ?? 'مستخدم'} · ID ${to?.uid ?? ''}` : 'للجميع'} · {when(n.created_at)}</p></div>; })}{!d.notifications.length && <Empty text="لا توجد رسائل مرسلة" />}</PanelFold></>;
+    <Button disabled={!title.trim() || !body.trim() || (!!uid && !user) || (Number(coins) > 0 && !user)} className="h-11 w-full font-black" onClick={() => void send()}>{uid ? `إرسال إلى ${user?.name ?? '…'}` : 'إرسال للجميع'}</Button></Block>
+    <Block title="المرسلة سابقًا">{d.notifications.map(n => { const to = d.profiles.find(x => x.id === n.user_id); return <div key={n.id} className="border-b border-border/60 py-2 text-[11.5px] last:border-0"><div className="flex items-center gap-1.5"><span className="rounded-full bg-primary/10 px-1.5 text-[9.5px] font-bold text-primary">{kindNames.find(k => k.k === n.kind)?.n ?? 'رسمي'}</span><b className="min-w-0 flex-1 truncate text-navy">{n.title}</b></div><p className="mt-0.5 text-navy/80">{n.body}</p><p className="text-[10.5px] text-muted-foreground">{n.user_id ? `إلى ${to?.name ?? 'مستخدم'} · ID ${to?.uid ?? ''}` : 'للجميع'} · {when(n.created_at)}</p></div>; })}{!d.notifications.length && <Empty text="لا توجد رسائل مرسلة" />}</Block></>;
 }
