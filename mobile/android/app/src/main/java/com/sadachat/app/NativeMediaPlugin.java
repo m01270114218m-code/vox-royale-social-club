@@ -3,6 +3,7 @@ package com.sadachat.app;
 import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.Picture;
+import android.graphics.Movie;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.PictureDrawable;
@@ -25,14 +26,12 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
-import androidx.vectordrawable.graphics.drawable.Animatable2Compat;
 
 import com.caverock.androidsvg.SVG;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
-import com.bumptech.glide.load.resource.gif.GifDrawable;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -46,6 +45,8 @@ import com.opensource.svgaplayer.SVGAVideoEntity;
 
 import java.lang.reflect.Field;
 import java.net.URL;
+import java.io.File;
+import java.io.FileInputStream;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -73,7 +74,8 @@ public class NativeMediaPlugin extends Plugin {
         PlayerView playerView;
         ImageView imageView;
         SVGAImageView svgaView;
-        CustomTarget<GifDrawable> gifTarget;
+        CustomTarget<File> gifFileTarget;
+        NativeGifView gifView;
         Runnable clock;
         double durationSeconds;
         String transparentColor;
@@ -293,6 +295,19 @@ public class NativeMediaPlugin extends Plugin {
             return;
         }
 
+        if ("gif".equals(slot.kind)) {
+            NativeGifView gif = new NativeGifView(
+                    getActivity(), slot.speed, slot.loop, slot.repeatsRemaining + 1, slot.scaleMode,
+                    () -> emit(slot, "ended", 0, 0)
+            );
+            slot.gifView = gif;
+            slot.mediaView = gif;
+            slot.frame.addView(gif, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            loadGif(slot);
+            return;
+        }
+
         ImageView image = new ImageView(getActivity());
         image.setScaleType("cover".equals(slot.scaleMode) ? ImageView.ScaleType.CENTER_CROP : "fill".equals(slot.scaleMode) ? ImageView.ScaleType.FIT_XY : ImageView.ScaleType.FIT_CENTER);
         image.setBackgroundColor(Color.TRANSPARENT);
@@ -310,34 +325,53 @@ public class NativeMediaPlugin extends Plugin {
             loadSvg(slot);
             return;
         }
-        if ("gif".equals(slot.kind) || slot.source.toLowerCase().contains(".gif") || slot.source.toLowerCase().contains("image/gif")) {
-            slot.gifTarget = new CustomTarget<GifDrawable>() {
-                @Override public void onResourceReady(@NonNull GifDrawable resource, Transition<? super GifDrawable> transition) {
-                    resource.setLoopCount(slot.loop ? GifDrawable.LOOP_FOREVER : Math.max(1, slot.repeatsRemaining + 1));
-                    resource.setSpeed(slot.speed);
-                    resource.registerAnimationCallback(new Animatable2Compat.AnimationCallback() {
-                        @Override public void onAnimationEnd(Drawable drawable) {
-                            if (!slot.loop) emit(slot, "ended", 0, 0);
-                        }
-                    });
-                    slot.imageView.setImageDrawable(resource);
-                    emit(slot, "ready", 0, 0);
-                }
-                @Override public void onLoadCleared(Drawable placeholder) { }
-            };
-            Glide.with(getActivity()).asGif().load(source).diskCacheStrategy(DiskCacheStrategy.DATA).into(slot.gifTarget);
-        } else {
-            Glide.with(getActivity()).load(source).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                    .into(new CustomTarget<Drawable>() {
-                        @Override public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {
-                            slot.imageView.setImageDrawable(applyColorKey(resource, slot));
-                            emit(slot, "ready", 0, 0);
-                        }
-                        @Override public void onLoadCleared(Drawable placeholder) { }
-                    });
-        }
+        Glide.with(getActivity()).load(source).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                .into(new CustomTarget<Drawable>() {
+                    @Override public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {
+                        slot.imageView.setImageDrawable(applyColorKey(resource, slot));
+                        emit(slot, "ready", 0, 0);
+                    }
+                    @Override public void onLoadCleared(Drawable placeholder) { }
+                });
     }
 
+
+    private void loadGif(MediaSlot slot) {
+        Uri uri = Uri.parse(slot.source);
+        if (isCapacitorLocal(uri)) {
+            Thread worker = new Thread(() -> {
+                try (java.io.InputStream input = getActivity().getAssets().open("public" + uri.getPath())) {
+                    Movie movie = Movie.decodeStream(input);
+                    if (movie == null) throw new IllegalStateException("Android GIF decoder returned no movie");
+                    mainHandler.post(() -> {
+                        if (!slots.containsKey(slot.id)) return;
+                        slot.gifView.setMovie(movie);
+                        emit(slot, "ready", 0, movie.duration() / 1000.0);
+                    });
+                } catch (Exception error) {
+                    emitError(slot, error.getMessage() == null ? "GIF decode failed" : error.getMessage());
+                }
+            }, "NativeGifDecode");
+            worker.setDaemon(true);
+            worker.start();
+            return;
+        }
+        slot.gifFileTarget = new CustomTarget<File>() {
+            @Override public void onResourceReady(@NonNull File file, Transition<? super File> transition) {
+                try (FileInputStream input = new FileInputStream(file)) {
+                    Movie movie = Movie.decodeStream(input);
+                    if (movie == null) throw new IllegalStateException("Android GIF decoder returned no movie");
+                    slot.gifView.setMovie(movie);
+                    emit(slot, "ready", 0, movie.duration() / 1000.0);
+                } catch (Exception error) {
+                    emitError(slot, error.getMessage() == null ? "GIF decode failed" : error.getMessage());
+                }
+            }
+            @Override public void onLoadCleared(Drawable placeholder) { }
+        };
+        Glide.with(getActivity()).asFile().load(slot.source)
+                .diskCacheStrategy(DiskCacheStrategy.DATA).into(slot.gifFileTarget);
+    }
 
     private void loadSvg(MediaSlot slot) {
         Thread worker = new Thread(() -> {
@@ -538,7 +572,8 @@ public class NativeMediaPlugin extends Plugin {
             slot.player.release();
             slot.player = null;
         }
-        if (slot.gifTarget != null) Glide.with(getActivity()).clear(slot.gifTarget);
+        if (slot.gifFileTarget != null) Glide.with(getActivity()).clear(slot.gifFileTarget);
+        if (slot.gifView != null) slot.gifView.stop();
         if (slot.svgaView != null) {
             slot.svgaView.stopAnimation();
             slot.svgaView.clear();
