@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
-import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameKey } from "./data";
+import { frames, roleImg, icons, images, avatarAt, sidTone, type FrameKey } from "./data";
 import { useCloudState } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
