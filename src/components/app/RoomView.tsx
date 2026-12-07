@@ -58,6 +58,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
       width: Math.max(24, Math.min(120, Number(v["width"] ?? 42))),
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
+      users: v["users"] && typeof v["users"] === "object" && !Array.isArray(v["users"])
+        ? v["users"] as Record<string, unknown> : {},
     };
   }, [cloud?.settings, cloud?.assets]);
   const voiceWaveForUser = (speaker: User) => {
