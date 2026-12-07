@@ -221,6 +221,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // Track local optimistic displays so the sender sees the gift immediately
   // without replaying the same animation when the authoritative row arrives.
   const optimisticGiftEventsRef = useRef<Map<string, { count: number; expiresAt: number }>>(new Map());
+  const seenGiftEventIdsRef = useRef<Set<string>>(new Set());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
@@ -1480,6 +1481,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         giftAudioSyncRef.current.clear();
         setBigGifts([]);
         setFlys([]);
+        pendingGiftAnimationsRef.current = [];
+        activeBigGiftRef.current = false;
+        activeBigGiftIsVideoRef.current = false;
+        activeBigGiftEndRef.current = null;
+        giftAnimationTransitionRef.current = false;
       })
       .on("postgres_changes", {
         event: "INSERT",
@@ -1492,6 +1498,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           gift_name: string; quantity: number; total_price: number;
           lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
         };
+        // Realtime reconnects can replay an INSERT; render each persisted event once.
+        if (event.id && seenGiftEventIdsRef.current.has(event.id)) return;
+        if (event.id) {
+          seenGiftEventIdsRef.current.add(event.id);
+          if (seenGiftEventIdsRef.current.size > 500) {
+            const oldest = seenGiftEventIdsRef.current.values().next().value;
+            if (oldest) seenGiftEventIdsRef.current.delete(oldest);
+          }
+        }
         const gift = cloudGifts.find((item) => item.id === event.catalog_id);
         if (!gift) {
           void qc.invalidateQueries({ queryKey: ["cloud"] });
