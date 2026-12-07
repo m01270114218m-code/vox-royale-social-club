@@ -1631,6 +1631,40 @@ function AssetDisplay({ d, save, refresh }: P) {
       </div>
       <p className="mt-2 text-[10.5px] text-muted-foreground">1.00 = الحجم الحالي. التغيير يُحفظ في قاعدة البيانات ويصبح متاحًا للتطبيق بدون تحديث APK.</p>
     </Block>
+    <Block title="خلفية زخرفية خلف رقم الـ ID">
+      <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
+      <Field label="أصل خلفية الـ ID">
+        <select className={fieldClass} value={String(read('special_id_frame')['asset_id'] ?? '')} onChange={e => void update('special_id_frame', { asset_id: e.target.value || null })}>
+          <option value="">الخلفية الافتراضية</option>
+          {d.assets.filter(a => /^(image\/|image\/gif)/i.test(a.mime || a.mime_type || '')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
+        </select>
+      </Field>
+      {d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? '')) && <div className="flex justify-center rounded-xl bg-muted p-3"><Media src={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.mime} className="h-12 w-48 rounded-full object-cover" /></div>}
+      <p className="text-[10.5px] text-muted-foreground">التغيير يُحفظ في Supabase ويظهر للمستخدمين دون تحديث التطبيق.</p>
+    </Block>
+    <Block title="شارة ID عامة لكل المستخدمين">
+      <p className="mb-2 text-[11px] text-muted-foreground">اختر أصلاً واحداً فقط ليظهر بجوار رقم الـID الأصلي عند جميع المستخدمين. عند تفعيل الشارة العامة تُعرض بدلاً من شارة ID الخاصة بمستوى VIP حتى لا تتكرر الشارات. يمكن تغييرها أو إخفاؤها من هنا دون تحديث التطبيق.</p>
+      <AssetPicker
+        assets={d.assets}
+        section="badge"
+        value={typeof read('special_id_badge')['asset_id'] === 'string' ? String(read('special_id_badge')['asset_id']) : null}
+        onChange={id => {
+          const asset = id ? d.assets.find(a => a.id === id) : undefined;
+          void update('special_id_badge', {
+            asset_id: id ?? null,
+            url: asset?.url ?? null,
+            mime: asset?.mime || asset?.mime_type || null,
+          });
+        }}
+        userId={d.profile?.id ?? ''}
+        onUploaded={refresh}
+      />
+      {d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? '')) && <div className="flex items-center justify-center gap-2 rounded-xl bg-muted p-3">
+        <span className="text-[12px] font-black text-navy" dir="ltr">123456</span>
+        <Media src={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.mime} className="h-[22px] w-[22px]" />
+      </div>}
+    </Block>
+
     <Block title="إعدادات الهدايا العادية">
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم عرض الهدية">
@@ -1751,40 +1785,6 @@ function AssetDisplay({ d, save, refresh }: P) {
       </Field>
       <p className="text-[10.5px] text-muted-foreground">مدة 0 تستخدم مدة الأصل المسجلة. عند تحديد مدة، يعاد تشغيل ملف الدخولية تلقائيًا دون فواصل حتى تنتهي المدة. كل الإعدادات تُحفظ في Supabase وتظهر دون تحديث التطبيق.</p>
     </Block>
-    <Block title="خلفية زخرفية خلف رقم الـ ID">
-      <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة أو GIF من مكتبة الأصول لتظهر خلف رقم الـ ID في الملف الشخصي وبطاقات المستخدمين والغرف. لا تُضاف إلى الحقيبة ولا تُشترى بشكل منفصل.</p>
-      <Field label="أصل خلفية الـ ID">
-        <select className={fieldClass} value={String(read('special_id_frame')['asset_id'] ?? '')} onChange={e => void update('special_id_frame', { asset_id: e.target.value || null })}>
-          <option value="">الخلفية الافتراضية</option>
-          {d.assets.filter(a => /^(image\/|image\/gif)/i.test(a.mime || a.mime_type || '')).map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}
-        </select>
-      </Field>
-      {d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? '')) && <div className="flex justify-center rounded-xl bg-muted p-3"><Media src={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_frame')['asset_id'] ?? ''))!.mime} className="h-12 w-48 rounded-full object-cover" /></div>}
-      <p className="text-[10.5px] text-muted-foreground">التغيير يُحفظ في Supabase ويظهر للمستخدمين دون تحديث التطبيق.</p>
-    </Block>
-    <Block title="شارة ID عامة لكل المستخدمين">
-      <p className="mb-2 text-[11px] text-muted-foreground">اختر أصلاً واحداً فقط ليظهر بجوار رقم الـID الأصلي عند جميع المستخدمين. عند تفعيل الشارة العامة تُعرض بدلاً من شارة ID الخاصة بمستوى VIP حتى لا تتكرر الشارات. يمكن تغييرها أو إخفاؤها من هنا دون تحديث التطبيق.</p>
-      <AssetPicker
-        assets={d.assets}
-        section="badge"
-        value={typeof read('special_id_badge')['asset_id'] === 'string' ? String(read('special_id_badge')['asset_id']) : null}
-        onChange={id => {
-          const asset = id ? d.assets.find(a => a.id === id) : undefined;
-          void update('special_id_badge', {
-            asset_id: id ?? null,
-            url: asset?.url ?? null,
-            mime: asset?.mime || asset?.mime_type || null,
-          });
-        }}
-        userId={d.profile?.id ?? ''}
-        onUploaded={refresh}
-      />
-      {d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? '')) && <div className="flex items-center justify-center gap-2 rounded-xl bg-muted p-3">
-        <span className="text-[12px] font-black text-navy" dir="ltr">123456</span>
-        <Media src={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.url} mime={d.assets.find(a => a.id === String(read('special_id_badge')['asset_id'] ?? ''))!.mime} className="h-[22px] w-[22px]" />
-      </div>}
-    </Block>
-
     <Block title="حجم وحركة الأصل + الاسم المزخرف">
       <Field label="اختيار الأصل"><select className={fieldClass} value={assetId} onChange={e => load(e.target.value)}><option value="">اختر أصلاً</option>{d.assets.map(a => <option key={a.id} value={a.id}>{a.section} · {a.name}</option>)}</select></Field>
       {selected && <div className="grid place-items-center rounded-xl bg-muted p-3"><Media
