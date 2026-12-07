@@ -379,6 +379,7 @@ public class NativeMediaPlugin extends Plugin {
         }
         slot.gifFileTarget = new CustomTarget<File>() {
             @Override public void onResourceReady(@NonNull File file, Transition<? super File> transition) {
+                if (!slots.containsKey(slot.id)) return;
                 try (FileInputStream input = new FileInputStream(file)) {
                     Movie movie = Movie.decodeStream(input);
                     if (movie == null) throw new IllegalStateException("Android GIF decoder returned no movie");
