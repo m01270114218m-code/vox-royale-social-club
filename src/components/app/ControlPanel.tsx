@@ -1487,7 +1487,7 @@ function AssetDisplay({ d, save, refresh }: P) {
   };
 
   const giftDisplay = read('gift_display');
-  const setGiftDisplay = (patch: Record<string, Json>) => void update('gift_display', { ...giftDisplay, ...patch });
+  const setGiftDisplay = (patch: Record<string, Json>) => void update('gift_display', patch);
   const wave = read('voice_wave');
   const waveAssetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <>
@@ -1555,6 +1555,58 @@ function AssetDisplay({ d, save, refresh }: P) {
         </Field>
       </div>
       <p className="mt-2 text-[10.5px] text-muted-foreground">تُحفظ القيم في Supabase وتُقرأ مباشرة في الغرف. إذا كان الفيديو أطول من المدة المحددة، لا يُقطع؛ ينتظر انتهاء الأصل والصوت قبل إخفائه.</p>
+    </Block>
+    <Block title="أشرطة هدايا الفيديو المستقلة داخل الغرفة">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">هذه أشرطة جديدة مستقلة تمامًا عن أشرطة الحظ والفخامة والبوق واللعبة القديمة. يظهر شريط الفيديو في الغرفة التي أُرسلت فيها الهدية فقط، ويعرض المرسل والمستلمين وصورة الهدية وعدد الإرسال المتتابع. يمكن ضبط أصل وحجم ومدة ومكان كل قسم منفصلًا.</p>
+      {([
+        { key: 'static', title: 'شريط فيديو الهدايا الثابتة' },
+        { key: 'animated', title: 'شريط فيديو الهدايا الفاخرة' },
+        { key: 'lucky', title: 'شريط فيديو هدايا الحظ' },
+      ] as const).map(section => {
+        const prefix = `video_bar_${section.key}`;
+        const selectedAssetId = String(giftDisplay[`${prefix}_asset_id`] ?? '');
+        const selectedAsset = d.assets.find(asset => asset.id === selectedAssetId);
+        return <div key={section.key} className="space-y-2 rounded-xl border border-border/70 p-2.5">
+          <p className="text-[12px] font-black text-navy">{section.title}</p>
+          <Field label="أصل خلفية الشريط">
+            <AssetPicker includeAll assets={d.assets} section="general" value={selectedAssetId || null}
+              onChange={id => setGiftDisplay({ [`${prefix}_asset_id`]: id ?? null })}
+              userId={d.profile?.id ?? ''} onUploaded={refresh} />
+          </Field>
+          {selectedAsset && <div className="grid h-16 place-items-center overflow-hidden rounded-lg bg-muted p-1"><Media src={selectedAsset.url} mime={selectedAsset.mime || selectedAsset.mime_type} className="h-full w-full object-fill" /></div>}
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="العرض بالبكسل">
+              <Input type="number" min="180" max="520" className={fieldClass} defaultValue={String(giftDisplay[`${prefix}_width`] ?? 360)}
+                onBlur={e => setGiftDisplay({ [`${prefix}_width`]: Math.max(180, Math.min(520, Number(e.target.value) || 360)) })} />
+            </Field>
+            <Field label="الارتفاع بالبكسل">
+              <Input type="number" min="38" max="120" className={fieldClass} defaultValue={String(giftDisplay[`${prefix}_height`] ?? 58)}
+                onBlur={e => setGiftDisplay({ [`${prefix}_height`]: Math.max(38, Math.min(120, Number(e.target.value) || 58)) })} />
+            </Field>
+            <Field label="مدة الشريط بالثواني">
+              <Input type="number" min="1" max="30" step=".5" className={fieldClass} defaultValue={String(giftDisplay[`${prefix}_duration_seconds`] ?? 5)}
+                onBlur={e => setGiftDisplay({ [`${prefix}_duration_seconds`]: Math.max(1, Math.min(30, Number(e.target.value) || 5)) })} />
+            </Field>
+            <Field label="الإزاحة من حافة الشاشة">
+              <Input type="number" min="0" max="240" className={fieldClass} defaultValue={String(giftDisplay[`${prefix}_offset`] ?? 76)}
+                onBlur={e => setGiftDisplay({ [`${prefix}_offset`]: Math.max(0, Math.min(240, Number(e.target.value) || 0)) })} />
+            </Field>
+            <Field label="المكان الرأسي">
+              <select className={fieldClass} defaultValue={String(giftDisplay[`${prefix}_vertical`] ?? 'top')}
+                onChange={e => setGiftDisplay({ [`${prefix}_vertical`]: e.target.value })}>
+                <option value="top">أعلى الشاشة</option><option value="center">المنتصف</option><option value="bottom">أسفل الشاشة</option>
+              </select>
+            </Field>
+            <Field label="المكان الأفقي">
+              <select className={fieldClass} defaultValue={String(giftDisplay[`${prefix}_horizontal`] ?? 'center')}
+                onChange={e => setGiftDisplay({ [`${prefix}_horizontal`]: e.target.value })}>
+                <option value="right">يمين الشاشة</option><option value="center">المنتصف</option><option value="left">يسار الشاشة</option>
+              </select>
+            </Field>
+          </div>
+        </div>;
+      })}
+      <p className="text-[10.5px] text-muted-foreground">ترك أصل الخلفية فارغًا يستخدم تصميمًا افتراضيًا. لا تتغير الأشرطة القديمة ولا تُستبدل بهذه الأشرطة.</p>
     </Block>
     <Block title="إعدادات عرض الدخوليات">
       <div className="grid grid-cols-2 gap-2">
