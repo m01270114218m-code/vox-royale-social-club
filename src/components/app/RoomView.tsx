@@ -18,6 +18,7 @@ import { useCloud, cloudAction } from './cloud';
 import { ChatText } from './ChatText';
 import { RoomMusic } from './RoomMusic';
 import { useAgoraRoom } from './voice';
+import { FarmWheelGame } from '@/components/game/FarmWheelGame';
 
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
@@ -140,6 +141,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [gTab, setGTab] = useState<GiftTab>("static");
   const [showGiftBag, setShowGiftBag] = useState(false);
   const [rouletteOpen, setRouletteOpen] = useState(false);
+  const [farmWheelOpen, setFarmWheelOpen] = useState(false);
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
   const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-voice-play.vercel.app");
   const [gSel, setGSel] = useState(0);
@@ -199,6 +201,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, [cloud?.settings, cloud?.assets]);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
+  const farmWheelRaw = cloudState.settings.find(row => row.key === "farm_wheel_game")?.value;
+  const farmWheelConfig = farmWheelRaw && typeof farmWheelRaw === "object" && !Array.isArray(farmWheelRaw)
+    ? farmWheelRaw as Record<string, unknown> : {};
+  const farmWheelCardEnabled = farmWheelConfig["enabled"] !== false;
 
   const myVipLevel = Number(cloudState.profile?.vip ?? 0);
   const myVipUntil = cloudState.profile?.vip_until;
@@ -2242,7 +2248,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             </span>
             <span className="truncate text-[12px] font-black text-night-foreground">{rouletteCardName}</span>
           </button>}
-          {!rouletteCardEnabled && <p className="col-span-2 py-5 text-center text-xs text-night-foreground/60">لا توجد ألعاب متاحة حالياً</p>}
+          {farmWheelCardEnabled && <button type="button" onClick={() => { setSheet(null); setFarmWheelOpen(true); }} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-amber-300/35 bg-night-foreground/5 p-2 text-center shadow-lg active:scale-[.98]">
+            <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-xl border border-amber-300/35 bg-gradient-to-br from-[#477a45] via-[#244b3d] to-[#172b3e] shadow-inner">
+              <span className="text-6xl drop-shadow-lg">🎡</span>
+              <span className="absolute inset-x-1 bottom-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-black text-white">العب الآن</span>
+            </span>
+            <span className="truncate text-[12px] font-black text-night-foreground">عجلة المزرعة</span>
+          </button>}
+          {!rouletteCardEnabled && !farmWheelCardEnabled && <p className="col-span-2 py-5 text-center text-xs text-night-foreground/60">لا توجد ألعاب متاحة حالياً</p>}
         </div>
       </Sheet>
 
@@ -2387,6 +2400,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
         </div>
       </Sheet>
+      {farmWheelOpen && <div className="fixed inset-0 z-[81] overflow-y-auto bg-transparent">
+        <button onClick={() => setFarmWheelOpen(false)} aria-label="إغلاق عجلة المزرعة" className="absolute right-3 top-3 z-[83] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
+        <FarmWheelGame embedded />
+      </div>}
       {rouletteOpen && <div className="fixed inset-0 z-[80] bg-transparent">
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
