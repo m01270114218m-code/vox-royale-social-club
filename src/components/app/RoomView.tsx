@@ -11,7 +11,7 @@ import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
 import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, mediaKind, UserName, UserBadges } from "./ui";
 import { Button } from "@/components/ui/button";
-import { readCloud, useCloudState } from "./cloud-state";
+import { readCloud, useCloudState, useCloudStateSlice } from "./cloud-state";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCloud, cloudAction } from './cloud';
@@ -159,12 +159,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [roomGiftBars, setRoomGiftBars] = useState<RoomGiftBarItem[]>([]);
   const roomGiftBarTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const roomGiftComboRef = useRef<Map<string, { id: number; lastAt: number; count: number }>>(new Map());
-  const cloudState = useCloudState();
-  const roomGiftDisplayRaw = cloudState.settings.find(row => row.key === "gift_display")?.value
+  const cloudSettings = useCloudStateSlice('settings');
+  const cloudAssets = useCloudStateSlice('assets');
+  const cloudProfile = useCloudStateSlice('profile');
+  const cloudProfiles = useCloudStateSlice('profiles');
+  const cloudCatalog = useCloudStateSlice('catalog');
+  const cloudItems = useCloudStateSlice('items');
+  const roomGiftDisplayRaw = cloudSettings.find(row => row.key === "gift_display")?.value
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
   const roomGiftDisplayConfig = roomGiftDisplayRaw && typeof roomGiftDisplayRaw === "object" && !Array.isArray(roomGiftDisplayRaw)
     ? roomGiftDisplayRaw as Record<string, unknown> : {};
-  const roomUiAssetsRaw = cloudState.settings.find(row => row.key === "room_ui_assets")?.value
+  const roomUiAssetsRaw = cloudSettings.find(row => row.key === "room_ui_assets")?.value
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "room_ui_assets")?.value;
   const roomUiAssets = roomUiAssetsRaw && typeof roomUiAssetsRaw === "object" && !Array.isArray(roomUiAssetsRaw)
     ? roomUiAssetsRaw as Record<string, unknown> : {};
@@ -175,21 +180,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         ? String((raw as Record<string, unknown>)["asset_id"] ?? (raw as Record<string, unknown>)["id"] ?? (raw as Record<string, unknown>)["asset_key"] ?? "")
         : "";
     return assetId
-      ? cloudState.assets.find(asset => (asset.id === assetId || asset.asset_key === assetId) && !!asset.url)
+      ? cloudAssets.find(asset => (asset.id === assetId || asset.asset_key === assetId) && !!asset.url)
       : undefined;
   };
-  const roomGamesRaw = cloudState.settings.find(row => row.key === "room_games")?.value;
+  const roomGamesRaw = cloudSettings.find(row => row.key === "room_games")?.value;
   const roomGamesConfig = roomGamesRaw && typeof roomGamesRaw === "object" && !Array.isArray(roomGamesRaw)
     ? roomGamesRaw as Record<string, unknown> : {};
   const rouletteCardName = String(roomGamesConfig["name"] ?? "روليت 77");
   const rouletteCardImageId = String(roomGamesConfig["image_asset_id"] ?? "");
   const rouletteCardBgId = String(roomGamesConfig["background_asset_id"] ?? "");
-  const rouletteCardImage = cloudState.assets.find(asset => asset.id === rouletteCardImageId && asset.url);
-  const rouletteCardBackground = cloudState.assets.find(asset => asset.id === rouletteCardBgId && asset.url);
-  const rouletteConfigRaw = cloudState.settings.find(row => row.key === "roulette_game")?.value;
+  const rouletteCardImage = cloudAssets.find(asset => asset.id === rouletteCardImageId && asset.url);
+  const rouletteCardBackground = cloudAssets.find(asset => asset.id === rouletteCardBgId && asset.url);
+  const rouletteConfigRaw = cloudSettings.find(row => row.key === "roulette_game")?.value;
   const rouletteConfig = rouletteConfigRaw && typeof rouletteConfigRaw === "object" && !Array.isArray(rouletteConfigRaw) ? rouletteConfigRaw as Record<string, unknown> : {};
   const sevenWinAssetId = String(rouletteConfig["seven_win_asset_id"] ?? "");
-  const sevenWinAsset = cloudState.assets.find(asset => asset.id === sevenWinAssetId && asset.url);
+  const sevenWinAsset = cloudAssets.find(asset => asset.id === sevenWinAssetId && asset.url);
   const rouletteWinBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((item: { key?: string }) => item.key === "room_gift_bars");
     const value = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
@@ -206,32 +211,32 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, [cloud?.settings, cloud?.assets]);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
-  const farmWheelRaw = cloudState.settings.find(row => row.key === "farm_wheel_game")?.value;
+  const farmWheelRaw = cloudSettings.find(row => row.key === "farm_wheel_game")?.value;
   const farmWheelConfig = farmWheelRaw && typeof farmWheelRaw === "object" && !Array.isArray(farmWheelRaw)
     ? farmWheelRaw as Record<string, unknown> : {};
   const farmWheelCardEnabled = farmWheelConfig["enabled"] !== false;
   const farmWheelName = String(farmWheelConfig["name"] ?? "عجلة المزرعة");
   const farmWheelImageId = String(farmWheelConfig["image_asset_id"] ?? "");
-  const farmWheelImage = cloudState.assets.find(asset => asset.id === farmWheelImageId && asset.url);
+  const farmWheelImage = cloudAssets.find(asset => asset.id === farmWheelImageId && asset.url);
 
-  const myVipLevel = Number(cloudState.profile?.vip ?? 0);
-  const myVipUntil = cloudState.profile?.vip_until;
-  const vipRootRawForMegaphone = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
+  const myVipLevel = Number(cloudProfile?.vip ?? 0);
+  const myVipUntil = cloudProfile?.vip_until;
+  const vipRootRawForMegaphone = cloudSettings.find(row => row.key === "vip_tiers")?.value;
   const vipRootForMegaphone = vipRootRawForMegaphone && typeof vipRootRawForMegaphone === "object" && !Array.isArray(vipRootRawForMegaphone) ? vipRootRawForMegaphone as Record<string, unknown> : {};
   const vipTiersForMegaphone = vipRootForMegaphone["tiers"] && typeof vipRootForMegaphone["tiers"] === "object" && !Array.isArray(vipRootForMegaphone["tiers"]) ? vipRootForMegaphone["tiers"] as Record<string, unknown> : {};
   const myVipTierRaw = vipTiersForMegaphone[String(myVipLevel)];
   const myVipTier = myVipTierRaw && typeof myVipTierRaw === "object" && !Array.isArray(myVipTierRaw) ? myVipTierRaw as Record<string, unknown> : {};
   const myVipPrivileges = myVipTier["privileges"] && typeof myVipTier["privileges"] === "object" && !Array.isArray(myVipTier["privileges"]) ? myVipTier["privileges"] as Record<string, unknown> : {};
   const canSendServerMegaphone = myVipLevel > 0 && !!myVipUntil && Date.parse(myVipUntil) > Date.now() && myVipPrivileges["server_megaphone"] === true;
-  const megaphoneDisplayRaw = cloudState.settings.find(row => row.key === "server_megaphone_display")?.value;
+  const megaphoneDisplayRaw = cloudSettings.find(row => row.key === "server_megaphone_display")?.value;
   const megaphoneDisplay = megaphoneDisplayRaw && typeof megaphoneDisplayRaw === "object" && !Array.isArray(megaphoneDisplayRaw) ? megaphoneDisplayRaw as Record<string, unknown> : {};
   const megaphoneAssetId = String(megaphoneDisplay["asset_id"] ?? "");
-  const megaphoneAsset = cloudState.assets.find(asset => asset.id === megaphoneAssetId && asset.url);
+  const megaphoneAsset = cloudAssets.find(asset => asset.id === megaphoneAssetId && asset.url);
   const megaphoneTopOffset = Math.max(0, Math.min(200, Number(megaphoneDisplay["top_offset_px"] ?? 12) || 0));
   const megaphonePosition = String(megaphoneDisplay["horizontal_position"] ?? "center");
   const megaphonePositionClass = megaphonePosition === "left" ? "left-3 translate-x-0" : megaphonePosition === "right" ? "right-3 translate-x-0" : "left-1/2 -translate-x-1/2";
   const roomPriority = (uid: string) => {
-    const member = cloudState.profiles.find(row => row.id === uid || String(row.uid) === uid || row.special_id === uid);
+    const member = cloudProfiles.find(row => row.id === uid || String(row.uid) === uid || row.special_id === uid);
     const level = Number(member?.vip ?? 0);
     if (!member || level < 1 || !member.vip_until || Date.parse(member.vip_until) <= Date.now()) return 0;
     const raw = vipTiersForMegaphone[String(level)];
@@ -425,7 +430,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const sys = (t: string, uid?: string) => push({ kind: "sys", t, ...(uid ? { uid } : {}) });
   const showEmoji = (uid: string, img: string, mime?: string | null) => {
     const k = Date.now() + Math.random();
-    const emojiRaw = cloudState.settings.find(setting => setting.key === "animated_emoji")?.value;
+    const emojiRaw = cloudSettings.find(setting => setting.key === "animated_emoji")?.value;
     const emojiSettings = emojiRaw && typeof emojiRaw === "object" && !Array.isArray(emojiRaw) ? emojiRaw as Record<string, unknown> : {};
     const durationMs = Math.max(250, Math.min(120000, Number(emojiSettings["duration_ms"] ?? 2600) || 2600));
     const repeatMultiplier = Math.max(1, Math.min(20, Number(emojiSettings["repeat_multiplier"] ?? 1) || 1));
@@ -726,7 +731,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomGiftBarConfig = (section: GiftTab) => {
     const prefix = `video_bar_${section}`;
     const assetId = String(roomGiftDisplayConfig[`${prefix}_asset_id`] ?? "");
-    const asset = assetId ? cloudState.assets.find(item => item.id === assetId && item.url) : undefined;
+    const asset = assetId ? cloudAssets.find(item => item.id === assetId && item.url) : undefined;
     const horizontal = String(roomGiftDisplayConfig[`${prefix}_horizontal`] ?? "center");
     const vertical = String(roomGiftDisplayConfig[`${prefix}_vertical`] ?? "top");
     return {
@@ -1143,7 +1148,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const userId = String(data?.user_id ?? "");
       const emojiKey = String(data?.emoji_key ?? "");
       if (!userId || userId === cloud.profile?.id || !roomMemberIds.includes(userId) || !emojiKey) return;
-      const asset = cloudState.assets.find(item => item.id === emojiKey);
+      const asset = cloudAssets.find(item => item.id === emojiKey);
       if (asset?.url) { showEmoji(userId, asset.url, asset.mime); return; }
       const bundled = emojis.find(item => item.k === emojiKey);
       if (bundled) showEmoji(userId, bundled.img);
@@ -1421,24 +1426,24 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
   };
 
-  const emojiConfigRaw = cloudState.settings.find(setting => setting.key === "animated_emoji")?.value;
+  const emojiConfigRaw = cloudSettings.find(setting => setting.key === "animated_emoji")?.value;
   const emojiConfig = emojiConfigRaw && typeof emojiConfigRaw === "object" && !Array.isArray(emojiConfigRaw) ? emojiConfigRaw as Record<string, unknown> : {};
   const configuredEmojiIds = Array.isArray(emojiConfig["asset_ids"]) ? emojiConfig["asset_ids"].filter((value): value is string => typeof value === "string") : [];
-  const roomEmojiOptions = configuredEmojiIds.map(assetId => cloudState.assets.find(asset => asset.id === assetId)).filter((asset): asset is NonNullable<typeof asset> => !!asset).map(asset => ({ k: asset.id, img: asset.url, mime: asset.mime }));
+  const roomEmojiOptions = configuredEmojiIds.map(assetId => cloudAssets.find(asset => asset.id === assetId)).filter((asset): asset is NonNullable<typeof asset> => !!asset).map(asset => ({ k: asset.id, img: asset.url, mime: asset.mime }));
   const roomEmojis = roomEmojiOptions.length ? roomEmojiOptions : emojis.map(emoji => ({ ...emoji, mime: undefined as string | undefined }));
   const emojiBackgroundId = typeof emojiConfig["background_asset_id"] === "string" ? emojiConfig["background_asset_id"] : "";
-  const emojiBackground = cloudState.assets.find(asset => asset.id === emojiBackgroundId);
-  const cloudGifts: ShopGift[] = useMemo(() => cloudState.catalog
+  const emojiBackground = cloudAssets.find(asset => asset.id === emojiBackgroundId);
+  const cloudGifts: ShopGift[] = useMemo(() => cloudCatalog
     .filter((c) => c.kind === "gift" && c.enabled && c.url)
     .map((c) => {
       const m = (c.metadata ?? {}) as Record<string, unknown>;
       const type = String(m["type"] ?? "static");
       const audioKey = typeof m["audio_asset_key"] === "string" ? m["audio_asset_key"] : "";
       const cardBackgroundId = typeof m["card_background_asset_id"] === "string" ? m["card_background_asset_id"] : "";
-      const cardBackground = cardBackgroundId ? cloudState.assets.find(asset => asset.id === cardBackgroundId) : undefined;
+      const cardBackground = cardBackgroundId ? cloudAssets.find(asset => asset.id === cardBackgroundId) : undefined;
       const presentation = cloud?.assetPresentation.find((p: any) => p.asset_id === c.asset_id) as any;
       const soundUrl = cloud?.assets.find(a => a.id === presentation?.audio_asset_id)?.url
-        || cloudState.assets.find(a => a.asset_key === audioKey)?.url;
+        || cloudAssets.find(a => a.asset_key === audioKey)?.url;
       return {
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
         ...(cardBackground?.url ? { cardBg: cardBackground.url } : {}),
@@ -1448,7 +1453,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         animation_speed: Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1,
         ...(soundUrl ? { soundUrl } : {})
       };
-    }), [cloudState.catalog, cloudState.assets]);
+    }), [cloudCatalog, cloudAssets]);
   const giftBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
@@ -1485,7 +1490,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return out;
   }, [baseGiftLists, giftBarConfig.mapping]);
   const list = giftLists[gTab] ?? [];
-  const giftBag = cloudState.items.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudState.catalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => ({id:catalog!.id,img:catalog!.url,n:catalog!.name,p:0,mime:catalog!.mime??"",lucky:false,animated:false,full:false,ownedItemId:item.id,quantity:Math.max(1,Number((item as any).quantity??1))}));
+  const giftBag = cloudItems.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudCatalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => ({id:catalog!.id,img:catalog!.url,n:catalog!.name,p:0,mime:catalog!.mime??"",lucky:false,animated:false,full:false,ownedItemId:item.id,quantity:Math.max(1,Number((item as any).quantity??1))}));
   const activeGiftList = showGiftBag ? giftBag : list;
 
   // Gift banners are global: a gift sent in any room is announced in every
@@ -1623,7 +1628,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (giftLiveChannelRef.current === channel) giftLiveChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, roomGiftDisplayRaw, cloudState.assets]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, roomGiftDisplayRaw, cloudAssets]);
 
   // Preserve the original lucky/luxury strip independently from the new
   // room-only video-gift strip. The legacy strip remains app-wide, as before.
@@ -2503,7 +2508,7 @@ function RoomGiftBar({ item, asset, height }: {
 }
 
 function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, barAsset, barSize, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; onReady: () => void }) {
-  const { profiles } = useCloudState();
+  const profiles = useCloudStateSlice('profiles');
   const winnerProfile = profiles.find(profile => profile.id === event.user_id);
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || event.user_name || "لاعب");
   const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
@@ -2627,20 +2632,20 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const vipCfg = vipCfgRaw && typeof vipCfgRaw === "object" && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
   const vipMin = Math.max(1, Number(vipCfg['min_vip'] ?? 10) || 10);
   const cloudState = readCloud();
-  const vipTierRaw = cloudState.settings.find(s => s.key === 'vip_tiers')?.value;
+  const vipTierRaw = cloudSettings.find(s => s.key === 'vip_tiers')?.value;
   const vipTierRoot = vipTierRaw && typeof vipTierRaw === 'object' && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
   const vipTierMap = vipTierRoot['tiers'] && typeof vipTierRoot['tiers'] === 'object' && !Array.isArray(vipTierRoot['tiers']) ? vipTierRoot['tiers'] as Record<string, unknown> : {};
   const vipTierRawCfg = vipTierMap[String(u.vip)];
   const vipTierCfg = vipTierRawCfg && typeof vipTierRawCfg === 'object' && !Array.isArray(vipTierRawCfg) ? vipTierRawCfg as Record<string, unknown> : {};
-  const vipProfile = cloudState.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id);
+  const vipProfile = cloudProfiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id);
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
-  const userCardSettingRaw = cloudState.settings.find(setting => setting.key === 'user_profile_cards')?.value;
+  const userCardSettingRaw = cloudSettings.find(setting => setting.key === 'user_profile_cards')?.value;
   const userCardSetting = userCardSettingRaw && typeof userCardSettingRaw === 'object' && !Array.isArray(userCardSettingRaw) ? userCardSettingRaw as Record<string, unknown> : {};
   const userCardMap = userCardSetting['by_user'] && typeof userCardSetting['by_user'] === 'object' && !Array.isArray(userCardSetting['by_user']) ? userCardSetting['by_user'] as Record<string, unknown> : {};
   const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : undefined) ?? userCardMap[u.id] ?? '');
-  const assignedProfileCard = assignedProfileCardId ? cloudState.assets.find(asset => asset.id === assignedProfileCardId && asset.url) : undefined;
+  const assignedProfileCard = assignedProfileCardId ? cloudAssets.find(asset => asset.id === assignedProfileCardId && asset.url) : undefined;
   const vipProfileCardAssetId = vipActive ? String(vipTierCfg['profile_card_asset_id'] ?? '') : '';
-  const vipProfileCard = vipProfileCardAssetId ? cloudState.assets.find(asset => asset.id === vipProfileCardAssetId && asset.url) : undefined;
+  const vipProfileCard = vipProfileCardAssetId ? cloudAssets.find(asset => asset.id === vipProfileCardAssetId && asset.url) : undefined;
   const profileCardAsset = assignedProfileCard || vipProfileCard;
   const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
   const protectedMute = tierProtect('protect_mute');
@@ -2701,10 +2706,11 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
   const [cImg, setCImg] = useState<string | null>(hasCustomCover ? cover : null);
   const [bImg, setBImg] = useState<string | null>(hasCustomBg ? bg : null);
   const [mics, setMics] = useState(Math.min(20, Math.max(1, micCount)));
-  const cloudState = useCloudState();
-  const vipLevel = Number(cloudState.profile?.vip ?? 0);
-  const vipUntil = cloudState.profile?.vip_until;
-  const vipRootRaw = cloudState.settings.find(row => row.key === "vip_tiers")?.value;
+  const cloudProfile = useCloudStateSlice('profile');
+  const cloudSettings = useCloudStateSlice('settings');
+  const vipLevel = Number(cloudProfile?.vip ?? 0);
+  const vipUntil = cloudProfile?.vip_until;
+  const vipRootRaw = cloudSettings.find(row => row.key === "vip_tiers")?.value;
   const vipRoot = vipRootRaw && typeof vipRootRaw === "object" && !Array.isArray(vipRootRaw) ? vipRootRaw as Record<string, unknown> : {};
   const vipTiers = vipRoot["tiers"] && typeof vipRoot["tiers"] === "object" && !Array.isArray(vipRoot["tiers"]) ? vipRoot["tiers"] as Record<string, unknown> : {};
   const vipTierRaw = vipTiers[String(vipLevel)];
@@ -2757,7 +2763,10 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 }
 
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
-  const {catalog, assets, settings, profiles}=useCloudState();
+  const catalog=useCloudStateSlice('catalog');
+  const assets=useCloudStateSlice('assets');
+  const settings=useCloudStateSlice('settings');
+  const profiles=useCloudStateSlice('profiles');
   const {data:cloudData}=useCloud();
   const directEntryAssetId = u.entry?.startsWith("asset-") ? u.entry.slice(6) : "";
   const directEntryAsset = directEntryAssetId ? assets.find(asset => asset.id === directEntryAssetId) : undefined;
