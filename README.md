@@ -66,3 +66,6 @@ Latest room fixes (2026-12-07T15:39:34.277Z):
 
 
 Farm Wheel timing defaults are synchronized to 4 seconds preparation, 15 seconds betting, and 3 seconds spin; the admin settings show the same 15/3 values. The active Supabase settings row stores those timings and the weighted x5/x10/x15/x25 distribution.
+
+
+Winner ticker identity fallback also resolves the signed-in profile when the winner is the current user, so the correct profile photo and display name remain visible.
