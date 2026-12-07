@@ -114,13 +114,14 @@ public class NativeMediaPlugin extends Plugin {
                 slot.frame.setBackgroundColor(Color.TRANSPARENT);
                 slot.frame.setClipChildren(false);
                 slot.frame.setClipToPadding(false);
-                createRenderer(slot);
                 ensureOverlay();
                 overlayHost.addView(slot.frame, new FrameLayout.LayoutParams(1, 1));
                 slots.put(id, slot);
+                createRenderer(slot);
                 updateBounds(slot, options);
                 call.resolve();
             } catch (Exception error) {
+                detachInternal(id);
                 call.reject("Unable to create Android native media renderer", error);
             }
         });
