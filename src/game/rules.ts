@@ -163,7 +163,11 @@ export function spinDelays(steps: number, totalMs: number): number[] {
 }
 
 export function formatCoins(value: number): string {
-  return Math.round(value).toLocaleString("en-US");
+  const amount = Math.max(0, Number(value) || 0);
+  if (amount >= 1_000_000_000) return `${(amount / 1_000_000_000).toFixed(amount % 1_000_000_000 === 0 ? 0 : 1)}B`;
+  if (amount >= 1_000_000) return `${(amount / 1_000_000).toFixed(amount % 1_000_000 === 0 ? 0 : 1)}M`;
+  if (amount >= 1_000) return `${(amount / 1_000).toFixed(amount % 1_000 === 0 ? 0 : 1)}K`;
+  return Math.round(amount).toLocaleString("en-US");
 }
 
 export function chipLabel(value: number): string {
