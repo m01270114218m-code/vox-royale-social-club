@@ -235,7 +235,11 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
   const spinStart = useRef(0);
   const betsRef = useRef<Bets>({});
   const playerRef = useRef<Player | null>(null);
-  const loadTop = async (_args: { data: { playerId: string | null } }) => ({ top: [] as TopPlayer[] });
+  const loadTop = async () => {
+    const { data, error } = await supabase.rpc("farm_wheel_top_players_today", { p_limit: 10 });
+    if (error) throw error;
+    return { top: ((data ?? []) as Array<{ name: string; total: number | string; is_me: boolean }>).map((row) => ({ name: row.name, total: Number(row.total), isMe: Boolean(row.is_me) })) };
+  };
 
   soundRef.current = soundOn;
   betsRef.current = state.bets;
@@ -262,7 +266,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       } catch { /* use an empty local history */ }
       dispatch({ type: "hydrate", saved, today, walletBalance: Number(profile.coins ?? 0) });
       setHydrated(true);
-      loadTop({ data: { playerId: current.id } }).then((result) => { if (active) setTop(result.top); }).catch(() => undefined);
+      loadTop().then((result) => { if (active) setTop(result.top); }).catch(() => undefined);
     }).catch(() => { if (active) setNotice("تعذر التحقق من حسابك الآن"); });
     return () => { active = false; };
   }, [profile?.id]);
@@ -326,7 +330,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           if (error) throw error;
           const result = data as { outcome?: string; balance?: number };
           if (!isItem(result?.outcome) || !Number.isFinite(Number(result.balance))) throw new Error("INVALID_ROUND_RESULT");
-          const ranking = playerRef.current ? (await loadTop({ data: { playerId: playerRef.current.id } })).top : null;
+          const ranking = playerRef.current ? (await loadTop()).top : null;
           run(result.outcome, ranking, Number(result.balance));
         })
         .catch((error) => {
