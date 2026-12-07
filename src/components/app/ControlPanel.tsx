@@ -22,7 +22,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
   { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }] },
   { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
-  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
+  { n: 'الملف الشخصي والواجهة', items: [{ k: 'profile_card', n: 'بطاقة الملف الشخصي', i: Users }, { k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -144,6 +144,7 @@ export function ControlPanel() {
       {section === 'agencies' && <Agencies {...p} />}
       {section === 'rooms' && <Rooms {...p} />}
       {section === 'asset_display' && <AssetDisplay {...p} />}
+      {section === 'profile_card' && <ProfileCardSettings {...p} />}
       {section === 'voice_wave' && <VoiceWaveSettings {...p} />}
       {section === 'updates' && <Updates {...p} />}
       {section === 'development' && <Development {...p} />}
@@ -1435,6 +1436,57 @@ function VoiceWaveSettings(p: P) {
     </div>
     <p className="mt-1 text-[10.5px] text-muted-foreground">السرعة 1 = طبيعية، أعلى = أسرع، أقل = أبطأ. الحجم يضبط التكبير، والعرض يضبط مساحة الأصل حول صورة المتحدث.</p>
   </Block>;
+}
+
+function ProfileCardSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const tiersRoot = read('vip_tiers');
+  const tiers = obj(tiersRoot['tiers']);
+  const [selectedTier, setSelectedTier] = useState(1);
+  const tier = obj(tiers[String(selectedTier)]);
+  const [fontScale, setFontScale] = useState(String(read('profile_card_display')['font_scale'] ?? 1.08));
+  const [panelOpacity, setPanelOpacity] = useState(String(read('profile_card_display')['panel_opacity'] ?? 0.98));
+  const [textColor, setTextColor] = useState(String(read('profile_card_display')['text_color'] ?? '#101827'));
+  const cfg = read('profile_card_display');
+  useEffect(() => {
+    setFontScale(String(cfg['font_scale'] ?? 1.08));
+    setPanelOpacity(String(cfg['panel_opacity'] ?? 0.98));
+    setTextColor(String(cfg['text_color'] ?? '#101827'));
+  }, [p.d.settings]);
+  const saveTierCard = (assetId: string | null) => {
+    const next = { ...tiers, [String(selectedTier)]: { ...tier, profile_card_asset_id: assetId } };
+    void update('vip_tiers', { tiers: next as Json });
+  };
+  return <>
+    <Block title="بطاقة الملف الشخصي حسب مستوى VIP">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر بطاقة مستقلة لكل مستوى. إذا لم يكن للمستخدم أصل بطاقة محدد أو لم يكن لديه VIP نشط، تظهر مساحة البطاقة فارغة بدون استعارة بطاقة مستخدم آخر أو صورة افتراضية.</p>
+      <Field label="مستوى VIP">
+        <div className="grid grid-cols-3 gap-1.5">{Array.from({ length: 6 }, (_, i) => i + 1).map(n => <button type="button" key={n} onClick={() => setSelectedTier(n)} className={`chip press justify-center ${selectedTier === n ? 'chip-active' : ''}`}>VIP {n}</button>)}</div>
+      </Field>
+      <AssetPicker includeAll assets={p.assets} section="vip" value={typeof tier['profile_card_asset_id'] === 'string' ? tier['profile_card_asset_id'] : null} onChange={saveTierCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+      <div className="rounded-xl border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">بدون أصل محدد = بطاقة فارغة. يتم عرض بيانات المستخدم فوق البطاقة فقط مع مساحة قراءة واضحة.</div>
+    </Block>
+    <Block title="وضوح الكتابة والبيانات على البطاقة">
+      <p className="mb-2 text-[11px] text-muted-foreground">تُطبّق الإعدادات على الاسم والـ ID والشارات والنبذة والإحصائيات، مع إبقاء أبعاد البطاقة ومواقع عناصرها كما هي.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="تكبير الكتابة (0.9–1.4)">
+          <Input type="number" min="0.9" max="1.4" step="0.02" className={fieldClass} value={fontScale} onChange={e => setFontScale(e.target.value)} onBlur={() => void update('profile_card_display', { font_scale: Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08)) })} />
+        </Field>
+        <Field label="وضوح خلفية البيانات (0.8–1)">
+          <Input type="number" min="0.8" max="1" step="0.02" className={fieldClass} value={panelOpacity} onChange={e => setPanelOpacity(e.target.value)} onBlur={() => void update('profile_card_display', { panel_opacity: Math.max(.8, Math.min(1, Number(panelOpacity) || .98)) })} />
+        </Field>
+      </div>
+      <Field label="لون الكتابة">
+        <div className="flex items-center gap-2"><input type="color" aria-label="لون كتابة البطاقة" className="h-10 w-14 rounded-lg border border-border bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#101827'} onChange={e => { setTextColor(e.target.value); void update('profile_card_display', { text_color: e.target.value }); }} /><span className="text-[11px] text-muted-foreground">اختر لونًا عالي التباين مع خلفية البيانات.</span></div>
+      </Field>
+      <div className="rounded-xl border border-border p-3 shadow-sm" style={{ backgroundColor: `rgba(255,255,255,${Math.max(.8, Math.min(1, Number(panelOpacity) || .98))})`, color: textColor }}>
+        <p className="text-center font-black" style={{ fontSize: `${17 * Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08))}px` }}>معاينة اسم المستخدم</p>
+        <p className="mt-1 text-center font-bold" style={{ fontSize: `${11 * Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08))}px` }}>ID 123456 · المستوى · VIP</p>
+        <p className="mt-1 text-center text-xs">المتابعون · المتابَعون · الكاريزما</p>
+      </div>
+      <p className="text-[10px] text-muted-foreground">تظهر البيانات بوضوح حتى مع الأصول ذات الألوان أو الزخارف القوية. لا يتم تغيير مقاس البطاقة أو أماكن عناصرها.</p>
+    </Block>
+  </>;
 }
 
 function AssetDisplay({ d, save, refresh }: P) {
