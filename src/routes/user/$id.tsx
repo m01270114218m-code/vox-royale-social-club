@@ -4,7 +4,7 @@ import { Copy, Plus, Check, MessageCircle, Gift as GiftIcon, Pencil } from "luci
 import { toast } from "@/components/app/toast";
 import { SubHeader } from "@/components/app/AppShell";
 import { images, gifts, frames, entries, bubbles } from "@/components/app/data";
-import { findUser, useProfile } from "@/components/app/profile";
+import { findUser, meAsUser, useProfile } from "@/components/app/profile";
 import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName, Media } from "@/components/app/ui";
 import { useCloud } from '@/components/app/cloud';
 import { supabase } from '@/integrations/supabase/client';
@@ -19,7 +19,7 @@ function UserPage() {
   const queryClient=useQueryClient();
   const { id } = Route.useParams();
   const p = useProfile();
-  const u = findUser(id, p);
+  const u = findUser(id, p) ?? (id === "me" && data?.profile ? meAsUser(p) : undefined);
   if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">المستخدم غير موجود</p></div>;
   const vipSettingsRaw = data?.settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value;
   const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === "object" && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
