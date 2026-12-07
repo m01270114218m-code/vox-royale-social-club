@@ -1,0 +1,485 @@
+package com.sadachat.app;
+
+import android.graphics.Color;
+import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.DisplayMetrics;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+
+import androidx.annotation.NonNull;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.datasource.DefaultDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.PlayerView;
+import androidx.vectordrawable.graphics.drawable.Animatable2Compat;
+
+import com.bumptech.glide.Glide;
+import com.bumptech.glide.RequestManager;
+import com.bumptech.glide.load.engine.DiskCacheStrategy;
+import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.transition.Transition;
+import com.bumptech.glide.load.resource.gif.GifDrawable;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.opensource.svgaplayer.SVGACallback;
+import com.opensource.svgaplayer.SVGAImageView;
+import com.opensource.svgaplayer.SVGAParser;
+import com.opensource.svgaplayer.SVGAVideoEntity;
+
+import java.lang.reflect.Field;
+import java.net.URL;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
+@CapacitorPlugin(name = "NativeMedia")
+public class NativeMediaPlugin extends Plugin {
+    private final Map<String, MediaSlot> slots = new HashMap<>();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private FrameLayout overlayHost;
+    private RequestManager glide;
+
+    private static final class MediaSlot {
+        String id;
+        String kind;
+        String source;
+        boolean loop;
+        boolean controls;
+        boolean muted;
+        boolean readySent;
+        int repeatsRemaining;
+        float speed;
+        double introSkip;
+        FrameLayout frame;
+        View mediaView;
+        ExoPlayer player;
+        PlayerView playerView;
+        ImageView imageView;
+        SVGAImageView svgaView;
+        CustomTarget<GifDrawable> gifTarget;
+        Runnable clock;
+        double durationSeconds;
+    }
+
+    @Override
+    public void load() {
+        super.load();
+        glide = Glide.with(this);
+    }
+
+    @PluginMethod
+    public void attach(PluginCall call) {
+        JSObject options = call.getData();
+        String id = options.getString("id");
+        String source = options.getString("src");
+        String kind = options.getString("kind");
+        if (id == null || source == null || kind == null) {
+            call.reject("Native media requires id, src and kind");
+            return;
+        }
+        mainHandler.post(() -> {
+            try {
+                detachInternal(id);
+                MediaSlot slot = new MediaSlot();
+                slot.id = id;
+                slot.kind = kind;
+                slot.source = source;
+                slot.loop = options.getBoolean("loop", true);
+                slot.controls = options.getBoolean("controls", false);
+                slot.muted = options.getBoolean("muted", true);
+                slot.speed = (float) Math.max(0.1, Math.min(10.0, options.getDouble("playbackRate", 1.0)));
+                slot.introSkip = Math.max(0.0, options.getDouble("introSkipSeconds", 0.0));
+                int repeats = options.getInteger("repeatCount", 1);
+                slot.repeatsRemaining = Math.max(0, Math.min(100, repeats) - 1);
+                slot.frame = new FrameLayout(getActivity());
+                slot.frame.setBackgroundColor(Color.TRANSPARENT);
+                slot.frame.setClipChildren(false);
+                slot.frame.setClipToPadding(false);
+                createRenderer(slot);
+                ensureOverlay();
+                overlayHost.addView(slot.frame, new FrameLayout.LayoutParams(1, 1));
+                slots.put(id, slot);
+                updateBounds(slot, options);
+                call.resolve();
+            } catch (Exception error) {
+                call.reject("Unable to create Android native media renderer", error);
+            }
+        });
+    }
+
+    @PluginMethod
+    public void syncBounds(PluginCall call) {
+        JSArray items = call.getArray("items");
+        if (items == null) { call.resolve(); return; }
+        mainHandler.post(() -> {
+            for (int i = 0; i < items.length(); i++) {
+                try {
+                    JSObject item = items.getJSONObject(i);
+                    MediaSlot slot = slots.get(item.getString("id"));
+                    if (slot != null) updateBounds(slot, item);
+                } catch (Exception ignored) { }
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setPlayback(PluginCall call) {
+        String id = call.getString("id");
+        String action = call.getString("action", "pause");
+        mainHandler.post(() -> {
+            MediaSlot slot = slots.get(id);
+            if (slot != null && slot.player != null) {
+                if ("play".equals(action)) slot.player.play();
+                else if ("pause".equals(action)) slot.player.pause();
+                else if ("stop".equals(action)) { slot.player.pause(); slot.player.seekTo(0); }
+            } else if (slot != null && slot.svgaView != null) {
+                if ("play".equals(action)) slot.svgaView.startAnimation();
+                else if ("pause".equals(action)) slot.svgaView.pauseAnimation();
+                else if ("stop".equals(action)) slot.svgaView.stopAnimation();
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void seek(PluginCall call) {
+        String id = call.getString("id");
+        double seconds = Math.max(0, call.getDouble("seconds", 0.0));
+        mainHandler.post(() -> {
+            MediaSlot slot = slots.get(id);
+            if (slot != null && slot.player != null) slot.player.seekTo((long) (seconds * 1000.0));
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void setRate(PluginCall call) {
+        String id = call.getString("id");
+        float rate = (float) Math.max(0.1, Math.min(10.0, call.getDouble("rate", 1.0)));
+        mainHandler.post(() -> {
+            MediaSlot slot = slots.get(id);
+            if (slot != null) {
+                slot.speed = rate;
+                if (slot.player != null) slot.player.setPlaybackParameters(new PlaybackParameters(rate));
+            }
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void detach(PluginCall call) {
+        String id = call.getString("id");
+        mainHandler.post(() -> {
+            detachInternal(id);
+            call.resolve();
+        });
+    }
+
+    @PluginMethod
+    public void detachAll(PluginCall call) {
+        mainHandler.post(() -> {
+            for (String id : slots.keySet().toArray(new String[0])) detachInternal(id);
+            call.resolve();
+        });
+    }
+
+    private void ensureOverlay() {
+        if (overlayHost != null) return;
+        View content = getActivity().findViewById(android.R.id.content);
+        if (!(content instanceof FrameLayout)) throw new IllegalStateException("Android content root is not a FrameLayout");
+        overlayHost = (FrameLayout) content;
+        overlayHost.setClipChildren(false);
+    }
+
+    private void createRenderer(MediaSlot slot) throws Exception {
+        if ("video".equals(slot.kind)) {
+            ExoPlayer player = new ExoPlayer.Builder(getActivity()).build();
+            slot.player = player;
+            PlayerView playerView = new PlayerView(getActivity());
+            slot.playerView = playerView;
+            playerView.setUseController(slot.controls);
+            playerView.setUseTextureView(true);
+            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            playerView.setKeepContentOnPlayerReset(true);
+            playerView.setShutterBackgroundColor(Color.TRANSPARENT);
+            playerView.setBackgroundColor(Color.TRANSPARENT);
+            playerView.setPlayer(player);
+            playerView.setClickable(slot.controls);
+            slot.mediaView = playerView;
+            slot.frame.addView(playerView, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            player.setVolume(slot.muted ? 0f : 1f);
+            player.setPlaybackParameters(new PlaybackParameters(slot.speed));
+            player.addListener(new Player.Listener() {
+                @Override public void onPlaybackStateChanged(int state) {
+                    if (state == Player.STATE_READY) {
+                        long duration = player.getDuration();
+                        slot.durationSeconds = duration > 0 ? duration / 1000.0 : 0;
+                        if (slot.introSkip > 0.05 && duration > 0 && duration / 1000.0 > slot.introSkip + 1.0
+                                && player.getCurrentPosition() < (long) (slot.introSkip * 1000.0)) {
+                            player.seekTo((long) (slot.introSkip * 1000.0));
+                        }
+                        player.play();
+                    } else if (state == Player.STATE_ENDED) {
+                        if (slot.loop) {
+                            player.seekTo(0);
+                            player.play();
+                        } else if (slot.repeatsRemaining > 0) {
+                            slot.repeatsRemaining--;
+                            emit(slot, "replay", player.getCurrentPosition(), slot.durationSeconds);
+                            player.seekTo(0);
+                            player.play();
+                        } else {
+                            player.pause();
+                            emit(slot, "ended", player.getCurrentPosition(), slot.durationSeconds);
+                            stopClock(slot);
+                        }
+                    }
+                }
+
+                @Override public void onRenderedFirstFrame() {
+                    if (!slot.readySent) {
+                        slot.readySent = true;
+                        emit(slot, "ready", player.getCurrentPosition(), slot.durationSeconds);
+                    }
+                    startClock(slot);
+                }
+
+                @Override public void onPlayerError(@NonNull androidx.media3.common.PlaybackException error) {
+                    emitError(slot, error.getMessage() == null ? "Native video decode failed" : error.getMessage());
+                }
+            });
+            String resolved = resolveVideoSource(slot.source);
+            MediaItem mediaItem = MediaItem.fromUri(Uri.parse(resolved));
+            player.setMediaSource(new androidx.media3.exoplayer.source.ProgressiveMediaSource.Factory(
+                    new DefaultDataSource.Factory(getActivity())).createMediaSource(mediaItem));
+            player.prepare();
+            player.setPlayWhenReady(true);
+            return;
+        }
+
+        if ("svga".equals(slot.kind)) {
+            SVGAImageView view = new SVGAImageView(getActivity());
+            slot.svgaView = view;
+            view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            view.setBackgroundColor(Color.TRANSPARENT);
+            view.setLoops(slot.loop ? 0 : Math.max(1, slot.repeatsRemaining + 1));
+            view.setClearsAfterDetached(true);
+            view.setCallback(new SVGACallback() {
+                @Override public void onPause() { }
+                @Override public void onFinished() { emit(slot, "ended", 0, 0); }
+                @Override public void onRepeat() { emit(slot, "replay", 0, 0); }
+                @Override public void onStep(int frame, double percentage) { }
+            });
+            slot.mediaView = view;
+            slot.frame.addView(view, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            loadSvga(slot);
+            return;
+        }
+
+        ImageView image = new ImageView(getActivity());
+        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setBackgroundColor(Color.TRANSPARENT);
+        image.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+        slot.imageView = image;
+        slot.mediaView = image;
+        slot.frame.addView(image, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        loadImage(slot);
+    }
+
+    private void loadImage(MediaSlot slot) {
+        String source = resolveImageSource(slot.source);
+        if (slot.source.toLowerCase().contains(".gif") || slot.source.toLowerCase().contains("image/gif")) {
+            slot.gifTarget = new CustomTarget<GifDrawable>() {
+                @Override public void onResourceReady(@NonNull GifDrawable resource, Transition<? super GifDrawable> transition) {
+                    resource.setLoopCount(slot.loop ? GifDrawable.LOOP_FOREVER : Math.max(1, slot.repeatsRemaining + 1));
+                    resource.setSpeed(slot.speed);
+                    resource.registerAnimationCallback(new Animatable2Compat.AnimationCallback() {
+                        @Override public void onAnimationEnd(Drawable drawable) {
+                            if (!slot.loop) emit(slot, "ended", 0, 0);
+                        }
+                    });
+                    slot.imageView.setImageDrawable(resource);
+                    emit(slot, "ready", 0, 0);
+                }
+                @Override public void onLoadCleared(Drawable placeholder) { }
+            };
+            Glide.with(getActivity()).asGif().load(source).diskCacheStrategy(DiskCacheStrategy.DATA).into(slot.gifTarget);
+        } else {
+            Glide.with(getActivity()).load(source).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+                    .into(new CustomTarget<Drawable>() {
+                        @Override public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {
+                            slot.imageView.setImageDrawable(resource);
+                            emit(slot, "ready", 0, 0);
+                        }
+                        @Override public void onLoadCleared(Drawable placeholder) { }
+                    });
+        }
+    }
+
+    private void loadSvga(MediaSlot slot) {
+        SVGAParser parser = new SVGAParser(getActivity());
+        String source = slot.source;
+        SVGAParser.ParseCompletion callback = new SVGAParser.ParseCompletion() {
+            @Override public void onComplete(@NonNull SVGAVideoEntity videoItem) {
+                if (!slots.containsKey(slot.id)) return;
+                slot.svgaView.setVideoItem(videoItem);
+                slot.svgaView.startAnimation();
+                applySvgaRate(slot);
+                emit(slot, "ready", 0, 0);
+            }
+            @Override public void onError() { emitError(slot, "SVGA parse failed"); }
+        };
+        try {
+            Uri uri = Uri.parse(source);
+            if (isCapacitorLocal(uri)) {
+                String assetPath = "public" + uri.getPath();
+                parser.decodeFromAssets(assetPath, callback);
+            } else {
+                parser.decodeFromURL(new URL(source), callback);
+            }
+        } catch (Exception error) {
+            emitError(slot, error.getMessage() == null ? "SVGA source invalid" : error.getMessage());
+        }
+    }
+
+    private void applySvgaRate(MediaSlot slot) {
+        if (Math.abs(slot.speed - 1f) < 0.001f) return;
+        try {
+            Field field = SVGAImageView.class.getDeclaredField("mAnimator");
+            field.setAccessible(true);
+            Object value = field.get(slot.svgaView);
+            if (value instanceof android.animation.ValueAnimator) {
+                android.animation.ValueAnimator animator = (android.animation.ValueAnimator) value;
+                animator.setDuration(Math.max(1L, (long) (animator.getDuration() / slot.speed)));
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private String resolveVideoSource(String source) {
+        Uri uri = Uri.parse(source);
+        if (isCapacitorLocal(uri)) return "asset:///public" + uri.getPath();
+        return source;
+    }
+
+    private String resolveImageSource(String source) {
+        Uri uri = Uri.parse(source);
+        if (isCapacitorLocal(uri)) return "file:///android_asset/public" + uri.getPath();
+        return source;
+    }
+
+    private boolean isCapacitorLocal(Uri uri) {
+        String host = uri.getHost();
+        return ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()))
+                && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host));
+    }
+
+    private void updateBounds(MediaSlot slot, JSObject bounds) {
+        WebView webView = getBridge() == null ? null : getBridge().getWebView();
+        if (webView == null || overlayHost == null || slot.frame == null) return;
+        double x = bounds.getDouble("x", 0.0);
+        double y = bounds.getDouble("y", 0.0);
+        double width = bounds.getDouble("width", 0.0);
+        double height = bounds.getDouble("height", 0.0);
+        boolean visible = bounds.getBoolean("visible", true) && width > 0.5 && height > 0.5;
+        if (!visible) {
+            slot.frame.setVisibility(View.INVISIBLE);
+            return;
+        }
+        int[] webLocation = new int[2];
+        int[] hostLocation = new int[2];
+        webView.getLocationOnScreen(webLocation);
+        overlayHost.getLocationOnScreen(hostLocation);
+        float scale = getActivity().getResources().getDisplayMetrics().density * webView.getScale();
+        int left = Math.round(webLocation[0] - hostLocation[0] + (float) x * scale);
+        int top = Math.round(webLocation[1] - hostLocation[1] + (float) y * scale);
+        int w = Math.max(1, Math.round((float) width * scale));
+        int h = Math.max(1, Math.round((float) height * scale));
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) slot.frame.getLayoutParams();
+        if (params == null || params.width != w || params.height != h || params.leftMargin != left || params.topMargin != top) {
+            if (params == null) params = new FrameLayout.LayoutParams(w, h);
+            params.width = w; params.height = h; params.leftMargin = left; params.topMargin = top;
+            slot.frame.setLayoutParams(params);
+        }
+        slot.frame.setVisibility(View.VISIBLE);
+    }
+
+    private void startClock(MediaSlot slot) {
+        if (slot.clock != null || slot.player == null) return;
+        slot.clock = new Runnable() {
+            @Override public void run() {
+                if (slot.player == null || !slots.containsKey(slot.id)) return;
+                emit(slot, "timeUpdate", slot.player.getCurrentPosition(), slot.player.getDuration());
+                if (slot.player.isPlaying()) mainHandler.postDelayed(this, 200);
+                else slot.clock = null;
+            }
+        };
+        mainHandler.post(slot.clock);
+    }
+
+    private void stopClock(MediaSlot slot) {
+        if (slot.clock != null) mainHandler.removeCallbacks(slot.clock);
+        slot.clock = null;
+    }
+
+    private void emit(MediaSlot slot, String event, long positionMs, double durationSeconds) {
+        JSObject data = new JSObject();
+        data.put("id", slot.id);
+        data.put("event", event);
+        data.put("currentTime", Math.max(0, positionMs) / 1000.0);
+        data.put("duration", durationSeconds > 0 ? durationSeconds : slot.durationSeconds);
+        data.put("playbackRate", slot.speed);
+        notifyListeners("mediaEvent", data);
+    }
+
+    private void emitError(MediaSlot slot, String message) {
+        JSObject data = new JSObject();
+        data.put("id", slot.id);
+        data.put("event", "error");
+        data.put("message", message);
+        notifyListeners("mediaEvent", data);
+    }
+
+    private void detachInternal(String id) {
+        if (id == null) return;
+        MediaSlot slot = slots.remove(id);
+        if (slot == null) return;
+        stopClock(slot);
+        if (slot.player != null) {
+            slot.player.stop();
+            slot.player.clearMediaItems();
+            slot.player.release();
+            slot.player = null;
+        }
+        if (slot.gifTarget != null) Glide.with(getActivity()).clear(slot.gifTarget);
+        if (slot.svgaView != null) {
+            slot.svgaView.stopAnimation();
+            slot.svgaView.clear();
+        }
+        if (slot.frame != null && slot.frame.getParent() instanceof ViewGroup) {
+            ((ViewGroup) slot.frame.getParent()).removeView(slot.frame);
+        }
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        for (String id : slots.keySet().toArray(new String[0])) detachInternal(id);
+        super.handleOnDestroy();
+    }
+}
