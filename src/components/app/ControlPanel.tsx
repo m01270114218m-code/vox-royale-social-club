@@ -32,7 +32,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'الغرف والصوت والألعاب', items: [
     { k: 'rooms', n: 'الغرف', i: DoorOpen }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen },
     { k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed },
-    { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 },
+    { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'megaphone', n: 'بوق الخادم', i: Send },
     { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed },
   ] },
   { n: 'الملف الشخصي والهوية', items: [
@@ -180,6 +180,7 @@ export function ControlPanel() {
       {section === 'asset_display' && <AssetDisplay {...p} />}
       {section === 'profile_card' && <ProfileCardSettings {...p} />}
       {section === 'voice_wave' && <VoiceWaveSettings {...p} />}
+      {section === 'megaphone' && <ServerMegaphoneSettings {...p} />}
       {section === 'updates' && <Updates {...p} />}
       {section === 'development' && <Development {...p} />}
       {section === 'roulette' && <RouletteSettings {...p} />}
@@ -702,9 +703,8 @@ function LuckySettings(p: P) {
   </Block>;
 }
 
-function VipProtectionSettings(p: P) {
+function ServerMegaphoneSettings(p: P) {
   const { read, update } = useSetting(p);
-  const cfg = read('vip_protection');
   const megaphoneDisplay = read('server_megaphone_display');
   const megaphoneAssetId = String(megaphoneDisplay['asset_id'] ?? '');
   const [megaphoneDuration, setMegaphoneDuration] = useState(String(megaphoneDisplay['duration_seconds'] ?? 12));
@@ -713,6 +713,37 @@ function VipProtectionSettings(p: P) {
     setMegaphoneDuration(String(megaphoneDisplay['duration_seconds'] ?? 12));
     setMegaphoneTop(String(megaphoneDisplay['top_offset_px'] ?? 12));
   }, [p.d.settings]);
+  return     <Block title="أصل شريط بوق الخادم">
+      <p className="mb-2 text-[10.5px] text-muted-foreground">يظهر الأصل المختار مع رسالة بوق الخادم في كل غرفة للمستخدمين المتصلين. الأصل القديم يظل محفوظًا في مكتبة الأصول ويمكن الرجوع إليه باختياره.</p>
+      <Field label="الأصل المرئي لشريط البوق">
+        <select className={fieldClass} value={megaphoneAssetId} onChange={e => void update('server_megaphone_display', { asset_id: e.target.value || null })}>
+          <option value="">استخدم الشريط الافتراضي</option>
+          {assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}
+        </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="مدة ظهور البوق (ثانية)">
+          <Input type="number" min="3" max="60" className={fieldClass} value={megaphoneDuration} onChange={e => setMegaphoneDuration(e.target.value)} onBlur={() => void update('server_megaphone_display', { duration_seconds: Math.max(3, Math.min(60, Number(megaphoneDuration) || 12)) })} />
+        </Field>
+        <Field label="المسافة من أعلى الشاشة (px)">
+          <Input type="number" min="0" max="200" className={fieldClass} value={megaphoneTop} onChange={e => setMegaphoneTop(e.target.value)} onBlur={() => void update('server_megaphone_display', { top_offset_px: Math.max(0, Math.min(200, Number(megaphoneTop) || 0)) })} />
+        </Field>
+      </div>
+      <Field label="موضع شريط البوق أفقيًا">
+        <select className={fieldClass} value={String(megaphoneDisplay['horizontal_position'] ?? 'center')} onChange={e => void update('server_megaphone_display', { horizontal_position: e.target.value })}>
+          <option value="center">منتصف أعلى الشاشة</option>
+          <option value="left">أعلى اليسار</option>
+          <option value="right">أعلى اليمين</option>
+        </select>
+      </Field>
+      <p className="text-[10px] text-muted-foreground">يتم تطبيق المدة والموضع فورًا على جميع الغرف دون تحديث التطبيق. الحد الأقصى للمدة 60 ثانية.</p>
+    </Block>
+;
+}
+
+function VipProtectionSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('vip_protection');
   const tierSettings = read('vip_tiers');
   const tiers = obj(tierSettings['tiers']);
   const tiersRef = useRef(tiers);
@@ -804,31 +835,6 @@ function VipProtectionSettings(p: P) {
         ] as const).map(([key,label]) => <label key={key} className="flex items-center justify-between rounded-lg bg-secondary px-2 py-2 text-[10.5px] font-bold text-navy"><span>{label}</span><Switch checked={cfg[key] !== false} onCheckedChange={v => void update('vip_protection', { [key]: v })} /></label>)}
       </div>
       <p className="mt-2 text-[10px] font-bold text-muted-foreground">هذه إعدادات افتراضية عامة، ويمكن تخصيص كل مستوى VIP بشكل مستقل أدناه.</p>
-    </Block>
-    <Block title="أصل شريط بوق الخادم">
-      <p className="mb-2 text-[10.5px] text-muted-foreground">يظهر الأصل المختار مع رسالة بوق الخادم في كل غرفة للمستخدمين المتصلين. الأصل القديم يظل محفوظًا في مكتبة الأصول ويمكن الرجوع إليه باختياره.</p>
-      <Field label="الأصل المرئي لشريط البوق">
-        <select className={fieldClass} value={megaphoneAssetId} onChange={e => void update('server_megaphone_display', { asset_id: e.target.value || null })}>
-          <option value="">استخدم الشريط الافتراضي</option>
-          {assetList.map(x => <option key={x.id} value={x.id}>{x.name || x.title || x.asset_key}</option>)}
-        </select>
-      </Field>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="مدة ظهور البوق (ثانية)">
-          <Input type="number" min="3" max="60" className={fieldClass} value={megaphoneDuration} onChange={e => setMegaphoneDuration(e.target.value)} onBlur={() => void update('server_megaphone_display', { duration_seconds: Math.max(3, Math.min(60, Number(megaphoneDuration) || 12)) })} />
-        </Field>
-        <Field label="المسافة من أعلى الشاشة (px)">
-          <Input type="number" min="0" max="200" className={fieldClass} value={megaphoneTop} onChange={e => setMegaphoneTop(e.target.value)} onBlur={() => void update('server_megaphone_display', { top_offset_px: Math.max(0, Math.min(200, Number(megaphoneTop) || 0)) })} />
-        </Field>
-      </div>
-      <Field label="موضع شريط البوق أفقيًا">
-        <select className={fieldClass} value={String(megaphoneDisplay['horizontal_position'] ?? 'center')} onChange={e => void update('server_megaphone_display', { horizontal_position: e.target.value })}>
-          <option value="center">منتصف أعلى الشاشة</option>
-          <option value="left">أعلى اليسار</option>
-          <option value="right">أعلى اليمين</option>
-        </select>
-      </Field>
-      <p className="text-[10px] text-muted-foreground">يتم تطبيق المدة والموضع فورًا على جميع الغرف دون تحديث التطبيق. الحد الأقصى للمدة 60 ثانية.</p>
     </Block>
     <Block title="تخصيص كل مستوى VIP وأصوله">
       <Field label="اختر مستوى VIP">
