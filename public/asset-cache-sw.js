@@ -21,7 +21,12 @@ function assetInfo(input) {
   } catch (_) { return null; }
 }
 
+function isStreamMedia(request) {
+  return /\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|3gp|mpeg|mpg|flv|ts)$/i.test(new URL(request.url).pathname);
+}
+
 async function cachedResponse(request, cache) {
+  if (isStreamMedia(request)) return null;
   const info = assetInfo(request);
   if (!info) return null;
   const response = await cache.match(info.key);
@@ -55,11 +60,16 @@ self.addEventListener("fetch", event => {
     const info = assetInfo(event.request);
     try {
       const response = await fetch(event.request);
-      if (response.status === 200 && response.type !== "opaque" && info && !/\\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|3gp|mpeg|mpg|flv|ts)(?:[?#]|$)/i.test(new URL(event.request.url).pathname)) await cache.put(info.key, response.clone());
+      if (response.status === 200 && response.type !== "opaque" && info && !isStreamMedia(event.request)) {
+        await cache.put(info.key, response.clone());
+      }
       if (response.ok) return response;
-    } catch (_) { /* Offline: try the matching object included in this APK. */ }
+    } catch (_) { /* Offline: use the exact matching file included in this APK. */ }
     try {
-      const localHeaders = new Headers();\n      const range = event.request.headers.get("range");\n      if (range) localHeaders.set("range", range);\n      const bundled = await fetch(info.local, { cache: "force-cache", headers: localHeaders });
+      const localHeaders = new Headers();
+      const range = event.request.headers.get("range");
+      if (range) localHeaders.set("range", range);
+      const bundled = await fetch(info.local, { cache: "force-cache", headers: localHeaders });
       if (bundled.ok) return bundled;
     } catch (_) { /* Both sources failed. */ }
     return new Response("Asset unavailable in Storage and bundled APK snapshot.", { status: 503 });
