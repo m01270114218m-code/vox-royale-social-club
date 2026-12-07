@@ -15,6 +15,7 @@ on:
       - vip-original-isolated-1203
       - apk-pro
       - apk-play
+      - fix/room-gift-bars-skip-performance-2026-12-07
   workflow_dispatch:
 
 concurrency:
