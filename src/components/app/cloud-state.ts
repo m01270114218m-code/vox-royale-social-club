@@ -8,5 +8,26 @@ const empty: CloudState = { settings: [], profile: null, roles: [], catalog: [],
 let state = empty;
 const listeners = new Set<() => void>();
 export const readCloud = () => state;
-export function publishCloud(next: CloudState) { state = next; listeners.forEach(fn => fn()); }
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleCloudExpiry() {
+  if (expiryTimer) clearTimeout(expiryTimer);
+  const now = Date.now();
+  const expiries = [
+    ...state.items.map(item => item.expires_at),
+    ...state.equippedItems.map(item => item.expires_at),
+    ...state.profiles.map(profile => profile.vip_until),
+    state.profile?.vip_until ?? null,
+  ].map(value => value ? Date.parse(value) : NaN).filter(value => Number.isFinite(value) && value > now);
+  if (!expiries.length) return;
+  const delay = Math.min(2_147_000_000, Math.max(1, Math.min(...expiries) - now + 25));
+  expiryTimer = setTimeout(() => {
+    listeners.forEach(fn => fn());
+    scheduleCloudExpiry();
+  }, delay);
+}
+export function publishCloud(next: CloudState) {
+  state = next;
+  scheduleCloudExpiry();
+  listeners.forEach(fn => fn());
+}
 export function useCloudState() { return useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); },readCloud,() => empty); }
