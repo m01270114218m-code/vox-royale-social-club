@@ -49,3 +49,5 @@ Cloudflare Pages uses `SKIP_DEPENDENCY_INSTALL=1` and runs `bun install && bun r
 Cloudflare Pages builds this branch with `bun install && bun run build` into `dist`.
 
 Production and preview builds set `SKIP_DEPENDENCY_INSTALL=1` and install dependencies in the configured Bun build command.
+
+Rendering performance: avatar, name, VIP, level, and room settings components subscribe only to the cloud data slices they use; unchanged asset references are reused across profile-only refreshes to avoid unnecessary room-wide rerenders.
