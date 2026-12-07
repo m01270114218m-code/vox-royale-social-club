@@ -1467,9 +1467,17 @@ function VoiceWaveSettings(p: P) {
     if (id) next[waveUser.id] = id; else delete next[waveUser.id];
     void update('voice_wave', { users: next as Json });
   };
-  return <Block title="إعداد موجات الصوت في الغرف">
-    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
-    <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+  return <>
+    <Block title="إعداد موجات الصوت العامة">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
+      <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
+        <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
+        <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
+      </div>
+      <p className="mt-1 text-[10.5px] text-muted-foreground">السرعة 1 = طبيعية، أعلى = أسرع، أقل = أبطأ. الحجم يضبط التكبير، والعرض يضبط مساحة الأصل حول صورة المتحدث.</p>
+    </Block>
     <Block title="تخصيص موجة صوت لمستخدم محدد">
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">أدخل ID المستخدم واختر أصل الموجة الخاص به. عند تحدثه على الميكروفون تظهر موجته المخصصة، وباقي المستخدمين يستمرون على الموجة العامة.</p>
       <UserPick uid={waveUserId} setUid={setWaveUserId} profiles={p.d.profiles} />
@@ -1479,13 +1487,7 @@ function VoiceWaveSettings(p: P) {
         <Button size="sm" variant="outline" disabled={!assignedWaveId || p.busy} onClick={() => saveUserWave(null)}>إزالة التخصيص</Button>
       </div>}
     </Block>
-    <div className="grid grid-cols-2 gap-2">
-      <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
-      <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
-      <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
-    </div>
-    <p className="mt-1 text-[10.5px] text-muted-foreground">السرعة 1 = طبيعية، أعلى = أسرع، أقل = أبطأ. الحجم يضبط التكبير، والعرض يضبط مساحة الأصل حول صورة المتحدث.</p>
-  </Block>;
+  </>;
 }
 
 
