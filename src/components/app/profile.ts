@@ -146,50 +146,48 @@ export function sendDm(uid: string, text: string) {
 }
 
 
-function vipPresentation(row: { vip?: number; vip_until?: string | null }, cloud: ReturnType<typeof readCloud>) {
-  const s = cloud.settings.find((x: { key?: string }) => x.key === "vip_protection");
-  const cfg = s?.value && typeof s.value === "object" && !Array.isArray(s.value) ? s.value as Record<string, unknown> : {};
-  const tiersSetting = cloud.settings.find((x: { key?: string }) => x.key === "vip_tiers")?.value;
-  const tiersRoot = tiersSetting && typeof tiersSetting === "object" && !Array.isArray(tiersSetting) ? tiersSetting as Record<string, unknown> : {};
-  const tiers = tiersRoot['tiers'] && typeof tiersRoot['tiers'] === "object" && !Array.isArray(tiersRoot['tiers']) ? tiersRoot['tiers'] as Record<string, unknown> : {};
-  const tier = Math.max(0, Number(row.vip ?? 0));
-  const tierCfg = tiers[String(tier)] && typeof tiers[String(tier)] === "object" && !Array.isArray(tiers[String(tier)]) ? tiers[String(tier)] as Record<string, unknown> : {};
-  const min = Math.max(1, Number(cfg['min_vip'] ?? 10) || 10);
-  const active = tier > 0 && (!row.vip_until || Date.parse(row.vip_until) > Date.now());
-  if (!active) return { active: false, frame: null as string | null, entry: null as string | null, bubble: null as string | null };
-  const pick = (key: string, kind: string) => {
-    const id = String(tierCfg[key] ?? cfg[key] ?? "");
-    return id && cloud.catalog.some(c => c.id === id && c.kind === kind && c.enabled) ? id : null;
-  };
-  const allowed = (flag: string, asset: string, globalFlag: string) =>
-    tierCfg[flag] === undefined ? (tier >= min || !!tierCfg[asset]) && cfg[globalFlag] !== false : tierCfg[flag] !== false;
-  // Prefer the current VIP-prefixed field when legacy and current values differ.
-  const directFrameAssetId = [tierCfg['vip_frame_asset_id'], tierCfg['frame_asset_id']].map(value => String(value ?? '')).find(Boolean) ?? '';
-  const frameAllowed = tierCfg['force_frame'] === undefined
-    ? (tier >= min || !!tierCfg['frame_catalog_id'] || !!directFrameAssetId) && cfg['force_frame'] !== false
-    : tierCfg['force_frame'] !== false;
-  const directEntryAssetId = [tierCfg['vip_entrance_asset_id'], tierCfg['entrance_asset_id']]
-    .map(value => String(value ?? '')).find(Boolean) ?? '';
-  const entryAllowed = tierCfg['force_entry'] === undefined
-    ? (tier >= min || !!tierCfg['entry_catalog_id'] || !!directEntryAssetId) && cfg['force_entry'] !== false
-    : tierCfg['force_entry'] !== false;
-  return {
-    active,
-    frame: frameAllowed
-      ? (directFrameAssetId ? `asset-${directFrameAssetId}` : pick("frame_catalog_id", "frame"))
-      : null,
-    entry: entryAllowed
-      ? (pick("entry_catalog_id", "entry") || (directEntryAssetId ? `asset-${directEntryAssetId}` : null))
-      : null,
-    bubble: allowed('force_bubble', 'bubble_catalog_id', 'force_bubble') ? pick("bubble_catalog_id", "bubble") : null,
-  };
-}
-
 export function findUser(id: string, p: Profile): User | undefined {
-  const cloud=readCloud();
-  const row=cloud.profiles.find(u=>u.id===id||String(u.uid)===id||u.special_id===id) ?? (id === "me" ? cloud.profile : null);
-  if(row){const nameFields=row as typeof row & {display_name?:string|null;username?:string|null;country?:string|null};const own=(id==="me"?cloud.items.filter(i=>i.user_id===row.id):cloud.equippedItems.filter(i=>i.user_id===row.id)).filter(i=>i.equipped&&(!i.expires_at||Date.parse(i.expires_at)>Date.now()));const worn=(kind:string)=>cloud.catalog.find(c=>c.kind===kind&&own.some(i=>i.catalog_id===c.id));const vip=vipPresentation(row,cloud);const vipFrame=vip.frame ? (vip.frame.startsWith("asset-") ? vip.frame : `cloud-${vip.frame}`) : null;const vipEntry=vip.entry ? (vip.entry.startsWith('asset-') ? vip.entry : `cloud-${vip.entry}`) : null;const vipBubble=vip.bubble ? `cloud-${vip.bubble}` : null;return {id:row.id,uid:String(row.uid),name:nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,avatar:row.avatar_url||row.avatar||avatarAt(0),frame:(vipFrame || (worn('frame')?`cloud-${worn('frame')?.id}`:null)) as FrameKey | null,entry:(vipEntry || (worn('entry')?`cloud-${worn('entry')?.id}`:null)) as EntryKey | null,bubble:(vipBubble || (worn('bubble')?`cloud-${worn('bubble')?.id}`:null)) as BubbleKey || 'none',sid:row.special_id,level:row.level,vip:row.vip,gender:'m',flag:nameFields.country ?? p.flag,bio:row.bio,fans:cloud.follows.filter(f=>f.following_id===row.id).length,following:cloud.follows.filter(f=>f.follower_id===row.id).length,charm:row.gift_value,wealth:row.coins,gifts:[]};}
-  return undefined;
+  const cloud = readCloud();
+  const row = cloud.profiles.find(u => u.id === id || String(u.uid) === id || u.special_id === id)
+    ?? (id === "me" ? cloud.profile : null);
+  if (!row) return undefined;
+
+  const nameFields = row as typeof row & { display_name?: string | null; username?: string | null; country?: string | null };
+  // Wearables come only from the user's currently equipped, unexpired inventory.
+  // VIP tier defaults must never silently replace a user's selected frame/entry.
+  const ownedRows = (id === "me"
+    ? cloud.items.filter(item => item.user_id === row.id)
+    : cloud.equippedItems.filter(item => item.user_id === row.id)
+  ).filter(item => item.equipped && (!item.expires_at || Date.parse(item.expires_at) > Date.now()));
+  const worn = (kind: string) => {
+    const item = ownedRows.find(candidate =>
+      cloud.catalog.some(catalogItem => catalogItem.id === candidate.catalog_id && catalogItem.kind === kind)
+    );
+    return item ? cloud.catalog.find(catalogItem => catalogItem.id === item.catalog_id) : undefined;
+  };
+  const frame = worn("frame");
+  const entry = worn("entry");
+  const bubble = worn("bubble");
+  return {
+    id: row.id,
+    uid: String(row.uid),
+    name: nameFields.display_name?.trim() || row.name?.trim() || nameFields.username?.trim() || `مستخدم ${row.uid}`,
+    avatar: row.avatar_url || row.avatar || avatarAt(0),
+    frame: (frame ? `cloud-${frame.id}` : null) as FrameKey | null,
+    entry: (entry ? `cloud-${entry.id}` : null) as EntryKey | null,
+    bubble: (bubble ? `cloud-${bubble.id}` : "none") as BubbleKey,
+    sid: row.special_id,
+    level: row.level,
+    vip: row.vip,
+    gender: "m",
+    flag: nameFields.country ?? p.flag,
+    bio: row.bio,
+    fans: cloud.follows.filter(f => f.following_id === row.id).length,
+    following: cloud.follows.filter(f => f.follower_id === row.id).length,
+    charm: row.gift_value,
+    wealth: row.coins,
+    gifts: [],
+  };
 }
 
 /** Apply an owned store item to the profile. */
