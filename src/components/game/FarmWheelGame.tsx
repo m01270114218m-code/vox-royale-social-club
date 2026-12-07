@@ -49,7 +49,7 @@ export function FarmWheelGame(){
     const key=crypto.randomUUID();
     const payload=Object.entries(bets).filter(([,amount])=>amount>0).map(([selection,amount])=>({selection,amount}));
     try{
-      const {data,error}=await supabase.rpc("farm_wheel_play_round",{p_bets:payload,p_idempotency_key:key});
+      const {data,error}=await (supabase as any).rpc("farm_wheel_play_round",{p_bets:payload,p_idempotency_key:key});
       if(error)throw error;
       const result=data as {outcome:string;balance:number;staked:number;won:number};
       setOutcome(result.outcome);setWon(Number(result.won));setBalance(Number(result.balance));
