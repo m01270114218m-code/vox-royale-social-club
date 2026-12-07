@@ -69,6 +69,7 @@ type Action =
   | { type: "next" };
 
 const STORAGE_KEY = "food-wheel-save-v1";
+const storageKeyForUser = (userId: string) => `${STORAGE_KEY}:${userId}`;
 
 type TopPlayer = { name: string; total: number; isMe: boolean };
 
@@ -261,7 +262,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       const emptySaved: Saved = { round: 1, lastBets: {}, balance: 0, todayWin: 0, day: today, bestWin: 0, history: [], records: [] };
       let saved = emptySaved;
       try {
-        const raw = window.localStorage.getItem(STORAGE_KEY);
+        const raw = window.localStorage.getItem(storageKeyForUser(profile.id));
         if (raw) saved = JSON.parse(raw) as Saved;
       } catch { /* use an empty local history */ }
       dispatch({ type: "hydrate", saved, today, walletBalance: Number(profile.coins ?? 0) });
@@ -285,7 +286,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       records: state.records,
     };
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      window.localStorage.setItem(storageKeyForUser(profile?.id || player?.id || "guest"), JSON.stringify(saved));
     } catch {
       // Saving is best effort.
     }
