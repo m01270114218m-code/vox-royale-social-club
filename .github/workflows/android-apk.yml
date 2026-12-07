@@ -57,14 +57,14 @@ jobs:
           set -euo pipefail
           node --version
           npm --version
-          JDK_HOME="${JAVA_HOME_17_X64:-}"
+          JDK_HOME="${JAVA_HOME_21_X64:-}"
           if [ ! -x "$JDK_HOME/bin/java" ]; then
-            JDK_HOME="$(find /usr/lib/jvm -maxdepth 1 -mindepth 1 -type d -iname '*17*' 2>/dev/null | sort | head -n 1)"
+            JDK_HOME="$(find /usr/lib/jvm -maxdepth 1 -mindepth 1 -type d -iname '*21*' 2>/dev/null | sort | head -n 1)"
           fi
           if [ ! -x "$JDK_HOME/bin/java" ]; then
             sudo apt-get update
-            sudo apt-get install -y openjdk-17-jdk-headless
-            JDK_HOME="$(find /usr/lib/jvm -maxdepth 1 -mindepth 1 -type d -iname '*17*' 2>/dev/null | sort | head -n 1)"
+            sudo apt-get install -y openjdk-21-jdk-headless
+            JDK_HOME="$(find /usr/lib/jvm -maxdepth 1 -mindepth 1 -type d -iname '*21*' 2>/dev/null | sort | head -n 1)"
           fi
           test -x "$JDK_HOME/bin/java"
           echo "JAVA_HOME=$JDK_HOME" >> "$GITHUB_ENV"
