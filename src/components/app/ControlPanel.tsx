@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { ArrowDown, ArrowUp, Pin, Armchair, Award, BadgeDollarSign, Bell, Building2, CalendarDays, ChevronLeft, CircleDashed, Coins, Crown, DoorOpen, FlaskConical, FolderUp, Gift, Hash, Image as ImageIcon, MessageCircle, Music2, Volume2, Palette, PartyPopper, Rocket, ScrollText, Search, Send, ShieldCheck, SquareDashed, Trash2, TrendingUp, Upload, Users, Wallet, Wrench, SlidersHorizontal, CheckCircle2, XCircle, Loader2, KeyRound, Smile, type LucideIcon } from 'lucide-react';
@@ -66,12 +66,12 @@ const obj = (v: Json | undefined): Record<string, Json> => (v && typeof v === 'o
 type Save = (fn: () => PromiseLike<{ error: { message: string } | null }>, ok?: string) => Promise<boolean>;
 type P = { d: CloudData; assets: CloudData['assets']; busy: boolean; save: Save; action: ReturnType<typeof useCloudActions>; uid: string; setUid: (v: string) => void; go: (k: string) => void; refresh: () => Promise<void> };
 
-function PanelFold({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
+function PanelFold({ title, right, children }: { title: string; right?: ReactNode; children: ReactNode }) {
   return <details open className="surface overflow-hidden">
     <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3.5 py-3 [&::-webkit-details-marker]:hidden">
       <span className="min-w-0 flex-1 text-[14px] font-black text-navy">{title}</span>
       {right && <span className="shrink-0" onClick={event => event.stopPropagation()}>{right}</span>}
-      <ChevronLeft className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground transition-transform [[open]_&]:rotate-90" />
+      <ChevronLeft className="h-4 w-4 shrink-0 -rotate-90 text-muted-foreground transition-transform" />
     </summary>
     <div className="space-y-3 border-t border-border/60 px-3.5 py-3">{children}</div>
   </details>;
