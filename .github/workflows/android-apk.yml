@@ -15,7 +15,8 @@ on:
       - vip-original-isolated-1203
       - apk-pro
       - apk-play
-      - fix/room-gift-bars-skip-performance-2026-12-07\n      - work/vox-royale-next-2026-12-07
+      - fix/room-gift-bars-skip-performance-2026-12-07
+      - work/vox-royale-next-2026-12-07
   workflow_dispatch:
 
 concurrency:
@@ -90,6 +91,17 @@ jobs:
             echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS"
             echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
+
+      - name: Snapshot every Supabase Storage asset into APK bundle
+        shell: bash
+        working-directory: source
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://pkqcxcfuelubonlkjgoq.supabase.co' }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_SERVICE_ROLE_KEY"
+          node scripts/bundle-supabase-assets.mjs
 
       - name: Build Android APK
         shell: bash
