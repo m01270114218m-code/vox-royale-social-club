@@ -2161,7 +2161,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             }}
           >
             <Media
-              nativeRenderer
+             
               src={bigGift.g.img}
               mime={bigGift.g.mime}
               introSkipSeconds={0}
@@ -2192,7 +2192,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           >
             <span className="gift-fx-glow absolute inset-0" />
             <Media
-              nativeRenderer
+             
               src={fly.img}
               mime={fly.mime}
               autoPlay
@@ -2374,7 +2374,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
                 return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
-                  <Media nativeRenderer src={g.img} mime={g.mime} alt={g.n} className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
+                  <Media src={g.img} mime={g.mime} alt={g.n} className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
                 </button>;
@@ -2454,7 +2454,7 @@ function RoomGiftBar({ item, asset, height }: {
     <div className="relative z-[1] flex shrink-0 items-center justify-center gap-1.5">
       <strong className="min-w-[30px] text-center text-[17px] font-black text-amber-200" dir="ltr">×{item.count}</strong>
       <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-transparent">
-        <Media nativeRenderer src={item.gift.img} mime={item.gift.mime} alt="" loop muted={mediaKind(item.gift.img, item.gift.mime) === "video"} className="h-full w-full rounded-[10px] bg-transparent object-contain" />
+        <Media src={item.gift.img} mime={item.gift.mime} alt="" loop muted={mediaKind(item.gift.img, item.gift.mime) === "video"} className="h-full w-full rounded-[10px] bg-transparent object-contain" />
       </span>
     </div>
     <div className="relative z-[1] flex min-w-0 flex-1 items-center justify-end gap-1.5">
@@ -2563,7 +2563,7 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
         <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
           <Media
-            nativeRenderer
+           
             src={b.gift.img}
             mime={b.gift.mime}
             alt=""
@@ -2810,7 +2810,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         style={{ transform: `scale(${Number.isFinite(entryDisplayScale) ? entryDisplayScale : 1})` }}
       >
         <Media
-          nativeRenderer
+         
           src={cloud.url}
           mime={cloud.mime}
           alt=""
@@ -2827,7 +2827,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       {(!vipActive || showEntryStrip) && <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        {entryBar && <Media nativeRenderer src={entryBar} mime={entryBarAsset?.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+        {entryBar && <Media src={entryBar} mime={entryBarAsset?.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm">
