@@ -1800,87 +1800,58 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
+    if (uniqueTargets.length > 100) { toast("الحد الأقصى للإرسال الجماعي 100 مستلم في العملية الواحدة"); return; }
     const requiredCoins = Math.max(0, Number(g.p) || 0) * Math.max(1, Number(quantity) || 1) * uniqueTargets.length;
     if (Number(profile.coins ?? 0) < requiredCoins) { toast("رصيدك غير كافٍ لإرسال الهدايا إلى كل المستلمين المحددين"); return; }
-    const confirmedTargets: string[] = [];
     try {
-      // The RPC is the authority for balance and delivery. Animate only targets
-      // whose transaction has been accepted; failed recipients are never shown.
-      for (let offset = 0; offset < uniqueTargets.length; offset += 100) {
-        const group = uniqueTargets.slice(offset, offset + 100);
-        const batchId = group.length > 1 ? crypto.randomUUID() : undefined;
-        let cursor = 0;
-        const results: Array<PromiseSettledResult<string>> = new Array(group.length);
-        await Promise.all(Array.from({ length: Math.min(4, group.length) }, async () => {
-          while (cursor < group.length) {
-            const index = cursor++;
-            const uid = group[index]!;
-            try {
-              await sendGiftRpc(g, uid, quantity, batchId, index + 1, group.length);
-              results[index] = { status: "fulfilled", value: uid };
-              confirmedTargets.push(uid);
-            } catch (reason) {
-              results[index] = { status: "rejected", reason };
-            }
-          }
-        }));
-        const failed = results.find(result => result?.status === "rejected") as PromiseRejectedResult | undefined;
-        if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال الهدية لبعض المستلمين");
-      }
-      if (confirmedTargets.length) {
-        presentOptimisticGift(g, confirmedTargets, quantity);
-        finishGiftQuick(g, confirmedTargets[0]!, quantity);
-      }
-      // Wallet and inventory are updated by their incremental realtime rows.
+      if (!g.id || !roomDbId) throw new Error("الهدية أو الغرفة غير متاحة");
+      const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
+      if (receiverIds.length !== uniqueTargets.length) throw new Error("تعذر التحقق من أحد المستلمين");
+      // Single server round-trip and one database transaction. If any receiver
+      // cannot be charged, PostgreSQL rolls back the entire batch.
+      const { data, error } = await (supabase as any).rpc("send_catalog_gift_batch", {
+        p_catalog_id: g.id,
+        p_receiver_ids: receiverIds,
+        p_room_id: roomDbId,
+        p_quantity: quantity,
+        p_batch_id: crypto.randomUUID(),
+      });
+      if (error) throw new Error(error.message);
+      if (!data || data.ok !== true || Number(data.sent_count) !== receiverIds.length) throw new Error("لم يؤكد الخادم إرسال جميع الهدايا");
+      presentOptimisticGift(g, uniqueTargets, quantity);
+      finishGiftQuick(g, uniqueTargets[0]!, quantity);
     } catch (e) {
-      if (confirmedTargets.length) {
-        presentOptimisticGift(g, confirmedTargets, quantity);
-        finishGiftQuick(g, confirmedTargets[0]!, quantity);
-      }
       setGiftQuick(false);
       setQuickGift(null);
-      const message = e instanceof Error ? e.message : ""; toast(/insufficient|balance|رصيد/i.test(message) ? "رصيدك غير كافٍ لإرسال الهدايا إلى كل المستلمين" : message || "تعذّر إرسال الهدية للجميع");
-    } finally {
-      }
+      const message = e instanceof Error ? e.message : "";
+      toast(/insufficient|balance|رصيد/i.test(message) ? "رصيدك غير كافٍ لإرسال الهدايا إلى كل المستلمين" : message || "تعذّر إرسال الهدايا");
+    }
   };
 
   const sendGiftFromBag = async (gift: ShopGift & { id?: string; quantity?: number }, targets: string[], requestedQuantity: number) => {
     if (!gift.id || !roomDbId) return;
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
+    if (uniqueTargets.length > 100) { toast("الحد الأقصى للإرسال الجماعي 100 مستلم في العملية الواحدة"); return; }
     const eachQuantity = Math.min(Math.max(1, requestedQuantity), Math.floor(Number(gift.quantity ?? 1) / uniqueTargets.length));
     if (eachQuantity < 1) { toast("عدد الهدايا في حقيبتك لا يكفي لكل المستلمين المحددين"); return; }
-    let sent = 0;
     try {
-      // Do not display bag gifts until the server confirms inventory debit
-      // and delivery, preventing a visual send when ownership is insufficient.
+      const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
+      if (receiverIds.length !== uniqueTargets.length) throw new Error("تعذر التحقق من أحد المستلمين");
       setSheet(null);
-      let cursor = 0;
-      const results: Array<PromiseSettledResult<string>> = new Array(uniqueTargets.length);
-      await Promise.all(Array.from({ length: Math.min(4, uniqueTargets.length) }, async () => {
-        while (cursor < uniqueTargets.length) {
-          const index = cursor++;
-          const uid = uniqueTargets[index]!;
-          try {
-            const recipient = user(uid);
-            const { data, error } = await (supabase as any).rpc("send_owned_catalog_gift", {
-              p_catalog_id: gift.id, p_receiver_id: recipient.id, p_room_id: roomDbId, p_quantity: eachQuantity,
-            });
-            if (error) throw new Error(error.message);
-            if (!data || data.ok !== true) throw new Error("لم يؤكد الخادم استلام الهدية");
-            results[index] = { status: "fulfilled", value: uid };
-          } catch (reason) {
-            results[index] = { status: "rejected", reason };
-          }
-        }
-      }));
-      sent = results.filter(result => result?.status === "fulfilled").length;
-      const delivered = results.filter((result): result is PromiseFulfilledResult<string> => result?.status === "fulfilled").map(result => result.value);
-      if (delivered.length) presentOptimisticGift(gift, delivered, eachQuantity);
-      if (sent !== uniqueTargets.length) throw new Error("تعذّر إرسال بعض الهدايا");
-      toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
+      // Inventory is debited and every delivery is committed atomically.
+      const { data, error } = await (supabase as any).rpc("send_owned_catalog_gift_batch", {
+        p_catalog_id: gift.id,
+        p_receiver_ids: receiverIds,
+        p_room_id: roomDbId,
+        p_quantity: eachQuantity,
+      });
+      if (error) throw new Error(error.message);
+      if (!data || data.ok !== true || Number(data.sent_count) !== receiverIds.length) throw new Error("لم يؤكد الخادم إرسال جميع هدايا الحقيبة");
+      presentOptimisticGift(gift, uniqueTargets, eachQuantity);
+      toast("تم إرسال " + gift.n + " من حقيبتك إلى " + uniqueTargets.length + " مستخدم");
     } catch (error) {
-      toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
+      toast(error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
     }
   };
 
