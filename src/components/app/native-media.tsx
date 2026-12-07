@@ -133,7 +133,7 @@ function syncLoop(now: number) {
   if (now - lastSync >= 33 && !syncPending && activeTargets.size) {
     lastSync = now;
     const items = Array.from(activeTargets, ([id, element]) => collectBounds(id, element)).filter(item => {
-      const key = [item.x, item.y, item.width, item.height, item.visible, item.clipLeft, item.clipTop, item.clipRight, item.clipBottom, item.alpha].map(value => typeof value === "number" ? Math.round(value * 2) / 2 : value).join("|");
+      const key = [item.x, item.y, item.width, item.height, item.visible, item.clipLeft, item.clipTop, item.clipRight, item.clipBottom, item.alpha, item.zIndex].map(value => typeof value === "number" ? Math.round(value * 2) / 2 : value).join("|");
       if (lastBoundsKeys.get(item.id) === key) return false;
       lastBoundsKeys.set(item.id, key);
       return true;
