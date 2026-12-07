@@ -210,6 +210,7 @@ function AccountRequests() {
 
 function Overview({ d, go }: P) {
   const [search, setSearch] = useState('');
+  const [openGroups, setOpenGroups] = useState<string[]>([groups[0]?.n ?? '']);
   const pendingRecharge = d.recharges.filter(r => r.status === 'pending').length;
   const pendingAgencies = d.agencies.filter(a => a.status === 'pending').length;
   const badge: Record<string, number> = { recharge_requests: pendingRecharge, agencies: pendingAgencies };
@@ -231,7 +232,20 @@ function Overview({ d, go }: P) {
       {pendingAgencies > 0 && <button onClick={() => go('agencies')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Building2 className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات وكالات</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingAgencies}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
     </Block>}
     <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="البحث في أقسام الإدارة" placeholder="ابحث عن قسم" className={`${fieldClass} pr-9`} value={search} onChange={e => setSearch(e.target.value)} /></div>
-    {groups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
+    {groups.map(g => {
+      const items = g.items.filter(s => s.n.includes(search.trim()));
+      if (!items.length) return null;
+      const expanded = !!search.trim() || openGroups.includes(g.n);
+      return <section key={g.n} className="surface overflow-hidden rounded-xl">
+        <button type="button" aria-expanded={expanded} onClick={() => setOpenGroups(current => current.includes(g.n) ? current.filter(name => name !== g.n) : [...current, g.n])}
+          className="flex min-h-12 w-full items-center gap-2 px-3 py-2 text-start">
+          <span className="min-w-0 flex-1 text-[12px] font-black text-navy">{g.n}</span>
+          <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[9px] font-bold text-primary">{items.length} أقسام</span>
+          <ChevronLeft className={`h-4 w-4 text-muted-foreground transition-transform ${expanded ? "-rotate-90" : ""}`} />
+        </button>
+        {expanded && <div className="grid grid-cols-3 gap-2 border-t border-border/60 p-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div>}
+      </section>;
+    })}
   </>;
 }
 
@@ -840,7 +854,13 @@ function VipProtectionSettings(p: P) {
         {vipAssetPicker('vip_id_frame_asset_id', 'إطار ID')}
         {vipAssetPicker('title_asset_id', 'أصل لقب VIP')}
         {vipAssetPicker('card_asset_id', 'خلفية بطاقة VIP')}
-        {vipAssetPicker('profile_card_asset_id', `فقاعة بطاقة عرض الملف الشخصي · VIP ${selectedTier}`)}
+        {vipAssetPicker('profile_card_asset_id', `خلفية بطاقة عرض الملف الشخصي · VIP ${selectedTier}`)}
+        {vipAssetPicker('voice_wave_asset_id', `موجة الصوت الخاصة بمستوى VIP ${selectedTier}`)}
+        <div className="grid grid-cols-3 gap-2">
+          <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(tierCfg['voice_wave_size'] ?? 1)} onBlur={e => saveTier({ voice_wave_size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
+          <Field label="عرض الموجة"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(tierCfg['voice_wave_width'] ?? 42)} onBlur={e => saveTier({ voice_wave_width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
+          <Field label="سرعة الموجة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(tierCfg['voice_wave_speed'] ?? 1)} onBlur={e => saveTier({ voice_wave_speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
+        </div>
         {vipAssetPicker('entry_bar_asset_id', 'أصل شريط دخول VIP')}
         {vipAssetPicker('mount_asset_id', 'أصل الركوبة / حركة الدخول')}
         <Field label="لون اسم VIP في التطبيق">
