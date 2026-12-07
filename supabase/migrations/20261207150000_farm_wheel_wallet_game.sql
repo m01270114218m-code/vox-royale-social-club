@@ -12,7 +12,7 @@ create table if not exists public.farm_wheel_rounds (
 alter table public.farm_wheel_rounds enable row level security;
 drop policy if exists farm_wheel_rounds_read_own on public.farm_wheel_rounds;
 create policy farm_wheel_rounds_read_own on public.farm_wheel_rounds for select to authenticated using (user_id=auth.uid());
-create or replace function public.farm_wheel_play_round(p_bets jsonb,p_idempotency_key text)
+create or replace function private.farm_wheel_play_round_core(p_bets jsonb,p_idempotency_key text)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public,extensions as $$
 declare
   actor uuid:=auth.uid(); item record; total bigint:=0; win_amount bigint:=0; balance_now bigint;
@@ -62,5 +62,12 @@ begin
   if win_amount>0 then insert into public.coin_ledger(sender_id,recipient_id,amount,kind) values(actor,actor,win_amount,'farm_wheel_win'); end if;
   return jsonb_build_object('round_id',result_id,'balance',balance_now,'staked',total,'won',win_amount,'outcome',outcome,'duplicate',false);
 end $$;
+revoke all on function private.farm_wheel_play_round_core(jsonb,text) from public,anon,authenticated;
+grant usage on schema private to authenticated;
+grant execute on function private.farm_wheel_play_round_core(jsonb,text) to authenticated;
+create or replace function public.farm_wheel_play_round(p_bets jsonb,p_idempotency_key text)
+returns jsonb language sql security invoker set search_path=pg_catalog,public,private as $
+  select private.farm_wheel_play_round_core(p_bets,p_idempotency_key);
+$;
 revoke all on function public.farm_wheel_play_round(jsonb,text) from public,anon;
 grant execute on function public.farm_wheel_play_round(jsonb,text) to authenticated;
