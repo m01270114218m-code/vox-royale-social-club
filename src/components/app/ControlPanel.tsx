@@ -1902,11 +1902,11 @@ function FarmWheelSettings(p: P) {
   const cfg = read('farm_wheel_game');
   const [gameName, setGameName] = useState(String(cfg['name'] ?? 'عجلة المزرعة'));
   const [imageId, setImageId] = useState(String(cfg['image_asset_id'] ?? ''));
-  const [form, setForm] = useState({ enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 15), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) });
+  const [form, setForm] = useState({ enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 10), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) });
   useEffect(() => {
     setGameName(String(cfg['name'] ?? 'عجلة المزرعة'));
     setImageId(String(cfg['image_asset_id'] ?? ''));
-    setForm(current => ({ ...current, enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 15), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) }));
+    setForm(current => ({ ...current, enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 10), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) }));
   }, [p.d.settings]);
   const imageAssets = p.assets.filter(asset => asset.is_active !== false && !!asset.url && /^image\//i.test(String(asset.mime || asset.mime_type || '')));
   const selectedImage = imageAssets.find(asset => asset.id === imageId);
@@ -1927,7 +1927,7 @@ function FarmWheelSettings(p: P) {
     </div>
   </Block><Block title='إعدادات عجلة المزرعة — مستقلة عن روليت 77'>
     <div className='flex items-center justify-between text-[12.5px] font-bold text-navy'><span>تفعيل اللعبة والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(v => ({...v,enabled}))}/></div>
-    <p className='text-[11px] text-muted-foreground'>تُحفظ هذه القيم في farm_wheel_game فقط ولا تغيّر إعدادات روليت 77.</p>
+    <p className='text-[11px] text-muted-foreground'>تُحفظ هذه القيم في farm_wheel_game فقط ولا تغيّر إعدادات روليت 77. الاحتمالات العادية: ×5 بنسبة 80%، ×10 بنسبة 12%، ×15 بنسبة 6%، ×25 بنسبة 2%، أما ×45 فيظهر مرة عشوائية كل ساعة كحد أقصى.</p>
     <div className='grid grid-cols-2 gap-2'><Field label='مدة الرهان بالثواني'><Input type='number' min={5} max={60} className={fieldClass} value={form.bet_seconds} onChange={e=>setForm(v=>({...v,bet_seconds:e.target.value}))}/></Field><Field label='مدة دوران العجلة'><Input type='number' min={3} max={30} className={fieldClass} value={form.spin_seconds} onChange={e=>setForm(v=>({...v,spin_seconds:e.target.value}))}/></Field></div>
   </Block><Block title='مضاعفات عناصر العجلة'><div className='grid grid-cols-2 gap-2'>
     {field('mult_chicken','الدجاج')}{field('mult_octopus','الأخطبوط')}{field('mult_fish','السمك')}{field('mult_meat','اللحم')}{field('mult_grapes','العنب')}{field('mult_lettuce','الخس')}{field('mult_corn','الذرة')}{field('mult_strawberry','الفراولة')}
