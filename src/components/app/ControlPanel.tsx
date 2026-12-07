@@ -705,6 +705,7 @@ function LuckySettings(p: P) {
 
 function ServerMegaphoneSettings(p: P) {
   const { read, update } = useSetting(p);
+  const assetList = p.assets;
   const megaphoneDisplay = read('server_megaphone_display');
   const megaphoneAssetId = String(megaphoneDisplay['asset_id'] ?? '');
   const [megaphoneDuration, setMegaphoneDuration] = useState(String(megaphoneDisplay['duration_seconds'] ?? 12));
