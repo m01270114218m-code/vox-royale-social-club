@@ -1802,6 +1802,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const micVipActive = !!u && Number(u.vip ?? 0) > 0 && (!micVipProfile?.vip_until || Date.parse(micVipProfile.vip_until) > Date.now());
             const micTierAssetId = micVipActive && micTierCfg['special_seat'] !== false ? String(micTierCfg['seat_catalog_id'] ?? '') : '';
             const micTierArt = micTierAssetId ? cloud?.catalog.find(item => item.id === micTierAssetId && item.kind === 'seat' && item.enabled && item.url)?.url : undefined;
+            const micVipWaveAssetId = micVipActive ? String(micTierCfg['voice_wave_asset_id'] ?? '') : '';
+            const micVipWaveAsset = micVipWaveAssetId ? cloud?.assets.find(asset => asset.id === micVipWaveAssetId && asset.url) : undefined;
+            const micVoiceWaveUrl = micVipWaveAsset?.url || voiceWaveConfig.url;
+            const micVoiceWaveMime = micVipWaveAsset?.mime || voiceWaveConfig.mime;
+            const micVoiceWaveSize = Math.max(0.5, Math.min(2.5, Number(micTierCfg['voice_wave_size'] ?? voiceWaveConfig.size)));
+            const micVoiceWaveWidth = Math.max(24, Math.min(120, Number(micTierCfg['voice_wave_width'] ?? voiceWaveConfig.width)));
+            const micVoiceWaveSpeed = Math.max(0.25, Math.min(3, Number(micTierCfg['voice_wave_speed'] ?? voiceWaveConfig.speed)));
             const userSeatArt = micTierArt || seatArt;
             const myMicOff = !!u && !s.micEnabled;
             const isTyping = !!u && (s.uid === "me" ? !!text.trim() : typingUids.has(u.id));
@@ -1815,10 +1822,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
                 <span data-gift-target-avatar={s.uid ?? undefined} data-gift-target-seat={i} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
-                  {speaking && (voiceWaveConfig.url ? (
+                  {speaking && (micVoiceWaveUrl ? (
                     <span className="pointer-events-none absolute left-1/2 top-1/2 z-[5] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-visible">
-                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / voiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
-                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} autoPlay={speaking} className="h-full w-full object-fill" />
+                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(micVoiceWaveWidth * micVoiceWaveSize, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(micVoiceWaveWidth * micVoiceWaveSize, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / micVoiceWaveSpeed}s ease-in-out infinite` }} className="block origin-center">
+                        <Media src={micVoiceWaveUrl} mime={micVoiceWaveMime} autoPlay={speaking} className="h-full w-full object-fill" />
                       </span>
                     </span>
                   ) : (
