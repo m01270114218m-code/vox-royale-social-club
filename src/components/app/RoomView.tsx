@@ -131,6 +131,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
   const [giftSending, setGiftSending] = useState(false);
+  const resendQueueRef = useRef<Array<{ g: ShopGift & { id?: string }; to: string; qty: number }>>([]);
+  const resendProcessingRef = useRef(false);
   const [giftQuick, setGiftQuick] = useState(false);
   const [quickGift, setQuickGift] = useState<{ g: ShopGift & { id?: string }; to: string; qty: number } | null>(null);
   const [comboCount, setComboCount] = useState(0);
@@ -1607,6 +1609,33 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     quickGiftTimer.current = setTimeout(() => { setGiftQuick(false); setQuickGift(null); }, 5000);
   };
 
+  const queueGiftResend = (g: ShopGift & { id?: string }, targetId: string, quantity: number) => {
+    if (resendQueueRef.current.length >= 25) {
+      toast("انتظر اكتمال إرسال الهدايا الحالية");
+      return;
+    }
+    resendQueueRef.current.push({ g, to: targetId, qty: quantity });
+    if (resendProcessingRef.current) return;
+
+    resendProcessingRef.current = true;
+    setGiftSending(true);
+    void (async () => {
+      while (resendQueueRef.current.length) {
+        const next = resendQueueRef.current.shift()!;
+        try {
+          await sendGiftRpc(next.g, next.to, next.qty);
+          finishGiftQuick(next.g, next.to, next.qty);
+        } catch (error) {
+          resendQueueRef.current = [];
+          toast(error instanceof Error ? error.message : "تعذّر إعادة إرسال الهدية");
+          break;
+        }
+      }
+      resendProcessingRef.current = false;
+      setGiftSending(false);
+    })();
+  };
+
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
     if (giftSending) return;
     setGiftSending(true);
@@ -1720,6 +1749,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   useEffect(() => () => {
     clearTimeout(quickGiftTimer.current);
     clearTimeout(comboTimer.current);
+    resendQueueRef.current = [];
     for (const batch of giftBatches.current.values()) if (batch.timer) window.clearTimeout(batch.timer);
     giftBatches.current.clear();
   }, []);
@@ -1962,11 +1992,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       {giftQuick && !sheet && quickGift && (
         <button
           type="button"
-          disabled={giftSending}
-          onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
+          onClick={() => queueGiftResend(quickGift.g, quickGift.to, quickGift.qty)}
           aria-label={`إعادة إرسال الهدية ×${Math.max(1, comboCount)}`}
           title="إعادة إرسال نفس الهدية"
-          className={`absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center overflow-hidden rounded-full px-2 text-[13px] font-black disabled:cursor-wait disabled:opacity-50 ${roomUiAsset("resend") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow-xl ring-2 ring-gold/30"}`}
+          className={`absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center overflow-hidden rounded-full px-2 text-[13px] font-black ${roomUiAsset("resend") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow-xl ring-2 ring-gold/30"}`}
         >
           <RoomAssetIcon asset={roomUiAsset("resend")} Icon={GiftIcon} className="h-full w-full" full />
           <span className={`relative z-[1] ${roomUiAsset("resend") ? "absolute inset-0 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]" : ""}`}>×{Math.max(1, comboCount)}</span>
