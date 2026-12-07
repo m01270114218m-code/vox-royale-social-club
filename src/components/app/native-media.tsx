@@ -1,0 +1,198 @@
+import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+
+type NativeMediaEvent = {
+  id: string;
+  event: "ready" | "ended" | "replay" | "timeUpdate" | "error";
+  currentTime?: number;
+  duration?: number;
+  playbackRate?: number;
+  message?: string;
+};
+
+type NativeMediaPlugin = {
+  attach(options: {
+    id: string; src: string; kind: "video" | "image" | "gif" | "svga";
+    loop: boolean; controls: boolean; muted: boolean; playbackRate: number;
+    introSkipSeconds: number; repeatCount: number;
+    x: number; y: number; width: number; height: number; visible: boolean;
+  }): Promise<void>;
+  syncBounds(options: { items: Array<{
+    id: string; x: number; y: number; width: number; height: number; visible: boolean;
+    clipLeft: number; clipTop: number; clipRight: number; clipBottom: number; alpha: number;
+  }> }): Promise<void>;
+  setPlayback(options: { id: string; action: "play" | "pause" | "stop" }): Promise<void>;
+  seek(options: { id: string; seconds: number }): Promise<void>;
+  setRate(options: { id: string; rate: number }): Promise<void>;
+  detach(options: { id: string }): Promise<void>;
+  addListener(eventName: "mediaEvent", listener: (event: NativeMediaEvent) => void): Promise<PluginListenerHandle>;
+};
+
+const NativeMedia = registerPlugin<NativeMediaPlugin>("NativeMedia");
+const activeTargets = new Map<string, HTMLElement>();
+let syncFrame = 0;
+let lastSync = 0;
+let syncPending = false;
+
+function intersect(a: DOMRect, b: DOMRect) {
+  const left = Math.max(a.left, b.left);
+  const top = Math.max(a.top, b.top);
+  const right = Math.min(a.right, b.right);
+  const bottom = Math.min(a.bottom, b.bottom);
+  return { left, top, right, bottom, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+}
+
+function collectBounds(id: string, element: HTMLElement) {
+  const rect = element.getBoundingClientRect();
+  let clip = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+  let alpha = 1;
+  let ancestor: HTMLElement | null = element;
+  let visible = element.isConnected && rect.width > 0.5 && rect.height > 0.5;
+  while (ancestor && visible) {
+    const style = getComputedStyle(ancestor);
+    if (style.display === "none" || style.visibility === "hidden") visible = false;
+    const opacity = Number(style.opacity);
+    if (Number.isFinite(opacity)) alpha *= opacity;
+    if (ancestor !== element && /(hidden|clip|scroll|auto)/.test(style.overflow + style.overflowX + style.overflowY)) {
+      const parentRect = ancestor.getBoundingClientRect();
+      clip = intersect(clip as DOMRect, parentRect);
+    }
+    ancestor = ancestor.parentElement;
+  }
+  const viewport = window.visualViewport;
+  const viewportRect = new DOMRect(
+    viewport?.offsetLeft ?? 0,
+    viewport?.offsetTop ?? 0,
+    viewport?.width ?? window.innerWidth,
+    viewport?.height ?? window.innerHeight,
+  );
+  clip = intersect(clip as DOMRect, viewportRect);
+  const visibleRect = clip.width > 0.5 && clip.height > 0.5;
+  visible = visible && visibleRect && alpha > 0.001;
+  return {
+    id, x: rect.left, y: rect.top, width: rect.width, height: rect.height, visible,
+    clipLeft: Math.max(0, clip.left - rect.left),
+    clipTop: Math.max(0, clip.top - rect.top),
+    clipRight: Math.max(0, rect.right - clip.right),
+    clipBottom: Math.max(0, rect.bottom - clip.bottom),
+    alpha: Math.max(0, Math.min(1, alpha)),
+  };
+}
+
+function syncLoop(now: number) {
+  if (now - lastSync >= 33 && !syncPending && activeTargets.size) {
+    lastSync = now;
+    const items = Array.from(activeTargets, ([id, element]) => collectBounds(id, element));
+    syncPending = true;
+    void NativeMedia.syncBounds({ items }).catch(error => {
+      console.warn("[native-media] bounds sync failed", error);
+    }).finally(() => { syncPending = false; });
+  }
+  if (activeTargets.size) syncFrame = requestAnimationFrame(syncLoop);
+  else syncFrame = 0;
+}
+
+function registerTarget(id: string, element: HTMLElement) {
+  activeTargets.set(id, element);
+  if (!syncFrame) syncFrame = requestAnimationFrame(syncLoop);
+  return () => {
+    activeTargets.delete(id);
+    if (!activeTargets.size && syncFrame) {
+      cancelAnimationFrame(syncFrame);
+      syncFrame = 0;
+    }
+  };
+}
+
+export type NativeVideoClock = HTMLVideoElement;
+
+/** A native Android media surface aligned to the existing DOM layout box. */
+export function NativeMediaLayer({
+  src, kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
+  onEnded, onReplay, onReady, fallback,
+}: {
+  src: string;
+  kind: "video" | "image" | "gif" | "svga";
+  className: string;
+  loop: boolean;
+  controls: boolean;
+  muted: boolean;
+  playbackRate: number;
+  introSkipSeconds: number;
+  repeatCount: number;
+  onEnded?: (() => void) | undefined;
+  onReplay?: (() => void) | undefined;
+  onReady?: ((video?: HTMLVideoElement) => void) | undefined;
+  fallback: ReactNode;
+}) {
+  const generatedId = useId();
+  const id = useRef("vox-native-" + generatedId.replace(/[^a-zA-Z0-9_-]/g, ""));
+  const elementRef = useRef<HTMLSpanElement>(null);
+  const callbackRef = useRef({ onEnded, onReplay, onReady });
+  const clockRef = useRef({ currentTime: 0, duration: 0, playbackRate });
+  callbackRef.current = { onEnded, onReplay, onReady };
+  clockRef.current.playbackRate = playbackRate;
+
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== "android") return;
+    const element = elementRef.current;
+    if (!element) return;
+    let alive = true;
+    let listener: PluginListenerHandle | undefined;
+    let removeTarget: (() => void) | undefined;
+    const nativeId = id.current;
+    const clock = Object.defineProperties({}, {
+      currentTime: { enumerable: true, get: () => clockRef.current.currentTime },
+      duration: { enumerable: true, get: () => clockRef.current.duration },
+      playbackRate: { enumerable: true, get: () => clockRef.current.playbackRate },
+      paused: { enumerable: true, get: () => false },
+    }) as HTMLVideoElement;
+
+    void (async () => {
+      try {
+        listener = await NativeMedia.addListener("mediaEvent", event => {
+          if (!alive || event.id !== nativeId) return;
+          if (typeof event.currentTime === "number") clockRef.current.currentTime = event.currentTime;
+          if (typeof event.duration === "number") clockRef.current.duration = event.duration;
+          if (typeof event.playbackRate === "number") clockRef.current.playbackRate = event.playbackRate;
+          if (event.event === "ready") callbackRef.current.onReady?.(kind === "video" ? clock : undefined);
+          else if (event.event === "ended") callbackRef.current.onEnded?.();
+          else if (event.event === "replay") callbackRef.current.onReplay?.();
+          else if (event.event === "error") console.error("[native-media] renderer error:", event.message);
+        });
+        const bounds = collectBounds(nativeId, element);
+        await NativeMedia.attach({
+          id: nativeId, src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
+          x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
+        });
+        if (!alive) {
+          await NativeMedia.detach({ id: nativeId });
+          return;
+        }
+        removeTarget = registerTarget(nativeId, element);
+      } catch (error) {
+        console.error("[native-media] native renderer unavailable; using the compatible fallback", error);
+        if (alive) element.dataset.nativeFallback = "true";
+      }
+    })();
+
+    return () => {
+      alive = false;
+      removeTarget?.();
+      void listener?.remove();
+      void NativeMedia.detach({ id: nativeId });
+    };
+  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount]);
+
+  if (Capacitor.getPlatform() !== "android") return <>{fallback}</>;
+  return (
+    <span
+      ref={elementRef}
+      className={kind === "video"
+        ? `block ${className}`
+        : `inline-block ${className}`}
+      aria-hidden="true"
+      data-native-media-kind={kind}
+    />
+  );
+}
