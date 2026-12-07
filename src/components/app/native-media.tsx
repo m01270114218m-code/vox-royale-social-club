@@ -16,7 +16,7 @@ type NativeMediaPlugin = {
   attach(options: {
     id: string; src: string; mime: string; kind: "video" | "image" | "gif" | "svga";
     loop: boolean; controls: boolean; muted: boolean; playbackRate: number;
-    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill"; clipShape: "none" | "circle"; zIndex: number;
+    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill"; clipShape: "none" | "circle" | "roundRect"; cornerRadius: number; zIndex: number;
     x: number; y: number; width: number; height: number; visible: boolean;
   }): Promise<void>;
   syncBounds(options: { items: Array<{
@@ -156,7 +156,7 @@ export type NativeVideoClock = HTMLVideoElement;
 /** A native Android media surface aligned to the existing DOM layout box. */
 export function NativeMediaLayer({
   src, mime = "", kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
-  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", lazy = false,
+  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", cornerRadius, lazy = false,
 }: {
   src: string;
   mime?: string | null;
@@ -174,10 +174,15 @@ export function NativeMediaLayer({
   fallback: ReactNode;
   transparentColor?: string | null;
   colorTolerance: number;
-  clipShape?: "none" | "circle";
+  clipShape?: "none" | "circle" | "roundRect";
+  cornerRadius?: number;
   lazy?: boolean;
 }) {
   const [nativeFailed, setNativeFailed] = useState(false);
+  const inferredClipShape = clipShape !== "none" ? clipShape : className.includes("rounded-full") ? "circle" : /(?:^|\s)rounded-(?:sm|md|lg|xl|2xl|3xl|4xl|\[\d+px\])(?:\s|$)/.test(className) ? "roundRect" : "none";
+  const roundedMatch = /rounded-\[(\d+)px\]/.exec(className);
+  const inferredCornerRadius = cornerRadius ?? (roundedMatch ? Number(roundedMatch[1]) : className.includes("rounded-4xl") ? 32 : className.includes("rounded-3xl") ? 24 : className.includes("rounded-2xl") ? 16 : className.includes("rounded-xl") ? 12 : className.includes("rounded-lg") ? 8 : className.includes("rounded-md") ? 6 : className.includes("rounded-sm") ? 2 : className.includes("rounded") ? 4 : 0);
+
   const [shouldLoad, setShouldLoad] = useState(!lazy);
   const readySent = useRef(false);
   const generatedId = useId();
@@ -265,7 +270,8 @@ export function NativeMediaLayer({
           x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
           transparentColor: transparentColor ?? "", colorTolerance,
           scaleMode: className.includes("object-cover") ? "cover" : className.includes("object-fill") ? "fill" : "contain",
-          clipShape,
+          clipShape: inferredClipShape,
+          cornerRadius: inferredCornerRadius,
           zIndex: bounds.zIndex,
         });
         if (!alive) {
@@ -285,7 +291,7 @@ export function NativeMediaLayer({
       void listener?.remove();
       void NativeMedia.detach({ id: nativeId });
     };
-  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance, clipShape, nativeFailed, shouldLoad]);
+  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance, clipShape, cornerRadius, className, nativeFailed, shouldLoad]);
 
   if (Capacitor.getPlatform() !== "android" || nativeFailed) return <>{fallback}</>;
   return (
