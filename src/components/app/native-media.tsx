@@ -155,7 +155,7 @@ export function NativeMediaLayer({
   onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", lazy = false,
 }: {
   src: string;
-  mime?: string;
+  mime?: string | null;
   kind: "video" | "image" | "gif" | "svga";
   className: string;
   loop: boolean;
@@ -257,7 +257,7 @@ export function NativeMediaLayer({
         });
         const bounds = collectBounds(nativeId, element);
         await NativeMedia.attach({
-          id: nativeId, src, mime, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
+          id: nativeId, src, mime: mime ?? "", kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
           x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
           transparentColor: transparentColor ?? "", colorTolerance,
           scaleMode: className.includes("object-cover") ? "cover" : className.includes("object-fill") ? "fill" : "contain",
