@@ -58,7 +58,7 @@ const groups: { n: string; items: Sec[] }[] = [
   ] },
 ];
 const allSections = groups.flatMap(g => g.items);
-const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge', 'level', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
+const catalogKinds = ['gift', 'entry', 'frame', 'bubble', 'seat', 'badge', 'welcome', 'banner', 'vip', 'room_frame', 'event', 'music'];
 const roleNames: Record<string, string> = { admin: 'مسؤول التطبيق', supervisor: 'مشرف لوحة التحكم', moderator: 'مشرف غرفة', bd: 'BD', recharge_agent: 'وكيل شحن', host_agent: 'وكيل مضيفين', host: 'مضيف' };
 const giftTypes = [{ k: 'static', n: 'عادية' }, { k: 'animated', n: 'فاخرة' }, { k: 'lucky', n: 'حظ' }] as const;
 const kindNames = [{ k: 'notification', n: 'إشعار' }, { k: 'official', n: 'رسمي' }, { k: 'reward', n: 'مكافأة' }] as const;
