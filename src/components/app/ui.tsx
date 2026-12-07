@@ -486,8 +486,8 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
   return (
     <span className="inline-flex max-w-full items-center gap-1" dir="ltr">
       {resolvedGlobalBadgeUrl
-        ? <img src={resolvedGlobalBadgeUrl} alt="شارة ID العامة" title="شارة ID العامة" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="global" />
-        : vipSidAsset?.url && <img src={vipSidAsset.url} alt="شارة ID المميز" title="شارة ID المميز" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="vip" />}
+        ? <NativeMediaLayer src={resolvedGlobalBadgeUrl} mime={globalBadgeMime} kind="image" className="h-[22px] w-[22px] shrink-0 object-contain" loop={true} controls={false} muted playbackRate={1} introSkipSeconds={0} repeatCount={1} colorTolerance={18} lazy fallback={<img src={resolvedGlobalBadgeUrl} alt="شارة ID العامة" title="شارة ID العامة" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="global" />} />
+        : vipSidAsset?.url && <NativeMediaLayer src={vipSidAsset.url} mime={vipSidAsset.mime ?? ""} kind="image" className="h-[22px] w-[22px] shrink-0 object-contain" loop={true} controls={false} muted playbackRate={1} introSkipSeconds={0} repeatCount={1} colorTolerance={18} lazy fallback={<img src={vipSidAsset.url} alt="شارة ID المميز" title="شارة ID المميز" className="h-[22px] w-[22px] shrink-0 object-contain" data-id-badge="vip" />} />}
       <span className={`id-glass relative isolate inline-flex h-[22px] items-center gap-1 overflow-hidden rounded-full pe-2 ps-1 text-[11px] font-black leading-none tracking-wide ${sid ? `sid-${sidTone(sid) || 'blue'}` : ''} ${frameAsset?.url ? 'id-with-frame' : ''} ${className}`} style={style} title={sid ? "ID مميز" : "ID"}>
         {frameAsset?.url && <Media src={frameAsset.url} mime={frameAsset.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-90" />}
         <span className="relative z-10 drop-shadow-[0_1px_2px_rgba(0,0,0,.9)]">{value}</span>
@@ -498,7 +498,7 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
 
 export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; className?: string }) {
   if (role === "member") return null;
-  return <img src={roleImg[role]} loading="lazy" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
+  return <NativeMediaLayer src={roleImg[role]} kind="image" className={className} loop={true} controls={false} muted playbackRate={1} introSkipSeconds={0} repeatCount={1} colorTolerance={18} lazy fallback={<img src={roleImg[role]} loading="lazy" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />} />;
 }
 
 /** Level badge — restore the original individual artwork for every level number. */
@@ -513,7 +513,7 @@ export function LevelChip({ level }: { level: number }) {
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={selected?.url || custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=custom?.url || original || icons.level;}else{el.style.visibility='hidden';}}}/>
+    <NativeMediaLayer src={selected?.url || custom?.url || original || rankArt.level[lv-1]} mime={selected?.mime || custom?.mime || ""} kind="image" className="rank-pill-icon" loop={true} controls={false} muted playbackRate={1} introSkipSeconds={0} repeatCount={1} colorTolerance={18} lazy fallback={<img src={selected?.url || custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=custom?.url || original || icons.level;}else{el.style.visibility='hidden';}}}/>} />
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
