@@ -57,3 +57,9 @@ Bun lockfile overrides are synchronized with the project manifest so Cloudflare'
 Bun's exact Radix toggle dependency version is aligned with `package.json` in the lockfile.
 
 Cloudflare Pages production build now uses npm with legacy peer dependency resolution; the stale Bun lockfile was removed because the project manifest had drifted.
+
+
+Latest room fixes (2026-12-07T15:39:34.277Z):
+- Roulette 77 room iframe now targets the active Vercel main-branch deployment URL so its VOX auth handshake can connect again.
+- Admin asset previews now show GIF/video thumbnails and play entrance/frame videos in the preview instead of remaining on a blank paused frame.
+- Farm Wheel server odds are x5 90%, x10 7%, x15 2.5%, x25 0.5%, with x45 reserved for one server-scheduled random jackpot per hour; repeated consecutive results are excluded.
