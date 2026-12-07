@@ -60,6 +60,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
+  const voiceWaveForUser = (speaker: User) => {
+    const matched = cloud?.profiles.find(profile =>
+      profile.id === speaker.id ||
+      String(profile.uid) === String(speaker.uid) ||
+      (!!speaker.sid && String(profile.special_id) === String(speaker.sid))
+    );
+    const assignedAssetId = matched?.id
+      ? String((voiceWaveConfig as typeof voiceWaveConfig & { users?: Record<string, unknown> }).users?.[matched.id] ?? '')
+      : '';
+    const assignedAsset = assignedAssetId ? cloud?.assets?.find(asset => asset.id === assignedAssetId && asset.url) : undefined;
+    return assignedAsset ? { ...voiceWaveConfig, url: assignedAsset.url || '', mime: assignedAsset.mime || '' } : voiceWaveConfig;
+  };
   const meU: User = findUser("me", profile) ?? {
     id: "", uid: "", name: "", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
@@ -1805,15 +1817,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const speakerKeys = u ? [u.uid, u.id, u.sid, s.uid].filter((value): value is string => typeof value === "string" && value.length > 0) : [];
             const speaking = !!u && !s.muted && speakerKeys.some(key => speakingUids.has(key));
             const speakingLevel = speakerKeys.reduce((level, key) => Math.max(level, speakingLevels.get(key) ?? 0), 0);
+            const waveConfig = u ? voiceWaveForUser(u) : voiceWaveConfig;
             const e = s.uid ? emo[s.uid] : undefined;
             return (
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
                 <span data-gift-target-avatar={s.uid ?? undefined} data-gift-target-seat={i} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
-                  {speaking && (voiceWaveConfig.url ? (
+                  {speaking && (waveConfig.url ? (
                     <span className="pointer-events-none absolute left-1/2 top-1/2 z-[5] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-visible">
-                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / voiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
-                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-fill" />
+                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(waveConfig.width * waveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(waveConfig.width * waveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / waveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
+                        <Media src={waveConfig.url} mime={waveConfig.mime} className="h-full w-full object-fill" />
                       </span>
                     </span>
                   ) : (
