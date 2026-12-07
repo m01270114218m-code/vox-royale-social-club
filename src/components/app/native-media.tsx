@@ -156,7 +156,7 @@ export type NativeVideoClock = HTMLVideoElement;
 /** A native Android media surface aligned to the existing DOM layout box. */
 export function NativeMediaLayer({
   src, mime = "", kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
-  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", cornerRadius, lazy = false,
+  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", cornerRadius, lazy = false, style, alt, title,
 }: {
   src: string;
   mime?: string | null;
