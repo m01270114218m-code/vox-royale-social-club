@@ -69,9 +69,21 @@ export async function uploadAsset(file: File, section: string, userId: string, n
     frame: 'frame',
     vip: 'vip',
     banner: 'banner',
+    event: 'banner',
+    splash: 'banner',
     music: 'sound',
+    asset_sounds: 'sound',
     avatar: 'avatar',
     room_frame: 'room_background',
+    bubble: 'page_element',
+    seat: 'page_element',
+    welcome: 'page_element',
+    bar_lucky: 'page_element',
+    bar_luxury: 'page_element',
+    emoji: 'icon',
+    badge: 'icon',
+    sid: 'icon',
+    level: 'icon',
   } as Record<string, string>)[safeSection] ?? 'other';
 
   const { error: storageError } = await supabase.storage.from('app-assets').upload(path, file, {
@@ -176,7 +188,8 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
   const [previewUrls, setPreviewUrls] = useState<Record<string, string | null>>({});
   const [previewAsset, setPreviewAsset] = useState<AssetRow | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const list = assets.filter(a => (all || a.section === section || a.id === value)
+  const list = assets.filter(a => a.is_active !== false
+    && (all || a.section === section || a.id === value)
     && (!search.trim() || a.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
   useEffect(() => {
     const pending = list.slice(0, visibleCount).filter(a => !a.url && !(a.id in previewUrls) && !!a.path);
@@ -212,8 +225,18 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
       {list.slice(0, visibleCount).map(a => {
         const kind = assetType(a.mime || a.mime_type || '');
         return <button type="button" key={a.id} title={a.name} onClick={() => { onChange(a.id); setPreviewAsset(a); }} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
-          <span className="px-1 text-center text-[9px] font-bold text-muted-foreground">{kind.toUpperCase()}</span>
-          {a.id === value && <span className="absolute left-1 top-1 grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}
+          {(kind === 'image' || kind === 'gif') && (a.url || previewUrls[a.id]) ? (
+            <img
+              src={a.url || previewUrls[a.id] || ''}
+              alt={a.name}
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-contain"
+            />
+          ) : (
+            <span className="relative z-[1] px-1 text-center text-[9px] font-bold text-muted-foreground">{kind.toUpperCase()}</span>
+          )}
+          {a.id === value && <span className="absolute left-1 top-1 z-[2] grid h-4 w-4 place-items-center rounded-full bg-primary text-primary-foreground"><Check className="h-3 w-3" strokeWidth={3} /></span>}
         </button>;
       })}
     </div>
