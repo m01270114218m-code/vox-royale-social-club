@@ -15,11 +15,13 @@ export const Route = createFileRoute("/user/$id")({
 });
 
 function UserPage() {
-  const {data}=useCloud();
+  const cloudQuery = useCloud();
+  const { data } = cloudQuery;
   const queryClient=useQueryClient();
   const { id } = Route.useParams();
   const p = useProfile();
   const u = findUser(id, p) ?? (id === "me" && data?.profile ? meAsUser(p) : undefined);
+  if (!u && cloudQuery.isLoading) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">جاري تحميل بيانات الملف الشخصي...</p></div>;
   if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">المستخدم غير موجود</p></div>;
   const vipSettingsRaw = data?.settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value;
   const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === "object" && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
@@ -46,7 +48,7 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl">
+      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl bg-white text-slate-950 shadow-lg">
         {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" autoPlay muted loop className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
         {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
         <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">
