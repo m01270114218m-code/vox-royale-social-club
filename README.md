@@ -53,3 +53,5 @@ Production and preview builds set `SKIP_DEPENDENCY_INSTALL=1` and install depend
 Rendering performance: avatar, name, VIP, level, and room settings components subscribe only to the cloud data slices they use; unchanged asset references are reused across profile-only refreshes to avoid unnecessary room-wide rerenders.
 
 Bun lockfile overrides are synchronized with the project manifest so Cloudflare's frozen-lockfile install can complete.
+
+Bun's exact Radix toggle dependency version is aligned with `package.json` in the lockfile.
