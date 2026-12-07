@@ -16,6 +16,7 @@ on:
       - apk-pro
       - apk-play
       - fix/room-gift-bars-skip-performance-2026-12-07
+      - admin-assets-user-targeting-2026-12-07
   workflow_dispatch:
 
 concurrency:

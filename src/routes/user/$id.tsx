@@ -31,7 +31,7 @@ function UserPage() {
   const userCardSettingRaw = data?.settings.find((setting: { key?: string }) => setting.key === "user_profile_cards")?.value;
   const userCardSetting = userCardSettingRaw && typeof userCardSettingRaw === "object" && !Array.isArray(userCardSettingRaw) ? userCardSettingRaw as Record<string, unknown> : {};
   const userCardMap = userCardSetting["by_user"] && typeof userCardSetting["by_user"] === "object" && !Array.isArray(userCardSetting["by_user"]) ? userCardSetting["by_user"] as Record<string, unknown> : {};
-  const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : "") ?? userCardMap[u.id] ?? "");
+  const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : undefined) ?? userCardMap[u.id] ?? "");
   const assignedProfileCard = assignedProfileCardId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === assignedProfileCardId && asset.url) : undefined;
   const vipProfileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
   const vipProfileCard = vipProfileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === vipProfileCardAssetId && asset.url) : undefined;
