@@ -80,6 +80,25 @@ async function walk(bucket, prefix = '') {
 
 await fs.rm(outRoot, { recursive: true, force: true });
 await fs.mkdir(outRoot, { recursive: true });
+// Include the complete checked-in asset tree too, preserving relative paths.
+const localSource = path.resolve('src/assets');
+const localTarget = path.join(outRoot, 'local-src');
+await fs.cp(localSource, localTarget, { recursive: true });
+async function recordLocal(dir, prefix = '') {
+  for (const item of await fs.readdir(dir, { withFileTypes: true })) {
+    const rel = prefix ? prefix + '/' + item.name : item.name;
+    const full = path.join(dir, item.name);
+    if (item.isDirectory()) await recordLocal(full, rel);
+    else {
+      const bytes = await fs.readFile(full);
+      records.push({ bucket: 'local-src', key: rel,
+        local: '/vox-bundled-assets/local-src/' + rel.split('/').map(encodeURIComponent).join('/'),
+        size: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+        mime: 'application/octet-stream', catalog: null });
+    }
+  }
+}
+await recordLocal(localSource);
 for (const bucket of buckets) await walk(bucket);
 records.sort((a, b) => a.bucket.localeCompare(b.bucket) || a.key.localeCompare(b.key));
 await fs.writeFile(path.join(outRoot, 'manifest.json'), JSON.stringify({
