@@ -1590,8 +1590,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     try {
       // Immediate local acknowledgement; server transaction and room-wide Realtime
       // event remain authoritative for the actual gift, balance and recipient.
-      finishGiftQuick(g, targetId, quantity);
       await sendGiftRpc(g, targetId, quantity);
+      // Only expose the resend control after the server has confirmed the debit
+      // and gift event. An insufficient balance must never look like a sent gift.
+      finishGiftQuick(g, targetId, quantity);
       // Profile balance changes arrive through the profile realtime channel;
       // do not reload the entire app snapshot after every gift send.
     } catch (e) {
@@ -1609,7 +1611,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (giftSending) return;
     setGiftSending(true);
     try {
-      finishGiftQuick(g, uniqueTargets[0]!, quantity);
       // The RPC caps one animation batch at 100 recipients. Split larger rooms
       // into bounded batches and keep only four database transactions in flight.
       for (let offset = 0; offset < uniqueTargets.length; offset += 100) {
@@ -1632,6 +1633,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const failed = results.find(result => result?.status === "rejected") as PromiseRejectedResult | undefined;
         if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال الهدية لبعض المستلمين");
       }
+      // Show the resend control only after every requested recipient was confirmed.
+      finishGiftQuick(g, uniqueTargets[0]!, quantity);
       // Wallet and inventory are updated by their incremental realtime rows.
     } catch (e) {
       setGiftQuick(false);
