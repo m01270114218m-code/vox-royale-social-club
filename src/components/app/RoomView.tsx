@@ -1570,6 +1570,29 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!data || data.ok !== true) throw new Error("لم يؤكد الخادم تسجيل الهدية للمستلم");
   };
 
+  const canAffordGiftBatch = (gift: ShopGift, quantity: number, recipientCount: number) => {
+    const balance = Number(cloud?.profile?.coins);
+    if (!Number.isFinite(balance)) { toast("تعذّر التحقق من رصيد العملات الآن؛ حاول بعد لحظة"); return false; }
+    const vip = Number(cloud?.profile?.vip ?? 0);
+    const vipUntil = cloud?.profile?.vip_until;
+    const vipActive = vip >= 1 && vip <= 6 && !!vipUntil && Date.parse(vipUntil) > Date.now();
+    const vipRootRaw = cloud?.settings.find(setting => setting.key === "vip_tiers")?.value;
+    const vipRoot = vipRootRaw && typeof vipRootRaw === "object" && !Array.isArray(vipRootRaw) ? vipRootRaw as Record<string, unknown> : {};
+    const vipTiers = vipRoot["tiers"] && typeof vipRoot["tiers"] === "object" && !Array.isArray(vipRoot["tiers"]) ? vipRoot["tiers"] as Record<string, unknown> : {};
+    const tier = vipTiers[String(vip)];
+    const tierConfig = tier && typeof tier === "object" && !Array.isArray(tier) ? tier as Record<string, unknown> : {};
+    const privileges = tierConfig["privileges"] && typeof tierConfig["privileges"] === "object" && !Array.isArray(tierConfig["privileges"]) ? tierConfig["privileges"] as Record<string, unknown> : {};
+    // Match the database vip_discounted_price rule for the preflight estimate.
+    const discount = vipActive && privileges["store_discount"] === true ? 10 : 0;
+    const unitPrice = Math.floor(Math.max(0, Number(gift.p) || 0) * (100 - discount) / 100);
+    const required = unitPrice * Math.max(1, quantity) * Math.max(1, recipientCount);
+    if (balance < required) {
+      toast(`رصيدك غير كافٍ لإرسال الهدية إلى كل المستلمين. المطلوب ${required.toLocaleString("en")} عملة والمتاح ${balance.toLocaleString("en")}`);
+      return false;
+    }
+    return true;
+  };
+
   const finishGiftQuick = (g: ShopGift & { id?: string }, targetId: string, quantity: number) => {
     setSheet(null);
     setGiftQuick(true);
@@ -1609,6 +1632,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     if (giftSending) return;
+    if (!canAffordGiftBatch(g, quantity, uniqueTargets.length)) return;
     setGiftSending(true);
     try {
       // The RPC caps one animation batch at 100 recipients. Split larger rooms
