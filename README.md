@@ -36,4 +36,4 @@ The web app is deployed from the `room-assets-performance-fixes-2026-12-07` bran
 - Asset previews are opened only when requested. Video previews play with their original audio and motion without browser player controls; frame and entrance previews use the signed-in user's current avatar and profile name.
 - Room profile, avatar, VIP, level, and balance updates use targeted state subscriptions to reduce unnecessary rerenders.
 
-<!-- Cloudflare Pages rebuild trigger: Farm Wheel settlement, live profile sync, Lucky 77 ticker art, and on-demand full-motion asset previews -->
+<!-- Cloudflare Pages rebuild trigger: Farm Wheel settlement, live profile sync, Lucky 77 ticker art, and on-demand full-motion asset previews without player controls or play overlays -->
