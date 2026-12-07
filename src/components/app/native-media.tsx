@@ -152,7 +152,7 @@ export type NativeVideoClock = HTMLVideoElement;
 /** A native Android media surface aligned to the existing DOM layout box. */
 export function NativeMediaLayer({
   src, kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
-  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none",
+  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", lazy = false,
 }: {
   src: string;
   kind: "video" | "image" | "gif" | "svga";
@@ -170,8 +170,10 @@ export function NativeMediaLayer({
   transparentColor?: string | null;
   colorTolerance: number;
   clipShape?: "none" | "circle";
+  lazy?: boolean;
 }) {
   const [nativeFailed, setNativeFailed] = useState(false);
+  const [shouldLoad, setShouldLoad] = useState(!lazy);
   const readySent = useRef(false);
   const generatedId = useId();
   const id = useRef("vox-native-" + generatedId.replace(/[^a-zA-Z0-9_-]/g, ""));
@@ -182,7 +184,28 @@ export function NativeMediaLayer({
   clockRef.current.playbackRate = playbackRate;
 
   useEffect(() => {
-    if (Capacitor.getPlatform() !== "android" || nativeFailed) return;
+    if (!lazy) {
+      setShouldLoad(true);
+      return;
+    }
+    const element = elementRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") {
+      setShouldLoad(true);
+      return;
+    }
+    setShouldLoad(false);
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setShouldLoad(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "160px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [lazy, src]);
+
+  useEffect(() => {
+    if (Capacitor.getPlatform() !== "android" || nativeFailed || !shouldLoad) return;
     const element = elementRef.current;
     if (!element) return;
     let alive = true;
@@ -257,7 +280,7 @@ export function NativeMediaLayer({
       void listener?.remove();
       void NativeMedia.detach({ id: nativeId });
     };
-  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance, clipShape, nativeFailed]);
+  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance, clipShape, nativeFailed, shouldLoad]);
 
   if (Capacitor.getPlatform() !== "android" || nativeFailed) return <>{fallback}</>;
   return (
