@@ -1815,7 +1815,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {speaking && (voiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute left-1/2 top-1/2 z-[5] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-visible">
                       <span style={{ width: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / voiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
-                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-fill" />
+                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} autoPlay={speaking} className="h-full w-full object-fill" />
                       </span>
                     </span>
                   ) : (
@@ -1979,6 +1979,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               src={bigGift.g.img}
               mime={bigGift.g.mime}
               introSkipSeconds={0}
+              autoPlay
               muted={bigGift.phase === "shrinking" || !!bigGift.g.soundUrl}
               onReady={bigGift.onMediaReady}
               className={bigGift.g.full || bigGift.g.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(bigGift.g.img) ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
