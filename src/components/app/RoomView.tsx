@@ -1492,7 +1492,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       // event remain authoritative for the actual gift, balance and recipient.
       finishGiftQuick(g, targetId, quantity);
       await sendGiftRpc(g, targetId, quantity);
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      // Profile balance changes arrive through the profile realtime channel;
+      // do not reload the entire app snapshot after every gift send.
     } catch (e) {
       setGiftQuick(false);
       setQuickGift(null);
@@ -1570,12 +1571,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         }
       }));
       sent = results.filter(result => result?.status === "fulfilled").length;
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      // Update only the sender's inventory in the existing cloud cache. The
+      // previous full snapshot invalidation after each gift burst generated
+      // dozens of unrelated Supabase queries and worsened PGRST003 pool timeouts.
+      if (sent > 0 && cloudState.profile?.id) {
+        const senderId = cloudState.profile.id;
+        const consumed = eachQuantity * sent;
+        qc.setQueriesData({ queryKey: ["cloud"] }, (old: any) => {
+          if (!old || !Array.isArray(old.items)) return old;
+          const items = old.items
+            .map((item: any) => item.user_id === senderId && item.catalog_id === gift.id
+              ? { ...item, quantity: Math.max(0, Number(item.quantity ?? 0) - consumed) }
+              : item)
+            .filter((item: any) => !(item.user_id === senderId && item.catalog_id === gift.id && Number(item.quantity ?? 0) <= 0));
+          return { ...old, items };
+        });
+      }
       if (sent !== uniqueTargets.length) throw new Error("تعذّر إرسال بعض الهدايا");
       setSheet(null);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
-      await qc.invalidateQueries({ queryKey: ["cloud"] });
       toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
     } finally { setGiftSending(false); }
   };
