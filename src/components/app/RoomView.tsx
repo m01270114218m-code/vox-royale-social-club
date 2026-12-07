@@ -218,6 +218,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
+  useEffect(() => () => {
+    for (const timer of videoGiftBarTimers.current.values()) clearTimeout(timer);
+    videoGiftBarTimers.current.clear();
+    for (const batch of giftBatches.current.values()) if (batch.timer) clearTimeout(batch.timer);
+    giftBatches.current.clear();
+  }, []);
   useEffect(() => {
     const root = roomRef.current;
     const viewport = window.visualViewport;
