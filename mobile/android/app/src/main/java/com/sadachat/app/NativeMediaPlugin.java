@@ -15,6 +15,7 @@ import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.LayoutInflater;
 import android.view.ViewOutlineProvider;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
@@ -226,10 +227,9 @@ public class NativeMediaPlugin extends Plugin {
         if ("video".equals(slot.kind)) {
             ExoPlayer player = new ExoPlayer.Builder(getActivity()).build();
             slot.player = player;
-            PlayerView playerView = new PlayerView(getActivity());
+            PlayerView playerView = (PlayerView) LayoutInflater.from(getActivity()).inflate(R.layout.native_media_player_view, slot.frame, false);
             slot.playerView = playerView;
             playerView.setUseController(slot.controls);
-            playerView.setUseTextureView(true);
             playerView.setResizeMode("cover".equals(slot.scaleMode) ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : "fill".equals(slot.scaleMode) ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
             playerView.setKeepContentOnPlayerReset(true);
             playerView.setShutterBackgroundColor(Color.TRANSPARENT);
