@@ -1336,7 +1336,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         };
         const gift = cloudGifts.find((item) => item.id === event.catalog_id);
         if (!gift) {
-          // Wallet and inventory are updated by their incremental realtime rows.
+          void qc.invalidateQueries({ queryKey: ["cloud"] });
           return;
         }
         const senderId = event.sender_id === cloud?.profile?.id ? "me" : event.sender_id;
@@ -1632,7 +1632,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const failed = results.find(result => result?.status === "rejected") as PromiseRejectedResult | undefined;
         if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال الهدية لبعض المستلمين");
       }
-      void qc.invalidateQueries({ queryKey: ["cloud"] });
+      // Wallet and inventory are updated by their incremental realtime rows.
     } catch (e) {
       setGiftQuick(false);
       setQuickGift(null);
