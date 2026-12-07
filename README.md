@@ -69,3 +69,6 @@ Farm Wheel timing defaults are synchronized to 4 seconds preparation, 15 seconds
 
 
 Winner ticker identity fallback also resolves the signed-in profile when the winner is the current user, so the correct profile photo and display name remain visible.
+
+
+Admin previews now use the shared media player for video previews, preserving the first-frame thumbnail in the asset grid and autoplaying the entrance/frame preview when opened.
