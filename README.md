@@ -75,3 +75,5 @@ Admin previews now use the shared media player for video previews, preserving th
 <!-- Cloudflare Pages rebuild trigger: Farm Wheel JSX correction -->
 
 <!-- Cloudflare Pages rebuild trigger: production Supabase environment variables configured -->
+
+<!-- Cloudflare Pages rebuild trigger: sync current Supabase profile into Roulette 77 iframe -->
