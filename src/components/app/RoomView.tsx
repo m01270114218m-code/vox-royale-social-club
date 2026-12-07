@@ -1817,7 +1817,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
       toast(sent ? "تم الإرسال إلى " + sent + " من " + uniqueTargets.length + " مستخدم. " + (error instanceof Error ? error.message : "") : error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
-    } finally { setGiftSending(false); }
+    } finally { /* inventory updates arrive through realtime */ }
   };
 
   const mod = {
