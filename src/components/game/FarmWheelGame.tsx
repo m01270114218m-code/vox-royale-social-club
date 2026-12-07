@@ -71,7 +71,7 @@ export function FarmWheelGame(){
       <div className="fw-chips">{[1000,5000,20000,100000].map(v=><button key={v} className={chip===v?"active":""} onClick={()=>setChip(v)}>{v>=1000?`${v/1000}K`:v}</button>)}</div>
       <div className="fw-actions"><button onClick={()=>setBets({})} disabled={phase!=="betting"||!total}>مسح الرهانات</button><button onClick={()=>void spin()} disabled={phase!=="betting"||!total||config.enabled===false}>{phase==="spinning"?"جاري الدوران":"ابدأ الجولة"}</button></div>
       {notice&&<button className="fw-notice" onClick={()=>setNotice("")}>{notice}</button>}
-      {outcome&&phase!=="betting"&&<div className="fw-result"><img src={art[outcome as keyof typeof art]}/><b>{foods.find(f=>f.id===outcome)?.name} · {won>0?"مبروك!":"حظ أوفر"}</b></div>}
+      {outcome&&phase==="result"&&<div className="fw-result"><img src={art[outcome as keyof typeof art]}/><b>{foods.find(f=>f.id===outcome)?.name} · {won>0?"مبروك!":"حظ أوفر"}</b></div>}
       {config.enabled===false&&<div className="fw-disabled">اللعبة متوقفة مؤقتًا من الإدارة</div>}
     </div>
     <style>{`
