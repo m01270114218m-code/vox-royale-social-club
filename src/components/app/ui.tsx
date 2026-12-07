@@ -403,9 +403,10 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   if(!src)return null;
   const k=mediaKind(src,mime);
+  if(k==='video' && preview) return <video src={src} className={`object-contain ${className}`} muted playsInline controls={false} preload="metadata" onLoadedData={e=>{e.currentTarget.pause();try{e.currentTarget.currentTime=0;}catch{}}} />;
   if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
   if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
