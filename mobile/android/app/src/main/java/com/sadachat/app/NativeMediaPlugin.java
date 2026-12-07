@@ -569,6 +569,26 @@ public class NativeMediaPlugin extends Plugin {
         data.put("currentTime", Math.max(0, positionMs) / 1000.0);
         data.put("duration", durationSeconds > 0 ? durationSeconds : slot.durationSeconds);
         data.put("playbackRate", slot.speed);
+        int intrinsicWidth = 0;
+        int intrinsicHeight = 0;
+        if (slot.gifView != null) {
+            intrinsicWidth = slot.gifView.getMovieWidth();
+            intrinsicHeight = slot.gifView.getMovieHeight();
+        } else if (slot.imageView != null && slot.imageView.getDrawable() != null) {
+            intrinsicWidth = slot.imageView.getDrawable().getIntrinsicWidth();
+            intrinsicHeight = slot.imageView.getDrawable().getIntrinsicHeight();
+        } else if (slot.svgaView != null && slot.svgaView.getDrawable() != null) {
+            intrinsicWidth = slot.svgaView.getDrawable().getIntrinsicWidth();
+            intrinsicHeight = slot.svgaView.getDrawable().getIntrinsicHeight();
+        } else if (slot.player != null) {
+            androidx.media3.common.VideoSize size = slot.player.getVideoSize();
+            intrinsicWidth = size.width;
+            intrinsicHeight = size.height;
+        }
+        if (intrinsicWidth > 0 && intrinsicHeight > 0) {
+            data.put("intrinsicWidth", intrinsicWidth);
+            data.put("intrinsicHeight", intrinsicHeight);
+        }
         notifyListeners("mediaEvent", data);
     }
 
