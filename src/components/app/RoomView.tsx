@@ -801,7 +801,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       })
       .subscribe();
     void loadMembers();
-    const timer = window.setInterval(() => { void loadMembers(); }, 15000);
+    // Realtime updates are immediate; this slower fallback is only for a
+    // dropped channel and avoids a room-member RPC every 15 seconds per viewer.
+    const timer = window.setInterval(() => { void loadMembers(); }, 30000);
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, roomMicCount]);
 
@@ -1306,7 +1308,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 if (!pending) return;
                 giftBatches.current.delete(batchId);
                 if (pending.targets.length) showBigGift(pending.gift, pending.targets);
-              }, 50);
+              }, 1000);
             }
           } else {
             showBigGift(gift, [target]);
@@ -1450,7 +1452,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!g.id) throw new Error("الهدية غير متاحة حاليًا");
     const recipient = user(targetId);
     if (!roomDbId || !recipient.id) throw new Error("اختر مستخدمًا موجودًا فعليًا في الغرفة");
-    const { error } = await (supabase as any).rpc("send_catalog_gift", {
+    const { data, error } = await (supabase as any).rpc("send_catalog_gift", {
       p_catalog_id: g.id,
       p_receiver_id: recipient.id,
       p_room_id: roomDbId,
@@ -1460,6 +1462,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       p_batch_total: batchTotal,
     });
     if (error) throw new Error(error.message);
+    if (!data || data.ok !== true) throw new Error("لم يؤكد الخادم تسجيل الهدية للمستلم");
   };
 
   const finishGiftQuick = (g: ShopGift & { id?: string }, targetId: string, quantity: number) => {
@@ -1502,10 +1505,25 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     try {
       const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
-      // Dispatch all recipients concurrently; do not serialize network round trips.
-      await Promise.all(uniqueTargets.map((uid, i) =>
-        sendGiftRpc(g, uid, quantity, batchId, i + 1, uniqueTargets.length)
-      ));
+      // Keep a small concurrent window: firing one PostgREST request per
+      // recipient at once exhausted the project's connection pool on large rooms.
+      // Each wave still sends several gifts together and preserves batch indexes.
+      let cursor = 0;
+      const results: Array<PromiseSettledResult<string>> = new Array(uniqueTargets.length);
+      await Promise.all(Array.from({ length: Math.min(4, uniqueTargets.length) }, async () => {
+        while (cursor < uniqueTargets.length) {
+          const index = cursor++;
+          const uid = uniqueTargets[index]!;
+          try {
+            await sendGiftRpc(g, uid, quantity, batchId, index + 1, uniqueTargets.length);
+            results[index] = { status: "fulfilled", value: uid };
+          } catch (reason) {
+            results[index] = { status: "rejected", reason };
+          }
+        }
+      }));
+      const failed = results.find(result => result?.status === "rejected") as PromiseRejectedResult | undefined;
+      if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال الهدية لبعض المستلمين");
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       setGiftQuick(false);
@@ -1525,13 +1543,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setGiftSending(true);
     let sent = 0;
     try {
-      const results = await Promise.allSettled(uniqueTargets.map(async uid => {
-        const recipient = user(uid);
-        const { error } = await (supabase as any).rpc("send_owned_catalog_gift", { p_catalog_id: gift.id, p_receiver_id: recipient.id, p_room_id: roomDbId, p_quantity: eachQuantity });
-        if (error) throw new Error(error.message);
-        return uid;
+      let cursor = 0;
+      const results: Array<PromiseSettledResult<string>> = new Array(uniqueTargets.length);
+      await Promise.all(Array.from({ length: Math.min(4, uniqueTargets.length) }, async () => {
+        while (cursor < uniqueTargets.length) {
+          const index = cursor++;
+          const uid = uniqueTargets[index]!;
+          try {
+            const recipient = user(uid);
+            const { data, error } = await (supabase as any).rpc("send_owned_catalog_gift", {
+              p_catalog_id: gift.id, p_receiver_id: recipient.id, p_room_id: roomDbId, p_quantity: eachQuantity,
+            });
+            if (error) throw new Error(error.message);
+            if (!data || data.ok !== true) throw new Error("لم يؤكد الخادم استلام الهدية");
+            results[index] = { status: "fulfilled", value: uid };
+          } catch (reason) {
+            results[index] = { status: "rejected", reason };
+          }
+        }
       }));
-      sent = results.filter(result => result.status === "fulfilled").length;
+      sent = results.filter(result => result?.status === "fulfilled").length;
       void qc.invalidateQueries({ queryKey: ["cloud"] });
       if (sent !== uniqueTargets.length) throw new Error("تعذّر إرسال بعض الهدايا");
       setSheet(null);
