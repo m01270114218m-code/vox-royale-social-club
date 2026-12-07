@@ -420,7 +420,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           <h1 className="sr-only">عجلة الأطعمة</h1>
           {(preparing || state.phase === "spinning") && <div className="absolute top-[10cqw] left-1/2 z-30 -translate-x-1/2 rounded-full bg-fw-ink/75 px-[3cqw] py-[1cqw] text-center text-[3cqw] font-black text-fw-cream whitespace-nowrap">
             {preparing ? "استعد لبدء الجولة" : "جاري احتساب الجولة، انتظر الجولة الأخرى"}
-          </div>
+          </div>}
 
           <img
             src={ART.bird}
