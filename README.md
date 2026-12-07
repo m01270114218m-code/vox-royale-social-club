@@ -47,3 +47,5 @@ Cloudflare Pages uses `SKIP_DEPENDENCY_INSTALL=1` and runs `bun install && bun r
 - Farm Wheel result animation starts as soon as the server confirms settlement; leaderboard refresh runs in the background.
 
 Cloudflare Pages builds this branch with `bun install && bun run build` into `dist`.
+
+Production and preview builds set `SKIP_DEPENDENCY_INSTALL=1` and install dependencies in the configured Bun build command.
