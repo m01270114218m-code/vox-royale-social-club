@@ -285,7 +285,7 @@ const LIVE_APP_TABLES = [
   // room-local channels or the profile row patch below.
   "app_catalog", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls",
-  "app_notifications", "recharge_requests", "user_vips", "vip_packages",
+  "recharge_requests", "user_vips", "vip_packages",
 ] as const;
 
 export function CloudBridge() {
@@ -333,6 +333,28 @@ export function CloudBridge() {
     // Profile heartbeats and balance/name updates are frequent. Patch the
     // existing snapshot instead of refetching catalog, assets, wallet and rooms
     // on every profile UPDATE.
+    // Gift sends create one notification per receiver. Keep the receiver's
+    // inbox current without triggering a full cloud snapshot for each gift.
+    channel = channel.on("postgres_changes", {
+      event: "*", schema: "public", table: "app_notifications",
+      filter: auth?.userId ? `user_id=eq.${auth.userId}` : undefined,
+    }, (payload: any) => {
+      const row = payload.new as Record<string, any> | undefined;
+      const previous = payload.old as Record<string, any> | undefined;
+      const notificationId = String(row?.['id'] ?? previous?.['id'] ?? "");
+      if (!notificationId) return;
+      const deleted = payload.eventType === "DELETE";
+      queryClient.setQueryData(cloudQueryKey, (current: any) => {
+        if (!current) return current;
+        let notifications = (current.notifications ?? []).filter((item: any) => String(item.id) !== notificationId);
+        if (!deleted && row && row['user_id'] === auth?.userId) {
+          notifications = [row, ...notifications].sort((a: any, b: any) =>
+            Date.parse(String(b.created_at ?? 0)) - Date.parse(String(a.created_at ?? 0))
+          ).slice(0, 100);
+        }
+        return { ...current, notifications };
+      });
+    });
     // user_items is high-volume during gift-bag sends. Patch the sender's
     // inventory and every user's equipped items in place instead of refetching
     // the complete app snapshot for each row update.
