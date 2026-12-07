@@ -454,6 +454,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     mime?: string | null,
     minimumHoldMs = 0,
     forceTimed = false,
+    disappearOnArrival = false,
   ) => {
     const duration = Math.max(250, Number(durationMs) || 1400);
     const kind = mediaKind(img, mime);
@@ -461,7 +462,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && extension === "gif"));
     // Video-gift thumbnails are deliberately short-lived after reaching the
     // recipient avatar; the full video is announced in its own room ticker.
-    const holdMs = forceTimed ? Math.max(1000, Number(minimumHoldMs) || 1000) : naturalEnd ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
+    const holdMs = forceTimed ? Math.max(1000, Number(minimumHoldMs) || 1000) : naturalEnd || disappearOnArrival ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
@@ -479,19 +480,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       phase: "start" as const,
     }));
     setFlys(current => [...current, ...items]);
-    items.forEach(item => {
-      requestAnimationFrame(() => {
-        setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "moving" as const } : x));
-      });
-      window.setTimeout(() => {
-        setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "arrived" as const } : x));
-      }, duration);
-      if (!item.naturalEnd) {
-        window.setTimeout(() => {
-          setFlys(current => current.filter(x => x.k !== item.k));
-        }, duration + holdMs);
-      }
+    const itemKeys = new Set(items.map(item => item.k));
+    requestAnimationFrame(() => {
+      setFlys(current => current.map(item => itemKeys.has(item.k) ? { ...item, phase: "moving" as const } : item));
     });
+    if (!items.some(item => item.naturalEnd)) {
+      window.setTimeout(() => {
+        setFlys(current => current.filter(item => !itemKeys.has(item.k)));
+      }, duration + holdMs);
+    }
   };
 
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => {
@@ -511,7 +508,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         giftAnimationTransitionRef.current = false;
         const next = pendingGiftAnimationsRef.current.shift();
         if (next) showBigGiftRef.current(next.gift, next.targets);
-      }, 520);
+      }, 320);
       return;
     }
     // Uploaded video/GIF/SVGA files play once at their original playback rate.
@@ -530,12 +527,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Let the native player reach its real end (and complete configured repeats);
     // the configured duration is a minimum hold, not permission to cut the clip.
     const loopVideoGiftForDuration = false;
-    const duration = usesNativeEnd ? 0 : 4200; // Non-video gifts retain the existing room presentation.
+    const isStaticImageGift = mediaKind(gift.img, gift.mime) === "image" && !usesNativeEnd;
+    const duration = usesNativeEnd ? 0 : isStaticImageGift ? 1000 : 4200; // Static images use a fast one-second presentation.
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
     const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(configuredGiftScale) && configuredGiftScale > 0 ? configuredGiftScale : 1);
-    const shrinkMs = 250;
+    const shrinkMs = isStaticImageGift ? 300 : 250;
     const k = Date.now() + Math.random();
     let finished = false;
     let cancelled = false;
@@ -580,7 +578,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         activeBigGiftIsVideoRef.current = false;
         activeBigGiftEndRef.current = null;
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, 250, displayScale, gift.mime);
+        showGiftFly(gift.img, targets, 250, displayScale, gift.mime, 0, false, isStaticImageGift);
       }, shrinkMs);
     };
     const tryFinish = () => {
