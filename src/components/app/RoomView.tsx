@@ -1782,29 +1782,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
     try {
-      // Immediate local acknowledgement; server transaction and room-wide Realtime
-      // event remain authoritative for the actual gift, balance and recipient.
+      // The server must confirm the wallet debit and delivery before any
+      // optimistic animation is shown. An insufficient balance never appears sent.
+      await sendGiftRpc(g, targetId, quantity);
       presentOptimisticGift(g, [targetId], quantity);
       finishGiftQuick(g, targetId, quantity);
-      await sendGiftRpc(g, targetId, quantity);
-      // Profile balance changes arrive through the profile realtime channel;
-      // do not reload the entire app snapshot after every gift send.
+      // Profile balance changes arrive through the profile realtime channel.
     } catch (e) {
       setGiftQuick(false);
       setQuickGift(null);
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
-    } finally {
-      }
+    }
   };
 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     try {
-      presentOptimisticGift(g, uniqueTargets, quantity);
-      finishGiftQuick(g, uniqueTargets[0]!, quantity);
-      // The RPC caps one animation batch at 100 recipients. Split larger rooms
-      // into bounded batches and keep only four database transactions in flight.
+      const confirmedTargets: string[] = [];
+      // The RPC is the authority for balance and delivery. Animate only targets
+      // whose transaction has been accepted; failed recipients are never shown.
       for (let offset = 0; offset < uniqueTargets.length; offset += 100) {
         const group = uniqueTargets.slice(offset, offset + 100);
         const batchId = group.length > 1 ? crypto.randomUUID() : undefined;
@@ -1817,6 +1814,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             try {
               await sendGiftRpc(g, uid, quantity, batchId, index + 1, group.length);
               results[index] = { status: "fulfilled", value: uid };
+              confirmedTargets.push(uid);
             } catch (reason) {
               results[index] = { status: "rejected", reason };
             }
@@ -1824,6 +1822,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         }));
         const failed = results.find(result => result?.status === "rejected") as PromiseRejectedResult | undefined;
         if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال الهدية لبعض المستلمين");
+      }
+      if (confirmedTargets.length) {
+        presentOptimisticGift(g, confirmedTargets, quantity);
+        finishGiftQuick(g, confirmedTargets[0]!, quantity);
       }
       // Wallet and inventory are updated by their incremental realtime rows.
     } catch (e) {
@@ -1842,9 +1844,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (eachQuantity < 1) { toast("عدد الهدايا في حقيبتك لا يكفي لكل المستلمين المحددين"); return; }
     let sent = 0;
     try {
-      // Bag gifts used to wait for all RPCs and then for Realtime before
-      // showing anything. Render once immediately, then reconcile inventory.
-      presentOptimisticGift(gift, uniqueTargets, eachQuantity);
+      // Do not display bag gifts until the server confirms inventory debit
+      // and delivery, preventing a visual send when ownership is insufficient.
       setSheet(null);
       let cursor = 0;
       const results: Array<PromiseSettledResult<string>> = new Array(uniqueTargets.length);
@@ -1866,6 +1867,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         }
       }));
       sent = results.filter(result => result?.status === "fulfilled").length;
+      const delivered = results.filter((result): result is PromiseFulfilledResult<string> => result?.status === "fulfilled").map(result => result.value);
+      if (delivered.length) presentOptimisticGift(gift, delivered, eachQuantity);
       if (sent !== uniqueTargets.length) throw new Error("تعذّر إرسال بعض الهدايا");
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + sent + " مستخدم");
     } catch (error) {
