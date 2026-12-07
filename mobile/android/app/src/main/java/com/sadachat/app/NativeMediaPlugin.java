@@ -77,6 +77,7 @@ public class NativeMediaPlugin extends Plugin {
         PlayerView playerView;
         ImageView imageView;
         SVGAImageView svgaView;
+        CustomTarget<Drawable> imageTarget;
         CustomTarget<File> gifFileTarget;
         NativeGifView gifView;
         Runnable clock;
@@ -341,17 +342,18 @@ public class NativeMediaPlugin extends Plugin {
             loadSvg(slot);
             return;
         }
+        slot.imageTarget = new CustomTarget<Drawable>() {
+            @Override public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {
+                if (!slots.containsKey(slot.id)) return;
+                slot.imageView.setImageDrawable(applyColorKey(resource, slot));
+                emit(slot, "ready", 0, 0);
+            }
+            @Override public void onLoadCleared(Drawable placeholder) { }
+        };
         Glide.with(getActivity()).load(source)
                 .override(slot.targetWidth > 1 ? slot.targetWidth : Target.SIZE_ORIGINAL,
                         slot.targetHeight > 1 ? slot.targetHeight : Target.SIZE_ORIGINAL)
-                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
-                .into(new CustomTarget<Drawable>() {
-                    @Override public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {
-                        slot.imageView.setImageDrawable(applyColorKey(resource, slot));
-                        emit(slot, "ready", 0, 0);
-                    }
-                    @Override public void onLoadCleared(Drawable placeholder) { }
-                });
+                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC).into(slot.imageTarget);
     }
 
 
@@ -636,6 +638,7 @@ public class NativeMediaPlugin extends Plugin {
             slot.player.release();
             slot.player = null;
         }
+        if (slot.imageTarget != null) Glide.with(getActivity()).clear(slot.imageTarget);
         if (slot.gifFileTarget != null) Glide.with(getActivity()).clear(slot.gifFileTarget);
         if (slot.gifView != null) slot.gifView.stop();
         if (slot.svgaView != null) {
