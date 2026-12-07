@@ -350,6 +350,9 @@ public class NativeMediaPlugin extends Plugin {
                 slot.imageView.setImageDrawable(applyColorKey(resource, slot));
                 emit(slot, "ready", 0, 0);
             }
+            @Override public void onLoadFailed(Drawable errorDrawable) {
+                emitError(slot, "Native image load failed");
+            }
             @Override public void onLoadCleared(Drawable placeholder) { }
         };
         Glide.with(getActivity()).load(source)
@@ -390,6 +393,9 @@ public class NativeMediaPlugin extends Plugin {
                 } catch (Exception error) {
                     emitError(slot, error.getMessage() == null ? "GIF decode failed" : error.getMessage());
                 }
+            }
+            @Override public void onLoadFailed(Drawable errorDrawable) {
+                emitError(slot, "Native GIF load failed");
             }
             @Override public void onLoadCleared(Drawable placeholder) { }
         };
