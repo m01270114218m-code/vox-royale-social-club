@@ -419,8 +419,13 @@ function Assets({ d, busy, save, refresh }: P) {
         // If an existing catalog item was selected, bind the first uploaded
         // file to that exact item so it replaces the old artwork immediately.
         if (replaceCatalogId && i === 0) {
-          const { error: linkError } = await supabase.from('app_catalog').update({ asset_id: assetId }).eq('id', replaceCatalogId);
+          const { data: linked, error: linkError } = await supabase.from('app_catalog')
+            .update({ asset_id: assetId })
+            .eq('id', replaceCatalogId)
+            .select('id')
+            .single();
           if (linkError) throw new Error(linkError.message);
+          if (!linked?.id) throw new Error('لم يتم ربط الأصل بالعنصر المحدد؛ لم يتم اعتبار الاستبدال ناجحًا');
           setReplaceCatalogId('');
         }
         ok++;
@@ -1026,7 +1031,26 @@ function Catalog({ kind, ...p }: P & { kind: string }) {
     {own && <DirectSend kind={kind} {...p} />}
     <Sheet open={!!editor} onClose={() => setEditor(null)} title={editor?.id ? `تعديل · ${name}` : `إضافة · ${name}`}><div className="space-y-3 px-4 pt-2">{editor && <>
       <Field label={kind === 'sid' ? 'رقم ID المميز' : 'الاسم'}><Input className={fieldClass} value={editor.name} onChange={e => setEditor({ ...editor, name: e.target.value })} /></Field>
-      <AssetPicker includeAll assets={assets} section={kind} previewAs={kind === "frame" ? "frame" : ""} value={editor.asset_id} onChange={asset_id => setEditor({ ...editor, asset_id })} userId={d.profile?.id ?? ''} onUploaded={refresh} />
+      <AssetPicker
+        includeAll
+        assets={assets}
+        section={kind}
+        previewAs={kind === "frame" ? "frame" : ""}
+        value={editor.asset_id}
+        onChange={asset_id => {
+          setEditor(current => current ? { ...current, asset_id } : current);
+          // Existing published items are replaced immediately when an admin
+          // selects an asset; newly-created items remain local until Save & Publish.
+          if (editor.id) {
+            void save(
+              () => supabase.from('app_catalog').update({ asset_id }).eq('id', editor.id!).select('id').single(),
+              'تم استبدال أصل العنصر وتحديثه'
+            );
+          }
+        }}
+        userId={d.profile?.id ?? ''}
+        onUploaded={refresh}
+      />
       {editor.asset_id && <div className="grid place-items-center rounded-xl bg-muted p-2"><Media src={assets.find(a => a.id === editor.asset_id)?.url ?? ''} mime={assets.find(a => a.id === editor.asset_id)?.mime} controls className="max-h-40 w-full" /></div>}
       {kind === 'gift' && <><Field label="خلفية بطاقة الهدية" hint="اختر صورة الخلفية التي تظهر خلف صورة واسم الهدية داخل قائمة الهدايا."><AssetPicker includeAll assets={assets} section="banner" value={typeof meta['card_background_asset_id'] === 'string' ? meta['card_background_asset_id'] : null} onChange={card_background_asset_id => setEditor({ ...editor, metadata: { ...meta, card_background_asset_id } })} userId={d.profile?.id ?? ''} onUploaded={refresh} /></Field><Field label="نوع الهدية"><div className="grid grid-cols-3 gap-1.5">{giftTypes.map(t => <button type="button" key={t.k} onClick={() => setEditor({ ...editor, metadata: { ...meta, type: t.k } })} className={`chip press justify-center ${(meta['type'] ?? 'static') === t.k ? 'chip-active' : ''}`}>{t.n}</button>)}</div></Field>
         <Field label="شكل شريط الهدية عند الإرسال"><div className="grid grid-cols-2 gap-1.5">{([['luxury','فاخر'],['glass','شفاف'],['minimal','بسيط'],['neon','نيون']] as const).map(([k,n]) => <button type="button" key={k} onClick={() => setEditor({ ...editor, metadata: { ...meta, banner_style: k } })} className={`chip press justify-center ${(meta['banner_style'] ?? 'luxury') === k ? 'chip-active' : ''}`}>{n}</button>)}</div></Field>
