@@ -686,9 +686,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const presentGiftInRoom = (gift: ShopGift, sender: User, receivers: User[], targets: Array<{ dx: number; dy: number; targetSize?: number }>, quantity: number) => {
     if (isVideoGift(gift)) {
+      // Video gifts are announced only by the dedicated room-local ticker.
+      // Do not shrink the source video or clone it beneath every recipient avatar.
       enqueueVideoGiftBar(gift, sender, receivers, quantity);
-      const avatarGiftScale = Math.max(0.25, Math.min(1.25, Number(roomGiftDisplayConfig["video_gift_avatar_scale"] ?? 0.55) || 0.55));
-      showGiftFly(gift.img, targets, 650, avatarGiftScale, gift.mime, 1000, true);
       return;
     }
     showBigGift(gift, targets);
