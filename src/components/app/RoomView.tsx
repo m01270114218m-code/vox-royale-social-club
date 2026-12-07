@@ -68,6 +68,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     id: uid, uid, name: "جارٍ التحقق", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
   });
+  const userRef = useRef(user);
+  userRef.current = user;
 
   const myRole: Role = room.ownerId === cloud?.profile?.id || room.hostId === "me" ? "owner" : cloud?.roles.includes("admin") ? "admin" : "member";
   // rooms owned by real users have no simulated guests
@@ -98,6 +100,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [roles, setRoles] = useState<Record<string, Role>>({});
   const [present, setPresent] = useState<string[]>([]);
   const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: roomMicCount }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
+  const seatsRef = useRef(seats);
+  seatsRef.current = seats;
   const [hearts, setHearts] = useState<number[]>(() => Array.from({ length: roomMicCount }, () => 0));
   const [weeklyGiftCoins, setWeeklyGiftCoins] = useState(0);
   const [roomActivity, setRoomActivity] = useState(0);
@@ -222,6 +226,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
   const pendingGiftAnimationsRef = useRef<Array<{ gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }> }>>([]);
   const giftAnimationTransitionRef = useRef(false);
+  const activeBigGiftRef = useRef(false);
+  const activeBigGiftIsVideoRef = useRef(false);
+  const activeBigGiftEndRef = useRef<(() => void) | null>(null);
   const showBigGiftRef = useRef<(gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => void>(() => undefined);
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
@@ -487,17 +494,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => {
-    // Keep one large gift animation on screen. A new send first pushes the
-    // active gift to its recipient, then starts the next animation.
+    // One visual lane: queue sends rather than rendering multiple gifts in
+    // separate screen tiles. A playing video always completes before the next.
     if (giftAnimationTransitionRef.current) {
       pendingGiftAnimationsRef.current.push({ gift, targets });
       return;
     }
-    if (bigGifts.length > 0) {
+    if (activeBigGiftRef.current) {
       pendingGiftAnimationsRef.current.push({ gift, targets });
       giftAnimationTransitionRef.current = true;
-      bigGifts.forEach(item => item.onEnd());
+      if (activeBigGiftIsVideoRef.current) return;
+      activeBigGiftEndRef.current?.();
       window.setTimeout(() => {
+        if (!giftAnimationTransitionRef.current) return;
         giftAnimationTransitionRef.current = false;
         const next = pendingGiftAnimationsRef.current.shift();
         if (next) showBigGiftRef.current(next.gift, next.targets);
@@ -544,12 +553,33 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (syncTimer !== undefined) { window.clearInterval(syncTimer); giftAudioSyncRef.current.delete(k); }
       const audio = giftAudioRef.current.get(k);
       if (audio) { audio.pause(); audio.currentTime = 0; audio.onended = null; audio.onerror = null; giftAudioRef.current.delete(k); }
+      if (isVideoGift) {
+        // Video gifts stay full-size for their complete native duration, then
+        // disappear in place. They never shrink, clone, or fly to an avatar.
+        giftCancelHandlersRef.current.delete(k);
+        activeBigGiftRef.current = false;
+        activeBigGiftIsVideoRef.current = false;
+        activeBigGiftEndRef.current = null;
+        setBigGifts(current => current.filter(item => item.k !== k));
+        if (giftAnimationTransitionRef.current) {
+          window.setTimeout(() => {
+            if (!giftAnimationTransitionRef.current) return;
+            giftAnimationTransitionRef.current = false;
+            const next = pendingGiftAnimationsRef.current.shift();
+            if (next) showBigGiftRef.current(next.gift, next.targets);
+          }, 0);
+        }
+        return;
+      }
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         giftCancelHandlersRef.current.delete(k);
         if (cancelled) return;
+        activeBigGiftRef.current = false;
+        activeBigGiftIsVideoRef.current = false;
+        activeBigGiftEndRef.current = null;
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, 250, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : 0);
+        showGiftFly(gift.img, targets, 250, displayScale, gift.mime);
       }, shrinkMs);
     };
     const tryFinish = () => {
@@ -641,6 +671,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.filter(item => item.k !== k));
     };
     giftCancelHandlersRef.current.set(k, cancel);
+    activeBigGiftRef.current = true;
+    activeBigGiftIsVideoRef.current = isVideoGift;
+    activeBigGiftEndRef.current = finish;
     setBigGifts([{ k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
   showBigGiftRef.current = showBigGift;
@@ -659,6 +692,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     setBigGifts([]);
     setFlys([]);
     pendingGiftAnimationsRef.current = [];
+    activeBigGiftRef.current = false;
+    activeBigGiftIsVideoRef.current = false;
+    activeBigGiftEndRef.current = null;
     giftAnimationTransitionRef.current = false;
   };
 
@@ -719,12 +755,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Every gift type gets the new room-local ticker. The legacy lucky/luxury
     // ticker remains independent and global.
     enqueueRoomGiftBar(gift, sender, receivers, quantity);
-    if (isVideoGift(gift)) {
-      const section: GiftTab = gift.lucky ? "lucky" : gift.animated ? "animated" : "static";
-      const durationMs = roomGiftBarConfig(section).durationMs;
-      window.setTimeout(() => showGiftFly(gift.img, targets, 500, Number(gift.display_scale ?? 1), gift.mime), durationMs);
-      return; // Video plays in the room ticker, then flies to recipient avatars.
-    }
+    // Every gift, including video, uses the same single centered presentation
+    // lane. Video playback ends naturally and is removed without an avatar fly.
     showBigGift(gift, targets);
   };
   const optimisticGiftKey = (catalogId: string, receiverId: string) => `${catalogId}:${receiverId}`;
@@ -1467,17 +1499,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         }
         const senderId = event.sender_id === cloud?.profile?.id ? "me" : event.sender_id;
         const receiverId = event.receiver_id === cloud?.profile?.id ? "me" : event.receiver_id;
-        const sender = user(senderId);
-        const receiver = user(receiverId);
+        const sender = userRef.current(senderId);
+        const receiver = userRef.current(receiverId);
         const amount = Number(event.quantity) || 1;
 
         if (String(event.room_id) === String(roomDbId)) {
           if (!event.created_at || Date.parse(event.created_at) >= Date.now() - 7 * 86400000) setWeeklyGiftCoins(value => value + Math.max(0, Number(event.total_price) || 0));
-          const seatIndex = seats.findIndex((seat) => seat.uid === receiverId);
+          const seatIndex = seatsRef.current.findIndex((seat) => seat.uid === receiverId);
           if (seatIndex >= 0) setHearts(values => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
           push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
           const root = roomRef.current?.getBoundingClientRect();
-          const receiverSeatIndex = seats.findIndex((seat) => seat.uid === receiverId);
+          const receiverSeatIndex = seatsRef.current.findIndex((seat) => seat.uid === receiverId);
           const seatEl = receiverSeatIndex >= 0
             ? roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-seat="${receiverSeatIndex}"]`)?.getBoundingClientRect()
             : roomRef.current?.querySelector<HTMLElement>(`[data-gift-target-avatar="${receiverId}"]`)?.getBoundingClientRect();
@@ -1556,7 +1588,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (giftLiveChannelRef.current === channel) giftLiveChannelRef.current = null;
       void supabase.removeChannel(channel);
     };
-  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats, assetDisplay]);
+  }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, roomGiftDisplayRaw, cloudState.assets]);
 
   // Preserve the original lucky/luxury strip independently from the new
   // room-only video-gift strip. The legacy strip remains app-wide, as before.
@@ -2107,21 +2139,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         }, hasQueuedTicker ? 3000 : 5000);
       }} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} onReady={() => startBannerDuration(banner)} />}
-      {bigGifts.map((bigGift, index) => {
-        // Give simultaneous gifts independent screen tiles instead of stacking
-        // every full-screen animation at the exact same center point.
-        const columns = Math.min(2, bigGifts.length);
-        const rows = Math.ceil(bigGifts.length / columns);
-        const tileWidth = 100 / columns;
-        const tileHeight = 100 / rows;
-        return (
-        <div key={bigGift.k} className="big-gift pointer-events-none absolute z-40 grid place-items-center" style={{
-          left: `${(index % columns) * tileWidth}%`,
-          top: `${Math.floor(index / columns) * tileHeight}%`,
-          width: `${tileWidth}%`,
-          height: `${tileHeight}%`,
-          zIndex: 40 + index,
-        }}>
+      {bigGifts.slice(0, 1).map((bigGift) => (
+        <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center" style={{ width: "100%", height: "100%" }}>
           <div
             className="grid h-full w-full place-items-center"
             style={{
@@ -2144,8 +2163,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             />
           </div>
         </div>
-        );
-      })}
+      ))}
 
 
       {flys.map((fly) => (
