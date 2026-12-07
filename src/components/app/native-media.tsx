@@ -285,6 +285,7 @@ export function NativeMediaLayer({
           else if (event.event === "error") { console.error("[native-media] renderer error:", event.message); if (!readySent.current) setNativeFailed(true); }
         });
         const bounds = collectBounds(nativeId, element);
+        if (bounds.zIndex < 0) { setNativeFailed(true); return; }
         const ancestorClip = inferAncestorClip(element);
         const finalClipShape = inferredClipShape !== "none" ? inferredClipShape : ancestorClip.shape;
         const finalCornerRadius = inferredCornerRadius > 0 ? inferredCornerRadius : ancestorClip.radius;
