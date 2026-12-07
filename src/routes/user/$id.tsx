@@ -19,10 +19,16 @@ function UserPage() {
   const queryClient=useQueryClient();
   const cardDisplayRaw = data?.settings.find((row: { key?: string }) => row.key === "profile_card_display")?.value;
   const cardDisplay = cardDisplayRaw && typeof cardDisplayRaw === "object" && !Array.isArray(cardDisplayRaw) ? cardDisplayRaw as Record<string, unknown> : {};
-  const cardFontScale = Math.max(.9, Math.min(1.4, Number(cardDisplay["font_scale"] ?? 1.08) || 1.08));
-  const cardPanelOpacity = Math.max(.8, Math.min(1, Number(cardDisplay["panel_opacity"] ?? .98) || .98));
-  const cardTextColor = /^#[0-9a-fA-F]{6}$/.test(String(cardDisplay["text_color"] ?? "")) ? String(cardDisplay["text_color"]) : "#101827";
-  const cardPanelStyle = { backgroundColor: `rgba(255,255,255,${cardPanelOpacity})`, color: cardTextColor, boxShadow: "0 3px 12px rgba(0,0,0,.22)" };
+  const cardFontScale = Math.max(.9, Math.min(1.4, Number(cardDisplay["font_scale"] ?? 1.12) || 1.12));
+  // Dark translucent reading surfaces preserve the selected artwork while keeping every text row legible.
+  const cardPanelOpacity = Math.max(.55, Math.min(.92, Number(cardDisplay["panel_opacity"] ?? .78) || .78));
+  const cardTextColor = /^#[0-9a-fA-F]{6}$/.test(String(cardDisplay["text_color"] ?? "")) ? String(cardDisplay["text_color"]) : "#FFFFFF";
+  const cardPanelStyle = {
+    backgroundColor: `rgba(8, 14, 28, ${cardPanelOpacity})`, color: cardTextColor,
+    borderColor: "rgba(255,255,255,.42)",
+    boxShadow: "0 3px 12px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.12)",
+    textShadow: "0 1px 3px rgba(0,0,0,.85)", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
+  };
   const { id } = Route.useParams();
   const p = useProfile();
   const u = findUser(id, p);
@@ -52,7 +58,7 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl">
+      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl" style={!profileCardAsset?.url ? { background: "transparent", border: "1px dashed rgba(148,163,184,.35)" } : undefined}>
         {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
         {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
         <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">
@@ -61,13 +67,13 @@ function UserPage() {
           </div>
           <div className="flex min-w-0 items-center justify-center">
             <h1 style={{ ...cardPanelStyle, fontSize: `${17 * cardFontScale}px` }} className="flex h-[34px] max-w-full min-w-0 items-center justify-center gap-1 rounded-full border border-slate-300 px-3 font-black shadow-md">
-              <span className="min-w-0 truncate"><UserName uid={u.uid} name={u.name} /></span>
+              <span className="min-w-0 truncate" style={{ filter: "drop-shadow(0 1px 2px rgba(0,0,0,.9))" }}><UserName uid={u.uid} name={u.name} /></span>
               <span className="shrink-0 text-[14px]">{u.flag}</span>
             </h1>
           </div>
           <div className="flex min-w-0 items-center justify-center">
             <button type="button" aria-label="نسخ رقم المستخدم" onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} style={cardPanelStyle} className="inline-flex h-[30px] max-w-full items-center justify-center gap-1 rounded-full border border-slate-300 px-3 shadow-md">
-              <SpecialId uid={u.uid} sid={u.sid} />
+              <span style={{ filter: "drop-shadow(0 1px 2px rgba(0,0,0,.9))" }}><SpecialId uid={u.uid} sid={u.sid} /></span>
               <Copy className="h-3.5 w-3.5 shrink-0 opacity-70" />
             </button>
           </div>
@@ -80,7 +86,7 @@ function UserPage() {
             <VipChip vip={u.vip} uid={u.uid} />
           </div>
           <div style={cardPanelStyle} className="flex min-w-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 px-3 py-1.5 shadow-md">
-            <p style={{ fontSize: `${12 * cardFontScale}px`, lineHeight: `${18 * cardFontScale}px`, color: cardTextColor }} className="line-clamp-2 w-full break-words font-semibold">{u.bio?.trim() || "لا توجد نبذة تعريفية"}</p>
+            <p style={{ fontSize: `${12 * cardFontScale}px`, lineHeight: `${18 * cardFontScale}px`, color: cardTextColor, textShadow: "0 1px 3px rgba(0,0,0,.9)" }} className="line-clamp-2 w-full break-words font-bold">{u.bio?.trim() || "لا توجد نبذة تعريفية"}</p>
           </div>
           <div style={cardPanelStyle} className="grid min-w-0 grid-cols-3 items-center divide-x divide-x-reverse divide-slate-200 rounded-xl border border-slate-200 px-1 py-1 text-center shadow-md">
             {[
@@ -89,8 +95,8 @@ function UserPage() {
               { label: "الكاريزما", value: u.charm },
             ].map((stat) => (
               <div key={stat.label} className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-1">
-                <p style={{ fontSize: `${15 * cardFontScale}px`, color: cardTextColor }} className="max-w-full truncate font-black leading-5 tabular-nums">{Number(stat.value ?? 0).toLocaleString("en")}</p>
-                <p style={{ fontSize: `${10 * cardFontScale}px`, color: cardTextColor, opacity: .82 }} className="max-w-full truncate font-bold leading-4">{stat.label}</p>
+                <p style={{ fontSize: `${15 * cardFontScale}px`, color: cardTextColor, textShadow: "0 1px 3px rgba(0,0,0,.9)" }} className="max-w-full truncate font-black leading-5 tabular-nums">{Number(stat.value ?? 0).toLocaleString("en")}</p>
+                <p style={{ fontSize: `${10 * cardFontScale}px`, color: cardTextColor, opacity: 1, textShadow: "0 1px 3px rgba(0,0,0,.9)" }} className="max-w-full truncate font-bold leading-4">{stat.label}</p>
               </div>
             ))}
           </div>
