@@ -1,6 +1,8 @@
 package com.sadachat.app;
 
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Bitmap;
 import android.graphics.Picture;
 import android.graphics.Movie;
@@ -104,6 +106,7 @@ public class NativeMediaPlugin extends Plugin {
         String scaleMode = "contain";
         String clipShape = "none";
         float cornerRadiusCss;
+        float saturation = 1f;
     }
 
     @PluginMethod
@@ -134,6 +137,7 @@ public class NativeMediaPlugin extends Plugin {
                 slot.scaleMode = options.optString("scaleMode", "contain");
                 slot.clipShape = options.optString("clipShape", "none");
                 slot.cornerRadiusCss = (float) Math.max(0.0, Math.min(128.0, options.optDouble("cornerRadius", 0.0)));
+                slot.saturation = (float) Math.max(0.0, Math.min(1.0, options.optDouble("saturation", 1.0)));
                 int repeats = options.optInt("repeatCount", 1);
                 slot.repeatsRemaining = Math.max(0, Math.min(100, repeats) - 1);
                 slot.frame = new FrameLayout(getActivity());
@@ -323,7 +327,7 @@ public class NativeMediaPlugin extends Plugin {
 
         if ("gif".equals(slot.kind)) {
             NativeGifView gif = new NativeGifView(
-                    getActivity(), slot.speed, slot.loop, slot.repeatsRemaining + 1, slot.scaleMode,
+                    getActivity(), slot.speed, slot.loop, slot.repeatsRemaining + 1, slot.scaleMode, slot.saturation,
                     () -> emit(slot, "ended", 0, 0)
             );
             slot.gifView = gif;
@@ -337,6 +341,7 @@ public class NativeMediaPlugin extends Plugin {
         ImageView image = new ImageView(getActivity());
         image.setScaleType("cover".equals(slot.scaleMode) ? ImageView.ScaleType.CENTER_CROP : "fill".equals(slot.scaleMode) ? ImageView.ScaleType.FIT_XY : ImageView.ScaleType.FIT_CENTER);
         image.setBackgroundColor(Color.TRANSPARENT);
+        if (slot.saturation < 0.999f) { ColorMatrix matrix = new ColorMatrix(); matrix.setSaturation(slot.saturation); image.setColorFilter(new ColorMatrixColorFilter(matrix)); }
         if ("circle".equals(slot.clipShape)) {
             image.setClipToOutline(true);
             image.setOutlineProvider(new ViewOutlineProvider() {
