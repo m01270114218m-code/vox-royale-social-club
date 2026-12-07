@@ -182,14 +182,14 @@ const BLOCK_NOTICE: Record<BetBlock, string> = {
 // Podium order on screen, left to right: second, first, third.
 const PODIUM = [
   { place: 1, height: "h-[7cqw]", tone: "from-fw-cream to-fw-sky" },
-  { place: 0, height: "h-[10cqw]", tone: "from-fw-gold to-fw-fw-gold-deep" },
-  { place: 2, height: "h-[5cqw]", tone: "from-fw-fw-gold-deep to-fw-wood" },
+  { place: 0, height: "h-[10cqw]", tone: "from-fw-gold to-fw-gold-deep" },
+  { place: 2, height: "h-[5cqw]", tone: "from-fw-gold-deep to-fw-wood" },
 ] as const;
 
 const RANK_STYLE = [
-  "border-fw-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-fw-gold-deep/70",
+  "border-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-gold-deep/70",
   "border-fw-sky bg-linear-to-b from-fw-sky/60 to-fw-sky",
-  "border-fw-wood bg-linear-to-b from-fw-fw-gold-deep/70 to-fw-wood/80",
+  "border-fw-wood bg-linear-to-b from-fw-gold-deep/70 to-fw-wood/80",
 ] as const;
 
 function cabinPosition(index: number) {
@@ -452,7 +452,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
             {[115.5, 64.5].map((angle) => (
               <div
                 key={angle}
-                className="absolute h-[5.5cqw] w-[46cqw] origin-left rounded-full border-[0.5cqw] border-fw-fw-wood-deep bg-linear-to-b from-fw-gold via-fw-fw-gold-deep to-fw-wood"
+                className="absolute h-[5.5cqw] w-[46cqw] origin-left rounded-full border-[0.5cqw] border-fw-wood-deep bg-linear-to-b from-fw-gold via-fw-gold-deep to-fw-wood"
                 style={{
                   left: `${CENTER_X}cqw`,
                   top: `${CENTER_Y - 2.75}cqw`,
@@ -464,7 +464,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
             {ITEM_IDS.map((id, index) => (
               <div
                 key={id}
-                className="absolute h-[2.2cqw] origin-left rounded-full border-[0.4cqw] border-fw-fw-wood-deep bg-linear-to-b from-fw-wood to-fw-fw-wood-deep"
+                className="absolute h-[2.2cqw] origin-left rounded-full border-[0.4cqw] border-fw-wood-deep bg-linear-to-b from-fw-wood to-fw-wood-deep"
                 style={{
                   width: `${RADIUS}cqw`,
                   left: `${CENTER_X}cqw`,
@@ -528,7 +528,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
             {/* Hub with the mascot and the countdown */}
             <div
-              className="absolute z-10 size-[25cqw] -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.8cqw] border-fw-gold bg-linear-to-b from-fw-wood to-fw-fw-wood-deep shadow-fw-board"
+              className="absolute z-10 size-[25cqw] -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.8cqw] border-fw-gold bg-linear-to-b from-fw-wood to-fw-wood-deep shadow-fw-board"
               style={{ left: `${CENTER_X}cqw`, top: `${CENTER_Y}cqw` }}
             >
               <img
@@ -539,7 +539,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
               <div
                 role="timer"
                 aria-label="الوقت المتبقي للرهان"
-                className="absolute -bottom-[4cqw] left-1/2 flex size-[10cqw] -translate-x-1/2 items-center justify-center rounded-full border-[0.9cqw] border-fw-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-fw-gold-deep shadow-fw-board"
+                className="absolute -bottom-[4cqw] left-1/2 flex size-[10cqw] -translate-x-1/2 items-center justify-center rounded-full border-[0.9cqw] border-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-gold-deep shadow-fw-board"
               >
                 <span
                   data-testid="countdown"
@@ -574,8 +574,8 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
                   <span
                     className={`-mt-[1.2cqw] rounded-t-[1.2cqw] border-x-[0.4cqw] border-t-[0.4cqw] px-[2.5cqw] font-fw-display text-[3.4cqw] leading-snug ${
                       on
-                        ? "border-fw-fw-gold-deep bg-fw-gold text-fw-ink"
-                        : "border-fw-fw-cream-deep bg-fw-cream text-fw-fw-panel-deep"
+                        ? "border-fw-gold-deep bg-fw-gold text-fw-ink"
+                        : "border-fw-cream-deep bg-fw-cream text-fw-panel-deep"
                     }`}
                   >
                     {FOOD_NAME[id]}
@@ -590,12 +590,12 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
                 role="status"
                 dir="rtl"
                 data-testid="round-result"
-                className="absolute top-[13cqw] left-1/2 z-30 w-[82cqw] -translate-x-1/2 rounded-[5cqw] border-[1cqw] border-fw-gold bg-linear-to-b from-fw-panel to-fw-fw-panel-deep p-[1.2cqw] shadow-fw-board animate-fw-pop"
+                className="absolute top-[13cqw] left-1/2 z-30 w-[82cqw] -translate-x-1/2 rounded-[5cqw] border-[1cqw] border-fw-gold bg-linear-to-b from-fw-panel to-fw-panel-deep p-[1.2cqw] shadow-fw-board animate-fw-pop"
               >
-                <p className="absolute -top-[4.6cqw] left-1/2 w-max -translate-x-1/2 rounded-[2.5cqw] border-[0.7cqw] border-fw-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-fw-gold-deep px-[8cqw] py-[0.4cqw] font-fw-display text-[4.8cqw] leading-snug text-fw-ink shadow-fw-board">
+                <p className="absolute -top-[4.6cqw] left-1/2 w-max -translate-x-1/2 rounded-[2.5cqw] border-[0.7cqw] border-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-gold-deep px-[8cqw] py-[0.4cqw] font-fw-display text-[4.8cqw] leading-snug text-fw-ink shadow-fw-board">
                   نتيجة الجولة
                 </p>
-                <div className="rounded-[3.8cqw] border-[0.5cqw] border-fw-fw-panel-deep bg-linear-to-b from-fw-cream to-fw-fw-cream-deep px-[2.5cqw] pt-[3.5cqw] pb-[2.2cqw]">
+                <div className="rounded-[3.8cqw] border-[0.5cqw] border-fw-panel-deep bg-linear-to-b from-fw-cream to-fw-cream-deep px-[2.5cqw] pt-[3.5cqw] pb-[2.2cqw]">
                   {/* The winning food */}
                   <div className="flex items-center gap-[1.5cqw]">
                     <div className="relative size-[30cqw] shrink-0">
@@ -620,21 +620,21 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
                       )}
                       <span
                         dir="ltr"
-                        className="absolute right-[1cqw] bottom-[1.5cqw] rounded-full border-[0.5cqw] border-fw-ink bg-linear-to-b from-fw-gold to-fw-fw-gold-deep px-[1.8cqw] font-fw-display text-[4.4cqw] leading-snug text-fw-ink italic"
+                        className="absolute right-[1cqw] bottom-[1.5cqw] rounded-full border-[0.5cqw] border-fw-ink bg-linear-to-b from-fw-gold to-fw-gold-deep px-[1.8cqw] font-fw-display text-[4.4cqw] leading-snug text-fw-ink italic"
                       >
                         x{MULTIPLIER[state.outcome]}
                       </span>
                     </div>
                     <div className="min-w-0 flex-1 text-center">
-                      <p className="font-fw-display text-[6.4cqw] leading-tight text-fw-fw-panel-deep">
+                      <p className="font-fw-display text-[6.4cqw] leading-tight text-fw-panel-deep">
                         {FOOD_NAME[state.outcome]}
                       </p>
                       {state.lastWon > 0 ? (
                         <>
-                          <p className="text-[3.3cqw] leading-tight font-bold text-fw-fw-leaf-deep">
+                          <p className="text-[3.3cqw] leading-tight font-bold text-fw-leaf-deep">
                             مبروك! ربحت
                           </p>
-                          <p className="mt-[0.8cqw] flex items-center justify-center gap-[1.2cqw] rounded-full border-[0.5cqw] border-fw-fw-gold-deep bg-fw-ink px-[2cqw] py-[0.6cqw] font-fw-display text-[6.2cqw] leading-tight whitespace-nowrap text-fw-gold">
+                          <p className="mt-[0.8cqw] flex items-center justify-center gap-[1.2cqw] rounded-full border-[0.5cqw] border-fw-gold-deep bg-fw-ink px-[2cqw] py-[0.6cqw] font-fw-display text-[6.2cqw] leading-tight whitespace-nowrap text-fw-gold">
                             <Coin className="size-[5.6cqw] shrink-0" />
                             <span dir="ltr" data-testid="round-won">
                               +{formatCoins(state.lastWon)}
@@ -642,13 +642,13 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
                           </p>
                         </>
                       ) : (
-                        <p className="mt-[1cqw] rounded-[2cqw] bg-fw-ink/10 px-[1.5cqw] py-[1.2cqw] text-[3.4cqw] leading-snug font-bold text-fw-fw-wood-deep">
+                        <p className="mt-[1cqw] rounded-[2cqw] bg-fw-ink/10 px-[1.5cqw] py-[1.2cqw] text-[3.4cqw] leading-snug font-bold text-fw-wood-deep">
                           {state.lastStaked > 0
                             ? "حظ أوفر في الجولة القادمة"
                             : "لم تراهن في هذه الجولة"}
                         </p>
                       )}
-                      <p className="mt-[1.2cqw] flex items-center justify-center gap-[1cqw] text-[3cqw] leading-none font-bold text-fw-fw-wood-deep">
+                      <p className="mt-[1.2cqw] flex items-center justify-center gap-[1cqw] text-[3cqw] leading-none font-bold text-fw-wood-deep">
                         رهانك
                         <Coin className="size-[3.4cqw]" />
                         <span dir="ltr" className="font-fw-display text-[3.6cqw] text-fw-ink">
@@ -660,11 +660,11 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
                   {/* Today's top three on a podium */}
                   <div className="mt-[1.5cqw] flex items-center gap-[1.5cqw]">
-                    <span className="h-[0.5cqw] flex-1 rounded-full bg-fw-fw-gold-deep/60" />
-                    <p className="font-fw-display text-[3.8cqw] leading-none text-fw-fw-panel-deep">
+                    <span className="h-[0.5cqw] flex-1 rounded-full bg-fw-gold-deep/60" />
+                    <p className="font-fw-display text-[3.8cqw] leading-none text-fw-panel-deep">
                       أعلى 3 لاعبين اليوم
                     </p>
-                    <span className="h-[0.5cqw] flex-1 rounded-full bg-fw-fw-gold-deep/60" />
+                    <span className="h-[0.5cqw] flex-1 rounded-full bg-fw-gold-deep/60" />
                   </div>
                   <ol
                     dir="ltr"
@@ -725,15 +725,15 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           </div>
 
           {/* Platform */}
-          <div className="relative z-10 mx-[5cqw] grid grid-cols-2 gap-[2.5cqw] rounded-t-[2.5cqw] border-x-[0.7cqw] border-t-[0.7cqw] border-fw-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-fw-cream-deep px-[2cqw] pt-[1.8cqw] pb-[1.5cqw]">
-            <div className="flex items-center gap-[1.6cqw] rounded-[1.8cqw] border-[0.4cqw] border-fw-fw-cream-deep bg-fw-cream p-[1.1cqw]">
+          <div className="relative z-10 mx-[5cqw] grid grid-cols-2 gap-[2.5cqw] rounded-t-[2.5cqw] border-x-[0.7cqw] border-t-[0.7cqw] border-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-cream-deep px-[2cqw] pt-[1.8cqw] pb-[1.5cqw]">
+            <div className="flex items-center gap-[1.6cqw] rounded-[1.8cqw] border-[0.4cqw] border-fw-cream-deep bg-fw-cream p-[1.1cqw]">
               <img
                 src={ART.avatar}
                 alt=""
-                className="size-[7.5cqw] rounded-[1.2cqw] border-[0.5cqw] border-fw-fw-gold-deep"
+                className="size-[7.5cqw] rounded-[1.2cqw] border-[0.5cqw] border-fw-gold-deep"
               />
               <div className="min-w-0 text-right" dir="rtl">
-                <p className="truncate text-[2.6cqw] leading-tight font-bold text-fw-fw-wood-deep">
+                <p className="truncate text-[2.6cqw] leading-tight font-bold text-fw-wood-deep">
                   أكبر ربح لي
                 </p>
                 <p className="flex items-center gap-[0.8cqw]">
@@ -750,7 +750,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
             <button
               type="button"
               onClick={() => setPanel("history")}
-              className="flex items-center justify-center gap-[1.6cqw] rounded-[1.8cqw] border-[0.4cqw] border-fw-fw-cream-deep bg-fw-cream p-[1.1cqw] transition-transform active:scale-95"
+              className="flex items-center justify-center gap-[1.6cqw] rounded-[1.8cqw] border-[0.4cqw] border-fw-cream-deep bg-fw-cream p-[1.1cqw] transition-transform active:scale-95"
             >
               <img src={ART.notebook} alt="" className="w-[6.5cqw] shrink-0" />
               <span className="font-fw-display text-[3.3cqw] whitespace-nowrap text-fw-ink">
@@ -762,8 +762,8 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           {/* Control panel */}
           <div className="relative z-10 flex flex-1 flex-col gap-[2cqw] px-[3cqw] pt-[2.4cqw] pb-[2.5cqw]">
             {/* Red backdrop that reaches both edges of the sheet */}
-            <div className="absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 border-t-[1cqw] border-fw-fw-panel-deep bg-linear-to-b from-fw-panel to-fw-fw-panel-deep" />
-            <div className="flex items-center gap-[2cqw] rounded-[2.5cqw] bg-fw-fw-panel-deep px-[2.5cqw] py-[1.2cqw]">
+            <div className="absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 border-t-[1cqw] border-fw-panel-deep bg-linear-to-b from-fw-panel to-fw-panel-deep" />
+            <div className="flex items-center gap-[2cqw] rounded-[2.5cqw] bg-fw-panel-deep px-[2.5cqw] py-[1.2cqw]">
               <span className="font-fw-display text-[3.4cqw] text-fw-cream">النتيجة</span>
               <ol
                 aria-label="آخر النتائج"
@@ -775,7 +775,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
                   return (
                     <li
                       key={index}
-                      className="relative flex aspect-square items-center justify-center rounded-full border-[0.4cqw] border-fw-fw-cream-deep bg-fw-cream"
+                      className="relative flex aspect-square items-center justify-center rounded-full border-[0.4cqw] border-fw-cream-deep bg-fw-cream"
                     >
                       {outcome && (
                         <img
@@ -883,7 +883,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
                   if (soundOn) sound.bet();
                   dispatch({ type: "repeat" });
                 }}
-                className="rounded-full border-[0.7cqw] border-fw-fw-leaf-deep bg-linear-to-b from-fw-leaf to-fw-fw-leaf-deep px-[2.6cqw] py-[2cqw] font-fw-display text-[3.6cqw] leading-none whitespace-nowrap text-fw-cream shadow-fw-board transition-transform active:scale-95 disabled:opacity-70 disabled:grayscale"
+                className="rounded-full border-[0.7cqw] border-fw-leaf-deep bg-linear-to-b from-fw-leaf to-fw-leaf-deep px-[2.6cqw] py-[2cqw] font-fw-display text-[3.6cqw] leading-none whitespace-nowrap text-fw-cream shadow-fw-board transition-transform active:scale-95 disabled:opacity-70 disabled:grayscale"
               >
                 رهان مكرر
               </button>
@@ -915,7 +915,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           <li>إذا فاز طعامك تحصل على رهانك مضروبًا في الرقم المكتوب بجانبه.</li>
           <li>زر «رهان مكرر» يعيد رهانات جولتك السابقة.</li>
         </ol>
-        <p className="mt-3 rounded-xl bg-fw-fw-cream-deep p-3 text-sm font-bold">
+        <p className="mt-3 rounded-xl bg-fw-cream-deep p-3 text-sm font-bold">
           العملات تخص محفظة حسابك في VOX ROYALE، ويتم التحقق من الرصيد وتسوية كل جولة على الخادم.
         </p>
       </GameModal>
@@ -944,7 +944,7 @@ function PlayerRanking({ top }: { top: TopPlayer[] }) {
     return (
       <div className="flex flex-col items-center gap-2 py-6">
         <img src={ART.crown} alt="" className="w-20" />
-        <p className="text-center font-bold text-fw-fw-wood-deep">
+        <p className="text-center font-bold text-fw-wood-deep">
           لا يوجد فائزون اليوم بعد. كن أول من يربح!
         </p>
       </div>
@@ -952,7 +952,7 @@ function PlayerRanking({ top }: { top: TopPlayer[] }) {
   }
   return (
     <>
-      <div className="flex items-center gap-2 px-2 pb-1 text-xs font-bold text-fw-fw-wood-deep">
+      <div className="flex items-center gap-2 px-2 pb-1 text-xs font-bold text-fw-wood-deep">
         <span className="w-9 text-center">الترتيب</span>
         <span className="flex-1 text-right">اسم اللاعب</span>
         <span>النقاط</span>
@@ -964,7 +964,7 @@ function PlayerRanking({ top }: { top: TopPlayer[] }) {
             <li
               key={index}
               className={`flex items-center gap-2 rounded-xl border-2 px-2 py-1 ${
-                RANK_STYLE[index] ?? "border-fw-fw-cream-deep bg-fw-fw-cream-deep/60"
+                RANK_STYLE[index] ?? "border-fw-cream-deep bg-fw-cream-deep/60"
               }`}
             >
               {medal ? (
@@ -996,12 +996,12 @@ function PlayerRanking({ top }: { top: TopPlayer[] }) {
 
 function RecordList({ records, empty }: { records: RoundRecord[]; empty: string }) {
   if (records.length === 0) {
-    return <p className="py-8 text-center font-bold text-fw-fw-wood-deep">{empty}</p>;
+    return <p className="py-8 text-center font-bold text-fw-wood-deep">{empty}</p>;
   }
   return (
     <table className="w-full border-separate border-spacing-y-1.5 text-sm">
       <thead>
-        <tr className="text-xs text-fw-fw-wood-deep">
+        <tr className="text-xs text-fw-wood-deep">
           <th className="px-2 text-right font-bold">الجولة</th>
           <th className="px-2 font-bold">النتيجة</th>
           <th className="px-2 text-left font-bold">الرهان</th>
@@ -1010,7 +1010,7 @@ function RecordList({ records, empty }: { records: RoundRecord[]; empty: string 
       </thead>
       <tbody>
         {records.map((record, index) => (
-          <tr key={`${record.round}-${index}`} className="bg-fw-fw-cream-deep/70">
+          <tr key={`${record.round}-${index}`} className="bg-fw-cream-deep/70">
             <td className="rounded-r-xl px-2 py-1.5 font-fw-display text-base">
               {record.round}
             </td>
@@ -1026,7 +1026,7 @@ function RecordList({ records, empty }: { records: RoundRecord[]; empty: string 
             </td>
             <td
               className={`rounded-l-xl px-2 text-left font-fw-display text-base ${
-                record.won > 0 ? "text-fw-fw-leaf-deep" : "text-fw-panel"
+                record.won > 0 ? "text-fw-leaf-deep" : "text-fw-panel"
               }`}
               dir="ltr"
             >

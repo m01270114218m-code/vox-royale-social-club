@@ -23,7 +23,7 @@ export function GameModal({
           className="fixed bottom-[calc(var(--sheet-h)*0.1)] left-1/2 z-50 w-[min(92vw,400px)] -translate-x-1/2 rounded-3xl border-4 border-fw-panel bg-fw-cream shadow-fw-board animate-fw-pop outline-hidden"
         >
           <div className="relative -mt-5 flex justify-center">
-            <Dialog.Title className="rounded-2xl border-b-4 border-fw-fw-panel-deep bg-fw-panel px-6 py-1 font-fw-display text-lg text-fw-cream shadow-fw-board">
+            <Dialog.Title className="rounded-2xl border-b-4 border-fw-panel-deep bg-fw-panel px-6 py-1 font-fw-display text-lg text-fw-cream shadow-fw-board">
               {title}
             </Dialog.Title>
           </div>
