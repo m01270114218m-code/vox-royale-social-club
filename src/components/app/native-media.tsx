@@ -7,6 +7,8 @@ type NativeMediaEvent = {
   currentTime?: number;
   duration?: number;
   playbackRate?: number;
+  intrinsicWidth?: number;
+  intrinsicHeight?: number;
   message?: string;
 };
 
@@ -179,6 +181,9 @@ export function NativeMediaLayer({
     let alive = true;
     readySent.current = false;
     setNativeFailed(false);
+    element.style.removeProperty("aspect-ratio");
+    element.style.removeProperty("width");
+    element.style.removeProperty("height");
     let listener: PluginListenerHandle | undefined;
     let removeTarget: (() => void) | undefined;
     const nativeId = id.current;
@@ -200,7 +205,21 @@ export function NativeMediaLayer({
           if (typeof event.currentTime === "number") clockRef.current.currentTime = event.currentTime;
           if (typeof event.duration === "number") clockRef.current.duration = event.duration;
           if (typeof event.playbackRate === "number") clockRef.current.playbackRate = event.playbackRate;
-          if (event.event === "ready") { readySent.current = true; callbackRef.current.onReady?.(kind === "video" ? clock : undefined); }
+          if (event.event === "ready") {
+            readySent.current = true;
+            if ((event.intrinsicWidth ?? 0) > 0 && (event.intrinsicHeight ?? 0) > 0) {
+              const computed = getComputedStyle(element);
+              const widthAuto = computed.width === "0px" || computed.width === "auto";
+              const heightAuto = computed.height === "0px" || computed.height === "auto";
+              if (widthAuto && heightAuto) {
+                element.style.width = String(event.intrinsicWidth) + "px";
+                element.style.height = String(event.intrinsicHeight) + "px";
+              } else if (widthAuto || heightAuto) {
+                element.style.aspectRatio = String(event.intrinsicWidth) + " / " + String(event.intrinsicHeight);
+              }
+            }
+            callbackRef.current.onReady?.(kind === "video" ? clock : undefined);
+          }
           else if (event.event === "ended") callbackRef.current.onEnded?.();
           else if (event.event === "replay") callbackRef.current.onReplay?.();
           else if (event.event === "error") { console.error("[native-media] renderer error:", event.message); if (!readySent.current) setNativeFailed(true); }
