@@ -354,3 +354,4 @@ export function NativeImage({
     ...(width !== undefined && style?.width === undefined ? { width } : {}),
     ...(height !== undefined && style?.height === undefined ? { height } : {}),
   }} loading={loading} decoding="async" onError={onError} title={title} width={width} height={height} {...rest} />;
+}
