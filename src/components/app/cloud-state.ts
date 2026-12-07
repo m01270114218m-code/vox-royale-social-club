@@ -9,4 +9,14 @@ let state = empty;
 const listeners = new Set<() => void>();
 export const readCloud = () => state;
 export function publishCloud(next: CloudState) { state = next; listeners.forEach(fn => fn()); }
-export function useCloudState() { return useSyncExternalStore(fn => { listeners.add(fn); return () => listeners.delete(fn); },readCloud,() => empty); }
+const subscribeCloud = (fn: () => void) => {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+};
+export function useCloudState() {
+  return useSyncExternalStore(subscribeCloud, readCloud, () => empty);
+}
+/** Subscribe only to one immutable slice so unrelated live updates do not rerender every avatar and badge. */
+export function useCloudStateSlice<K extends keyof CloudState>(key: K): CloudState[K] {
+  return useSyncExternalStore(subscribeCloud, () => state[key], () => empty[key]);
+}
