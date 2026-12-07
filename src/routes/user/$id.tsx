@@ -21,7 +21,7 @@ function UserPage() {
   const cardDisplay = cardDisplayRaw && typeof cardDisplayRaw === "object" && !Array.isArray(cardDisplayRaw) ? cardDisplayRaw as Record<string, unknown> : {};
   const cardFontScale = Math.max(.9, Math.min(1.4, Number(cardDisplay["font_scale"] ?? 1.12) || 1.12));
   // Dark translucent reading surfaces preserve the selected artwork while keeping every text row legible.
-  const cardPanelOpacity = Math.max(.55, Math.min(.92, Number(cardDisplay["panel_opacity"] ?? .78) || .78));
+  const cardPanelOpacity = Math.max(.5, Math.min(.85, Number(cardDisplay["panel_opacity"] ?? .72) || .72));
   const cardTextColor = /^#[0-9a-fA-F]{6}$/.test(String(cardDisplay["text_color"] ?? "")) ? String(cardDisplay["text_color"]) : "#FFFFFF";
   const cardPanelStyle = {
     backgroundColor: `rgba(8, 14, 28, ${cardPanelOpacity})`, color: cardTextColor,
