@@ -8,12 +8,14 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.PictureDrawable;
 import android.graphics.Rect;
+import android.graphics.Outline;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.webkit.WebView;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -81,6 +83,7 @@ public class NativeMediaPlugin extends Plugin {
         String transparentColor;
         int colorTolerance;
         String scaleMode = "contain";
+        String clipShape = "none";
     }
 
     @PluginMethod
@@ -108,6 +111,7 @@ public class NativeMediaPlugin extends Plugin {
                 slot.transparentColor = options.optString("transparentColor", "");
                 slot.colorTolerance = Math.max(0, Math.min(255, options.optInt("colorTolerance", 18)));
                 slot.scaleMode = options.optString("scaleMode", "contain");
+                slot.clipShape = options.optString("clipShape", "none");
                 int repeats = options.optInt("repeatCount", 1);
                 slot.repeatsRemaining = Math.max(0, Math.min(100, repeats) - 1);
                 slot.frame = new FrameLayout(getActivity());
@@ -312,6 +316,14 @@ public class NativeMediaPlugin extends Plugin {
         ImageView image = new ImageView(getActivity());
         image.setScaleType("cover".equals(slot.scaleMode) ? ImageView.ScaleType.CENTER_CROP : "fill".equals(slot.scaleMode) ? ImageView.ScaleType.FIT_XY : ImageView.ScaleType.FIT_CENTER);
         image.setBackgroundColor(Color.TRANSPARENT);
+        if ("circle".equals(slot.clipShape)) {
+            image.setClipToOutline(true);
+            image.setOutlineProvider(new ViewOutlineProvider() {
+                @Override public void getOutline(View view, Outline outline) {
+                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
+                }
+            });
+        }
         image.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         slot.imageView = image;
         slot.mediaView = image;
@@ -541,6 +553,7 @@ public class NativeMediaPlugin extends Plugin {
         int clipBottom = Math.max(0, (int) Math.round(bounds.optDouble("clipBottom", 0.0) * scale));
         slot.frame.setClipBounds(new Rect(clipLeft, clipTop, Math.max(clipLeft, w - clipRight), Math.max(clipTop, h - clipBottom)));
         slot.frame.setAlpha((float) Math.max(0.0, Math.min(1.0, bounds.optDouble("alpha", 1.0))));
+        slot.frame.setTranslationZ((float) Math.max(-1000.0, Math.min(1000.0, bounds.optDouble("zIndex", 0.0))));
         slot.frame.setVisibility(View.VISIBLE);
     }
 
