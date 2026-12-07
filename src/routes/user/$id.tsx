@@ -17,6 +17,12 @@ export const Route = createFileRoute("/user/$id")({
 function UserPage() {
   const {data}=useCloud();
   const queryClient=useQueryClient();
+  const cardDisplayRaw = data?.settings.find((row: { key?: string }) => row.key === "profile_card_display")?.value;
+  const cardDisplay = cardDisplayRaw && typeof cardDisplayRaw === "object" && !Array.isArray(cardDisplayRaw) ? cardDisplayRaw as Record<string, unknown> : {};
+  const cardFontScale = Math.max(.9, Math.min(1.4, Number(cardDisplay["font_scale"] ?? 1.08) || 1.08));
+  const cardPanelOpacity = Math.max(.8, Math.min(1, Number(cardDisplay["panel_opacity"] ?? .98) || .98));
+  const cardTextColor = /^#[0-9a-fA-F]{6}$/.test(String(cardDisplay["text_color"] ?? "")) ? String(cardDisplay["text_color"]) : "#101827";
+  const cardPanelStyle = { backgroundColor: `rgba(255,255,255,${cardPanelOpacity})`, color: cardTextColor, boxShadow: "0 3px 12px rgba(0,0,0,.22)" };
   const { id } = Route.useParams();
   const p = useProfile();
   const u = findUser(id, p);
@@ -54,37 +60,37 @@ function UserPage() {
             <Avatar img={u.avatar} frame={u.frame} size={96} className="shrink-0" ring="border-2 border-white shadow-[0_3px_12px_rgba(0,0,0,.45)]" />
           </div>
           <div className="flex min-w-0 items-center justify-center">
-            <h1 className="flex h-[34px] max-w-full min-w-0 items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-3 text-[17px] font-black text-slate-950 shadow-md">
-              <span className="min-w-0 truncate"><UserName uid={u.uid} name={u.name} className="!text-slate-950" /></span>
+            <h1 style={{ ...cardPanelStyle, fontSize: `${17 * cardFontScale}px` }} className="flex h-[34px] max-w-full min-w-0 items-center justify-center gap-1 rounded-full border border-slate-300 px-3 font-black shadow-md">
+              <span className="min-w-0 truncate"><UserName uid={u.uid} name={u.name} /></span>
               <span className="shrink-0 text-[14px]">{u.flag}</span>
             </h1>
           </div>
           <div className="flex min-w-0 items-center justify-center">
-            <button type="button" aria-label="نسخ رقم المستخدم" onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="inline-flex h-[30px] max-w-full items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-3 text-slate-950 shadow-md">
+            <button type="button" aria-label="نسخ رقم المستخدم" onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} style={cardPanelStyle} className="inline-flex h-[30px] max-w-full items-center justify-center gap-1 rounded-full border border-slate-300 px-3 shadow-md">
               <SpecialId uid={u.uid} sid={u.sid} />
               <Copy className="h-3.5 w-3.5 shrink-0 opacity-70" />
             </button>
           </div>
-          <div className="flex min-w-0 items-center justify-center overflow-x-auto overflow-y-hidden rounded-xl border border-slate-200 bg-white/95 px-2 shadow-md">
+          <div style={cardPanelStyle} className="flex min-w-0 items-center justify-center overflow-x-auto overflow-y-hidden rounded-xl border border-slate-200 px-2 shadow-md">
             <UserBadges userId={id === "me" ? data?.profile?.id ?? "" : u.id} nowrap />
           </div>
-          <div className="flex min-w-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-slate-200 bg-white/95 px-2 text-slate-950 shadow-md">
+          <div style={cardPanelStyle} className="flex min-w-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-slate-200 px-2 shadow-md">
             <GenderChip g={u.gender} />
             <LevelChip level={u.level} />
             <VipChip vip={u.vip} uid={u.uid} />
           </div>
-          <div className="flex min-w-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-slate-900 shadow-md">
-            <p className="line-clamp-2 w-full break-words text-[12px] font-semibold leading-[18px]">{u.bio?.trim() || "لا توجد نبذة تعريفية"}</p>
+          <div style={cardPanelStyle} className="flex min-w-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 px-3 py-1.5 shadow-md">
+            <p style={{ fontSize: `${12 * cardFontScale}px`, lineHeight: `${18 * cardFontScale}px`, color: cardTextColor }} className="line-clamp-2 w-full break-words font-semibold">{u.bio?.trim() || "لا توجد نبذة تعريفية"}</p>
           </div>
-          <div className="grid min-w-0 grid-cols-3 items-center divide-x divide-x-reverse divide-slate-200 rounded-xl border border-slate-200 bg-white/95 px-1 py-1 text-center shadow-md">
+          <div style={cardPanelStyle} className="grid min-w-0 grid-cols-3 items-center divide-x divide-x-reverse divide-slate-200 rounded-xl border border-slate-200 px-1 py-1 text-center shadow-md">
             {[
               { label: "المتابعون", value: u.fans },
               { label: "المتابَعون", value: u.following },
               { label: "الكاريزما", value: u.charm },
             ].map((stat) => (
               <div key={stat.label} className="flex min-w-0 flex-col items-center justify-center gap-0.5 px-1">
-                <p className="max-w-full truncate text-[15px] font-black leading-5 tabular-nums text-slate-950">{Number(stat.value ?? 0).toLocaleString("en")}</p>
-                <p className="max-w-full truncate text-[10px] font-bold leading-4 text-slate-600">{stat.label}</p>
+                <p style={{ fontSize: `${15 * cardFontScale}px`, color: cardTextColor }} className="max-w-full truncate font-black leading-5 tabular-nums">{Number(stat.value ?? 0).toLocaleString("en")}</p>
+                <p style={{ fontSize: `${10 * cardFontScale}px`, color: cardTextColor, opacity: .82 }} className="max-w-full truncate font-bold leading-4">{stat.label}</p>
               </div>
             ))}
           </div>
