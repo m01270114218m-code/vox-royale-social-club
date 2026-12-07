@@ -2,15 +2,46 @@ import { Button } from '@/components/ui/button';
 import { useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from './toast';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useCloud, useCloudActions } from './cloud';
 import { Coin } from './AppShell';
 import { avatars } from './data';
-import { Sheet, Media, VipChip } from './ui';
+import { Sheet, Media, VipChip, mediaKind } from './ui';
 import { remainingLabel, stillValid } from './daily';
 import { BannerCarousel } from './BannerCarousel';
 
 const OWN = ['frame', 'entry', 'bubble', 'sid', 'seat', 'badge', 'vip'];
+function TapToPlayVideo({ src, className }: { src: string; className?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  return <video
+    ref={ref}
+    src={src}
+    muted
+    playsInline
+    preload="metadata"
+    controls={false}
+    className={className}
+    onLoadedData={event => {
+      const video = event.currentTarget;
+      video.pause();
+      try { video.currentTime = 0; } catch { /* metadata may not be seekable yet */ }
+    }}
+    onClick={() => {
+      const video = ref.current;
+      if (!video) return;
+      if (video.paused) {
+        void video.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      } else {
+        video.pause();
+        setPlaying(false);
+      }
+    }}
+    onEnded={() => setPlaying(false)}
+    aria-label={playing ? "إيقاف معاينة الفيديو" : "تشغيل معاينة الفيديو"}
+  />;
+}
+
 /** Items published by the administration: store goods, banners, events. */
 export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home?: boolean; empty?: ReactNode }) {
   const { data } = useCloud();
@@ -86,7 +117,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
     </button>;
   })}</div><Sheet open={!!sel} onClose={() => setSelected(null)} title={sel?.name ?? ''}>{sel && <div className="space-y-4 px-4 pt-3"><div className="relative mx-auto grid h-44 max-w-[300px] place-items-center">
     {sel.kind === 'frame' && <img src={data?.profile?.avatar || avatars[0]} alt="" className="h-24 w-24 rounded-full object-cover" />}
-    {sel.kind === 'vip' ? <span className="scale-[4]"><VipChip vip={sel.rank} /></span> : sel.url && <Media src={sel.url} mime={sel.mime} alt={sel.name} preview={sel.kind === 'entry'} controls={false} className={`h-40 w-64 ${sel.kind === 'frame' ? 'absolute inset-0 mx-auto' : ''}`} />}
+    {sel.kind === 'vip' ? <span className="scale-[4]"><VipChip vip={sel.rank} /></span> : sel.url && (mediaKind(sel.url, sel.mime) === 'video' ? <TapToPlayVideo src={sel.url} className={`h-40 w-64 object-contain ${sel.kind === 'frame' ? 'absolute inset-0 mx-auto' : ''}`} /> : <Media src={sel.url} mime={sel.mime} alt={sel.name} preview={sel.kind === 'entry'} controls={false} className={`h-40 w-64 ${sel.kind === 'frame' ? 'absolute inset-0 mx-auto' : ''}`} />)}
     {sel.kind === 'bubble' && <p className="absolute inset-x-6 text-center text-[13px] font-semibold text-navy">أهلاً بالجميع، نورتوا الغرفة</p>}
   </div>{sel.description && <p className="text-center text-[12px] text-muted-foreground">{sel.description}</p>}
     <p className="text-center text-[12px] font-bold text-navy">{ownedItem ? `المتبقي: ${remainingLabel(ownedItem.expires_at, now)}` : `المدة: ${sel.duration_days ? `${sel.duration_days} يوم` : 'دائم'}`}</p>
