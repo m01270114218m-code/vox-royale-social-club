@@ -2421,9 +2421,11 @@ function RoomGiftBar({ item, asset, height }: {
     </div>
     <div className="relative z-[1] flex shrink-0 items-center justify-center gap-1.5">
       <strong className="min-w-[30px] text-center text-[17px] font-black text-amber-200" dir="ltr">×{item.count}</strong>
-      {mediaKind(item.gift.img, item.gift.mime) === "video"
-        ? <video src={item.gift.img} autoPlay muted loop playsInline preload="auto" className="h-10 w-10 object-contain" />
-        : <Media src={item.gift.img} mime={item.gift.mime} alt="" loop className="h-10 w-10 object-contain" /> }
+      <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-transparent">
+        {mediaKind(item.gift.img, item.gift.mime) === "video"
+          ? <video src={item.gift.img} autoPlay muted loop playsInline preload="auto" className="h-full w-full rounded-[10px] bg-transparent object-contain" />
+          : <Media src={item.gift.img} mime={item.gift.mime} alt="" loop className="h-full w-full rounded-[10px] bg-transparent object-contain" /> }
+      </span>
     </div>
     <div className="relative z-[1] flex min-w-0 flex-1 items-center justify-end gap-1.5">
       <div className="min-w-0 flex-1 leading-tight text-end">
@@ -2718,6 +2720,12 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
     ? entryBaseDuration * Math.max(0.01, Number(giftDisplayConfig["entry_repeat_multiplier"] ?? 1) || 1)
     : 0;
   const entryDisplayScale = Number(presentation?.entry_size ?? 1) * Number(giftDisplayConfig["entry_scale"] ?? 1);
+  const [showEntryStrip, setShowEntryStrip] = useState(true);
+  useEffect(() => {
+    if (!vipActive) return;
+    const timer = window.setTimeout(() => setShowEntryStrip(false), 3000);
+    return () => window.clearTimeout(timer);
+  }, [vipActive, u.uid, u.vip]);
   const skipEntryRef = useRef(onSkip);
   const entryAudioRef = useRef<HTMLAudioElement | null>(null);
   const entrySyncTimerRef = useRef<number | null>(null);
@@ -2786,7 +2794,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           onReady={startEntryAudio}
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
-      <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
+      {(!vipActive || showEntryStrip) && <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
         {entryBar && <Media src={entryBar} mime={entryBarAsset?.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
@@ -2795,7 +2803,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           </span>
           <VipChip vip={u.vip} uid={u.uid} />
         </div>
-      </div>
+      </div>}
       <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>
     </div>
   );
