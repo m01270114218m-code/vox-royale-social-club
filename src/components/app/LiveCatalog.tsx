@@ -20,7 +20,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
   const [busy, setBusy] = useState(false);
   const me = data?.profile?.id;
   const now = Date.now();
-  const ownedOf = (id: string) => data?.items.find(i => i.user_id === me && i.catalog_id === id);
+  const ownedOf = (id: string) => data?.items.find(i => i.user_id === me && i.catalog_id === id && (!i.expires_at || Date.parse(i.expires_at) > now));
   const list = data?.catalog.filter(c => c.enabled && stillValid(c.publish_until, now) && (kind ? c.kind === kind : home ? c.home : OWN.includes(c.kind) && c.kind !== 'vip') && (home || !OWN.includes(c.kind) || c.in_store)) ?? [];
   const sel = data?.catalog.find(c => c.id === selected);
   const ownedItem = sel ? ownedOf(sel.id) : undefined;
