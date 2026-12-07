@@ -20,39 +20,40 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'الحسابات والإدارة', items: [
     { k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck },
-    { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send },
-    { k: 'notifications', n: 'الرسائل', i: Bell }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText },
+    { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'agencies', n: 'الوكالات', i: Building2 },
+    { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'notifications', n: 'الرسائل', i: Bell },
+    { k: 'audit', n: 'سجل الإدارة', i: ScrollText },
   ] },
   { n: 'المالية والمحافظ', items: [
     { k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins },
-    { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign },
-    { k: 'agencies', n: 'الوكالات', i: Building2 },
+    { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign },
   ] },
   { n: 'الغرف والصوت والألعاب', items: [
     { k: 'rooms', n: 'الغرف', i: DoorOpen }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen },
-    { k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed },
-    { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 },
-    { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed },
+    { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 },
+    { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed },
+    { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed },
   ] },
   { n: 'الملف الشخصي والهوية', items: [
     { k: 'profile_card', n: 'بطاقة الملف الشخصي', i: Users }, { k: 'style', n: 'ألوان الاسم والـ ID', i: Palette },
-    { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستوى وVIP للأعضاء', i: TrendingUp },
+    { k: 'level', n: 'المستوى وVIP للأعضاء', i: TrendingUp }, { k: 'vip', n: 'VIP', i: Crown },
     { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'entry', n: 'الدخوليات', i: Rocket },
     { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair },
     { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash },
   ] },
   { n: 'الهدايا والمتجر ومكتبة الأصول', items: [
-    { k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal },
-    { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }, { k: 'gift', n: 'الهدايا', i: Gift },
+    { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift },
     { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile },
+    { k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal },
+    { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 },
   ] },
   { n: 'واجهة التطبيق والمحتوى', items: [
     { k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays },
     { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette },
+    { k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck },
   ] },
   { n: 'النظام والتحديثات', items: [
-    { k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench },
-    { k: 'development', n: 'تشغيل الميزات', i: FlaskConical },
+    { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical },
   ] },
 ];
 const allSections = groups.flatMap(g => g.items);
