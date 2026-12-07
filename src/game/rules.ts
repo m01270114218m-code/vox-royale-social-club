@@ -53,9 +53,10 @@ export const WEIGHTS: Record<ItemId, number> = {
 export const MAX_BET_ITEMS = 6;
 
 export const CHIPS = [1_000, 5_000, 20_000, 100_000] as const;
-export const BET_SECONDS = 20;
+export const PREPARE_SECONDS = 4;
+export const BET_SECONDS = 15;
 /** After betting closes the wheel spins for this long, then the result stays up this long. */
-export const SPIN_SECONDS = 5;
+export const SPIN_SECONDS = 3;
 export const RESULT_SECONDS = 5;
 export const STARTING_BALANCE = 500_000;
 export const FREE_COINS = 100_000;
