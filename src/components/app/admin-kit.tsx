@@ -15,7 +15,7 @@ export const ASSET_SECTIONS: readonly { k: string; n: string }[] = [
   { k: 'emoji', n: 'الإيموجي المتحرك' }, { k: 'gift', n: 'الهدايا' }, { k: 'entry', n: 'الدخوليات' }, { k: 'frame', n: 'الإطارات' }, { k: 'bubble', n: 'الفقاعات' },
   { k: 'seat', n: 'المايكات' }, { k: 'badge', n: 'الشارات' }, { k: 'sid', n: 'الأرقام المميزة' }, { k: 'vip', n: 'VIP' },
   { k: 'level', n: 'المستويات' }, { k: 'banner', n: 'البنرات' }, { k: 'event', n: 'الفعاليات' }, { k: 'welcome', n: 'الترحيب' },
-  { k: 'room_frame', n: 'إطارات الغرف' }, { k: 'music', n: 'الأغاني' }, { k: 'splash', n: 'إعلان الفتح' }, { k: 'font', n: 'الخطوط' }, { k: 'bar_lucky', n: 'شريط الحظ' }, { k: 'bar_luxury', n: 'شريط الهدايا الفاخرة' }, { k: 'general', n: 'عام' },
+  { k: 'room_frame', n: 'إطارات الغرف' }, { k: 'profile_card', n: 'بطاقة ملف تعريف المستخدم' }, { k: 'music', n: 'الأغاني' }, { k: 'splash', n: 'إعلان الفتح' }, { k: 'font', n: 'الخطوط' }, { k: 'bar_lucky', n: 'شريط الحظ' }, { k: 'bar_luxury', n: 'شريط الهدايا الفاخرة' }, { k: 'general', n: 'عام' },
 ];
 export const sectionName = (k: string) => ASSET_SECTIONS.find(s => s.k === k)?.n ?? k;
 /** Kinds a user can own (buy, receive, wear). */
