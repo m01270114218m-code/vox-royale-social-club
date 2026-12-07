@@ -138,7 +138,7 @@ export function NativeMediaLayer({
   clockRef.current.playbackRate = playbackRate;
 
   useEffect(() => {
-    if (Capacitor.getPlatform() !== "android") return;
+    if (Capacitor.getPlatform() !== "android" || nativeFailed) return;
     const element = elementRef.current;
     if (!element) return;
     let alive = true;
@@ -190,14 +190,14 @@ export function NativeMediaLayer({
       void listener?.remove();
       void NativeMedia.detach({ id: nativeId });
     };
-  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance]);
+  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance, nativeFailed]);
 
   if (Capacitor.getPlatform() !== "android" || nativeFailed) return <>{fallback}</>;
   return (
     <span
       ref={elementRef}
       className={kind === "video"
-        ? `${/(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className) ? "" : "relative"} block ${className}`
+        ? `${/(?:^|\s)(?:absolute|fixed|relative|sticky|static)(?:\s|$)/.test(className) ? "" : "relative"} block ${className}`
         : `inline-block ${className}`}
       aria-hidden="true"
       data-native-media-kind={kind}
