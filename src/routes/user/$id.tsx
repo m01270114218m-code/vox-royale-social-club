@@ -28,7 +28,12 @@ function UserPage() {
   const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
   const vipProfile = data?.profiles.find((profile) => profile.id === u.id || String(profile.uid) === String(u.uid));
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
-  const profileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
+  const cardDisplayRaw = data?.settings.find((row: { key?: string }) => row.key === "profile_card_display")?.value;
+  const cardDisplay = cardDisplayRaw && typeof cardDisplayRaw === "object" && !Array.isArray(cardDisplayRaw) ? cardDisplayRaw as Record<string, unknown> : {};
+  const cardDisplayUsers = cardDisplay["user_cards"] && typeof cardDisplay["user_cards"] === "object" && !Array.isArray(cardDisplay["user_cards"])
+    ? cardDisplay["user_cards"] as Record<string, unknown> : {};
+  const userSpecificCardAssetId = vipProfile?.id ? String(cardDisplayUsers[vipProfile.id] ?? "") : "";
+  const profileCardAssetId = userSpecificCardAssetId || (vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "");
   const profileCardAsset = profileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === profileCardAssetId && asset.url) : undefined;
   const self = id === "me";
   const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
@@ -46,8 +51,8 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl">
-        {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
+      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl bg-white text-slate-950 shadow-lg">
+        {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" autoPlay muted loop className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
         {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
         <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">
           <div className="flex min-w-0 items-center justify-center">

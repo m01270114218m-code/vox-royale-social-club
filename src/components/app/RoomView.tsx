@@ -47,7 +47,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const roomBg = live ? (room.bg || images.room) : (roomOv?.bg || images.room);
   const roomControl = live ? (cloud?.roomControls?.find((x: { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string }) => x.room_id === room.dbId) as { room_id: string; frame_id?: string | null; banned?: boolean; mic_count?: number; gift_bar_position?: string; } | undefined) : undefined;
   const roomMicCount = Math.min(20, Math.max(1, Number(roomControl?.mic_count ?? 8)));
-    const voiceWaveConfig = useMemo(() => {
+  const voiceWaveConfig = useMemo(() => {
     const row = cloud?.settings?.find((x: { key?: string }) => x.key === "voice_wave");
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     const assetId = typeof v["asset_id"] === "string" ? v["asset_id"] : "";
@@ -58,8 +58,20 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
       width: Math.max(24, Math.min(120, Number(v["width"] ?? 42))),
       speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
+      users: v["users"] && typeof v["users"] === "object" && !Array.isArray(v["users"])
+        ? v["users"] as Record<string, unknown> : {},
     };
   }, [cloud?.settings, cloud?.assets]);
+  const voiceWaveForUser = (speaker: User) => {
+    const matched = cloud?.profiles.find(profile =>
+      profile.id === speaker.id ||
+      String(profile.uid) === String(speaker.uid) ||
+      (!!speaker.sid && String(profile.special_id) === String(speaker.sid))
+    );
+    const assignedAssetId = matched?.id ? String(voiceWaveConfig.users[matched.id] ?? "") : "";
+    const assignedAsset = assignedAssetId ? cloud?.assets?.find(asset => asset.id === assignedAssetId && asset.url) : undefined;
+    return assignedAsset ? { ...voiceWaveConfig, url: assignedAsset.url || "", mime: assignedAsset.mime || "" } : voiceWaveConfig;
+  };
   const meU: User = findUser("me", profile) ?? {
     id: "", uid: "", name: "", avatar: "", frame: null, bubble: "none", entry: null, sid: null,
     level: 1, vip: 0, gender: "m", flag: "", bio: "", fans: 0, following: 0, charm: 0, wealth: 0, gifts: [],
@@ -1948,15 +1960,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const speakerKeys = u ? [u.uid, u.id, u.sid, s.uid].filter((value): value is string => typeof value === "string" && value.length > 0) : [];
             const speaking = !!u && !s.muted && speakerKeys.some(key => speakingUids.has(key));
             const speakingLevel = speakerKeys.reduce((level, key) => Math.max(level, speakingLevels.get(key) ?? 0), 0);
+            const waveConfig = u ? voiceWaveForUser(u) : voiceWaveConfig;
             const e = s.uid ? emo[s.uid] : undefined;
             return (
               <button key={i} onClick={() => tapSeat(i)} data-seat-uid={s.uid ?? undefined} className="relative flex min-w-0 flex-col items-center">
                 <span data-gift-target-avatar={s.uid ?? undefined} data-gift-target-seat={i} className="relative grid place-items-center" style={{ width: avatarSize + 6, height: avatarSize + 10 }}>
                   <span className="seat-shadow" />
-                  {speaking && (voiceWaveConfig.url ? (
+                  {speaking && (waveConfig.url ? (
                     <span className="pointer-events-none absolute left-1/2 top-1/2 z-[5] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-visible">
-                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / voiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
-                        <Media src={voiceWaveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-fill" />
+                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(waveConfig.width * waveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(waveConfig.width * waveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / waveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
+                        <Media src={waveConfig.url} mime={voiceWaveConfig.mime} className="h-full w-full object-fill" />
                       </span>
                     </span>
                   ) : (
@@ -2566,7 +2579,11 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const vipTierCfg = vipTierRawCfg && typeof vipTierRawCfg === 'object' && !Array.isArray(vipTierRawCfg) ? vipTierRawCfg as Record<string, unknown> : {};
   const vipProfile = cloudState.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id);
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
-  const profileCardAssetId = vipActive ? String(vipTierCfg['profile_card_asset_id'] ?? '') : '';
+  const profileCardDisplayRaw = cloudState.settings.find(row => row.key === 'profile_card_display')?.value;
+  const profileCardDisplay = profileCardDisplayRaw && typeof profileCardDisplayRaw === 'object' && !Array.isArray(profileCardDisplayRaw) ? profileCardDisplayRaw as Record<string, unknown> : {};
+  const profileCardUsers = profileCardDisplay['user_cards'] && typeof profileCardDisplay['user_cards'] === 'object' && !Array.isArray(profileCardDisplay['user_cards']) ? profileCardDisplay['user_cards'] as Record<string, unknown> : {};
+  const userSpecificCardAssetId = vipProfile?.id ? String(profileCardUsers[vipProfile.id] ?? '') : '';
+  const profileCardAssetId = userSpecificCardAssetId || (vipActive ? String(vipTierCfg['profile_card_asset_id'] ?? '') : '');
   const profileCardAsset = profileCardAssetId ? cloudState.assets.find(asset => asset.id === profileCardAssetId && asset.url) : undefined;
   const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
   const protectedMute = tierProtect('protect_mute');
@@ -2580,7 +2597,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   ];
   const allowed = acts.filter((a) => a.ok);
   return (
-    <div className="relative isolate overflow-hidden rounded-t-[20px] px-4">
+    <div className="relative isolate overflow-hidden rounded-t-[20px] bg-white px-4">
       {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
       
       <div className="relative z-[1]">
