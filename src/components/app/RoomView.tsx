@@ -2386,7 +2386,9 @@ function RoomGiftBar({ item, asset, height }: {
       </div>
     </div>
     <div className="relative z-[1] flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-black/25 px-1.5 py-1">
-      <Media src={item.gift.img} mime={item.gift.mime} alt="" autoPlay muted loop className="h-8 w-8 object-contain" />
+      {mediaKind(item.gift.img, item.gift.mime) === "video"
+        ? <video src={item.gift.img} autoPlay muted loop playsInline preload="auto" className="h-10 w-10 object-contain" />
+        : <Media src={item.gift.img} mime={item.gift.mime} alt="" loop className="h-10 w-10 object-contain" />}
       <strong className="min-w-[30px] text-center text-[17px] font-black text-amber-200" dir="ltr">×{item.count}</strong>
     </div>
     <div className="relative z-[1] flex min-w-0 flex-1 items-center justify-end gap-1.5">
