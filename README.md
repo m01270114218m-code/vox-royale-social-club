@@ -72,3 +72,4 @@ Winner ticker identity fallback also resolves the signed-in profile when the win
 
 
 Admin previews now use the shared media player for video previews, preserving the first-frame thumbnail in the asset grid and autoplaying the entrance/frame preview when opened.
+<!-- Cloudflare Pages rebuild trigger: Farm Wheel JSX correction -->
