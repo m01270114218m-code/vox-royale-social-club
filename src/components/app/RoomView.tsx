@@ -1387,7 +1387,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
         // Keep the existing banner eligibility, appearance and timed dismissal;
         // only its audience changes from this room to every active room.
-        if (gift.lucky && giftBarConfig.enabled) {
+        // Video gifts have their own room-only ticker above. Keep them out
+        // of the pre-existing lucky/luxury strips so those legacy bars remain
+        // unchanged and never duplicate the new video-gift announcement.
+        if (!isVideoGift(gift) && gift.lucky && giftBarConfig.enabled) {
           const x = Number(event.lucky_multiplier) || 0;
           const win = Number(event.lucky_win) || 0;
           const eventReturnPercent = Number(event.metadata?.["lucky_return_percent"]);
@@ -1397,7 +1400,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           // shows the exact return rate used for that gift, even if the admin changes
           // the setting later. The setting is read from Supabase without an app update.
           enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: String(event.room_id) === String(roomDbId) });
-        } else if (gift.animated && giftBarConfig.luxury.enabled) {
+        } else if (!isVideoGift(gift) && gift.animated && giftBarConfig.luxury.enabled) {
           enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
         }
         // Gift inventory, notifications and balances are patched by their own
