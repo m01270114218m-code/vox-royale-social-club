@@ -52,18 +52,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     const assetFor = (id: unknown) => typeof id === "string" ? cloud?.assets?.find((a: { id: string; url?: string }) => a.id === id && a.url) : undefined;
     const asset = assetFor(v["asset_id"]);
+    const size = Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1)));
+    const width = Math.max(24, Math.min(120, Number(v["width"] ?? 42)));
+    const speed = Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1)));
     const userAssetsRaw = v["by_user"] && typeof v["by_user"] === "object" && !Array.isArray(v["by_user"]) ? v["by_user"] as Record<string, unknown> : {};
-    const userAssets: Record<string, { url: string; mime: string }> = {};
+    const userAssets: Record<string, { url: string; mime: string; size: number; width: number; speed: number }> = {};
     for (const [key, id] of Object.entries(userAssetsRaw)) {
       const userAsset = assetFor(id);
-      if (userAsset?.url) userAssets[key] = { url: userAsset.url, mime: userAsset.mime || "" };
+      if (userAsset?.url) userAssets[key] = { url: userAsset.url, mime: userAsset.mime || "", size, width, speed };
     }
     return {
       url: asset?.url || "",
       mime: asset?.mime || "",
-      size: Math.max(0.5, Math.min(2.5, Number(v["size"] ?? 1))),
-      width: Math.max(24, Math.min(120, Number(v["width"] ?? 42))),
-      speed: Math.max(0.25, Math.min(3, Number(v["speed"] ?? 1))),
+      size,
+      width,
+      speed,
       userAssets,
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -2008,7 +2011,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   <span className="seat-shadow" />
                   {speaking && (seatVoiceWaveConfig.url ? (
                     <span className="pointer-events-none absolute left-1/2 top-1/2 z-[5] grid -translate-x-1/2 -translate-y-1/2 place-items-center overflow-visible">
-                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(seatVoiceWaveConfig.width * seatVoiceWaveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(voiceWaveConfig.width * voiceWaveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / seatVoiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
+                      <span style={{ width: `${Math.max(avatarSize + 16, Math.min(seatVoiceWaveConfig.width * seatVoiceWaveConfig.size, avatarSize + 48))}px`, height: `${Math.max(avatarSize + 16, Math.min(seatVoiceWaveConfig.width * seatVoiceWaveConfig.size, avatarSize + 48))}px`, animation: `voice-wave-pulse ${1.2 / seatVoiceWaveConfig.speed}s ease-in-out infinite` }} className="block origin-center">
                         <Media src={seatVoiceWaveConfig.url} mime={seatVoiceWaveConfig.mime} className="h-full w-full object-fill" />
                       </span>
                     </span>

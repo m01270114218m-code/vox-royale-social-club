@@ -1434,7 +1434,7 @@ function VoiceWaveSettings(p: P) {
   const userAssetId = targetUid ? String(byUser[targetUid] ?? '') : '';
   const saveUserWave = (id: string | null) => {
     if (!targetUid || !findProfile(p.d.profiles, targetUid)) return;
-    const next = { ...byUser };
+    const next = { ...obj(read('voice_wave')['by_user']) };
     if (id) next[targetUid] = id;
     else delete next[targetUid];
     void update('voice_wave', { by_user: next });
@@ -1455,7 +1455,7 @@ function VoiceWaveSettings(p: P) {
       <UserPick uid={targetUid} setUid={setTargetUid} profiles={p.d.profiles} label="ID المستخدم" />
       {targetUid && findProfile(p.d.profiles, targetUid) && <AssetPicker includeAll assets={p.assets} section="general" value={userAssetId || null} onChange={saveUserWave} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />}
       {targetUid && !findProfile(p.d.profiles, targetUid) && <p className="text-[11px] font-bold text-destructive">أدخل ID صحيحاً لمستخدم موجود.</p>}
-      {targetUid && userAssetId && <p className="text-[10.5px] text-primary">تم تعيين موجة خاصة لهذا المستخدم.</p>}
+      {targetUid && userAssetId && <div className="flex items-center justify-between gap-2"><p className="text-[10.5px] text-primary">تم تعيين موجة خاصة لهذا المستخدم.</p><Button size="sm" variant="outline" onClick={() => saveUserWave(null)}>إزالة التخصيص</Button></div>}
     </Block>
   </>;
 }
@@ -1468,7 +1468,7 @@ function ProfileCardSettings(p: P) {
   const assetId = targetUid ? String(byUser[targetUid] ?? '') : '';
   const saveCard = (id: string | null) => {
     if (!targetUid || !findProfile(p.d.profiles, targetUid)) return;
-    const next = { ...byUser };
+    const next = { ...obj(read('user_profile_cards')['by_user']) };
     if (id) next[targetUid] = id;
     else delete next[targetUid];
     void update('user_profile_cards', { by_user: next });
@@ -1478,7 +1478,7 @@ function ProfileCardSettings(p: P) {
     <UserPick uid={targetUid} setUid={setTargetUid} profiles={p.d.profiles} label="ID المستخدم" />
     {targetUid && findProfile(p.d.profiles, targetUid) && <AssetPicker assets={p.assets} section="profile_card" value={assetId || null} onChange={saveCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />}
     {targetUid && !findProfile(p.d.profiles, targetUid) && <p className="text-[11px] font-bold text-destructive">أدخل ID صحيحاً لمستخدم موجود.</p>}
-    {targetUid && assetId && <p className="text-[10.5px] text-primary">تم تعيين بطاقة خلفية لهذا المستخدم.</p>}
+    {targetUid && assetId && <div className="flex items-center justify-between gap-2"><p className="text-[10.5px] text-primary">تم تعيين بطاقة خلفية لهذا المستخدم.</p><Button size="sm" variant="outline" onClick={() => saveCard(null)}>إزالة التخصيص</Button></div>}
   </Block>;
 }
 
