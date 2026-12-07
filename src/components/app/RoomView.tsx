@@ -2423,9 +2423,9 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   ];
   const allowed = acts.filter((a) => a.ok);
   return (
-    <div className="relative isolate overflow-hidden rounded-t-[20px] px-4">
-      {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
-      
+    <div className="relative isolate overflow-hidden rounded-t-[20px] bg-white px-4 pb-4 text-navy shadow-inner">
+      {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill opacity-35" />}
+      <div className="pointer-events-none absolute inset-0 z-0 bg-white/85" />
       <div className="relative z-[1]">
       <div className="flex items-start gap-3 pt-3">
         <Avatar img={u.avatar} frame={u.frame} size={72} className="m-3" />
@@ -2436,11 +2436,11 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
           <div className="mt-1 flex flex-wrap items-center gap-1"><GenderChip g={u.gender} /><LevelChip level={u.level} /><VipChip vip={u.vip} uid={u.uid} />{role !== "member" && <span className="flex items-center gap-0.5 rounded-full bg-secondary px-1.5 text-[9.5px] font-bold leading-4 text-navy"><RoleBadge role={role} className="h-3.5 w-3.5" />{roleLabel[role]}</span>}</div>
         </div>
       </div>
-      <p className="mt-1 line-clamp-2 text-[12px] text-muted-foreground">{u.bio}</p>
-      <div className={`mt-2 grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}>
+      <p className="mt-1 line-clamp-2 text-[12px] leading-relaxed text-slate-600">{u.bio}</p>
+      <div className="mt-2 grid grid-cols-3 rounded-xl border border-slate-200/90 bg-white/95 py-2 text-center shadow-sm">
         {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[14px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[10.5px] text-muted-foreground">{l}</p></div>)}
       </div>
-      {u.entry && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
+      {u.entry && <div className="mt-2 flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/95 px-2 py-1 shadow-sm"><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
       <div className="mt-3 grid grid-cols-4 gap-2 text-[11px] font-bold">
         {!self && <button onClick={onFollow} className={`press flex flex-col items-center gap-1 rounded-xl py-2 ${following ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground"}`}>{following ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{following ? "متابَع" : "متابعة"}</button>}
         {!self && <button onClick={onGift} className="press flex flex-col items-center gap-1 rounded-xl gold-bg py-2 text-navy"><GiftIcon className="h-4 w-4" />هدية</button>}
