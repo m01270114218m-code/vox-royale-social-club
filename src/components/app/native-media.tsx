@@ -50,13 +50,14 @@ function collectBounds(id: string, element: HTMLElement) {
   let clip = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
   let alpha = 1;
   let zIndex = 0;
+  let hasZIndex = false;
   let ancestor: HTMLElement | null = element;
   let visible = element.isConnected && rect.width > 0.5 && rect.height > 0.5;
   while (ancestor && visible) {
     const style = getComputedStyle(ancestor);
     if (style.display === "none" || style.visibility === "hidden") visible = false;
     const ownZ = style.zIndex === "auto" ? 0 : Number(style.zIndex);
-    if (Number.isFinite(ownZ)) zIndex = Math.max(zIndex, ownZ);
+    if (!hasZIndex && style.zIndex !== "auto" && Number.isFinite(ownZ)) { zIndex = ownZ; hasZIndex = true; }
     const opacity = Number(style.opacity);
     if (Number.isFinite(opacity)) alpha *= opacity;
     if (ancestor !== element && /(hidden|clip|scroll|auto)/.test(style.overflow + style.overflowX + style.overflowY)) {
