@@ -80,6 +80,7 @@ public class NativeMediaPlugin extends Plugin {
         double durationSeconds;
         String transparentColor;
         int colorTolerance;
+        String scaleMode = "contain";
     }
 
     @Override
@@ -112,6 +113,7 @@ public class NativeMediaPlugin extends Plugin {
                 slot.introSkip = Math.max(0.0, options.optDouble("introSkipSeconds", 0.0));
                 slot.transparentColor = options.optString("transparentColor", "");
                 slot.colorTolerance = Math.max(0, Math.min(255, options.optInt("colorTolerance", 18)));
+                slot.scaleMode = options.optString("scaleMode", "contain");
                 int repeats = options.optInt("repeatCount", 1);
                 slot.repeatsRemaining = Math.max(0, Math.min(100, repeats) - 1);
                 slot.frame = new FrameLayout(getActivity());
@@ -223,7 +225,7 @@ public class NativeMediaPlugin extends Plugin {
             slot.playerView = playerView;
             playerView.setUseController(slot.controls);
             playerView.setUseTextureView(true);
-            playerView.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+            playerView.setResizeMode("cover".equals(slot.scaleMode) ? AspectRatioFrameLayout.RESIZE_MODE_ZOOM : "fill".equals(slot.scaleMode) ? AspectRatioFrameLayout.RESIZE_MODE_FILL : AspectRatioFrameLayout.RESIZE_MODE_FIT);
             playerView.setKeepContentOnPlayerReset(true);
             playerView.setShutterBackgroundColor(Color.TRANSPARENT);
             playerView.setBackgroundColor(Color.TRANSPARENT);
@@ -282,7 +284,7 @@ public class NativeMediaPlugin extends Plugin {
         if ("svga".equals(slot.kind)) {
             SVGAImageView view = new SVGAImageView(getActivity());
             slot.svgaView = view;
-            view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            view.setScaleType("cover".equals(slot.scaleMode) ? ImageView.ScaleType.CENTER_CROP : "fill".equals(slot.scaleMode) ? ImageView.ScaleType.FIT_XY : ImageView.ScaleType.FIT_CENTER);
             view.setBackgroundColor(Color.TRANSPARENT);
             view.setLoops(slot.loop ? 0 : Math.max(1, slot.repeatsRemaining + 1));
             view.setClearsAfterDetached(true);
@@ -300,7 +302,7 @@ public class NativeMediaPlugin extends Plugin {
         }
 
         ImageView image = new ImageView(getActivity());
-        image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        image.setScaleType("cover".equals(slot.scaleMode) ? ImageView.ScaleType.CENTER_CROP : "fill".equals(slot.scaleMode) ? ImageView.ScaleType.FIT_XY : ImageView.ScaleType.FIT_CENTER);
         image.setBackgroundColor(Color.TRANSPARENT);
         image.setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         slot.imageView = image;
@@ -503,7 +505,7 @@ public class NativeMediaPlugin extends Plugin {
                 else slot.clock = null;
             }
         };
-        mainHandler.post(slot.clock);
+        mainHandler.postDelayed(slot.clock, 200);
     }
 
     private void stopClock(MediaSlot slot) {
