@@ -418,6 +418,9 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       >
         <div className="@container relative flex shrink-0 flex-col" style={SHEET_SIZE}>
           <h1 className="sr-only">عجلة الأطعمة</h1>
+          {(preparing || state.phase === "spinning") && <div className="absolute top-[10cqw] left-1/2 z-30 -translate-x-1/2 rounded-full bg-fw-ink/75 px-[3cqw] py-[1cqw] text-center text-[3cqw] font-black text-fw-cream whitespace-nowrap">
+            {preparing ? "استعد لبدء الجولة" : "جاري احتساب الجولة، انتظر الجولة الأخرى"}
+          </div>
 
           <img
             src={ART.bird}
@@ -558,7 +561,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
               />
               <div
                 role="timer"
-                aria-label="الوقت المتبقي للرهان"
+                aria-label={preparing ? "الاستعداد لبدء الجولة" : betting ? "الوقت المتبقي للرهان" : "جاري احتساب الجولة"}
                 className="absolute -bottom-[4cqw] left-1/2 flex size-[10cqw] -translate-x-1/2 items-center justify-center rounded-full border-[0.9cqw] border-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-gold-deep shadow-fw-board"
               >
                 <span
@@ -920,7 +923,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         <ol className="list-decimal space-y-2 pr-5 text-sm leading-relaxed font-medium">
           <li>اختر قيمة الرهان من الأزرار الأربعة في الأسفل.</li>
           <li>
-            اضغط على الطعام الذي تتوقع فوزه قبل أن ينتهي العدّاد ({BET_SECONDS} ثانية). يمكنك
+            استعد 4 ثوانٍ، ثم اضغط على الطعام الذي تتوقع فوزه خلال 15 ثانية. يمكنك
             الرهان على {MAX_BET_ITEMS} خانات كحد أقصى في الجولة.
           </li>
           <li>زر السلطة يراهن على الفراولة والذرة والخس والعنب معًا.</li>
