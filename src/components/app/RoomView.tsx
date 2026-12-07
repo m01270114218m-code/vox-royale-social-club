@@ -130,7 +130,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-voice-play.vercel.app");
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
-  const [, setGiftSending] = useState(false);
+
   const [giftQuick, setGiftQuick] = useState(false);
   const [quickGift, setQuickGift] = useState<{ g: ShopGift & { id?: string }; to: string; qty: number } | null>(null);
   const [comboCount, setComboCount] = useState(0);
@@ -1728,7 +1728,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
-    setGiftSending(true);
     try {
       // Immediate local acknowledgement; server transaction and room-wide Realtime
       // event remain authoritative for the actual gift, balance and recipient.
@@ -1742,14 +1741,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setQuickGift(null);
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
     } finally {
-      setGiftSending(false);
-    }
+      }
   };
 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
-    setGiftSending(true);
     try {
       presentOptimisticGift(g, uniqueTargets, quantity);
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
@@ -1781,8 +1778,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setQuickGift(null);
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
     } finally {
-      setGiftSending(false);
-    }
+      }
   };
 
   const sendGiftFromBag = async (gift: ShopGift & { id?: string; quantity?: number }, targets: string[], requestedQuantity: number) => {
@@ -1791,7 +1787,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     const eachQuantity = Math.min(Math.max(1, requestedQuantity), Math.floor(Number(gift.quantity ?? 1) / uniqueTargets.length));
     if (eachQuantity < 1) { toast("عدد الهدايا في حقيبتك لا يكفي لكل المستلمين المحددين"); return; }
-    setGiftSending(true);
     let sent = 0;
     try {
       // Bag gifts used to wait for all RPCs and then for Realtime before
