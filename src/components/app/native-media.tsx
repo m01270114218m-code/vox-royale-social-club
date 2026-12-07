@@ -313,7 +313,9 @@ export function NativeMediaLayer({
   return (
     <span
       ref={elementRef}
-      className={`inline-block ${className}`}
+      className={kind === "video"
+        ? `${/(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className) ? "" : "relative"} block ${className}`
+        : `inline-block ${className}`}
       style={style}
       role={alt ? "img" : undefined}
       aria-label={alt || undefined}
