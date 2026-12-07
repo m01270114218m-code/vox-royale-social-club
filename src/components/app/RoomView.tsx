@@ -10,6 +10,7 @@ import { can, roleLabel, type Role } from "./permissions";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
 import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, mediaKind, UserName, UserBadges } from "./ui";
+import { NativeImage } from "./native-media";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -1924,10 +1925,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   return (
     <div ref={roomRef} dir="rtl" className={`room-view-root fixed inset-x-0 top-0 z-50 mx-auto h-[100svh] min-h-[100svh] max-h-[100svh] max-w-[440px] overflow-hidden bg-night text-night-foreground ${minimized ? "hidden" : ""}`}>
-      <img src={roomBg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
+      <NativeImage src={roomBg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
       <div className="absolute inset-0 bg-gradient-to-b from-night/50 via-night/10 to-night/90" />
       <div className="relative flex h-full flex-col">
-        {cloud?.catalog.filter(c=>c.kind==='welcome'&&c.enabled).map(c=><div key={c.id} className="relative mx-3 mt-2 flex items-center gap-2 rounded-lg bg-night/70 px-3 py-2 text-[11px]">{c.url&&<img src={c.url} alt="" className="h-8 w-10 object-contain"/>}{c.description||c.name}</div>)}
+        {cloud?.catalog.filter(c=>c.kind==='welcome'&&c.enabled).map(c=><div key={c.id} className="relative mx-3 mt-2 flex items-center gap-2 rounded-lg bg-night/70 px-3 py-2 text-[11px]">{c.url&&<NativeImage src={c.url} alt="" className="h-8 w-10 object-contain"/>}{c.description||c.name}</div>)}
         {/* top bar */}
         <div className="flex items-center justify-between gap-2 px-3 pt-3">
           <div className="room-pill flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 ps-0.5">
@@ -2017,7 +2018,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                       <span className="absolute bottom-0 grid h-4 w-4 place-items-center rounded-full bg-night/85"><Lock className="h-2.5 w-2.5 text-gold" strokeWidth={2.6} /></span>
                     </span>
                   ) : (
-                    <img src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="seat-float object-contain" />
+                    <NativeImage src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="seat-float object-contain" />
                   )}
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
@@ -2242,7 +2243,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="grid grid-cols-2 gap-3 px-3 py-3">
           {rouletteCardEnabled && <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-primary/35 bg-night-foreground/5 p-2 text-center shadow-lg active:scale-[.98]">
             <span className="relative block aspect-square w-full overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/90 shadow-inner" style={rouletteCardBackground?.url ? { backgroundImage: `linear-gradient(180deg,rgba(5,8,20,.12),rgba(5,8,20,.62)),url("${rouletteCardBackground.url}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
-              {rouletteCardImage?.url ? <img src={rouletteCardImage.url} alt={rouletteCardName} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-primary"><Dices className="h-12 w-12" /></span>}
+              {rouletteCardImage?.url ? <NativeImage src={rouletteCardImage.url} alt={rouletteCardName} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-primary"><Dices className="h-12 w-12" /></span>}
               <span className="absolute inset-x-1 bottom-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-black text-white">العب الآن</span>
             </span>
             <span className="truncate text-[12px] font-black text-night-foreground">{rouletteCardName}</span>
@@ -2624,7 +2625,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
       <div className={`mt-2 grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}>
         {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[14px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[10.5px] text-muted-foreground">{l}</p></div>)}
       </div>
-      {u.entry && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
+      {u.entry && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><NativeImage src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
       <div className="mt-3 grid grid-cols-4 gap-2 text-[11px] font-bold">
         {!self && <button onClick={onFollow} className={`press flex flex-col items-center gap-1 rounded-xl py-2 ${following ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground"}`}>{following ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{following ? "متابَع" : "متابعة"}</button>}
         {!self && <button onClick={onGift} className="press flex flex-col items-center gap-1 rounded-xl gold-bg py-2 text-navy"><GiftIcon className="h-4 w-4" />هدية</button>}
