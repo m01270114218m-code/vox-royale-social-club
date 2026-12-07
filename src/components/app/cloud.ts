@@ -146,7 +146,20 @@ export async function fetchCloud() {
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
     id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
-  const assets = await fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? []);
+  const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
+  const isAdmin = ownRoles.includes('admin');
+  // Run the admin-only queues alongside the asset metadata request instead of
+  // waiting for storage signing; ordinary users never pay for these queries.
+  const [assets, adminData] = await Promise.all([
+    fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? []),
+    isAdmin
+      ? Promise.all([
+          supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50),
+          supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100),
+        ])
+      : Promise.resolve([{ data: [], error: null }, { data: [], error: null }]),
+  ]);
+  const [audit, recharges] = adminData;
   const assetIdsForPresentation = (assets.data ?? []).map(asset => asset.id);
   const assetPresentationResult = assetIdsForPresentation.length
     ? await supabase.from('asset_presentation_controls').select('*').in('asset_id', assetIdsForPresentation)
@@ -160,16 +173,7 @@ export async function fetchCloud() {
   const presentationAudioAssetsResult = presentationAudioIds.length
     ? await supabase.from('app_assets').select('*').in('id', presentationAudioIds)
     : { data: [], error: null };
-  const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
-  const isAdmin = ownRoles.includes('admin');
-  // Audit history and recharge queues are administrative data. Fetching them
-  // for every ordinary member multiplied cold-start database connections.
-  const [audit, recharges] = isAdmin
-    ? await Promise.all([
-        supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50),
-        supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100),
-      ])
-    : [{ data: [], error: null }, { data: [], error: null }];
+  // Admin-only audit and recharge queries were started in parallel with asset metadata above.
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
   for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
