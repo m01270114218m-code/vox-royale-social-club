@@ -20,14 +20,14 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'الحسابات والإدارة', items: [
     { k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck },
-    { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'agencies', n: 'الوكالات', i: Building2 },
-    { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'notifications', n: 'الرسائل', i: Bell },
+    { k: 'roles', n: 'الصلاحيات', i: ShieldCheck },
+    { k: 'notifications', n: 'الرسائل', i: Bell },
     { k: 'audit', n: 'سجل الإدارة', i: ScrollText },
   ] },
   { n: 'المالية والمحافظ', items: [
     { k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins },
     { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign },
-    { k: 'grants', n: 'إرسال مباشر', i: Send },
+    { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'grants', n: 'إرسال مباشر', i: Send },
   ] },
   { n: 'الغرف والصوت والألعاب', items: [
     { k: 'rooms', n: 'الغرف', i: DoorOpen }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen },
@@ -36,21 +36,20 @@ const groups: { n: string; items: Sec[] }[] = [
     { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed },
   ] },
   { n: 'الملف الشخصي والهوية', items: [
-    { k: 'profile_card', n: 'بطاقة الملف الشخصي', i: Users }, { k: 'vip', n: 'VIP', i: Crown },
+    { k: 'profile_card', n: 'بطاقة الملف الشخصي', i: Users }, { k: 'style', n: 'ألوان الاسم والـ ID', i: Palette }, { k: 'vip', n: 'VIP', i: Crown },
     { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'frame', n: 'الإطارات', i: CircleDashed },
     { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle },
     { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award },
     { k: 'sid', n: 'أرقام مميزة', i: Hash },
   ] },
   { n: 'الهدايا والمتجر ومكتبة الأصول', items: [
-    { k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift', n: 'الهدايا', i: Gift },
+    { k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'asset_display', n: 'مقاسات وعرض الأصول', i: SlidersHorizontal },
+    { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }, { k: 'gift', n: 'الهدايا', i: Gift },
     { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'lucky', n: 'إعدادات الحظ والمكاسب', i: Coins }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile },
-    { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 },
   ] },
   { n: 'مظهر التطبيق والمحتوى', items: [
     { k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays },
-    { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal },
-    { k: 'typography', n: 'زخرفة الكتابة', i: Palette },
+    { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette },
   ] },
   { n: 'النظام والتحديثات', items: [
     { k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench },
@@ -1505,14 +1504,14 @@ function ProfileCardSettings(p: P) {
       <p className="mb-2 text-[11px] text-muted-foreground">تُطبّق الإعدادات على الاسم والـ ID والشارات والنبذة والإحصائيات، مع إبقاء أبعاد البطاقة ومواقع عناصرها كما هي.</p>
       <div className="grid grid-cols-2 gap-2">
         <Field label="تكبير الكتابة (0.9–1.4)">
-          <Input type="number" min="0.9" max="1.4" step="0.02" className={fieldClass} value={fontScale} onChange={e => setFontScale(e.target.value)} onBlur={() => void update('profile_card_display', { font_scale: Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08)) })} />
+          <Input type="number" min="0.9" max="1.4" step="0.02" className={fieldClass} value={fontScale} onChange={e => setFontScale(e.target.value)} onBlur={() => void update('profile_card_display', { font_scale: Math.max(.9, Math.min(1.4, Number(fontScale) || 1.12)) })} />
         </Field>
         <Field label="شفافية طبقة القراءة الداكنة (0.55–0.92)">
           <Input type="number" min="0.55" max="0.92" step="0.02" className={fieldClass} value={panelOpacity} onChange={e => setPanelOpacity(e.target.value)} onBlur={() => void update('profile_card_display', { panel_opacity: Math.max(.55, Math.min(.92, Number(panelOpacity) || .78)) })} />
         </Field>
       </div>
       <Field label="لون الكتابة">
-        <div className="flex items-center gap-2"><input type="color" aria-label="لون كتابة البطاقة" className="h-10 w-14 rounded-lg border border-border bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#101827'} onChange={e => { setTextColor(e.target.value); void update('profile_card_display', { text_color: e.target.value }); }} /><span className="text-[11px] text-muted-foreground">الافتراضي أبيض فوق طبقة داكنة شفافة حتى يظل الأصل ظاهرًا والكتابة مقروءة.</span></div>
+        <div className="flex items-center gap-2"><input type="color" aria-label="لون كتابة البطاقة" className="h-10 w-14 rounded-lg border border-border bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#FFFFFF'} onChange={e => { setTextColor(e.target.value); void update('profile_card_display', { text_color: e.target.value }); }} /><span className="text-[11px] text-muted-foreground">الافتراضي أبيض فوق طبقة داكنة شفافة حتى يظل الأصل ظاهرًا والكتابة مقروءة.</span></div>
       </Field>
       <div className="rounded-xl border border-border p-3 shadow-sm" style={{ backgroundColor: `rgba(8,14,28,${Math.max(.55, Math.min(.92, Number(panelOpacity) || .78))})`, color: textColor, borderColor: 'rgba(255,255,255,.4)', textShadow: '0 1px 3px rgba(0,0,0,.85)' }}>
         <p className="text-center font-black" style={{ fontSize: `${17 * Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08))}px` }}>معاينة اسم المستخدم</p>
