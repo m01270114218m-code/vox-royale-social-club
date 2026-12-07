@@ -1465,9 +1465,28 @@ function VoiceWaveSettings(p: P) {
   const { read, update } = useSetting(p);
   const wave = read('voice_wave');
   const assetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
+  const [waveUserId, setWaveUserId] = useState('');
+  const waveUser = findProfile(p.d.profiles, waveUserId);
+  const waveUsers = obj(wave['users']);
+  const assignedWaveId = waveUser ? String(waveUsers[waveUser.id] ?? '') : '';
+  const saveUserWave = (id: string | null) => {
+    if (!waveUser) { toast('أدخل ID مستخدم صحيح أولاً'); return; }
+    const next = { ...waveUsers };
+    if (id) next[waveUser.id] = id; else delete next[waveUser.id];
+    void update('voice_wave', { users: next as Json });
+  };
   return <Block title="إعداد موجات الصوت في الغرف">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
     <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+    <Block title="تخصيص موجة صوت لمستخدم محدد">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">أدخل ID المستخدم واختر أصل الموجة الخاص به. عند تحدثه على الميكروفون تظهر موجته المخصصة، وباقي المستخدمين يستمرون على الموجة العامة.</p>
+      <UserPick uid={waveUserId} setUid={setWaveUserId} profiles={p.d.profiles} />
+      <AssetPicker includeAll assets={p.assets} section="general" value={assignedWaveId || null} onChange={saveUserWave} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+      {waveUser && <div className="flex items-center justify-between gap-2 rounded-xl bg-secondary/70 p-2">
+        <span className="min-w-0 truncate text-[11px] font-bold text-navy">الموجة المخصصة: {p.assets.find(a => a.id === assignedWaveId)?.name ?? (assignedWaveId ? 'الأصل غير موجود' : 'استخدام الموجة العامة')}</span>
+        <Button size="sm" variant="outline" disabled={!assignedWaveId || p.busy} onClick={() => saveUserWave(null)}>إزالة التخصيص</Button>
+      </div>}
+    </Block>
     <div className="grid grid-cols-2 gap-2">
       <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
       <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
@@ -1499,6 +1518,15 @@ function ProfileCardSettings(p: P) {
     const next = { ...tiers, [String(selectedTier)]: { ...tier, profile_card_asset_id: assetId } };
     void update('vip_tiers', { tiers: next as Json });
   };
+  const [cardUserId, setCardUserId] = useState('');
+  const cardUser = findProfile(p.d.profiles, cardUserId);
+  const userCards = obj(cfg['user_cards']);
+  const assignedUserCard = cardUser ? String(userCards[cardUser.id] ?? '') : '';
+  const saveUserCard = (assetId: string | null) => {
+    if (!cardUser) { toast('أدخل ID مستخدم صحيح أولاً'); return; }
+    const next = { ...userCards, [cardUser.id]: assetId };
+    void update('profile_card_display', { user_cards: next as Json });
+  };
   return <>
     <Block title="بطاقة الملف الشخصي حسب مستوى VIP">
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر بطاقة مستقلة لكل مستوى. إذا لم يكن للمستخدم أصل بطاقة محدد أو لم يكن لديه VIP نشط، تظهر مساحة البطاقة فارغة بدون استعارة بطاقة مستخدم آخر أو صورة افتراضية.</p>
@@ -1507,6 +1535,15 @@ function ProfileCardSettings(p: P) {
       </Field>
       <AssetPicker includeAll assets={p.assets} section="vip" value={typeof tier['profile_card_asset_id'] === 'string' ? tier['profile_card_asset_id'] : null} onChange={saveTierCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
       <div className="rounded-xl border border-dashed border-border p-3 text-center text-[11px] text-muted-foreground">بدون أصل محدد = بطاقة فارغة. يتم عرض بيانات المستخدم فوق البطاقة فقط مع مساحة قراءة واضحة.</div>
+    </Block>
+    <Block title="تخصيص بطاقة ملف تعريف المستخدم لمستخدم محدد">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">أدخل ID المستخدم، ثم اختر أصل الخلفية الذي سيظهر خلف بيانات ملفه الشخصي فقط. هذا التخصيص يتقدم على بطاقة VIP لهذا المستخدم، ولا يغيّر مقاس البطاقة أو أماكن عناصرها.</p>
+      <UserPick uid={cardUserId} setUid={setCardUserId} profiles={p.d.profiles} />
+      <AssetPicker includeAll assets={p.assets} section="profile_card" value={assignedUserCard || null} onChange={saveUserCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+      {cardUser && <div className="flex items-center justify-between gap-2 rounded-xl bg-secondary/70 p-2">
+        <span className="min-w-0 truncate text-[11px] font-bold text-navy">الأصل المخصص: {p.assets.find(a => a.id === assignedUserCard)?.name ?? (assignedUserCard ? 'الأصل غير موجود' : 'لا يوجد تخصيص')}</span>
+        <Button size="sm" variant="outline" disabled={!assignedUserCard || p.busy} onClick={() => saveUserCard(null)}>إزالة التخصيص</Button>
+      </div>}
     </Block>
     <Block title="وضوح الكتابة والبيانات على البطاقة">
       <p className="mb-2 text-[11px] text-muted-foreground">تُطبّق الإعدادات على الاسم والـ ID والشارات والنبذة والإحصائيات، مع إبقاء أبعاد البطاقة ومواقع عناصرها كما هي.</p>
