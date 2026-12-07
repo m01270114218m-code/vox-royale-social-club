@@ -325,12 +325,19 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     } else {
       const p_bets = ITEM_IDS.filter((id) => (betsRef.current[id] ?? 0) > 0)
         .map((selection) => ({ selection, amount: betsRef.current[selection]! }));
-      supabase.rpc("farm_wheel_play_round", { p_bets, p_idempotency_key: crypto.randomUUID() })
-        .then(async ({ data, error }) => {
-          if (error) throw error;
-          const result = data as { outcome?: string; balance?: number };
+      const idempotencyKey = crypto.randomUUID();
+      const settleOnServer = async () => {
+        let response = await supabase.rpc("farm_wheel_play_round", { p_bets, p_idempotency_key: idempotencyKey });
+        // Retry with the same key after a transient failure: the server returns the first settlement if it already committed.
+        if (response.error) response = await supabase.rpc("farm_wheel_play_round", { p_bets, p_idempotency_key: idempotencyKey });
+        if (response.error) throw response.error;
+        return response.data as { outcome?: string; balance?: number };
+      };
+      settleOnServer()
+        .then(async (result) => {
           if (!isItem(result?.outcome) || !Number.isFinite(Number(result.balance))) throw new Error("INVALID_ROUND_RESULT");
-          const ranking = playerRef.current ? (await loadTop()).top : null;
+          let ranking: TopPlayer[] | null = null;
+          try { ranking = (await loadTop()).top; } catch { /* leaderboard failure never rolls back a paid round */ }
           run(result.outcome, ranking, Number(result.balance));
         })
         .catch((error) => {
