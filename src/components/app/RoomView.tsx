@@ -429,8 +429,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
-  // Gift sequence: original in the center -> 2-second shrink/copy phase -> slow copies
-  // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
+  // Gift sequence: original in the center -> shrink/copy phase -> each copy
+  // travels to the exact recipient avatar and disappears immediately on arrival.
   const showGiftFly = (
     img: string,
     targets: Array<{ dx: number; dy: number; targetSize?: number }>,
@@ -444,9 +444,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const kind = mediaKind(img, mime);
     const extension = img.split(/[?#]/, 1)[0]?.split(".").pop()?.toLowerCase() ?? "";
     const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && extension === "gif"));
-    // Video-gift thumbnails are deliberately short-lived after reaching the
-    // recipient avatar; the full video is announced in its own room ticker.
-    const holdMs = forceTimed ? Math.max(1000, Number(minimumHoldMs) || 1000) : naturalEnd ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
+    // The travel animation itself is the delivery: remove every copy as soon
+    // as it reaches the recipient avatar. Full video gifts remain in the room ticker.
+    const holdMs = 0;
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
@@ -471,11 +471,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       window.setTimeout(() => {
         setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "arrived" as const } : x));
       }, duration);
-      if (!item.naturalEnd) {
-        window.setTimeout(() => {
-          setFlys(current => current.filter(x => x.k !== item.k));
-        }, duration + holdMs);
-      }
+      window.setTimeout(() => {
+        setFlys(current => current.filter(x => x.k !== item.k));
+      }, duration + holdMs);
     });
   };
 
