@@ -26,3 +26,8 @@
 -keep class androidx.credentials.playservices.** {
     *;
 }
+
+# SVGAPlayer Android reflection/protobuf model preservation.
+-keep class com.opensource.svgaplayer.** { *; }
+-keep class com.squareup.wire.** { *; }
+-keep class com.opensource.svgaplayer.proto.** { *; }
