@@ -2510,7 +2510,9 @@ function RoomGiftBar({ item, asset, height }: {
 
 function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, barAsset, barSize, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; onReady: () => void }) {
   const profiles = useCloudStateSlice('profiles');
-  const winnerProfile = profiles.find(profile => profile.id === event.user_id);
+  const ownProfile = useCloudStateSlice('profile');
+  const winnerProfile = profiles.find(profile => profile.id === event.user_id)
+    || (ownProfile?.id === event.user_id ? ownProfile : undefined);
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || event.user_name || "لاعب");
   const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
   const gameArt = event.outcome === "seven" ? (sevenWinImageUrl || gameImageUrl || "/avatar.webp") : (gameImageUrl || sevenWinImageUrl || "/avatar.webp");
