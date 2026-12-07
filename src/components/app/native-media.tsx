@@ -79,6 +79,28 @@ function collectBounds(id: string, element: HTMLElement) {
   };
 }
 
+
+function hasHigherOverlappingSibling(element: HTMLElement) {
+  const mediaRect = element.getBoundingClientRect();
+  let node: HTMLElement | null = element;
+  while (node?.parentElement) {
+    const ownStyle = getComputedStyle(node);
+    const ownZ = ownStyle.zIndex === "auto" ? 0 : Number(ownStyle.zIndex) || 0;
+    for (const sibling of Array.from(node.parentElement.children)) {
+      if (!(sibling instanceof HTMLElement) || sibling === node) continue;
+      const style = getComputedStyle(sibling);
+      const z = style.zIndex === "auto" ? 0 : Number(style.zIndex) || 0;
+      if (z <= ownZ || style.display === "none" || style.visibility === "hidden" || Number(style.opacity) <= 0) continue;
+      const rect = sibling.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0 &&
+          rect.left < mediaRect.right && rect.right > mediaRect.left &&
+          rect.top < mediaRect.bottom && rect.bottom > mediaRect.top) return true;
+    }
+    node = node.parentElement;
+  }
+  return false;
+}
+
 function syncLoop(now: number) {
   if (now - lastSync >= 33 && !syncPending && activeTargets.size) {
     lastSync = now;
@@ -147,6 +169,10 @@ export function NativeMediaLayer({
     let listener: PluginListenerHandle | undefined;
     let removeTarget: (() => void) | undefined;
     const nativeId = id.current;
+    if (hasHigherOverlappingSibling(element)) {
+      setNativeFailed(true);
+      return;
+    }
     const clock = Object.defineProperties({}, {
       currentTime: { enumerable: true, get: () => clockRef.current.currentTime },
       duration: { enumerable: true, get: () => clockRef.current.duration },
