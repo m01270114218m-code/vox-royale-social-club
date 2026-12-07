@@ -622,7 +622,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const enqueueVideoGiftBar = (gift: ShopGift, sender: User, receivers: User[], quantity: number) => {
     const section: GiftTab = gift.lucky ? "lucky" : (gift.animated || isVideoGift(gift)) ? "animated" : "static";
-    const uniqueReceivers = [...new Map(receivers.map(receiver => [receiver.id || receiver.uid, receiver])).values()];
+    const uniqueReceivers = [...new Map(receivers.map(receiver => [receiver.id || receiver.uid, receiver] as const)).values()];
     const comboKey = [gift.id ?? gift.img, sender.id || sender.uid, ...uniqueReceivers.map(receiver => receiver.id || receiver.uid).sort()].join(":");
     const now = Date.now();
     const previous = videoGiftComboRef.current.get(comboKey);
