@@ -127,7 +127,7 @@ export async function fetchCloud() {
   const [
     catalog, profiles, roles, settings, agencies, hosts, agencyRankings,
     items, equippedItems, follows, notifications, ledger, roomControlsResult,
-    audit, userRooms, recharges, roomMembers, ownResult,
+    userRooms, roomMembers, ownResult,
   ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
@@ -142,9 +142,7 @@ export async function fetchCloud() {
     id ? supabase.from('app_notifications').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(50) : none,
     supabase.from('room_controls').select('*'),
-    id ? supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50) : none,
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
-    id ? supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100) : none,
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
     id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
@@ -162,6 +160,16 @@ export async function fetchCloud() {
   const presentationAudioAssetsResult = presentationAudioIds.length
     ? await supabase.from('app_assets').select('*').in('id', presentationAudioIds)
     : { data: [], error: null };
+  const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
+  const isAdmin = ownRoles.includes('admin');
+  // Audit history and recharge queues are administrative data. Fetching them
+  // for every ordinary member multiplied cold-start database connections.
+  const [audit, recharges] = isAdmin
+    ? await Promise.all([
+        supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50),
+        supabase.from('recharge_requests').select('*').order('created_at', { ascending: false }).limit(100),
+      ])
+    : [{ data: [], error: null }, { data: [], error: null }];
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
   for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
@@ -237,8 +245,6 @@ export async function fetchCloud() {
     return { ...a, url: versionedUrl, mime: assetMime(a) };
   });
   const assetsSyncReady = !!id && !assets.error && signableRows.every(a => !!url(a.path));
-  const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
-  const isAdmin = ownRoles.includes('admin');
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
   // Keep catalog rows for assets currently equipped by any user, even after
   // their store publication window expires. Other users' avatars must still
@@ -269,7 +275,9 @@ export async function fetchCloud() {
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
   const auth = useAuth();
-  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 120000, refetchInterval: 300000, refetchOnWindowFocus: false, retry: 1 });
+  // A retry replays the entire parallel snapshot wave; under pool pressure that
+  // doubles the number of requests precisely when the backend is saturated.
+  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 120000, refetchInterval: 300000, refetchOnWindowFocus: false, retry: 0 });
 }
 const LIVE_APP_TABLES = [
   // Only low-frequency shared configuration and inventory changes invalidate
