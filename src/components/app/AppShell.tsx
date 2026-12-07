@@ -20,6 +20,12 @@ import { App as CapacitorApp } from '@capacitor/app';
 function PerformanceHud() {
   const [fps, setFps] = useState(0);
   const [network, setNetwork] = useState<{ type: string; downlink: number | null; rtt: number | null }>({ type: '', downlink: null, rtt: null });
+  const [compact, setCompact] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  useEffect(() => {
+    const collapse = window.setTimeout(() => setCompact(true), 3000);
+    return () => window.clearTimeout(collapse);
+  }, []);
   useEffect(() => {
     type ConnectionInfo = EventTarget & { effectiveType?: string; downlink?: number; rtt?: number };
     const connection = (navigator as Navigator & { connection?: ConnectionInfo }).connection;
@@ -30,11 +36,7 @@ function PerformanceHud() {
     });
     readNetwork();
     connection?.addEventListener?.('change', readNetwork);
-    let frame = 0;
-    let count = 0;
-    let last = 0;
-    let raf = 0;
-    let active = true;
+    let count = 0, last = 0, raf = 0, active = true;
     const tick = (now: number) => {
       if (!active) return;
       count++;
@@ -46,12 +48,7 @@ function PerformanceHud() {
       }
       raf = requestAnimationFrame(tick);
     };
-    const start = () => {
-      if (raf) cancelAnimationFrame(raf);
-      count = 0;
-      last = 0;
-      raf = requestAnimationFrame(tick);
-    };
+    const start = () => { if (raf) cancelAnimationFrame(raf); count = 0; last = 0; raf = requestAnimationFrame(tick); };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') start();
       else { cancelAnimationFrame(raf); raf = 0; }
@@ -59,8 +56,7 @@ function PerformanceHud() {
     start();
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
-      active = false;
-      cancelAnimationFrame(raf);
+      active = false; cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVisibility);
       connection?.removeEventListener?.('change', readNetwork);
     };
@@ -68,12 +64,24 @@ function PerformanceHud() {
   const networkLabel = network.downlink !== null
     ? network.downlink.toLocaleString('en', { maximumFractionDigits: 1 }) + ' Mbps'
     : network.type ? network.type.toUpperCase() : '--';
+  const details = expanded || !compact;
   return (
-    <div dir="ltr" title={network.rtt !== null ? `FPS: ${fps} · Network: ${networkLabel} · RTT: ${network.rtt} ms` : `FPS: ${fps} · Network: ${networkLabel}`}
-      className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+5px)] z-[95] flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-[#101a35]/85 px-2.5 py-1 text-[9px] font-black text-white shadow-lg backdrop-blur-md">
-      <span className="flex items-center gap-1"><Activity className="h-3 w-3 text-emerald-300" /><span className="text-white/65">FPS</span><b className={fps < 30 ? 'text-amber-300' : 'text-emerald-300'}>{fps}</b></span>
-      <span className="h-3 w-px bg-white/20" />
-      <span className="flex items-center gap-1"><Wifi className="h-3 w-3 text-sky-300" /><span className="text-white/65">NET</span><b>{networkLabel}</b></span>
+    <div dir="ltr" className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+5px)] z-[95] -translate-x-1/2">
+      {details ? (
+        <div className="flex items-center gap-2 rounded-full border border-white/15 bg-[#101a35]/90 px-3 py-1.5 text-[10px] font-black text-white shadow-lg backdrop-blur-md">
+          <span className="flex items-center gap-1"><Activity className="h-3.5 w-3.5 text-emerald-300" /><span className="text-white/65">FPS</span><b className={fps < 30 ? 'text-amber-300' : 'text-emerald-300'}>{fps}</b></span>
+          <span className="h-3 w-px bg-white/20" />
+          <span className="flex items-center gap-1"><Wifi className="h-3.5 w-3.5 text-sky-300" /><span className="text-white/65">NET</span><b>{networkLabel}</b></span>
+          <span className="h-3 w-px bg-white/20" />
+          <span className="text-white/75">RTT <b className="text-white">{network.rtt === null ? '--' : network.rtt + ' ms'}</b></span>
+          {compact && <button type="button" onClick={() => setExpanded(false)} aria-label="تصغير مؤشر الأداء" className="ml-1 grid h-5 w-5 place-items-center rounded-full bg-white/10 text-white">×</button>}
+        </div>
+      ) : (
+        <button type="button" onClick={() => setExpanded(true)} aria-label="فتح بيانات الأداء" title="فتح بيانات الأداء"
+          className="pointer-events-auto grid h-9 w-9 place-items-center rounded-full border border-white/20 bg-[#101a35]/90 text-[10px] font-black text-emerald-300 shadow-lg backdrop-blur-md">
+          {fps}<span className="sr-only"> FPS</span>
+        </button>
+      )}
     </div>
   );
 }
