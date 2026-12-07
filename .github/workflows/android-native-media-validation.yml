@@ -1,0 +1,46 @@
+name: Android native media validation
+
+on:
+  push:
+    branches:
+      - work/vox-royale-next-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout working branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/${GITHUB_REPOSITORY}.git" source
+
+      - name: Validate TypeScript and app tests
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx tsc --noEmit
+          npm test
+
+      - name: Install Capacitor Android dependencies
+        working-directory: source/mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npx cap sync android
+
+      - name: Compile Android native renderers
+        working-directory: source/mobile/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon --max-workers=2 assembleDebug testDebugUnitTest
