@@ -390,7 +390,10 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // Keep the native player mounted for the entire gift lifecycle. If WebView
   // drops its decoded surface after a real end, the captured final frame stays
   // visible until the parent completes the synchronized audio/display sequence.
-  return <span className={`relative block ${className}`}>
+  // Preserve an explicit caller position (especially absolute room-card
+  // backgrounds). For ordinary media, keep the wrapper positioned for its video.
+  const hasPosition = /(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className);
+  return <span className={`${hasPosition ? '' : 'relative'} block ${className}`}>
     <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
       // A decode/network error is not playback completion. Keep the media
       // at full size and wait for a real ended event or a successful retry;
