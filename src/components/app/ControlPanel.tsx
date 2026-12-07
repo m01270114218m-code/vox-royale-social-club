@@ -23,9 +23,10 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'المعرفات والشارات', items: [{ k: 'sid', n: 'أرقام المستخدمين المميزة', i: Hash }, { k: 'badge', n: 'شارات المستخدم وID', i: Award }, { k: 'style', n: 'ألوان الاسم', i: Palette }] },
   { n: 'VIP والمستويات والمقتنيات', items: [{ k: 'vip', n: 'مستويات VIP', i: Crown }, { k: 'level', n: 'مستويات المستخدمين', i: TrendingUp }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'gift', n: 'الهدايا', i: Gift }] },
   { n: 'شرائط العرض', items: [{ k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }] },
-  { n: 'مكتبة الأصول والوسائط', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'music', n: 'أغاني الغرف', i: Music2 }] },
+  { n: 'الصوت وموجات الحركة', items: [{ k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }, { k: 'music', n: 'أغاني الغرف', i: Music2 }] },
+  { n: 'مكتبة الأصول وإدارة الوسائط', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }] },
   { n: 'الغرف والألعاب', items: [{ k: 'rooms', n: 'الغرف', i: DoorOpen }, { k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }] },
-  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }] },
+  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -1450,7 +1451,7 @@ function VoiceWaveSettings(p: P) {
   const assetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <Block title="إعداد موجات الصوت في الغرف">
     <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
-    <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+    <AssetPicker assets={p.assets} section="voice_wave" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
     <div className="grid grid-cols-2 gap-2">
       <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
       <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
@@ -1465,7 +1466,6 @@ function AssetDisplay({ d, save, refresh }: P) {
   const [assetId, setAssetId] = useState('');
   const [frameSize, setFrameSize] = useState('1');
   const [entrySize, setEntrySize] = useState('1');
-  const [waveSize, setWaveSize] = useState('1');
   const [speed, setSpeed] = useState('1');
   const [color, setColor] = useState('#000000');
   const [tolerance, setTolerance] = useState('18');
@@ -1480,7 +1480,6 @@ function AssetDisplay({ d, save, refresh }: P) {
     const row = d.assetPresentation?.find((x: any) => x.asset_id === id) as any;
     setFrameSize(String(row?.frame_size ?? 1));
     setEntrySize(String(row?.entry_size ?? 1));
-    setWaveSize(String(row?.wave_size ?? 1));
     setSpeed(String(row?.animation_speed ?? 1));
     setColor(String(row?.transparent_color ?? '#000000'));
     setTolerance(String(row?.color_tolerance ?? 18));
@@ -1498,7 +1497,6 @@ function AssetDisplay({ d, save, refresh }: P) {
       animation_speed: Math.max(.25, Math.min(3, Number(speed) || 1)),
       frame_size: Math.max(.5, Math.min(2.5, Number(frameSize) || 1)),
       entry_size: Math.max(.5, Math.min(2.5, Number(entrySize) || 1)),
-      wave_size: Math.max(.5, Math.min(2.5, Number(waveSize) || 1)),
       transparent_color: color || null,
       color_tolerance: Math.max(0, Math.min(80, Number(tolerance) || 18)),
       overlay_text: overlay || null,
@@ -1511,8 +1509,6 @@ function AssetDisplay({ d, save, refresh }: P) {
 
   const giftDisplay = read('gift_display');
   const setGiftDisplay = (patch: Record<string, Json>) => void update('gift_display', patch);
-  const wave = read('voice_wave');
-  const waveAssetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
   return <>
     <Block title="حجم صور المستخدمين والإطارات في التطبيق">
       <p className="mb-2 text-[11px] text-muted-foreground">تحكم مركزي في الحجم النسبي لصورة المستخدم والإطار حولها في واجهات التطبيق، مع الحفاظ على التصميم الحالي.</p>
@@ -1694,7 +1690,6 @@ function AssetDisplay({ d, save, refresh }: P) {
       <div className="grid grid-cols-2 gap-2">
         <Field label="حجم الإطار"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={frameSize} onChange={e => setFrameSize(e.target.value)} /></Field>
         <Field label="حجم الدخولية"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={entrySize} onChange={e => setEntrySize(e.target.value)} /></Field>
-        <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} value={waveSize} onChange={e => setWaveSize(e.target.value)} /></Field>
         <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} value={speed} onChange={e => setSpeed(e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-2">
