@@ -147,7 +147,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
   const roomGiftDisplayConfig = roomGiftDisplayRaw && typeof roomGiftDisplayRaw === "object" && !Array.isArray(roomGiftDisplayRaw)
     ? roomGiftDisplayRaw as Record<string, unknown> : {};
-  const roomUiAssetsRaw = cloudState.settings.find(row => row.key === "room_ui_assets")?.value;
+  const roomUiAssetsRaw = cloudState.settings.find(row => row.key === "room_ui_assets")?.value
+    ?? cloud?.settings?.find((row: { key?: string }) => row.key === "room_ui_assets")?.value;
   const roomUiAssets = roomUiAssetsRaw && typeof roomUiAssetsRaw === "object" && !Array.isArray(roomUiAssetsRaw)
     ? roomUiAssetsRaw as Record<string, unknown> : {};
   const roomUiAsset = (key: string) => {
@@ -211,7 +212,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return privileges["room_priority"] === true ? level : 0;
   };
   const qc = useQueryClient();
-  const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; naturalEnd: boolean; phase: "moving" | "arrived" }>>([]);
+  const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; naturalEnd: boolean; phase: "start" | "moving" | "arrived" }>>([]);
   const giftBatches = useRef<Map<string, { gift: ShopGift; sender: User; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receivers: User[]; receiverIds: Set<string>; total: number; quantity: number; timer?: number }>>(new Map());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
@@ -454,10 +455,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         ? Math.min(56, Math.max(36, Number(target.targetSize ?? 44)))
         : Math.max(Number(target.targetSize ?? 88), 88),
       naturalEnd,
-      phase: "moving" as const,
+      phase: "start" as const,
     }));
     setFlys(current => [...current, ...items]);
     items.forEach(item => {
+      requestAnimationFrame(() => {
+        setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "moving" as const } : x));
+      });
       window.setTimeout(() => {
         setFlys(current => current.map(x => x.k === item.k ? { ...x, phase: "arrived" as const } : x));
       }, duration);
@@ -1960,7 +1964,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div
             className="relative flex items-center justify-center"
             style={{
-              transform: `translate(${fly.phase === "arrived" ? fly.dx : 0}px, ${fly.phase === "arrived" ? fly.dy : 0}px)`,
+              transform: fly.phase === "start" ? "translate(0px, 0px)" : `translate(${fly.dx}px, ${fly.dy}px)`,
               transition: fly.phase === "moving" ? `transform ${fly.durationMs}ms linear` : "none",
               width: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
               height: fly.phase === "arrived" ? fly.targetSize : 80 * fly.scale,
@@ -2031,7 +2035,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       <Sheet open={sheet?.kind === "menu"} onClose={() => setSheet(null)} transparent title="أدوات الغرفة">
         <div className="relative isolate overflow-hidden rounded-t-[20px]">
-          {roomUiAsset("tools_card_bg") && <Media src={roomUiAsset("tools_card_bg")!.url} mime={roomUiAsset("tools_card_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
+          {roomUiAsset("tools_card_bg") && <Media src={roomUiAsset("tools_card_bg")!.url} mime={roomUiAsset("tools_card_bg")!.mime ?? ""} alt="" autoPlay muted loop className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className="relative z-[1] grid grid-cols-4 gap-x-1 gap-y-2 px-2 pt-1.5 pb-2">
           {tools.map((t) => (
             <button key={t.n} onClick={t.f} className="press flex flex-col items-center gap-0.5">
@@ -2102,7 +2106,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
       <Sheet open={sheet?.kind === "gift"} onClose={() => setSheet(null)} transparent>
         <div className="gift-tray-anim relative isolate -mt-1 max-h-[min(68vh,520px)] overflow-y-auto overflow-x-hidden" style={roomUiAsset("gift_box_bg") ? { background: "transparent", border: 0, boxShadow: "none" } : undefined}>
-        {roomUiAsset("gift_box_bg") && <Media src={roomUiAsset("gift_box_bg")!.url} mime={roomUiAsset("gift_box_bg")!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
+        {roomUiAsset("gift_box_bg") && <Media src={roomUiAsset("gift_box_bg")!.url} mime={roomUiAsset("gift_box_bg")!.mime ?? ""} alt="" autoPlay muted loop className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
         <div className="relative z-[1] px-2 pb-0.5 pt-0.5">
           <div className="mb-0.5 flex items-center justify-between gap-1">
             <div className="flex items-center gap-2">
