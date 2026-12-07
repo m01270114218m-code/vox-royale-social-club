@@ -10,7 +10,7 @@
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
   --radius-2xl: calc(var(--radius) + 8px);
-  --font-sans: "Cairo", system-ui, sans-serif;
+  --font-fw-sans: "Cairo", system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -30,7 +30,7 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-gold: var(--gold);
+  --color-fw-gold: var(--gold);
   --color-navy: var(--navy);
   --color-ice: var(--ice);
   --color-night: var(--night);
@@ -287,7 +287,7 @@
 .bubble-tail { position: relative; }
 .bubble-tail::after { content: ""; position: absolute; bottom: -5px; left: 50%; width: 9px; height: 9px; transform: translateX(-50%) rotate(45deg); background: inherit; border-inline-end: inherit; border-bottom: inherit; }
 .pop-in { animation: pop-in 0.25s cubic-bezier(0.3, 1.6, 0.5, 1); }
-@keyframes pop-in { from { opacity: 0; transform: translateY(4px) scale(0.6); } to { opacity: 1; transform: none; } }
+@keyframes fw-pop-in { from { opacity: 0; transform: translateY(4px) scale(0.6); } to { opacity: 1; transform: none; } }
 .typing-dot { width: 4px; height: 4px; border-radius: 9999px; background: currentColor; animation: typing 1s infinite ease-in-out; }
 .typing-dot:nth-child(2) { animation-delay: 0.15s; } .typing-dot:nth-child(3) { animation-delay: 0.3s; }
 @keyframes typing { 0%, 60%, 100% { transform: translateY(0); opacity: 0.5; } 30% { transform: translateY(-3px); opacity: 1; } }
@@ -495,7 +495,7 @@
   --shadow-tier: 0 0 12px color-mix(in oklab, var(--tier) 75%, transparent);
   --shadow-tier-lg: 0 0 26px color-mix(in oklab, var(--tier) 75%, transparent);
 
-  --font-display: "Cairo", system-ui, sans-serif;
+  --font-fw-display: "Cairo", system-ui, sans-serif;
   --font-heading: "El Messiri", "Cairo", serif;
   --font-latin: "Cinzel", "Cairo", serif;
   position: fixed;
@@ -921,3 +921,54 @@
   display: none !important;
 }
 
+
+@theme inline {
+  --color-fw-sky: var(--fw-sky);
+  --color-fw-panel: var(--fw-panel);
+  --color-fw-panel-deep: var(--fw-panel-deep);
+  --color-fw-cream: var(--fw-cream);
+  --color-fw-cream-deep: var(--fw-cream-deep);
+  --color-fw-gold: var(--fw-gold);
+  --color-fw-gold-deep: var(--fw-gold-deep);
+  --color-fw-wood: var(--fw-wood);
+  --color-fw-wood-deep: var(--fw-wood-deep);
+  --color-fw-leaf: var(--fw-leaf);
+  --color-fw-leaf-deep: var(--fw-leaf-deep);
+  --color-fw-ink: var(--fw-ink);
+  --font-fw-display: "Lalezar", "Baloo Bhaijaan 2", system-ui, sans-serif;
+  --font-fw-sans: "Baloo Bhaijaan 2", system-ui, sans-serif;
+  --shadow-fw-board: 0 0.35rem 0 oklch(0.25 0.06 40 / 0.35), 0 0.8rem 1.6rem oklch(0.2 0.05 40 / 0.35);
+  --animate-fw-pop: fw-pop 0.28s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  --animate-fw-fly: fw-fly 16s linear infinite;
+  --animate-fw-win: fw-win 0.7s ease-in-out infinite;
+  --animate-fw-burst: fw-burst 9s linear infinite;
+}
+:root {
+  --sheet-ratio: 1.6;
+  --sheet-w: min(100vw, 460px, calc(76dvh / var(--sheet-ratio)));
+  --sheet-h: calc(var(--sheet-w) * var(--sheet-ratio));
+  --fw-sky: oklch(0.72 0.13 225);
+  --fw-panel: oklch(0.56 0.19 25);
+  --fw-panel-deep: oklch(0.41 0.15 25);
+  --fw-cream: oklch(0.96 0.035 85);
+  --fw-cream-deep: oklch(0.87 0.07 75);
+  --fw-gold: oklch(0.87 0.17 90);
+  --fw-gold-deep: oklch(0.7 0.16 65);
+  --fw-wood: oklch(0.63 0.12 60);
+  --fw-wood-deep: oklch(0.43 0.09 50);
+  --fw-leaf: oklch(0.72 0.2 138);
+  --fw-leaf-deep: oklch(0.5 0.16 142);
+  --fw-ink: oklch(0.3 0.07 45);
+}
+.farm-wheel-host { width:100%; min-height:100dvh; }
+.farm-wheel-embedded { box-sizing:border-box; padding-top:88px; }
+@utility fw-text-outline {
+  text-shadow: 0.06em 0 0 var(--fw-ink), -0.06em 0 0 var(--fw-ink), 0 0.06em 0 var(--fw-ink), 0 -0.06em 0 var(--fw-ink), 0.045em 0.045em 0 var(--fw-ink), -0.045em 0.045em 0 var(--fw-ink), 0.045em -0.045em 0 var(--fw-ink), -0.045em -0.045em 0 var(--fw-ink), 0 0.14em 0.08em oklch(0 0 0 / 0.35);
+}
+@utility fw-art-shadow { filter: drop-shadow(0 0.6cqw 0.5cqw oklch(0.2 0.05 40 / 0.4)); }
+@utility fw-cabin-lit { filter: hue-rotate(-38deg) saturate(1.7) brightness(1.08) drop-shadow(0 0 2.2cqw oklch(0.95 0.17 95)); }
+@utility fw-chip-idle { filter: hue-rotate(-62deg) saturate(0.85) brightness(1.02); }
+@keyframes fw-pop { from { opacity:0; scale:0.7; } to { opacity:1; scale:1; } }
+@keyframes fw-fly { from { translate:-20cqw 0; } 50% { translate:55cqw -6cqw; } to { translate:125cqw 2cqw; } }
+@keyframes fw-burst { to { rotate:360deg; } }
+@keyframes fw-win { 0%,100% { scale:1; } 50% { scale:1.12; } }

@@ -1,113 +1,1040 @@
-import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useCloud } from "@/components/app/cloud";
+import { useEffect, useReducer, useRef, useState } from "react";
+import { ART, FOOD_ART, FOOD_NAME, MEDAL_ART } from "@/game/assets";
+import {
+  BET_SECONDS,
+  RESULT_SECONDS,
+  SPIN_SECONDS,
+  CHIPS,
+  ITEM_IDS,
+  MAX_BET_ITEMS,
+  MULTIPLIER,
+  activeGroup,
+  addBet,
+  betBlock,
+  betItems,
+  chipLabel,
+  formatCoins,
+  isItem,
+  payout,
+  pickOutcome,
+  spinDelays,
+  spinPath,
+  totalStaked,
+  type BetBlock,
+  type BetTarget,
+  type Bets,
+  type ItemId,
+  type OutcomeId,
+} from "@/game/rules";
+import type { Player } from "@/game/player";
+import { sound } from "@/game/sound";
 
-import bird from "@/assets/game/bird.webp";
-import btnClose from "@/assets/game/btn-close.webp";
-import btnHelp from "@/assets/game/btn-help.webp";
-import btnMusic from "@/assets/game/btn-music.webp";
-import cabin from "@/assets/game/cabin.webp";
-import chicken from "@/assets/game/chicken.webp";
-import chip from "@/assets/game/chip.webp";
-import coin from "@/assets/game/coin.webp";
-import corn from "@/assets/game/corn.webp";
-import fish from "@/assets/game/fish.webp";
-import grapes from "@/assets/game/grapes.webp";
-import lettuce from "@/assets/game/lettuce.webp";
-import lion from "@/assets/game/lion.webp";
-import meat from "@/assets/game/meat.webp";
-import octopus from "@/assets/game/octopus.webp";
-import pizza from "@/assets/game/pizza.webp";
-import salad from "@/assets/game/salad.webp";
-import sky from "@/assets/game/sky.webp";
-import strawberry from "@/assets/game/strawberry.webp";
-import trophy from "@/assets/game/trophy.webp";
-const art = { sky: sky, bird: bird, cabin: cabin, lion: lion, coin: coin, chip: chip, trophy: trophy, help: btnHelp, music: btnMusic, close: btnClose, salad: salad, pizza: pizza, chicken: chicken, octopus: octopus, fish: fish, meat: meat, grapes: grapes, lettuce: lettuce, corn: corn, strawberry: strawberry };
-const foods = [
-  { id:"chicken",name:"دجاج",mult:45 },{ id:"octopus",name:"أخطبوط",mult:25 },
-  { id:"fish",name:"سمك",mult:15 },{ id:"meat",name:"لحم",mult:15 },
-  { id:"grapes",name:"عنب",mult:5 },{ id:"lettuce",name:"خس",mult:5 },
-  { id:"corn",name:"ذرة",mult:5 },{ id:"strawberry",name:"فراولة",mult:5 },
+import { GameModal } from "./GameModal";
+
+type Phase = "betting" | "spinning" | "result";
+
+type RoundRecord = { round: number; outcome: OutcomeId; staked: number; won: number };
+
+type GameState = {
+  phase: Phase;
+  seconds: number;
+  round: number;
+  bets: Bets;
+  lastBets: Bets;
+  balance: number;
+  todayWin: number;
+  day: string;
+  bestWin: number;
+  history: OutcomeId[];
+  records: RoundRecord[];
+  outcome: OutcomeId | null;
+  lastWon: number;
+  lastStaked: number;
+};
+
+type Saved = Pick<
+  GameState,
+  "round" | "lastBets" | "balance" | "todayWin" | "day" | "bestWin" | "history" | "records"
+>;
+
+type Action =
+  | { type: "hydrate"; saved: Saved; today: string; walletBalance: number }
+  | { type: "tick" }
+  | { type: "place"; target: BetTarget; chip: number }
+  | { type: "repeat" }
+  | { type: "settle"; outcome: OutcomeId; balance: number }
+  | { type: "failed" }
+  | { type: "next" };
+
+const STORAGE_KEY = "food-wheel-save-v1";
+
+type TopPlayer = { name: string; total: number; isMe: boolean };
+
+const initialState: GameState = {
+  phase: "betting",
+  seconds: BET_SECONDS,
+  round: 1,
+  bets: {},
+  lastBets: {},
+  balance: 0,
+  todayWin: 0,
+  day: "",
+  bestWin: 0,
+  history: [],
+  records: [],
+  outcome: null,
+  lastWon: 0,
+  lastStaked: 0,
+};
+
+function reducer(state: GameState, action: Action): GameState {
+  switch (action.type) {
+    case "hydrate": {
+      const sameDay = action.saved.day === action.today;
+      return {
+        ...state,
+        ...action.saved,
+        balance: action.walletBalance,
+        // Older saves may hold results the wheel no longer has.
+        history: action.saved.history.filter(isItem),
+        records: action.saved.records.filter((record) => isItem(record.outcome)),
+        day: action.today,
+        todayWin: sameDay ? action.saved.todayWin : 0,
+      };
+    }
+    case "tick": {
+      if (state.phase !== "betting") return state;
+      const seconds = state.seconds - 1;
+      return seconds <= 0 ? { ...state, seconds: 0, phase: "spinning" } : { ...state, seconds };
+    }
+    case "place": {
+      if (state.phase !== "betting") return state;
+      if (betBlock(state.bets, action.target, action.chip, state.balance)) return state;
+      const bets = addBet(state.bets, action.target, action.chip);
+      return {
+        ...state,
+        balance: state.balance - (totalStaked(bets) - totalStaked(state.bets)),
+        bets,
+      };
+    }
+    case "repeat": {
+      const cost = totalStaked(state.lastBets);
+      if (state.phase !== "betting" || cost === 0 || state.balance < cost) return state;
+      if (totalStaked(state.bets) > 0 || betItems(state.lastBets).length > MAX_BET_ITEMS) {
+        return state;
+      }
+      return { ...state, balance: state.balance - cost, bets: { ...state.lastBets } };
+    }
+    case "failed":
+      return { ...state, phase: "betting", seconds: BET_SECONDS, balance: state.balance + totalStaked(state.bets), bets: {}, outcome: null };
+    case "settle": {
+      if (state.phase !== "spinning") return state;
+      const staked = totalStaked(state.bets);
+      const won = payout(state.bets, action.outcome);
+      return {
+        ...state,
+        phase: "result",
+        outcome: action.outcome,
+        lastWon: won,
+        lastStaked: staked,
+        balance: action.balance,
+        todayWin: state.todayWin + won,
+        bestWin: Math.max(state.bestWin, won),
+        lastBets: staked > 0 ? state.bets : state.lastBets,
+        history: [action.outcome, ...state.history].slice(0, 8),
+        records:
+          staked > 0
+            ? [
+                { round: state.round, outcome: action.outcome, staked, won },
+                ...state.records,
+              ].slice(0, 40)
+            : state.records,
+      };
+    }
+    case "next":
+      return {
+        ...state,
+        phase: "betting",
+        seconds: BET_SECONDS,
+        round: state.round + 1,
+        bets: {},
+        outcome: null,
+      };
+  }
+}
+
+// Wheel geometry, in container-width units.
+const CENTER_X = 50;
+const CENTER_Y = 56;
+const RADIUS = 28;
+
+// The game is a sheet at the bottom of the screen (size in src/styles.css); everything inside scales with its width.
+const SHEET_SIZE = { width: "var(--sheet-w)", height: "var(--sheet-h)" };
+
+const BLOCK_NOTICE: Record<BetBlock, string> = {
+  max: `الحد الأقصى ${MAX_BET_ITEMS} خانات في الجولة الواحدة`,
+  group: "مع تفعيل مجموعة كاملة يُسمح بخانتين فقط من المجموعة الأخرى",
+  balance: "الرصيد غير كافٍ، اضغط الزر الأخضر للحصول على عملات",
+};
+
+// Podium order on screen, left to right: second, first, third.
+const PODIUM = [
+  { place: 1, height: "h-[7cqw]", tone: "from-cream to-sky" },
+  { place: 0, height: "h-[10cqw]", tone: "from-gold to-gold-deep" },
+  { place: 2, height: "h-[5cqw]", tone: "from-gold-deep to-wood" },
 ] as const;
-const fmt=(n:number)=>Math.max(0,Math.floor(n)).toLocaleString("en-US");
-type Config={enabled?:boolean;bet_seconds?:number;spin_seconds?:number;multipliers?:Record<string,number>;};
-export function FarmWheelGame({ embedded = false }: { embedded?: boolean }){
-  const cloud=useCloud();
-  const [balance,setBalance]=useState(Number(cloud.data?.profile?.coins??0));
-  const [bets,setBets]=useState<Record<string,number>>({});
-  const [chip,setChip]=useState(1000);
-  const [seconds,setSeconds]=useState(20);
-  const [phase,setPhase]=useState<"betting"|"spinning"|"result">("betting");
-  const [outcome,setOutcome]=useState<string|null>(null);
-  const [won,setWon]=useState(0);
-  const [notice,setNotice]=useState("");
-  const [config,setConfig]=useState<Config>({});
-  const [soundOn,setSoundOn]=useState(true);
-  const total=Object.values(bets).reduce((a,b)=>a+b,0);
-  const multipliers=config.multipliers??{};
-  const maxItems=Object.keys(bets).filter(k=>bets[k]>0).length;
-  useEffect(()=>{setBalance(Number(cloud.data?.profile?.coins??0));},[cloud.data?.profile?.coins]);
-  useEffect(()=>{let active=true;void supabase.from("app_settings").select("value").eq("key","farm_wheel_game").maybeSingle().then(({data})=>{if(active&&data?.value)setConfig(data.value as Config);});return()=>{active=false;};},[]);
-  useEffect(()=>{if(phase!=="betting"||config.enabled===false)return;const timer=window.setInterval(()=>setSeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearInterval(timer);},[phase,config.enabled]);
-  useEffect(()=>{if(phase==="betting"&&seconds===0&&total>0)void spin();else if(phase==="betting"&&seconds===0&&total===0)setSeconds(Number(config.bet_seconds??20));},[seconds,phase]);
-  const positions=useMemo(()=>foods.map((food,i)=>{const angle=(-90+i*45)*Math.PI/180;return {food,left:50+28*Math.cos(angle),top:55+28*Math.sin(angle)};}),[]);
-  function place(id:string){
-    if(phase!=="betting"||config.enabled===false)return;
-    if(!bets[id]&&maxItems>=6){setNotice("الحد الأقصى 6 خانات في الجولة");return;}
-    if(total+chip>balance){setNotice("رصيدك غير كافٍ لهذه الرهان");return;}
-    setNotice("");setBets(old=>({...old,[id]:(old[id]??0)+chip}));
+
+const RANK_STYLE = [
+  "border-gold-deep bg-linear-to-b from-gold to-gold-deep/70",
+  "border-sky bg-linear-to-b from-sky/60 to-sky",
+  "border-wood bg-linear-to-b from-gold-deep/70 to-wood/80",
+] as const;
+
+function cabinPosition(index: number) {
+  const angle = ((-90 + index * 45) * Math.PI) / 180;
+  return {
+    left: `${(CENTER_X + RADIUS * Math.cos(angle)).toFixed(2)}cqw`,
+    top: `${(CENTER_Y + RADIUS * Math.sin(angle)).toFixed(2)}cqw`,
+  };
+}
+
+function hotItem(history: OutcomeId[]): ItemId | null {
+  const counts = new Map<ItemId, number>();
+  for (const id of history) counts.set(id, (counts.get(id) ?? 0) + 1);
+  let best: ItemId | null = null;
+  let bestCount = 1;
+  for (const id of ITEM_IDS) {
+    const count = counts.get(id) ?? 0;
+    if (count > bestCount) {
+      best = id;
+      bestCount = count;
+    }
   }
-  async function spin(){
-    if(phase!=="betting"||total<=0)return;
-    setPhase("spinning");setNotice("");
-    const key=crypto.randomUUID();
-    const payload=Object.entries(bets).filter(([,amount])=>amount>0).map(([selection,amount])=>({selection,amount}));
-    try{
-      const {data,error}=await (supabase as any).rpc("farm_wheel_play_round",{p_bets:payload,p_idempotency_key:key});
-      if(error)throw error;
-      const result=data as {outcome:string;balance:number;staked:number;won:number};
-      setOutcome(result.outcome);setWon(Number(result.won));setBalance(Number(result.balance));
-      window.setTimeout(()=>{setPhase("result");window.setTimeout(()=>{setBets({});setOutcome(null);setWon(0);setSeconds(Number(config.bet_seconds??20));setPhase("betting");},3500);},Number(config.spin_seconds??5)*1000);
-    }catch(e){setPhase("betting");setSeconds(Number(config.bet_seconds??20));setNotice(e instanceof Error?e.message:"تعذر تنفيذ الجولة. تحقق من الرصيد والاتصال.");}
+  return best;
+}
+
+function Coin({ className }: { className: string }) {
+  return <img src={ART.coin} alt="" className={className} />;
+}
+
+export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
+  const { data: cloud } = useCloud();
+  const profile = cloud?.profile ?? null;
+  const [state, dispatch] = useReducer(reducer, initialState);
+  const [chip, setChip] = useState<number>(CHIPS[0]);
+  const [highlight, setHighlight] = useState<number | null>(null);
+  const [soundOn, setSoundOn] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [panel, setPanel] = useState<"help" | "history" | "table" | null>(null);
+  const [hydrated, setHydrated] = useState(false);
+  const [player, setPlayer] = useState<Player | null>(null);
+  const [top, setTop] = useState<TopPlayer[]>([]);
+  const soundRef = useRef(true);
+  const spinStart = useRef(0);
+  const betsRef = useRef<Bets>({});
+  const playerRef = useRef<Player | null>(null);
+  const loadTop = async (_args: { data: { playerId: string | null } }) => ({ top: [] as TopPlayer[] });
+
+  soundRef.current = soundOn;
+  betsRef.current = state.bets;
+  playerRef.current = player;
+
+  // Bind to the authenticated VOX ROYALE account, never to query-string identity.
+  useEffect(() => {
+    let active = true;
+    if (!profile?.id) return;
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!active) return;
+      if (error || !data.user || data.user.id !== profile.id) {
+        setNotice("يجب تسجيل الدخول بحساب VOX ROYALE للعب");
+        return;
+      }
+      const current: Player = { id: data.user.id, name: String(profile.special_id || "لاعب") };
+      setPlayer(current);
+      const today = new Date().toDateString();
+      const emptySaved: Saved = { round: 1, lastBets: {}, balance: 0, todayWin: 0, day: today, bestWin: 0, history: [], records: [] };
+      let saved = emptySaved;
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (raw) saved = JSON.parse(raw) as Saved;
+      } catch { /* use an empty local history */ }
+      dispatch({ type: "hydrate", saved, today, walletBalance: Number(profile.coins ?? 0) });
+      setHydrated(true);
+      loadTop({ data: { playerId: current.id } }).then((result) => { if (active) setTop(result.top); }).catch(() => undefined);
+    }).catch(() => { if (active) setNotice("تعذر التحقق من حسابك الآن"); });
+    return () => { active = false; };
+  }, [profile?.id]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const refund = state.phase === "result" ? 0 : totalStaked(state.bets);
+    const saved: Saved = {
+      round: state.round,
+      lastBets: state.lastBets,
+      balance: state.balance + refund,
+      todayWin: state.todayWin,
+      day: state.day || new Date().toDateString(),
+      bestWin: state.bestWin,
+      history: state.history,
+      records: state.records,
+    };
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+    } catch {
+      // Saving is best effort.
+    }
+  }, [hydrated, state]);
+
+  // Countdown while bets are open.
+  useEffect(() => {
+    if (!hydrated || !player || state.phase !== "betting") return;
+    const timer = window.setInterval(() => dispatch({ type: "tick" }), 1000);
+    return () => window.clearInterval(timer);
+  }, [hydrated, player, state.phase, state.round]);
+
+  // Original animation retained; round outcome and any wallet settlement are server-authoritative.
+  useEffect(() => {
+    if (state.phase !== "spinning") return;
+    let cancelled = false;
+    const timers: number[] = [];
+    const started = Date.now();
+    const run = (outcome: OutcomeId, ranking: TopPlayer[] | null, walletBalance: number) => {
+      if (cancelled) return;
+      const total = Math.max(SPIN_SECONDS * 1000 - (Date.now() - started), 2500);
+      const path = spinPath(outcome, spinStart.current);
+      const delays = spinDelays(path.length, total - 400);
+      path.forEach((index, step) => timers.push(window.setTimeout(() => {
+        setHighlight(index);
+        if (soundRef.current) sound.hop();
+      }, delays[step])));
+      timers.push(window.setTimeout(() => {
+        spinStart.current = path[path.length - 1] ?? 0;
+        if (ranking) setTop(ranking);
+        dispatch({ type: "settle", outcome, balance: walletBalance });
+      }, total));
+    };
+    const staked = totalStaked(betsRef.current);
+    if (staked === 0) {
+      run(pickOutcome(Math.random()), top, Number(profile?.coins ?? state.balance));
+    } else {
+      const p_bets = ITEM_IDS.filter((id) => (betsRef.current[id] ?? 0) > 0)
+        .map((selection) => ({ selection, amount: betsRef.current[selection]! }));
+      supabase.rpc("farm_wheel_play_round", { p_bets, p_idempotency_key: crypto.randomUUID() })
+        .then(async ({ data, error }) => {
+          if (error) throw error;
+          const result = data as { outcome?: string; balance?: number };
+          if (!isItem(result?.outcome) || !Number.isFinite(Number(result.balance))) throw new Error("INVALID_ROUND_RESULT");
+          const ranking = playerRef.current ? (await loadTop({ data: { playerId: playerRef.current.id } })).top : null;
+          run(result.outcome, ranking, Number(result.balance));
+        })
+        .catch((error) => {
+          if (cancelled) return;
+          console.error("[farm-wheel] settlement failed", error);
+          setNotice(String(error?.message ?? "").includes("INSUFFICIENT_FUNDS") ? "رصيدك غير كافٍ لإتمام الجولة" : "تعذر إتمام الجولة، لم يتم خصم أي عملات");
+          dispatch({ type: "failed" });
+        });
+    }
+    return () => { cancelled = true; timers.forEach((timer) => window.clearTimeout(timer)); };
+  }, [state.phase]);
+
+  // Show the result, then open the next round.
+  useEffect(() => {
+    if (state.phase !== "result") return;
+    if (soundRef.current) {
+      if (state.lastWon > 0) sound.win();
+      else if (state.lastStaked > 0) sound.lose();
+    }
+    const timer = window.setTimeout(() => {
+      setHighlight(null);
+      dispatch({ type: "next" });
+    }, RESULT_SECONDS * 1000);
+    return () => window.clearTimeout(timer);
+  }, [state.phase, state.lastWon, state.lastStaked]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const betting = state.phase === "betting";
+  const winners: ItemId[] = state.phase === "result" && state.outcome ? [state.outcome] : [];
+  const chosenCount = betItems(state.bets).length;
+  const group = activeGroup(state.bets);
+  const hot = hotItem(state.history);
+  const canRepeat =
+    betting &&
+    totalStaked(state.lastBets) > 0 &&
+    totalStaked(state.bets) === 0 &&
+    betItems(state.lastBets).length <= MAX_BET_ITEMS &&
+    state.balance >= totalStaked(state.lastBets);
+
+  function placeBet(target: BetTarget) {
+    if (!hydrated || !player) { setNotice("يجب تسجيل الدخول بحساب VOX ROYALE للعب"); return; }
+    if (!betting) {
+      setNotice("انتظر الجولة القادمة");
+      return;
+    }
+    const block = betBlock(state.bets, target, chip, state.balance);
+    if (block) {
+      setNotice(BLOCK_NOTICE[block]);
+      return;
+    }
+    if (soundOn) sound.bet();
+    dispatch({ type: "place", target, chip });
   }
-  return <main dir="ltr" className={`fw-root ${embedded ? "fw-embedded" : ""}`}>
-    <div className="fw-sheet" style={{backgroundImage:`url(${art.sky})`}}>
-      <div className="fw-top"><span>الجولة التالية</span><div className="fw-tools"><button onClick={()=>setSoundOn(v=>!v)} aria-label="الصوت"><img src={art.music}/></button><button onClick={()=>setNotice("اختر الطعام من العجلة ثم حدد قيمة الرهان واضغط عليه.")} aria-label="المساعدة"><img src={art.help}/></button></div></div>
-      <div className="fw-wheel">
-        <div className="fw-legs"></div>
-        {positions.map(({food,left,top})=><button key={food.id} className={`fw-cabin ${outcome===food.id?"fw-winner":""}`} style={{left:`${left}%`,top:`${top}%`}} onClick={()=>place(food.id)} disabled={phase!=="betting"||config.enabled===false}>
-          <img className="fw-cabin-img" src={art.cabin}/><img className="fw-food" src={art[food.id as keyof typeof art]}/>
-          <b>x{Number(multipliers[food.id]??food.mult)}</b>{bets[food.id]?<small><img src={art.coin}/>{fmt(bets[food.id])}</small>:null}
-        </button>)}
-        <div className="fw-hub"><img src={art.lion}/><strong>{phase==="betting"?seconds:phase==="spinning"?"…":won>0?"فوز!":"انتهت"}</strong></div>
+
+  return (
+    <main
+      className={`farm-wheel-host pointer-events-none flex min-h-dvh items-end justify-center font-fw-sans ${embedded ? "farm-wheel-embedded" : ""}`}
+      dir="ltr"
+    >
+      <div
+        data-testid="game-sheet"
+        className="pointer-events-auto flex w-full max-w-[460px] justify-center overflow-hidden rounded-t-[1.25rem] bg-sky bg-cover bg-top shadow-fw-board"
+        style={{ backgroundImage: `url(${ART.sky})` }}
+      >
+        <div className="@container relative flex shrink-0 flex-col" style={SHEET_SIZE}>
+          <h1 className="sr-only">عجلة الأطعمة</h1>
+
+          <img
+            src={ART.bird}
+            alt=""
+            className="pointer-events-none absolute top-[14cqw] left-0 hidden w-[7cqw] motion-safe:block motion-safe:animate-fw-fly"
+          />
+
+          {/* Top bar */}
+          <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-[2.5cqw] pt-[2.5cqw]">
+            <p className="rounded-full bg-ink/35 px-[2.8cqw] py-[0.6cqw] font-fw-display text-[3.2cqw] text-cream">
+              الجولة: <span data-testid="round">{state.round}</span>
+            </p>
+            <div className="flex gap-[2cqw]">
+              <button
+                type="button"
+                aria-label={soundOn ? "إيقاف الصوت" : "تشغيل الصوت"}
+                aria-pressed={soundOn}
+                onClick={() => setSoundOn((on) => !on)}
+                className="size-[8.5cqw] transition-transform active:scale-90"
+              >
+                <img
+                  src={ART.btnMusic}
+                  alt=""
+                  className={`size-full fw-art-shadow ${soundOn ? "" : "opacity-60 grayscale"}`}
+                />
+              </button>
+              <button
+                type="button"
+                aria-label="طريقة اللعب"
+                onClick={() => setPanel("help")}
+                className="size-[8.5cqw] transition-transform active:scale-90"
+              >
+                <img src={ART.btnHelp} alt="" className="size-full fw-art-shadow" />
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setPanel("table")}
+            className="absolute top-[11cqw] left-[2.5cqw] z-20 flex w-[12cqw] flex-col items-center transition-transform active:scale-90"
+          >
+            <img src={ART.trophy} alt="" className="w-[9.5cqw] fw-art-shadow" />
+            <span className="-mt-[1cqw] font-fw-display text-[3.5cqw] text-gold fw-text-outline">
+              الجدول
+            </span>
+          </button>
+
+          {/* Wheel */}
+          <div className="relative h-[96cqw] w-full shrink-0">
+            {/* Legs */}
+            {[115.5, 64.5].map((angle) => (
+              <div
+                key={angle}
+                className="absolute h-[5.5cqw] w-[46cqw] origin-left rounded-full border-[0.5cqw] border-wood-deep bg-linear-to-b from-gold via-gold-deep to-wood"
+                style={{
+                  left: `${CENTER_X}cqw`,
+                  top: `${CENTER_Y - 2.75}cqw`,
+                  transform: `rotate(${angle}deg)`,
+                }}
+              />
+            ))}
+            {/* Spokes */}
+            {ITEM_IDS.map((id, index) => (
+              <div
+                key={id}
+                className="absolute h-[2.2cqw] origin-left rounded-full border-[0.4cqw] border-wood-deep bg-linear-to-b from-wood to-wood-deep"
+                style={{
+                  width: `${RADIUS}cqw`,
+                  left: `${CENTER_X}cqw`,
+                  top: `${CENTER_Y - 1.1}cqw`,
+                  transform: `rotate(${-90 + index * 45}deg)`,
+                }}
+              />
+            ))}
+
+            {/* Cabins */}
+            {ITEM_IDS.map((id, index) => {
+              const lit = highlight === index || winners.includes(id);
+              const bet = state.bets[id] ?? 0;
+              // Once the limit is reached, foods without a bet can no longer be tapped.
+              const locked = betting && bet === 0 && betBlock(state.bets, id, 0, 0) !== null;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`cabin-${id}`}
+                  aria-label={`${FOOD_NAME[id]} ${MULTIPLIER[id]}x`}
+                  disabled={locked}
+                  onClick={() => placeBet(id)}
+                  className={`absolute w-[15.5cqw] -translate-x-1/2 -translate-y-1/2 transition-[transform,opacity,filter] duration-150 active:scale-95 disabled:opacity-55 disabled:grayscale ${
+                    winners.includes(id) ? "z-20 motion-safe:animate-fw-win" : "z-10"
+                  }`}
+                  style={cabinPosition(index)}
+                >
+                  <img
+                    src={ART.cabin}
+                    alt=""
+                    className={`w-full ${lit ? "fw-cabin-lit" : "fw-art-shadow"}`}
+                  />
+                  <img
+                    src={FOOD_ART[id]}
+                    alt=""
+                    className="absolute -top-[3.4cqw] -left-[2.8cqw] w-[11cqw] fw-art-shadow"
+                  />
+                  <span className="absolute top-[0.5cqw] -right-[4cqw] font-fw-display text-[4.8cqw] leading-none text-gold italic fw-text-outline">
+                    x{MULTIPLIER[id]}
+                  </span>
+                  {hot === id && (
+                    <span className="absolute -top-[5cqw] right-[-2.5cqw] rounded-[1.2cqw] rounded-bl-none bg-panel px-[1.3cqw] py-[0.3cqw] font-fw-display text-[2.6cqw] leading-tight text-gold shadow-fw-board">
+                      Hot
+                    </span>
+                  )}
+                  {bet > 0 && (
+                    <span className="absolute bottom-[1.2cqw] left-1/2 flex -translate-x-1/2 items-center gap-[0.5cqw] rounded-full bg-ink/85 py-[0.3cqw] pr-[1.3cqw] pl-[0.4cqw] animate-fw-pop">
+                      <Coin className="size-[3cqw]" />
+                      <span
+                        data-testid={`bet-${id}`}
+                        className="font-fw-display text-[2.6cqw] leading-none whitespace-nowrap text-gold"
+                      >
+                        {chipLabel(bet)}
+                      </span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+
+            {/* Hub with the mascot and the countdown */}
+            <div
+              className="absolute z-10 size-[25cqw] -translate-x-1/2 -translate-y-1/2 rounded-full border-[1.8cqw] border-gold bg-linear-to-b from-wood to-wood-deep shadow-fw-board"
+              style={{ left: `${CENTER_X}cqw`, top: `${CENTER_Y}cqw` }}
+            >
+              <img
+                src={ART.lion}
+                alt="الأسد"
+                className="absolute bottom-[1cqw] left-1/2 w-[17.5cqw] max-w-none -translate-x-1/2 fw-art-shadow"
+              />
+              <div
+                role="timer"
+                aria-label="الوقت المتبقي للرهان"
+                className="absolute -bottom-[4cqw] left-1/2 flex size-[10cqw] -translate-x-1/2 items-center justify-center rounded-full border-[0.9cqw] border-gold-deep bg-linear-to-b from-gold to-gold-deep shadow-fw-board"
+              >
+                <span
+                  data-testid="countdown"
+                  className="font-fw-display text-[5.4cqw] leading-none text-cream italic fw-text-outline"
+                >
+                  {state.seconds}
+                </span>
+              </div>
+            </div>
+
+            {/* Salad and pizza: one tap bets on all four foods of the group */}
+            {(["salad", "pizza"] as const).map((id) => {
+              const on = group === id;
+              const block = betting ? betBlock(state.bets, id, 0, 0) : null;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`group-${id}`}
+                  aria-pressed={on}
+                  disabled={block !== null}
+                  onClick={() => placeBet(id)}
+                  className={`absolute bottom-0 z-20 flex w-[20cqw] flex-col items-center transition-[transform,opacity,filter] active:scale-95 disabled:opacity-55 disabled:grayscale ${
+                    id === "salad" ? "left-[7cqw]" : "right-[7cqw]"
+                  }`}
+                >
+                  <img
+                    src={FOOD_ART[id]}
+                    alt=""
+                    className={`w-[17cqw] ${on ? "fw-cabin-lit" : "fw-art-shadow"}`}
+                  />
+                  <span
+                    className={`-mt-[1.2cqw] rounded-t-[1.2cqw] border-x-[0.4cqw] border-t-[0.4cqw] px-[2.5cqw] font-fw-display text-[3.4cqw] leading-snug ${
+                      on
+                        ? "border-gold-deep bg-gold text-ink"
+                        : "border-cream-deep bg-cream text-panel-deep"
+                    }`}
+                  >
+                    {FOOD_NAME[id]}
+                  </span>
+                </button>
+              );
+            })}
+
+            {/* Round result with today's top three players */}
+            {state.phase === "result" && state.outcome && (
+              <div
+                role="status"
+                dir="rtl"
+                data-testid="round-result"
+                className="absolute top-[13cqw] left-1/2 z-30 w-[82cqw] -translate-x-1/2 rounded-[5cqw] border-[1cqw] border-gold bg-linear-to-b from-panel to-panel-deep p-[1.2cqw] shadow-fw-board animate-fw-pop"
+              >
+                <p className="absolute -top-[4.6cqw] left-1/2 w-max -translate-x-1/2 rounded-[2.5cqw] border-[0.7cqw] border-gold-deep bg-linear-to-b from-gold to-gold-deep px-[8cqw] py-[0.4cqw] font-fw-display text-[4.8cqw] leading-snug text-ink shadow-fw-board">
+                  نتيجة الجولة
+                </p>
+                <div className="rounded-[3.8cqw] border-[0.5cqw] border-panel-deep bg-linear-to-b from-cream to-cream-deep px-[2.5cqw] pt-[3.5cqw] pb-[2.2cqw]">
+                  {/* The winning food */}
+                  <div className="flex items-center gap-[1.5cqw]">
+                    <div className="relative size-[30cqw] shrink-0">
+                      <img
+                        src={ART.winburst}
+                        alt=""
+                        className={`absolute inset-0 size-full object-contain motion-safe:animate-fw-burst ${
+                          state.lastWon > 0 ? "" : "opacity-45 grayscale"
+                        }`}
+                      />
+                      <img
+                        src={FOOD_ART[state.outcome]}
+                        alt=""
+                        className="absolute top-1/2 left-1/2 size-[19cqw] -translate-x-1/2 -translate-y-1/2 object-contain fw-art-shadow motion-safe:animate-fw-win"
+                      />
+                      {state.lastWon > 0 && (
+                        <img
+                          src={ART.crown}
+                          alt=""
+                          className="absolute -top-[1cqw] left-1/2 w-[10cqw] -translate-x-1/2 fw-art-shadow"
+                        />
+                      )}
+                      <span
+                        dir="ltr"
+                        className="absolute right-[1cqw] bottom-[1.5cqw] rounded-full border-[0.5cqw] border-ink bg-linear-to-b from-gold to-gold-deep px-[1.8cqw] font-fw-display text-[4.4cqw] leading-snug text-ink italic"
+                      >
+                        x{MULTIPLIER[state.outcome]}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1 text-center">
+                      <p className="font-fw-display text-[6.4cqw] leading-tight text-panel-deep">
+                        {FOOD_NAME[state.outcome]}
+                      </p>
+                      {state.lastWon > 0 ? (
+                        <>
+                          <p className="text-[3.3cqw] leading-tight font-bold text-leaf-deep">
+                            مبروك! ربحت
+                          </p>
+                          <p className="mt-[0.8cqw] flex items-center justify-center gap-[1.2cqw] rounded-full border-[0.5cqw] border-gold-deep bg-ink px-[2cqw] py-[0.6cqw] font-fw-display text-[6.2cqw] leading-tight whitespace-nowrap text-gold">
+                            <Coin className="size-[5.6cqw] shrink-0" />
+                            <span dir="ltr" data-testid="round-won">
+                              +{formatCoins(state.lastWon)}
+                            </span>
+                          </p>
+                        </>
+                      ) : (
+                        <p className="mt-[1cqw] rounded-[2cqw] bg-ink/10 px-[1.5cqw] py-[1.2cqw] text-[3.4cqw] leading-snug font-bold text-wood-deep">
+                          {state.lastStaked > 0
+                            ? "حظ أوفر في الجولة القادمة"
+                            : "لم تراهن في هذه الجولة"}
+                        </p>
+                      )}
+                      <p className="mt-[1.2cqw] flex items-center justify-center gap-[1cqw] text-[3cqw] leading-none font-bold text-wood-deep">
+                        رهانك
+                        <Coin className="size-[3.4cqw]" />
+                        <span dir="ltr" className="font-fw-display text-[3.6cqw] text-ink">
+                          {formatCoins(state.lastStaked)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Today's top three on a podium */}
+                  <div className="mt-[1.5cqw] flex items-center gap-[1.5cqw]">
+                    <span className="h-[0.5cqw] flex-1 rounded-full bg-gold-deep/60" />
+                    <p className="font-fw-display text-[3.8cqw] leading-none text-panel-deep">
+                      أعلى 3 لاعبين اليوم
+                    </p>
+                    <span className="h-[0.5cqw] flex-1 rounded-full bg-gold-deep/60" />
+                  </div>
+                  <ol
+                    dir="ltr"
+                    className="mt-[1.5cqw] grid grid-cols-3 items-end gap-[1.5cqw]"
+                    data-testid="top-three"
+                  >
+                    {PODIUM.map(({ place, height, tone }) => {
+                      const entry = top[place];
+                      return (
+                        <li
+                          key={place}
+                          style={{ order: place === 0 ? 2 : place === 1 ? 1 : 3 }}
+                          className="flex min-w-0 flex-col items-center"
+                        >
+                          <img
+                            src={MEDAL_ART[place]}
+                            alt={`المركز ${place + 1}`}
+                            className={`object-contain fw-art-shadow ${
+                              place === 0 ? "h-[11cqw]" : "h-[9cqw]"
+                            }`}
+                          />
+                          <span
+                            dir="rtl"
+                            className={`mt-[0.4cqw] w-full truncate text-center text-[3.1cqw] leading-tight font-bold ${
+                              entry?.isMe ? "text-panel" : "text-ink"
+                            }`}
+                          >
+                            {entry ? `${entry.name}${entry.isMe ? " (أنت)" : ""}` : "لا يوجد بعد"}
+                          </span>
+                          <div
+                            className={`mt-[0.6cqw] flex w-full items-center justify-center gap-[0.6cqw] rounded-t-[2cqw] border-x-[0.5cqw] border-t-[0.5cqw] border-ink/25 bg-linear-to-b ${tone} ${height}`}
+                          >
+                            {entry && (
+                              <>
+                                <Coin className="size-[3.4cqw] shrink-0" />
+                                <span className="font-fw-display text-[3.3cqw] leading-none whitespace-nowrap text-ink">
+                                  {formatCoins(entry.total)}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                </div>
+              </div>
+            )}
+
+            {notice && (
+              <p
+                role="alert"
+                className="absolute top-[50cqw] left-1/2 z-40 w-[70cqw] -translate-x-1/2 rounded-[3cqw] bg-ink/90 px-[3cqw] py-[2cqw] text-center text-[3.6cqw] font-bold text-cream animate-fw-pop"
+              >
+                {notice}
+              </p>
+            )}
+          </div>
+
+          {/* Platform */}
+          <div className="relative z-10 mx-[5cqw] grid grid-cols-2 gap-[2.5cqw] rounded-t-[2.5cqw] border-x-[0.7cqw] border-t-[0.7cqw] border-gold-deep bg-linear-to-b from-gold to-cream-deep px-[2cqw] pt-[1.8cqw] pb-[1.5cqw]">
+            <div className="flex items-center gap-[1.6cqw] rounded-[1.8cqw] border-[0.4cqw] border-cream-deep bg-cream p-[1.1cqw]">
+              <img
+                src={ART.avatar}
+                alt=""
+                className="size-[7.5cqw] rounded-[1.2cqw] border-[0.5cqw] border-gold-deep"
+              />
+              <div className="min-w-0 text-right" dir="rtl">
+                <p className="truncate text-[2.6cqw] leading-tight font-bold text-wood-deep">
+                  أكبر ربح لي
+                </p>
+                <p className="flex items-center gap-[0.8cqw]">
+                  <Coin className="size-[3.6cqw]" />
+                  <span
+                    data-testid="best-win"
+                    className="font-fw-display text-[3.9cqw] leading-none text-ink"
+                  >
+                    {formatCoins(state.bestWin)}
+                  </span>
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPanel("history")}
+              className="flex items-center justify-center gap-[1.6cqw] rounded-[1.8cqw] border-[0.4cqw] border-cream-deep bg-cream p-[1.1cqw] transition-transform active:scale-95"
+            >
+              <img src={ART.notebook} alt="" className="w-[6.5cqw] shrink-0" />
+              <span className="font-fw-display text-[3.3cqw] whitespace-nowrap text-ink">
+                تاريخي الخاص بي
+              </span>
+            </button>
+          </div>
+
+          {/* Control panel */}
+          <div className="relative z-10 flex flex-1 flex-col gap-[2cqw] px-[3cqw] pt-[2.4cqw] pb-[2.5cqw]">
+            {/* Red backdrop that reaches both edges of the sheet */}
+            <div className="absolute inset-y-0 left-1/2 -z-10 w-screen -translate-x-1/2 border-t-[1cqw] border-panel-deep bg-linear-to-b from-panel to-panel-deep" />
+            <div className="flex items-center gap-[2cqw] rounded-[2.5cqw] bg-panel-deep px-[2.5cqw] py-[1.2cqw]">
+              <span className="font-fw-display text-[3.4cqw] text-cream">النتيجة</span>
+              <ol
+                aria-label="آخر النتائج"
+                className="grid flex-1 grid-cols-8 gap-[1.6cqw]"
+                data-testid="results"
+              >
+                {Array.from({ length: 8 }, (_, index) => {
+                  const outcome = state.history[index];
+                  return (
+                    <li
+                      key={index}
+                      className="relative flex aspect-square items-center justify-center rounded-full border-[0.4cqw] border-cream-deep bg-cream"
+                    >
+                      {outcome && (
+                        <img
+                          src={FOOD_ART[outcome]}
+                          alt={FOOD_NAME[outcome]}
+                          className="w-[78%]"
+                        />
+                      )}
+                      {index === 0 && outcome && (
+                        <span className="absolute -top-[2cqw] left-1/2 -translate-x-1/2 rounded-[1cqw] border-[0.3cqw] border-ink bg-gold px-[0.8cqw] font-fw-display text-[2.2cqw] leading-tight text-ink">
+                          NEW
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+
+            <div
+              className="flex items-end justify-around pt-[1.2cqw]"
+              role="radiogroup"
+              aria-label="قيمة الرهان"
+            >
+              {CHIPS.map((value) => {
+                const selected = chip === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={`رهان ${chipLabel(value)}`}
+                    onClick={() => setChip(value)}
+                    className={`relative w-[13cqw] transition-transform duration-150 ${
+                      selected ? "-translate-y-[1cqw] scale-110" : "scale-95"
+                    }`}
+                  >
+                    <img
+                      src={ART.chip}
+                      alt=""
+                      className={`w-full ${selected ? "fw-art-shadow" : "fw-chip-idle"}`}
+                    />
+                    <Coin className="absolute top-[3.8cqw] left-1/2 size-[3.8cqw] -translate-x-1/2" />
+                    <span className="absolute bottom-[2.4cqw] left-1/2 -translate-x-1/2 font-fw-display text-[3.7cqw] leading-none text-cream fw-text-outline">
+                      {chipLabel(value)}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mt-auto grid grid-cols-[auto_minmax(0,1.3fr)_minmax(0,0.9fr)_auto] items-end gap-[1.8cqw]">
+              <img
+                src={ART.avatar}
+                alt=""
+                className="size-[9cqw] rounded-[1.8cqw] border-[0.6cqw] border-gold"
+              />
+              <div className="min-w-0">
+                <p
+                  className="truncate text-right text-[3cqw] leading-tight font-bold text-cream"
+                  dir="rtl"
+                >
+                  {player?.name ?? "رصيدي"}
+                </p>
+                <div className="flex items-center gap-[1cqw] rounded-full bg-cream py-[0.5cqw] pr-[0.5cqw] pl-[1cqw]">
+                  <Coin className="size-[4.4cqw] shrink-0" />
+                  <span
+                    data-testid="balance"
+                    className="min-w-0 flex-1 text-center font-fw-display text-[3.5cqw] leading-none whitespace-nowrap text-ink"
+                  >
+                    {formatCoins(state.balance)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="إضافة عملات مجانية"
+                    onClick={() => setNotice("اشحن رصيدك من محفظة VOX ROYALE لإضافة العملات")}
+                    className="size-[5.8cqw] shrink-0 transition-transform active:scale-90"
+                  >
+                    <img src={ART.btnPlus} alt="" className="size-full" />
+                  </button>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <p
+                  className="truncate text-right text-[3cqw] leading-tight font-bold text-cream"
+                  dir="rtl"
+                >
+                  أرباح اليوم
+                </p>
+                <div className="flex items-center gap-[1cqw] rounded-full bg-cream py-[0.5cqw] pr-[2cqw] pl-[1cqw]">
+                  <Coin className="size-[4.4cqw] shrink-0" />
+                  <span
+                    data-testid="today-win"
+                    className="min-w-0 flex-1 py-[1.15cqw] text-center font-fw-display text-[3.5cqw] leading-none whitespace-nowrap text-ink"
+                  >
+                    {formatCoins(state.todayWin)}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={!canRepeat}
+                onClick={() => {
+                  if (soundOn) sound.bet();
+                  dispatch({ type: "repeat" });
+                }}
+                className="rounded-full border-[0.7cqw] border-leaf-deep bg-linear-to-b from-leaf to-leaf-deep px-[2.6cqw] py-[2cqw] font-fw-display text-[3.6cqw] leading-none whitespace-nowrap text-cream shadow-fw-board transition-transform active:scale-95 disabled:opacity-70 disabled:grayscale"
+              >
+                رهان مكرر
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
-      <div className="fw-status"><div><span>رصيدك</span><b><img src={art.coin}/>{fmt(balance)}</b></div><div><span>إجمالي الرهان</span><b>{fmt(total)}</b></div><div><span>المكسب</span><b>{fmt(won)}</b></div></div>
-      <div className="fw-chips">{[1000,5000,20000,100000].map(v=><button key={v} className={chip===v?"active":""} onClick={()=>setChip(v)}>{v>=1000?`${v/1000}K`:v}</button>)}</div>
-      <div className="fw-actions"><button onClick={()=>setBets({})} disabled={phase!=="betting"||!total}>مسح الرهانات</button><button onClick={()=>void spin()} disabled={phase!=="betting"||!total||config.enabled===false}>{phase==="spinning"?"جاري الدوران":"ابدأ الجولة"}</button></div>
-      {notice&&<button className="fw-notice" onClick={()=>setNotice("")}>{notice}</button>}
-      {outcome&&phase==="result"&&<div className="fw-result"><img src={art[outcome as keyof typeof art]}/><b>{foods.find(f=>f.id===outcome)?.name} · {won>0?"مبروك!":"حظ أوفر"}</b></div>}
-      {config.enabled===false&&<div className="fw-disabled">اللعبة متوقفة مؤقتًا من الإدارة</div>}
-    </div>
-    <style>{`
-      .fw-root{min-height:calc(100dvh - 105px);display:flex;justify-content:center;align-items:flex-start;background:#14233d;padding:8px 0 24px;font-family:system-ui,sans-serif;color:#fff}
-      .fw-root.fw-embedded{min-height:100%;height:100%;overflow-y:auto;background:transparent;padding:88px 0 24px}
-      .fw-root.fw-embedded .fw-sheet{border-radius:20px 20px 0 0}
-      .fw-sheet{width:min(100%,460px);min-height:700px;background-color:#77b6d0;background-size:cover;background-position:top center;border-radius:20px 20px 0 0;overflow:hidden;padding:12px 12px 18px;box-shadow:0 10px 30px #0005;position:relative}
-      .fw-top{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:13px}.fw-tools{display:flex;gap:8px}.fw-tools button{width:38px;height:38px;background:none;border:0}.fw-tools img{width:100%;height:100%;object-fit:contain}
-      .fw-wheel{height:min(100vw,420px);max-height:420px;position:relative;margin:10px auto 0;aspect-ratio:1}
-      .fw-legs{position:absolute;inset:22% 22%;border:9px solid #71411e;border-radius:50%;background:radial-gradient(circle,#704321 0 28%,#d49a42 29% 34%,#704321 35% 39%,transparent 40%);box-shadow:inset 0 0 0 6px #f4cb68,0 8px 14px #33200d88}
-      .fw-cabin{position:absolute;width:17%;height:19%;transform:translate(-50%,-50%);border:0;background:transparent;padding:0;z-index:2}
-      .fw-cabin-img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #0007)}
-      .fw-food{position:absolute;width:68%;height:68%;object-fit:contain;left:16%;top:-15%;filter:drop-shadow(0 2px 2px #0008)}
-      .fw-cabin b{position:absolute;right:-12%;top:30%;font-size:12px;color:#ffe58a;text-shadow:1px 2px #39200e}
-      .fw-cabin small{position:absolute;bottom:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;background:#2b1c13e8;border-radius:12px;padding:2px 5px;font-size:9px;white-space:nowrap}
-      .fw-cabin small img{width:12px;height:12px}.fw-winner{filter:brightness(1.3) drop-shadow(0 0 10px #fff17a);z-index:5}
-      .fw-hub{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);width:27%;height:27%;border-radius:50%;border:7px solid #efc45b;background:linear-gradient(#81502b,#422714);display:grid;place-items:center;box-shadow:0 4px 12px #0008}
-      .fw-hub img{position:absolute;bottom:7%;width:85%;height:85%;object-fit:contain}.fw-hub strong{position:absolute;bottom:-18%;background:#dcae49;color:#fff;border:3px solid #81502b;border-radius:50px;padding:4px 10px;font-size:14px;text-shadow:1px 1px #422714;white-space:nowrap}
-      .fw-status{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}.fw-status>div{background:#392719c9;border:1px solid #e6bd64;border-radius:12px;padding:7px;text-align:center}.fw-status span{display:block;font-size:10px;color:#f9df9d}.fw-status b{display:flex;align-items:center;justify-content:center;gap:4px;font-size:13px}.fw-status img{width:18px;height:18px;object-fit:contain}
-      .fw-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}.fw-chips button{border:2px solid #855124;background:linear-gradient(#fff1b2,#d49a39);color:#45280e;border-radius:20px;padding:9px 2px;font-weight:1000}.fw-chips button.active{outline:3px solid #fff3a0;transform:translateY(-2px)}
-      .fw-actions{display:grid;grid-template-columns:1fr 1.3fr;gap:8px}.fw-actions button{border:1px solid #ffe5a0;border-radius:14px;padding:12px 6px;background:linear-gradient(#a45a36,#71351f);color:white;font-weight:900}.fw-actions button:last-child{background:linear-gradient(#75b63e,#376e24)}.fw-actions button:disabled{opacity:.5}
-      .fw-notice,.fw-disabled{display:block;width:100%;margin-top:10px;padding:10px;border-radius:12px;background:#421f1f;color:#fff3cf;text-align:center;font-size:12px}.fw-result{position:absolute;inset:20% 12%;z-index:10;background:#1d261de8;border:3px solid #e8c05d;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;font-size:18px}.fw-result img{width:100px;height:100px;object-fit:contain}
-    `}</style>
-  </main>;
+
+      <GameModal
+        open={panel === "help"}
+        onOpenChange={(open) => setPanel(open ? "help" : null)}
+        title="طريقة اللعب"
+      >
+        <ol className="list-decimal space-y-2 pr-5 text-sm leading-relaxed font-medium">
+          <li>اختر قيمة الرهان من الأزرار الأربعة في الأسفل.</li>
+          <li>
+            اضغط على الطعام الذي تتوقع فوزه قبل أن ينتهي العدّاد ({BET_SECONDS} ثانية). يمكنك
+            الرهان على {MAX_BET_ITEMS} خانات كحد أقصى في الجولة.
+          </li>
+          <li>زر السلطة يراهن على الفراولة والذرة والخس والعنب معًا.</li>
+          <li>زر البيتزا يراهن على الدجاج والأخطبوط والسمك واللحم معًا.</li>
+          <li>
+            عند تفعيل مجموعة كاملة لا يمكن تفعيل المجموعة الأخرى، ويُسمح بخانتين فقط منها.
+          </li>
+          <li>
+            عندما يصل العدّاد إلى صفر تدور العجلة {SPIN_SECONDS} ثوانٍ وتتوقف على طعام واحد، ثم تظهر
+            النتيجة {RESULT_SECONDS} ثوانٍ.
+          </li>
+          <li>إذا فاز طعامك تحصل على رهانك مضروبًا في الرقم المكتوب بجانبه.</li>
+          <li>زر «رهان مكرر» يعيد رهانات جولتك السابقة.</li>
+        </ol>
+        <p className="mt-3 rounded-xl bg-cream-deep p-3 text-sm font-bold">
+          العملات تخص محفظة حسابك في VOX ROYALE، ويتم التحقق من الرصيد وتسوية كل جولة على الخادم.
+        </p>
+      </GameModal>
+
+      <GameModal
+        open={panel === "history"}
+        onOpenChange={(open) => setPanel(open ? "history" : null)}
+        title="تاريخي الخاص بي"
+      >
+        <RecordList records={state.records} empty="لم تراهن في أي جولة بعد." />
+      </GameModal>
+
+      <GameModal
+        open={panel === "table"}
+        onOpenChange={(open) => setPanel(open ? "table" : null)}
+        title="ترتيب اليوم"
+      >
+        <PlayerRanking top={top} />
+      </GameModal>
+    </main>
+  );
+}
+
+function PlayerRanking({ top }: { top: TopPlayer[] }) {
+  if (top.length === 0) {
+    return (
+      <div className="flex flex-col items-center gap-2 py-6">
+        <img src={ART.crown} alt="" className="w-20" />
+        <p className="text-center font-bold text-wood-deep">
+          لا يوجد فائزون اليوم بعد. كن أول من يربح!
+        </p>
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="flex items-center gap-2 px-2 pb-1 text-xs font-bold text-wood-deep">
+        <span className="w-9 text-center">الترتيب</span>
+        <span className="flex-1 text-right">اسم اللاعب</span>
+        <span>النقاط</span>
+      </div>
+      <ol className="space-y-1.5" data-testid="ranking">
+        {top.map((entry, index) => {
+          const medal = MEDAL_ART[index];
+          return (
+            <li
+              key={index}
+              className={`flex items-center gap-2 rounded-xl border-2 px-2 py-1 ${
+                RANK_STYLE[index] ?? "border-cream-deep bg-cream-deep/60"
+              }`}
+            >
+              {medal ? (
+                <img
+                  src={medal}
+                  alt={`المركز ${index + 1}`}
+                  className="h-10 w-9 shrink-0 object-contain"
+                />
+              ) : (
+                <span className="flex h-10 w-9 shrink-0 items-center justify-center font-fw-display text-lg leading-none">
+                  {index + 1}
+                </span>
+              )}
+              <span className="min-w-0 flex-1 truncate text-right text-sm font-bold">
+                {entry.name}
+                {entry.isMe ? " (أنت)" : ""}
+              </span>
+              <span className="flex items-center gap-1 font-fw-display text-lg" dir="ltr">
+                <img src={ART.coin} alt="" className="size-5" />
+                {formatCoins(entry.total)}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+}
+
+function RecordList({ records, empty }: { records: RoundRecord[]; empty: string }) {
+  if (records.length === 0) {
+    return <p className="py-8 text-center font-bold text-wood-deep">{empty}</p>;
+  }
+  return (
+    <table className="w-full border-separate border-spacing-y-1.5 text-sm">
+      <thead>
+        <tr className="text-xs text-wood-deep">
+          <th className="px-2 text-right font-bold">الجولة</th>
+          <th className="px-2 font-bold">النتيجة</th>
+          <th className="px-2 text-left font-bold">الرهان</th>
+          <th className="px-2 text-left font-bold">الربح</th>
+        </tr>
+      </thead>
+      <tbody>
+        {records.map((record, index) => (
+          <tr key={`${record.round}-${index}`} className="bg-cream-deep/70">
+            <td className="rounded-r-xl px-2 py-1.5 font-fw-display text-base">
+              {record.round}
+            </td>
+            <td className="px-2 py-1">
+              <img
+                src={FOOD_ART[record.outcome]}
+                alt={FOOD_NAME[record.outcome]}
+                className="mx-auto size-8 object-contain"
+              />
+            </td>
+            <td className="px-2 text-left font-fw-display text-base" dir="ltr">
+              {formatCoins(record.staked)}
+            </td>
+            <td
+              className={`rounded-l-xl px-2 text-left font-fw-display text-base ${
+                record.won > 0 ? "text-leaf-deep" : "text-panel"
+              }`}
+              dir="ltr"
+            >
+              {formatCoins(record.won)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
 }
