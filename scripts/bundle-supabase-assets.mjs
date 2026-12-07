@@ -16,6 +16,7 @@ const outRoot = path.resolve('public/vox-bundled-assets');
 const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 const records = [];
 const catalogByPath = new Map();
+const catalogById = new Map();
 
 async function request(url, init = {}) {
   const response = await fetch(url, { ...init, headers: { ...headers, ...(init.headers || {}) } });
@@ -25,9 +26,22 @@ async function request(url, init = {}) {
 
 // Capture the database's authoritative asset classification. A file extension
 // is never used to decide whether an asset is a frame, entry effect, gift, etc.
-const catalogResponse = await request(`${base}/rest/v1/app_assets?select=id,asset_key,category,path,mime_type,metadata,is_active,updated_at&limit=2000`);
+const catalogResponse = await request(`${base}/rest/v1/app_assets?select=id,asset_key,category,path,storage_path,mime_type,mime,metadata,is_active,updated_at&limit=2000`);
 const catalogRows = await catalogResponse.json();
-for (const row of catalogRows) if (row.path) catalogByPath.set(String(row.path), row);
+for (const row of catalogRows) {
+  catalogById.set(String(row.id), row);
+  if (row.path) catalogByPath.set(String(row.path), row);
+  if (row.storage_path) catalogByPath.set(String(row.storage_path), row);
+}
+const appCatalogResponse = await request(`${base}/rest/v1/app_catalog?select=id,asset_id,kind,name,description,price,duration_days,enabled,in_store,home,position,rank,metadata,link,publish_until&limit=2000`);
+const appCatalogRows = await appCatalogResponse.json();
+const catalogItemsByAsset = new Map();
+for (const item of appCatalogRows) {
+  if (!item.asset_id) continue;
+  const list = catalogItemsByAsset.get(String(item.asset_id)) || [];
+  list.push(item);
+  catalogItemsByAsset.set(String(item.asset_id), list);
+}
 
 const encodeKey = value => value.split('/').map(encodeURIComponent).join('/');
 
@@ -62,6 +76,7 @@ async function walk(bucket, prefix = '') {
     const bytes = Buffer.from(await response.arrayBuffer());
     await fs.writeFile(target, bytes);
     const catalog = bucket === 'app-assets' ? (catalogByPath.get(objectKey) || null) : null;
+    const catalogItems = catalog ? (catalogItemsByAsset.get(String(catalog.id)) || []) : [];
     records.push({
       bucket, key: objectKey,
       local: `/vox-bundled-assets/${encodeURIComponent(bucket)}/${encodeKey(objectKey)}`,
@@ -72,6 +87,7 @@ async function walk(bucket, prefix = '') {
       // Keep the DB role/category and asset key intact so a frame remains a
       // frame and an entry effect remains an entry effect after local fallback.
       catalog,
+      catalog_items: catalogItems,
       storage_metadata: entry.metadata || {}
     });
     console.log(`Bundled ${bucket}/${objectKey} (${bytes.length} bytes)`);
@@ -103,7 +119,7 @@ for (const bucket of buckets) await walk(bucket);
 records.sort((a, b) => a.bucket.localeCompare(b.bucket) || a.key.localeCompare(b.key));
 await fs.writeFile(path.join(outRoot, 'manifest.json'), JSON.stringify({
   schema: 1, generated_at: new Date().toISOString(), project: 'pkqcxcfuelubonlkjgoq',
-  buckets, count: records.length,
+  buckets, count: records.length, catalog_items: appCatalogRows,
   total_bytes: records.reduce((n, r) => n + r.size, 0),
   assets: records
 }, null, 2));
