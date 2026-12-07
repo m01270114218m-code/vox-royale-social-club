@@ -4,7 +4,7 @@ import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameK
 import { useCloudState } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
-import { NativeMediaLayer } from './native-media';
+import { NativeMediaLayer, NativeImage } from './native-media';
 
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
@@ -513,7 +513,7 @@ export function LevelChip({ level }: { level: number }) {
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <NativeMediaLayer src={selected?.url || custom?.url || original || rankArt.level[lv-1]} mime={selected?.mime || custom?.mime || ""} kind="image" className="rank-pill-icon" loop={true} controls={false} muted playbackRate={1} introSkipSeconds={0} repeatCount={1} colorTolerance={18} lazy fallback={<img src={selected?.url || custom?.url || original || rankArt.level[lv-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=custom?.url || original || icons.level;}else{el.style.visibility='hidden';}}}/>} />
+    <NativeMediaLayer src={selected?.url || custom?.url || original || rankArt.level[lv-1] || icons.level} mime={selected?.mime || custom?.mime || ""} kind="image" className="rank-pill-icon" loop={true} controls={false} muted playbackRate={1} introSkipSeconds={0} repeatCount={1} colorTolerance={18} lazy fallback={<img src={selected?.url || custom?.url || original || rankArt.level[lv-1] || icons.level} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=custom?.url || original || icons.level;}else{el.style.visibility='hidden';}}}/>} />
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
