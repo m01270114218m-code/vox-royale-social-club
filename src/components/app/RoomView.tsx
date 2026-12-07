@@ -220,6 +220,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
+  const pendingGiftAnimationsRef = useRef<Array<{ gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }> }>>([]);
+  const giftAnimationTransitionRef = useRef(false);
+  const showBigGiftRef = useRef<(gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => void>(() => undefined);
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => {
@@ -484,6 +487,23 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const showBigGift = (gift: ShopGift, targets: Array<{ dx: number; dy: number; targetSize?: number }>) => {
+    // Keep one large gift animation on screen. A new send first pushes the
+    // active gift to its recipient, then starts the next animation.
+    if (giftAnimationTransitionRef.current) {
+      pendingGiftAnimationsRef.current.push({ gift, targets });
+      return;
+    }
+    if (bigGifts.length > 0) {
+      pendingGiftAnimationsRef.current.push({ gift, targets });
+      giftAnimationTransitionRef.current = true;
+      bigGifts.forEach(item => item.onEnd());
+      window.setTimeout(() => {
+        giftAnimationTransitionRef.current = false;
+        const next = pendingGiftAnimationsRef.current.shift();
+        if (next) showBigGiftRef.current(next.gift, next.targets);
+      }, 520);
+      return;
+    }
     // Uploaded video/GIF/SVGA files play once at their original playback rate.
     // All legacy duration/repeat controls are ignored for native media.
     const videoRepeatCount = 1;
@@ -621,8 +641,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setBigGifts(current => current.filter(item => item.k !== k));
     };
     giftCancelHandlersRef.current.set(k, cancel);
-    setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
+    setBigGifts([{ k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
+  showBigGiftRef.current = showBigGift;
 
   const cancelGiftAnimations = (broadcast = false) => {
     if (broadcast) {
@@ -637,6 +658,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     giftAudioSyncRef.current.clear();
     setBigGifts([]);
     setFlys([]);
+    pendingGiftAnimationsRef.current = [];
+    giftAnimationTransitionRef.current = false;
   };
 
   const isVideoGift = (gift: ShopGift) => mediaKind(gift.img, gift.mime) === "video" ||
@@ -696,7 +719,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Every gift type gets the new room-local ticker. The legacy lucky/luxury
     // ticker remains independent and global.
     enqueueRoomGiftBar(gift, sender, receivers, quantity);
-    if (isVideoGift(gift)) return; // Video is played in the room-local ticker itself.
+    if (isVideoGift(gift)) {
+      const section: GiftTab = gift.lucky ? "lucky" : gift.animated ? "animated" : "static";
+      const durationMs = roomGiftBarConfig(section).durationMs;
+      window.setTimeout(() => showGiftFly(gift.img, targets, 500, Number(gift.display_scale ?? 1), gift.mime), durationMs);
+      return; // Video plays in the room ticker, then flies to recipient avatars.
+    }
     showBigGift(gift, targets);
   };
   const optimisticGiftKey = (catalogId: string, receiverId: string) => `${catalogId}:${receiverId}`;
