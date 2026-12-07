@@ -19,7 +19,7 @@ declare
   result_id uuid; roll integer; outcome text; cfg jsonb; chance_total integer:=0;
   weights integer[]; ids text[]:=array['chicken','octopus','fish','meat','grapes','lettuce','corn','strawberry'];
   defaults integer[]:=array[1000,1000,1000,1000,1500,1500,1500,1500];
-  mult numeric; index_no integer:=0; cursor_value integer:=0;
+  mult numeric; index_no integer:=0; cursor_value integer:=0; v_bytes bytea; v_raw bigint; v_limit bigint;
 begin
   if actor is null or coalesce((auth.jwt()->>'is_anonymous')::boolean,false) then raise exception 'AUTH_REQUIRED'; end if;
   if p_idempotency_key is null or length(p_idempotency_key)<16 or length(p_idempotency_key)>80 then raise exception 'INVALID_IDEMPOTENCY_KEY'; end if;
@@ -42,18 +42,14 @@ begin
   end loop;
   if chance_total<=0 then raise exception 'INVALID_GAME_WEIGHTS'; end if;
   -- Cryptographically secure result; the browser never selects the winning food.
-  declare
-  v_bytes bytea;
-  v_raw bigint;
-  begin
+  v_limit:=floor(4294967296::numeric/chance_total)*chance_total;
   loop
     v_bytes:=extensions.gen_random_bytes(4);
     v_raw:=get_byte(v_bytes,0)::bigint*16777216+get_byte(v_bytes,1)::bigint*65536+
       get_byte(v_bytes,2)::bigint*256+get_byte(v_bytes,3)::bigint;
-    exit when v_raw<4294960000;
+    exit when v_raw<v_limit;
   end loop;
   roll:=(v_raw%chance_total)::integer;
-  end;
   for index_no in 1..8 loop
     cursor_value:=cursor_value+greatest(0,least(10000,coalesce((cfg->('chance_'||ids[index_no]))::integer,defaults[index_no])));
     if roll<cursor_value then outcome:=ids[index_no]; exit; end if;
