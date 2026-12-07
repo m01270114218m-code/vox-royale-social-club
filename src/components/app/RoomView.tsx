@@ -1793,7 +1793,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     } catch (e) {
       setGiftQuick(false);
       setQuickGift(null);
-      toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية");
+      const message = e instanceof Error ? e.message : ""; toast(/insufficient|balance|رصيد/i.test(message) ? "رصيدك غير كافٍ لإرسال هذه الهدية" : message || "تعذّر إرسال الهدية");
     }
   };
 
@@ -1839,7 +1839,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }
       setGiftQuick(false);
       setQuickGift(null);
-      toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
+      const message = e instanceof Error ? e.message : ""; toast(/insufficient|balance|رصيد/i.test(message) ? "رصيدك غير كافٍ لإرسال الهدايا إلى كل المستلمين" : message || "تعذّر إرسال الهدية للجميع");
     } finally {
       }
   };
