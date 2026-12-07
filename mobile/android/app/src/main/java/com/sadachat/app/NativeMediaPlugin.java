@@ -1,7 +1,12 @@
 package com.sadachat.app;
 
 import android.graphics.Color;
+import android.graphics.Bitmap;
+import android.graphics.Picture;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.PictureDrawable;
+import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
@@ -22,6 +27,7 @@ import androidx.media3.ui.AspectRatioFrameLayout;
 import androidx.media3.ui.PlayerView;
 import androidx.vectordrawable.graphics.drawable.Animatable2Compat;
 
+import com.caverock.androidsvg.SVG;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
@@ -72,6 +78,8 @@ public class NativeMediaPlugin extends Plugin {
         CustomTarget<GifDrawable> gifTarget;
         Runnable clock;
         double durationSeconds;
+        String transparentColor;
+        int colorTolerance;
     }
 
     @Override
@@ -102,6 +110,8 @@ public class NativeMediaPlugin extends Plugin {
                 slot.muted = options.optBoolean("muted", true);
                 slot.speed = (float) Math.max(0.1, Math.min(10.0, options.optDouble("playbackRate", 1.0)));
                 slot.introSkip = Math.max(0.0, options.optDouble("introSkipSeconds", 0.0));
+                slot.transparentColor = options.optString("transparentColor", "");
+                slot.colorTolerance = Math.max(0, Math.min(255, options.optInt("colorTolerance", 18)));
                 int repeats = options.optInt("repeatCount", 1);
                 slot.repeatsRemaining = Math.max(0, Math.min(100, repeats) - 1);
                 slot.frame = new FrameLayout(getActivity());
@@ -302,7 +312,11 @@ public class NativeMediaPlugin extends Plugin {
 
     private void loadImage(MediaSlot slot) {
         String source = resolveImageSource(slot.source);
-        if (slot.source.toLowerCase().contains(".gif") || slot.source.toLowerCase().contains("image/gif")) {
+        if (slot.source.toLowerCase().contains(".svg") || slot.source.toLowerCase().contains("image/svg")) {
+            loadSvg(slot);
+            return;
+        }
+        if ("gif".equals(slot.kind) || slot.source.toLowerCase().contains(".gif") || slot.source.toLowerCase().contains("image/gif")) {
             slot.gifTarget = new CustomTarget<GifDrawable>() {
                 @Override public void onResourceReady(@NonNull GifDrawable resource, Transition<? super GifDrawable> transition) {
                     resource.setLoopCount(slot.loop ? GifDrawable.LOOP_FOREVER : Math.max(1, slot.repeatsRemaining + 1));
@@ -322,11 +336,67 @@ public class NativeMediaPlugin extends Plugin {
             Glide.with(getActivity()).load(source).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
                     .into(new CustomTarget<Drawable>() {
                         @Override public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {
-                            slot.imageView.setImageDrawable(resource);
+                            slot.imageView.setImageDrawable(applyColorKey(resource, slot));
                             emit(slot, "ready", 0, 0);
                         }
                         @Override public void onLoadCleared(Drawable placeholder) { }
                     });
+        }
+    }
+
+
+    private void loadSvg(MediaSlot slot) {
+        Thread worker = new Thread(() -> {
+            try {
+                Uri uri = Uri.parse(slot.source);
+                java.io.InputStream stream;
+                if (isCapacitorLocal(uri)) {
+                    stream = getActivity().getAssets().open("public" + uri.getPath());
+                } else {
+                    stream = new URL(slot.source).openStream();
+                }
+                Picture picture;
+                try (java.io.InputStream input = stream) {
+                    SVG svg = SVG.getFromInputStream(input);
+                    picture = svg.renderToPicture();
+                }
+                PictureDrawable drawable = new PictureDrawable(picture);
+                mainHandler.post(() -> {
+                    if (!slots.containsKey(slot.id)) return;
+                    slot.imageView.setImageDrawable(drawable);
+                    emit(slot, "ready", 0, 0);
+                });
+            } catch (Exception error) {
+                emitError(slot, error.getMessage() == null ? "SVG image decode failed" : error.getMessage());
+            }
+        }, "NativeSvgDecode");
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private Drawable applyColorKey(Drawable drawable, MediaSlot slot) {
+        if (slot.transparentColor == null || slot.transparentColor.isEmpty() || !(drawable instanceof BitmapDrawable)) return drawable;
+        try {
+            int target = Color.parseColor(slot.transparentColor);
+            Bitmap original = ((BitmapDrawable) drawable).getBitmap();
+            Bitmap bitmap = original.copy(Bitmap.Config.ARGB_8888, true);
+            int width = bitmap.getWidth();
+            int height = bitmap.getHeight();
+            int[] pixels = new int[width * height];
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height);
+            int tr = Color.red(target), tg = Color.green(target), tb = Color.blue(target);
+            int limit = slot.colorTolerance * slot.colorTolerance;
+            for (int i = 0; i < pixels.length; i++) {
+                int pixel = pixels[i];
+                int dr = Color.red(pixel) - tr;
+                int dg = Color.green(pixel) - tg;
+                int db = Color.blue(pixel) - tb;
+                if (dr * dr + dg * dg + db * db <= limit) pixels[i] = Color.TRANSPARENT;
+            }
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height);
+            return new BitmapDrawable(getActivity().getResources(), bitmap);
+        } catch (Exception ignored) {
+            return drawable;
         }
     }
 
@@ -414,6 +484,12 @@ public class NativeMediaPlugin extends Plugin {
             params.width = w; params.height = h; params.leftMargin = left; params.topMargin = top;
             slot.frame.setLayoutParams(params);
         }
+        int clipLeft = Math.max(0, (int) Math.round(bounds.optDouble("clipLeft", 0.0) * scale));
+        int clipTop = Math.max(0, (int) Math.round(bounds.optDouble("clipTop", 0.0) * scale));
+        int clipRight = Math.max(0, (int) Math.round(bounds.optDouble("clipRight", 0.0) * scale));
+        int clipBottom = Math.max(0, (int) Math.round(bounds.optDouble("clipBottom", 0.0) * scale));
+        slot.frame.setClipBounds(new Rect(clipLeft, clipTop, Math.max(clipLeft, w - clipRight), Math.max(clipTop, h - clipBottom)));
+        slot.frame.setAlpha((float) Math.max(0.0, Math.min(1.0, bounds.optDouble("alpha", 1.0))));
         slot.frame.setVisibility(View.VISIBLE);
     }
 
