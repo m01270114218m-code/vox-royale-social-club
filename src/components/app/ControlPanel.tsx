@@ -612,8 +612,8 @@ function GiftBarsSettings(p: P) {
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['lucky_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{lucky_bar_enabled:v})}/></div>
       {selectAsset('lucky_bar_asset_id','أصل الشريط من Supabase')}
       <Field label="صوت الشريط"><select className={fieldClass} value={String(cfg['lucky_bar_sound_asset_key'] ?? '')} onChange={e => void update('room_gift_bars',{lucky_bar_sound_asset_key:e.target.value || null})}><option value="">بدون صوت</option>{sounds.map((a:any)=><option key={a.id} value={a.asset_key}>{a.name}</option>)}</select></Field>
-      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','lucky_bar_height',36,260)}{numberField('عرض الشريط','lucky_bar_width',120,420)}{numberField('سرعة الحركة','lucky_bar_speed',.25,4,.25)}{numberField('ارتفاع العملات المتطايرة','lucky_coin_height',0,700)}</div>
-      <p className="text-[10.5px] text-muted-foreground">مدة الشريط تلقائية: 3 ثوانٍ عند وجود شريط منتظر، و5 ثوانٍ إذا لم يوجد شريط بعده.</p>
+      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','lucky_bar_height',36,260)}{numberField('عرض الشريط','lucky_bar_width',120,420)}{numberField('سرعة الحركة','lucky_bar_speed',.25,4,.25)}{numberField('مدة ظهور الشريط بالثواني','lucky_bar_duration_seconds',1,60)}{numberField('ارتفاع العملات المتطايرة','lucky_coin_height',0,700)}</div>
+      <p className="text-[10.5px] text-muted-foreground">مدة الشريط تُطبق من إعداداتك مباشرة على جميع المستخدمين دون تحديث التطبيق.</p>
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['lucky_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{lucky_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('lucky_bar_fields')}
       <label className="flex items-center gap-2 text-[11px] font-bold text-navy"><input type="checkbox" checked={cfg['lucky_coin_rain'] !== false} onChange={e => void update('room_gift_bars',{lucky_coin_rain:e.target.checked})}/>إظهار عملات متطايرة عند الفوز</label>
@@ -621,7 +621,7 @@ function GiftBarsSettings(p: P) {
     <Block title="شريط الهدايا الفاخرة">
       <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل الشريط</span><Switch checked={cfg['luxury_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{luxury_bar_enabled:v})}/></div>
       {selectAsset('luxury_bar_asset_id','أصل الشريط من Supabase')}
-      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','luxury_bar_height',36,260)}{numberField('عرض الشريط','luxury_bar_width',120,420)}{numberField('سرعة الحركة','luxury_bar_speed',.25,4,.25)}</div>
+      <div className="grid grid-cols-2 gap-2">{numberField('ارتفاع الشريط','luxury_bar_height',36,260)}{numberField('عرض الشريط','luxury_bar_width',120,420)}{numberField('سرعة الحركة','luxury_bar_speed',.25,4,.25)}{numberField('مدة ظهور الشريط بالثواني','luxury_bar_duration_seconds',1,60)}</div>
       <p className="text-[10.5px] text-muted-foreground">مدة الشريط تلقائية: 3 ثوانٍ عند وجود شريط منتظر، و5 ثوانٍ إذا لم يوجد شريط بعده.</p>
       <Field label="مكان الشريط على الشاشة"><select className={fieldClass} value={String(cfg['luxury_bar_position'] ?? 'top')} onChange={e => void update('room_gift_bars',{luxury_bar_position:e.target.value})}><option value="top">أعلى الشاشة</option><option value="center">منتصف الشاشة</option><option value="bottom">أسفل الشاشة</option></select></Field>
       <p className="text-[11px] font-bold text-navy">المعلومات المعروضة داخل الشريط</p>{toggles('luxury_bar_fields')}
