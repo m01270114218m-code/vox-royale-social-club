@@ -44,7 +44,7 @@ const groups: { n: string; items: Sec[] }[] = [
   ] },
   { n: 'الهدايا والمتجر ومكتبة الأصول', items: [
     { k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'gift', n: 'الهدايا', i: Gift },
-    { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile },
+    { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'lucky', n: 'إعدادات الحظ والمكاسب', i: Coins }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile },
     { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 },
   ] },
   { n: 'مظهر التطبيق والمحتوى', items: [
@@ -166,7 +166,10 @@ export function ControlPanel() {
       {catalogKinds.includes(section) && <Catalog key={section} kind={section} {...p} />}
       {section === 'users' && <UsersList {...p} />}
       {section === 'account_requests' && <AccountRequests />}
-      {section === 'grants' && <><DirectSend {...p} /><SpecialIdSend {...p} /><Levels {...p} /></>}
+      {section === 'grants' && <DirectSend {...p} />}
+      {section === 'sid' && <><Catalog kind="sid" {...p} /><SpecialIdSend {...p} /></>}
+      {section === 'level' && <><Catalog kind="level" {...p} /><Levels {...p} /></>}
+      {section === 'lucky' && <LuckySettings {...p} />}
       {section === 'coins' && <CoinsSec {...p} />}
       {section === 'daily_gifts' && <DailyGiftSettings {...p} />}
       {section === 'recharge_requests' && <Recharge {...p} />}
@@ -1476,14 +1479,14 @@ function ProfileCardSettings(p: P) {
   const tiers = obj(tiersRoot['tiers']);
   const [selectedTier, setSelectedTier] = useState(1);
   const tier = obj(tiers[String(selectedTier)]);
-  const [fontScale, setFontScale] = useState(String(read('profile_card_display')['font_scale'] ?? 1.08));
-  const [panelOpacity, setPanelOpacity] = useState(String(read('profile_card_display')['panel_opacity'] ?? 0.98));
-  const [textColor, setTextColor] = useState(String(read('profile_card_display')['text_color'] ?? '#101827'));
+  const [fontScale, setFontScale] = useState(String(read('profile_card_display')['font_scale'] ?? 1.12));
+  const [panelOpacity, setPanelOpacity] = useState(String(read('profile_card_display')['panel_opacity'] ?? 0.78));
+  const [textColor, setTextColor] = useState(String(read('profile_card_display')['text_color'] ?? '#FFFFFF'));
   const cfg = read('profile_card_display');
   useEffect(() => {
-    setFontScale(String(cfg['font_scale'] ?? 1.08));
-    setPanelOpacity(String(cfg['panel_opacity'] ?? 0.98));
-    setTextColor(String(cfg['text_color'] ?? '#101827'));
+    setFontScale(String(cfg['font_scale'] ?? 1.12));
+    setPanelOpacity(String(cfg['panel_opacity'] ?? 0.78));
+    setTextColor(String(cfg['text_color'] ?? '#FFFFFF'));
   }, [p.d.settings]);
   const saveTierCard = (assetId: string | null) => {
     const next = { ...tiers, [String(selectedTier)]: { ...tier, profile_card_asset_id: assetId } };
@@ -1504,19 +1507,19 @@ function ProfileCardSettings(p: P) {
         <Field label="تكبير الكتابة (0.9–1.4)">
           <Input type="number" min="0.9" max="1.4" step="0.02" className={fieldClass} value={fontScale} onChange={e => setFontScale(e.target.value)} onBlur={() => void update('profile_card_display', { font_scale: Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08)) })} />
         </Field>
-        <Field label="وضوح خلفية البيانات (0.8–1)">
-          <Input type="number" min="0.8" max="1" step="0.02" className={fieldClass} value={panelOpacity} onChange={e => setPanelOpacity(e.target.value)} onBlur={() => void update('profile_card_display', { panel_opacity: Math.max(.8, Math.min(1, Number(panelOpacity) || .98)) })} />
+        <Field label="شفافية طبقة القراءة الداكنة (0.55–0.92)">
+          <Input type="number" min="0.55" max="0.92" step="0.02" className={fieldClass} value={panelOpacity} onChange={e => setPanelOpacity(e.target.value)} onBlur={() => void update('profile_card_display', { panel_opacity: Math.max(.55, Math.min(.92, Number(panelOpacity) || .78)) })} />
         </Field>
       </div>
       <Field label="لون الكتابة">
-        <div className="flex items-center gap-2"><input type="color" aria-label="لون كتابة البطاقة" className="h-10 w-14 rounded-lg border border-border bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#101827'} onChange={e => { setTextColor(e.target.value); void update('profile_card_display', { text_color: e.target.value }); }} /><span className="text-[11px] text-muted-foreground">اختر لونًا عالي التباين مع خلفية البيانات.</span></div>
+        <div className="flex items-center gap-2"><input type="color" aria-label="لون كتابة البطاقة" className="h-10 w-14 rounded-lg border border-border bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#101827'} onChange={e => { setTextColor(e.target.value); void update('profile_card_display', { text_color: e.target.value }); }} /><span className="text-[11px] text-muted-foreground">الافتراضي أبيض فوق طبقة داكنة شفافة حتى يظل الأصل ظاهرًا والكتابة مقروءة.</span></div>
       </Field>
-      <div className="rounded-xl border border-border p-3 shadow-sm" style={{ backgroundColor: `rgba(255,255,255,${Math.max(.8, Math.min(1, Number(panelOpacity) || .98))})`, color: textColor }}>
+      <div className="rounded-xl border border-border p-3 shadow-sm" style={{ backgroundColor: `rgba(8,14,28,${Math.max(.55, Math.min(.92, Number(panelOpacity) || .78))})`, color: textColor, borderColor: 'rgba(255,255,255,.4)', textShadow: '0 1px 3px rgba(0,0,0,.85)' }}>
         <p className="text-center font-black" style={{ fontSize: `${17 * Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08))}px` }}>معاينة اسم المستخدم</p>
         <p className="mt-1 text-center font-bold" style={{ fontSize: `${11 * Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08))}px` }}>ID 123456 · المستوى · VIP</p>
         <p className="mt-1 text-center text-xs">المتابعون · المتابَعون · الكاريزما</p>
       </div>
-      <p className="text-[10px] text-muted-foreground">تظهر البيانات بوضوح حتى مع الأصول ذات الألوان أو الزخارف القوية. لا يتم تغيير مقاس البطاقة أو أماكن عناصرها.</p>
+      <p className="text-[10px] text-muted-foreground">تُظهر الطبقة الداكنة تفاصيل الأصل وتمنع ألوانه من التشويش على الكتابة. لا يتم تغيير مقاس البطاقة أو أماكن عناصرها.</p>
     </Block>
   </>;
 }
