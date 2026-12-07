@@ -230,7 +230,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
         const kind = assetType(a.mime || a.mime_type || '', a.path || a.name || '');
         return <button type="button" key={a.id} title={a.name} onClick={() => { onChange(a.id); setPreviewAsset(a); }} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
           {kind === 'video' && (a.url || previewUrls[a.id]) ? (
-            <video src={a.url || previewUrls[a.id] || ''} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-contain" onLoadedMetadata={e => { try { e.currentTarget.currentTime = 0.04; } catch { /* wait for a decodable first frame */ } }} onLoadedData={e => e.currentTarget.pause()} />
+            <video src={a.url || previewUrls[a.id] || ''} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-contain" onLoadedMetadata={e => { try { e.currentTarget.currentTime = 0.04; } catch { /* wait for a decodable first frame */ } }} onSeeked={e => e.currentTarget.pause()} onLoadedData={e => { if (e.currentTarget.currentTime > 0.02) e.currentTarget.pause(); }} />
           ) : (kind === 'image' || kind === 'gif') && (a.url || previewUrls[a.id]) ? (
             <img
               src={a.url || previewUrls[a.id] || ''}
