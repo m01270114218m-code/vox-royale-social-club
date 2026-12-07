@@ -25,7 +25,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'شرائط الهدايا', items: [{ k: 'gift_bars', n: 'إدارة شرائط الهدايا', i: Gift }] },
   { n: 'الصوت وموجات الحركة', items: [{ k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق ومكتبة الأصول', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'profile_card', n: 'بطاقة ملف تعريف المستخدم', i: ImageIcon }, { k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
-  { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }] },
+  { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات روليت 77', i: CircleDashed }, { k: 'farm_wheel', n: 'إعدادات عجلة المزرعة', i: CircleDashed }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -154,6 +154,7 @@ export function ControlPanel() {
       {section === 'updates' && <Updates {...p} />}
       {section === 'development' && <Development {...p} />}
       {section === 'roulette' && <RouletteSettings {...p} />}
+      {section === 'farm_wheel' && <FarmWheelSettings {...p} />}
       {section === 'notifications' && <Notify {...p} />}
       {section === 'audit' && <Block title="آخر العمليات">{d.audit.map(a => <div key={a.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><b className="text-navy">{a.action}</b><span className="text-muted-foreground">{when(a.created_at)}</span></div>)}{!d.audit.length && <Empty text="لا توجد عمليات مسجلة" />}</Block>}
     </div>
@@ -1888,6 +1889,25 @@ function Development(p: P) {
   return <Block title="تشغيل وإيقاف الميزات">{[{ k: 'gifts', n: 'الهدايا' }, { k: 'store', n: 'المتجر' }, { k: 'agency_requests', n: 'طلبات الوكالات' }].map(x => <div key={x.k} className="flex items-center justify-between text-[12.5px] font-bold text-navy"><span>{x.n}</span><Switch checked={read('features')[x.k] !== false} onCheckedChange={v => void update('features', { [x.k]: v })} /></div>)}</Block>;
 }
 
+function FarmWheelSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('farm_wheel_game');
+  const [form, setForm] = useState({ enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 15), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) });
+  const saveAll = () => {
+    const values: Record<string, Json> = { enabled: form.enabled };
+    for (const [key, raw] of Object.entries(form)) { if (key === 'enabled') continue; const n = Number(raw); if (!Number.isFinite(n) || n < 1 || n > 1000) { toast('المضاعفات يجب أن تكون بين 1 و1000'); return; } values[key] = n; }
+    if (Number(form.bet_seconds) < 5 || Number(form.bet_seconds) > 60 || Number(form.spin_seconds) < 3 || Number(form.spin_seconds) > 30) { toast('مدة الجولة خارج الحدود'); return; }
+    void update('farm_wheel_game', values);
+  };
+  const field = (key: keyof typeof form, label: string) => <Field label={label}><Input type='number' min={1} max={1000} className={fieldClass} value={String(form[key])} onChange={e => setForm(v => ({...v,[key]:e.target.value}))} /></Field>;
+  return <><Block title='إعدادات عجلة المزرعة — مستقلة عن روليت 77'>
+    <div className='flex items-center justify-between text-[12.5px] font-bold text-navy'><span>تفعيل اللعبة والرهان</span><Switch checked={form.enabled} onCheckedChange={enabled => setForm(v => ({...v,enabled}))}/></div>
+    <p className='text-[11px] text-muted-foreground'>تُحفظ هذه القيم في farm_wheel_game فقط ولا تغيّر إعدادات روليت 77.</p>
+    <div className='grid grid-cols-2 gap-2'><Field label='مدة الرهان بالثواني'><Input type='number' min={5} max={60} className={fieldClass} value={form.bet_seconds} onChange={e=>setForm(v=>({...v,bet_seconds:e.target.value}))}/></Field><Field label='مدة دوران العجلة'><Input type='number' min={3} max={30} className={fieldClass} value={form.spin_seconds} onChange={e=>setForm(v=>({...v,spin_seconds:e.target.value}))}/></Field></div>
+  </Block><Block title='مضاعفات عناصر العجلة'><div className='grid grid-cols-2 gap-2'>
+    {field('mult_chicken','الدجاج')}{field('mult_octopus','الأخطبوط')}{field('mult_fish','السمك')}{field('mult_meat','اللحم')}{field('mult_grapes','العنب')}{field('mult_lettuce','الخس')}{field('mult_corn','الذرة')}{field('mult_strawberry','الفراولة')}
+  </div><Button className='h-11 w-full font-black' disabled={p.busy} onClick={saveAll}>حفظ إعدادات عجلة المزرعة</Button></Block></>;
+}
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('roulette_game');
