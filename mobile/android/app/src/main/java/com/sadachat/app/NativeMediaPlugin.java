@@ -52,6 +52,7 @@ import com.opensource.svgaplayer.SVGAVideoEntity;
 
 import java.lang.reflect.Field;
 import java.net.URL;
+import org.json.JSONObject;
 import java.io.File;
 import java.io.FileInputStream;
 import java.util.HashMap;
@@ -164,7 +165,7 @@ public class NativeMediaPlugin extends Plugin {
         mainHandler.post(() -> {
             for (int i = 0; i < items.length(); i++) {
                 try {
-                    JSObject item = items.getJSONObject(i);
+                    JSONObject item = items.getJSONObject(i);
                     MediaSlot slot = slots.get(item.getString("id"));
                     if (slot != null) updateBounds(slot, item);
                 } catch (Exception ignored) { }
@@ -557,7 +558,7 @@ public class NativeMediaPlugin extends Plugin {
                 && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host));
     }
 
-    private void updateBounds(MediaSlot slot, JSObject bounds) {
+    private void updateBounds(MediaSlot slot, JSONObject bounds) {
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
         if (webView == null || overlayHost == null || slot.frame == null) return;
         double x = bounds.optDouble("x", 0.0);
