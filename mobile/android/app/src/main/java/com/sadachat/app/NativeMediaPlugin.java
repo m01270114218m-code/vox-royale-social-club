@@ -33,6 +33,7 @@ import com.caverock.androidsvg.SVG;
 import com.bumptech.glide.Glide;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.CustomTarget;
+import com.bumptech.glide.request.target.Target;
 import com.bumptech.glide.request.transition.Transition;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -80,6 +81,8 @@ public class NativeMediaPlugin extends Plugin {
         NativeGifView gifView;
         Runnable clock;
         double durationSeconds;
+        int targetWidth;
+        int targetHeight;
         String transparentColor;
         int colorTolerance;
         String scaleMode = "contain";
@@ -121,8 +124,8 @@ public class NativeMediaPlugin extends Plugin {
                 ensureOverlay();
                 overlayHost.addView(slot.frame, new FrameLayout.LayoutParams(1, 1));
                 slots.put(id, slot);
-                createRenderer(slot);
                 updateBounds(slot, options);
+                createRenderer(slot);
                 call.resolve();
             } catch (Exception error) {
                 detachInternal(id);
@@ -338,7 +341,10 @@ public class NativeMediaPlugin extends Plugin {
             loadSvg(slot);
             return;
         }
-        Glide.with(getActivity()).load(source).diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
+        Glide.with(getActivity()).load(source)
+                .override(slot.targetWidth > 1 ? slot.targetWidth : Target.SIZE_ORIGINAL,
+                        slot.targetHeight > 1 ? slot.targetHeight : Target.SIZE_ORIGINAL)
+                .diskCacheStrategy(DiskCacheStrategy.AUTOMATIC)
                 .into(new CustomTarget<Drawable>() {
                     @Override public void onResourceReady(@NonNull Drawable resource, Transition<? super Drawable> transition) {
                         slot.imageView.setImageDrawable(applyColorKey(resource, slot));
@@ -541,6 +547,8 @@ public class NativeMediaPlugin extends Plugin {
         int top = Math.round(webLocation[1] - hostLocation[1] + (float) y * scale);
         int w = Math.max(1, Math.round((float) width * scale));
         int h = Math.max(1, Math.round((float) height * scale));
+        slot.targetWidth = w;
+        slot.targetHeight = h;
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) slot.frame.getLayoutParams();
         if (params == null || params.width != w || params.height != h || params.leftMargin != left || params.topMargin != top) {
             if (params == null) params = new FrameLayout.LayoutParams(w, h);
