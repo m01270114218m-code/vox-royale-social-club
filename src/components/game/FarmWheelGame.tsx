@@ -430,9 +430,11 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
           {/* Top bar */}
           <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-[2.5cqw] pt-[2.5cqw]">
-            <p className="rounded-full bg-fw-ink/35 px-[2.8cqw] py-[0.6cqw] font-fw-display text-[3.2cqw] text-fw-cream">
-              الجولة: <span data-testid="round">{state.round}</span>
-            </p>
+            <div className="flex min-w-0 items-center gap-[1.4cqw] rounded-full bg-fw-ink/35 px-[2cqw] py-[0.6cqw]">
+              <img src={String(profile?.avatar_url || profile?.avatar || "/avatar.webp")} onError={(event) => { event.currentTarget.src = "/avatar.webp"; }} alt="" className="size-[7cqw] shrink-0 rounded-full border border-fw-gold object-cover" />
+              <span className="max-w-[18cqw] truncate font-fw-display text-[2.7cqw] text-fw-cream">{String(profile?.display_name || profile?.name || "لاعب")}</span>
+              <span className="whitespace-nowrap font-fw-display text-[3.2cqw] text-fw-cream">الجولة: <span data-testid="round">{state.round}</span></span>
+            </div>
             <div className="flex gap-[2cqw]">
               <button
                 type="button"
