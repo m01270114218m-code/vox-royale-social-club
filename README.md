@@ -34,3 +34,5 @@ npm run dev
 The web app is deployed from the `room-assets-performance-fixes-2026-12-07` branch. Static build output is generated with `npm run build` into `dist`.
 
 Deployment trigger verification: README changes are included in the Pages build path.
+
+Cloudflare Pages uses `SKIP_DEPENDENCY_INSTALL=1` and runs `bun install && bun run build`.
