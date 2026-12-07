@@ -1487,6 +1487,9 @@ function ProfileCardSettings(p: P) {
   const [panelOpacity, setPanelOpacity] = useState(String(read('profile_card_display')['panel_opacity'] ?? 0.72));
   const [textColor, setTextColor] = useState(String(read('profile_card_display')['text_color'] ?? '#FFFFFF'));
   const cfg = read('profile_card_display');
+  const previewColorValue = Number.parseInt((/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#FFFFFF').slice(1), 16);
+  const previewLuminance = 0.2126 * ((previewColorValue >> 16) & 255) + 0.7152 * ((previewColorValue >> 8) & 255) + 0.0722 * (previewColorValue & 255);
+  const previewTextColor = previewLuminance < 145 ? '#FFFFFF' : textColor;
   useEffect(() => {
     setFontScale(String(cfg['font_scale'] ?? 1.12));
     setPanelOpacity(String(cfg['panel_opacity'] ?? 0.72));
@@ -1516,9 +1519,9 @@ function ProfileCardSettings(p: P) {
         </Field>
       </div>
       <Field label="لون الكتابة">
-        <div className="flex items-center gap-2"><input type="color" aria-label="لون كتابة البطاقة" className="h-10 w-14 rounded-lg border border-border bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#FFFFFF'} onChange={e => { setTextColor(e.target.value); void update('profile_card_display', { text_color: e.target.value }); }} /><span className="text-[11px] text-muted-foreground">الافتراضي أبيض فوق طبقة داكنة شفافة حتى يظل الأصل ظاهرًا والكتابة مقروءة.</span></div>
+        <div className="flex items-center gap-2"><input type="color" aria-label="لون كتابة البطاقة" className="h-10 w-14 rounded-lg border border-border bg-secondary p-1" value={/^#[0-9a-fA-F]{6}$/.test(textColor) ? textColor : '#FFFFFF'} onChange={e => { setTextColor(e.target.value); void update('profile_card_display', { text_color: e.target.value }); }} /><span className="text-[11px] text-muted-foreground">الألوان الداكنة تتحول تلقائيًا إلى أبيض لضمان التباين مع طبقة القراءة الداكنة.</span></div>
       </Field>
-      <div className="rounded-xl border border-border p-3 shadow-sm" style={{ backgroundColor: `rgba(8,14,28,${Math.max(.5, Math.min(.85, Number(panelOpacity) || .72))})`, color: textColor, borderColor: 'rgba(255,255,255,.4)', textShadow: '0 1px 3px rgba(0,0,0,.85)' }}>
+      <div className="rounded-xl border border-border p-3 shadow-sm" style={{ backgroundColor: `rgba(8,14,28,${Math.max(.5, Math.min(.85, Number(panelOpacity) || .72))})`, color: previewTextColor, borderColor: 'rgba(255,255,255,.4)', textShadow: '0 1px 3px rgba(0,0,0,.9)', WebkitTextStroke: '0.2px rgba(0,0,0,.55)' }}>
         <p className="text-center font-black" style={{ fontSize: `${17 * Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08))}px` }}>معاينة اسم المستخدم</p>
         <p className="mt-1 text-center font-bold" style={{ fontSize: `${11 * Math.max(.9, Math.min(1.4, Number(fontScale) || 1.08))}px` }}>ID 123456 · المستوى · VIP</p>
         <p className="mt-1 text-center text-xs">المتابعون · المتابَعون · الكاريزما</p>
