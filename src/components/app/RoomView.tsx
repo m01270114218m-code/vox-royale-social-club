@@ -734,7 +734,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const receiver = user(uid);
       const key = optimisticGiftKey(String(gift.id ?? ""), String(receiver.id || (uid === "me" ? cloud?.profile?.id : uid)));
       const previous = optimisticGiftEventsRef.current.get(key);
-      optimisticGiftEventsRef.current.set(key, { count: (previous?.expiresAt ?? 0) > Date.now() ? previous.count + 1 : 1, expiresAt });
+      optimisticGiftEventsRef.current.set(key, { count: previous && previous.expiresAt > Date.now() ? previous.count + 1 : 1, expiresAt });
     }
   };
   const consumeOptimisticGiftEvent = (catalogId: string, receiverId: string) => {
