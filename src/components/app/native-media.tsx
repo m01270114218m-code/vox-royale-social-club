@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from "react";
 
 type NativeMediaEvent = {
   id: string;
@@ -177,6 +177,9 @@ export function NativeMediaLayer({
   clipShape?: "none" | "circle" | "roundRect";
   cornerRadius?: number;
   lazy?: boolean;
+  style?: CSSProperties;
+  alt?: string;
+  title?: string;
 }) {
   const [nativeFailed, setNativeFailed] = useState(false);
   const inferredClipShape = clipShape !== "none" ? clipShape : className.includes("rounded-full") ? "circle" : /(?:^|\s)rounded-(?:sm|md|lg|xl|2xl|3xl|4xl|\[\d+px\])(?:\s|$)/.test(className) ? "roundRect" : "none";
@@ -300,8 +303,41 @@ export function NativeMediaLayer({
       className={kind === "video"
         ? `${/(?:^|\s)(?:absolute|fixed|relative|sticky|static)(?:\s|$)/.test(className) ? "" : "relative"} block ${className}`
         : `inline-block ${className}`}
-      aria-hidden="true"
+      style={style}
+      role={alt ? "img" : undefined}
+      aria-label={alt || undefined}
+      aria-hidden={alt ? undefined : true}
+      title={title}
       data-native-media-kind={kind}
+    />
+  );
+}
+
+
+export type NativeImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
+  src: string;
+  clipShape?: "none" | "circle" | "roundRect";
+};
+
+export function NativeImage({ src, alt = "", className = "", style, loading = "eager", clipShape, onError, ...rest }: NativeImageProps) {
+  const fallback = <img src={src} alt={alt} className={className} style={style} loading={loading} onError={onError} {...rest} />;
+  return (
+    <NativeMediaLayer
+      src={src}
+      kind="image"
+      className={className}
+      style={style}
+      alt={alt}
+      loop={true}
+      controls={false}
+      muted={true}
+      playbackRate={1}
+      introSkipSeconds={0}
+      repeatCount={1}
+      colorTolerance={18}
+      clipShape={clipShape}
+      lazy={loading === "lazy"}
+      fallback={fallback}
     />
   );
 }
