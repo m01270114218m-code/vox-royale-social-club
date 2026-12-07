@@ -64,6 +64,7 @@ public class NativeMediaPlugin extends Plugin {
         String id;
         String kind;
         String source;
+        String mime;
         boolean loop;
         boolean controls;
         boolean muted;
@@ -107,6 +108,7 @@ public class NativeMediaPlugin extends Plugin {
                 slot.id = id;
                 slot.kind = kind;
                 slot.source = source;
+                slot.mime = options.optString("mime", "");
                 slot.loop = options.optBoolean("loop", true);
                 slot.controls = options.optBoolean("controls", false);
                 slot.muted = options.optBoolean("muted", true);
@@ -338,7 +340,7 @@ public class NativeMediaPlugin extends Plugin {
 
     private void loadImage(MediaSlot slot) {
         String source = resolveImageSource(slot.source);
-        if (slot.source.toLowerCase().contains(".svg") || slot.source.toLowerCase().contains("image/svg")) {
+        if (slot.source.toLowerCase().contains(".svg") || slot.source.toLowerCase().contains("image/svg") || (slot.mime != null && slot.mime.toLowerCase().contains("svg"))) {
             loadSvg(slot);
             return;
         }
