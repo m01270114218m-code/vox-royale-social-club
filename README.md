@@ -55,3 +55,5 @@ Rendering performance: avatar, name, VIP, level, and room settings components su
 Bun lockfile overrides are synchronized with the project manifest so Cloudflare's frozen-lockfile install can complete.
 
 Bun's exact Radix toggle dependency version is aligned with `package.json` in the lockfile.
+
+Cloudflare Pages production build now uses npm with legacy peer dependency resolution; the stale Bun lockfile was removed because the project manifest had drifted.
