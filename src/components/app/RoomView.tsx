@@ -1336,7 +1336,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         };
         const gift = cloudGifts.find((item) => item.id === event.catalog_id);
         if (!gift) {
-          void qc.invalidateQueries({ queryKey: ["cloud"] });
+          // Wallet and inventory are updated by their incremental realtime rows.
           return;
         }
         const senderId = event.sender_id === cloud?.profile?.id ? "me" : event.sender_id;
@@ -1387,6 +1387,30 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             };
             if (batch.receiverIds.size >= batch.total) flush();
             else batch.timer = window.setTimeout(flush, 450);
+          } else if (isVideoGift(gift)) {
+            // Bag sends use a legacy RPC without batch metadata. Briefly group
+            // same-sender/same-gift events so a multi-select still produces one
+            // ticker with every recipient instead of several separate bars.
+            const pendingKey = `video:${event.sender_id}:${event.catalog_id}`;
+            let pending = giftBatches.current.get(pendingKey);
+            if (!pending) {
+              pending = { gift, sender, targets: [], receivers: [], receiverIds: new Set<string>(), total: 1, quantity: amount };
+              giftBatches.current.set(pendingKey, pending);
+            }
+            if (pending.receiverIds.has(event.receiver_id)) pending.quantity += amount;
+            else {
+              pending.receiverIds.add(event.receiver_id);
+              pending.targets.push(target);
+              pending.receivers.push(receiver);
+              pending.quantity = Math.max(pending.quantity, amount);
+            }
+            if (pending.timer) window.clearTimeout(pending.timer);
+            pending.timer = window.setTimeout(() => {
+              const grouped = giftBatches.current.get(pendingKey);
+              if (!grouped) return;
+              giftBatches.current.delete(pendingKey);
+              if (grouped.targets.length) presentGiftInRoom(grouped.gift, grouped.sender, grouped.receivers, grouped.targets, grouped.quantity);
+            }, 260);
           } else {
             presentGiftInRoom(gift, sender, [receiver], [target], amount);
           }
