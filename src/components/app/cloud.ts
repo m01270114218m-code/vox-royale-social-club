@@ -280,9 +280,9 @@ export function useCloud() {
   return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 120000, refetchInterval: 300000, refetchOnWindowFocus: false, retry: 0 });
 }
 const LIVE_APP_TABLES = [
-  // Only low-frequency shared configuration and inventory changes invalidate
-  // the full snapshot. High-volume room/gift/ledger events are handled by their
-  // room-local channels or the profile row patch below.
+  // Only low-frequency shared configuration changes invalidate the full
+  // snapshot. Gift events, notifications, inventory, and profile balances use
+  // incremental realtime patches instead of repeating every startup query.
   "app_catalog", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls",
   "recharge_requests", "user_vips", "vip_packages",
