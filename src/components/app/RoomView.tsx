@@ -404,8 +404,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const configuredDuration = baseDuration > 0 ? baseDuration * entryRepeatMultiplier : 0;
     const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
     const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryCatalog?.mime ?? "") || /\.(gif|svga)(?:[?#]|$)/i.test(entryCatalog?.url ?? "");
-    if (configuredDuration > 0) entryTimer.current = setTimeout(playEntry, configuredDuration);
-    else if (!hasNaturalEnd) entryTimer.current = setTimeout(playEntry, isTimedEntry ? 60000 : 4500);
+    // Never let an admin duration timer cut off a video/GIF/SVGA entry.
+    // Native animated media advances the queue only after its real end event.
+    if (!hasNaturalEnd) entryTimer.current = setTimeout(
+      playEntry,
+      configuredDuration > 0 ? Math.max(100, Math.min(120000, configuredDuration)) : (isTimedEntry ? 60000 : 4500),
+    );
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
@@ -2334,13 +2338,20 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
   const entryBarAsset=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url);
   const entryBar=entryBarAsset?.url;
-  const isVideo = /^video\//i.test(cloud?.mime ?? "") || /\.(mp4|webm|mov|m4v|ogv|3gp|mpeg|mpg)(?:[?#]|$)/i.test(cloud?.url ?? "");
-  const isTimedMedia = isVideo || /gif|apng|svga/i.test(cloud?.mime ?? "") || /\.(gif|apng|svga)(?:[?#]|$)/i.test(cloud?.url ?? "");
+  const entryMediaKind = cloud?.url ? mediaKind(cloud.url, cloud.mime) : "file";
+  const isVideo = entryMediaKind === "video";
+  const isNaturallyEndedMedia = isVideo || entryMediaKind === "svga" ||
+    (entryMediaKind === "image" && (/gif/i.test(cloud?.mime ?? "") || /\.gif(?:[?#]|$)/i.test(cloud?.url ?? "")));
+  const isTimedMedia = isNaturallyEndedMedia;
   const giftDisplaySettings = settings.find(item => item.key === "gift_display")?.value;
   const giftDisplayConfig = giftDisplaySettings && typeof giftDisplaySettings === "object" && !Array.isArray(giftDisplaySettings) ? giftDisplaySettings as Record<string, unknown> : {};
   const globalEntryDuration = Number(giftDisplayConfig["entry_duration_ms"] ?? 0);
   const entryBaseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number(presentation?.duration_ms ?? 0);
-  const entryDuration = entryBaseDuration > 0 ? entryBaseDuration * Math.max(0.01, Number(giftDisplayConfig["entry_repeat_multiplier"] ?? 1) || 1) : 0;
+  // Native clips and animations keep their own source duration; the configured
+  // display duration is only a fallback for static entry artwork.
+  const entryDuration = !isNaturallyEndedMedia && entryBaseDuration > 0
+    ? entryBaseDuration * Math.max(0.01, Number(giftDisplayConfig["entry_repeat_multiplier"] ?? 1) || 1)
+    : 0;
   const entryDisplayScale = Number(presentation?.entry_size ?? 1) * Number(giftDisplayConfig["entry_scale"] ?? 1);
   const skipEntryRef = useRef(onSkip);
   const entryAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -2400,8 +2411,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isTimedMedia || (!isVideo && entryDuration > 0)}
-          onEnded={isTimedMedia && entryDuration <= 0 ? onSkip : undefined}
+          loop={!isNaturallyEndedMedia}
+          onEnded={isNaturallyEndedMedia ? onSkip : undefined}
           introSkipSeconds={0}
           className="h-full w-full object-contain"
           {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
