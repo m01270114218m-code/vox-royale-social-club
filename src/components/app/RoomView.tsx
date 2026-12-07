@@ -1900,6 +1900,23 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <span className={`relative z-[1] ${roomUiAsset("resend") ? "absolute inset-0 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]" : ""}`}>×{Math.max(1, comboCount)}</span>
         </button>
       )}
+      {videoGiftBars.map((bar, index) => {
+        const cfg = videoGiftBarConfig(bar.section);
+        const stackIndex = videoGiftBars.slice(0, index).filter(item => item.section === bar.section).length;
+        const stackOffset = stackIndex * (cfg.height + 8);
+        const horizontalStyle = cfg.horizontal === "left" ? { left: 8 } : cfg.horizontal === "right" ? { right: 8 } : { left: "50%" };
+        const verticalStyle = cfg.vertical === "bottom"
+          ? { bottom: `calc(env(safe-area-inset-bottom) + ${cfg.offset + stackOffset}px)` }
+          : cfg.vertical === "center"
+            ? { top: `calc(50% + ${stackOffset}px)` }
+            : { top: `calc(env(safe-area-inset-top) + ${cfg.offset + stackOffset}px)` };
+        const transform = cfg.horizontal === "center"
+          ? (cfg.vertical === "center" ? "translate(-50%, -50%)" : "translateX(-50%)")
+          : (cfg.vertical === "center" ? "translateY(-50%)" : undefined);
+        return <div key={bar.k} className="pointer-events-none absolute z-[86]" style={{ ...horizontalStyle, ...verticalStyle, width: `min(94vw, ${cfg.width}px)`, height: cfg.height, transform }}>
+          <VideoGiftBar item={bar} asset={cfg.asset} width={cfg.width} height={cfg.height} />
+        </div>;
+      })}
       {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         const hasQueuedTicker = rouletteWinQueueRef.current.length > 0 || bannerQ.current.length > 0;
@@ -2175,6 +2192,47 @@ function RoomAssetIcon({ asset, Icon, className = "h-5 w-5", full = true }: { as
   if (!asset?.url) return <Icon className={className} />;
   // Render inside the icon's own fixed-size parent; never position an asset against the full room.
   return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={full ? "pointer-events-none block h-full w-full max-h-full max-w-full object-contain" : className + " max-h-full max-w-full object-contain"} />;
+}
+
+function VideoGiftBar({ item, asset, width, height }: {
+  item: VideoGiftBarItem;
+  asset?: { url: string; mime?: string | null } | undefined;
+  width: number;
+  height: number;
+}) {
+  const receiverNames = item.receivers.length === 1
+    ? item.receivers[0]?.name ?? "المستلم"
+    : item.receivers.length <= 3
+      ? item.receivers.map(receiver => receiver.name).join("، ")
+      : `${item.receivers.slice(0, 2).map(receiver => receiver.name).join("، ")} +${item.receivers.length - 2}`;
+  return <div
+    dir="rtl"
+    className="relative isolate flex h-full w-full items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-amber-200/50 px-2 text-white shadow-[0_5px_20px_rgba(0,0,0,.38)]"
+    style={{ width, height, background: asset?.url ? "transparent" : "linear-gradient(110deg,rgba(12,19,42,.96),rgba(65,38,94,.94),rgba(13,21,43,.96))" }}
+  >
+    {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" />}
+    <div className="relative z-[1] flex min-w-0 flex-1 items-center gap-1.5">
+      <Avatar img={item.sender.avatar} frame={item.sender.frame} size={30} />
+      <div className="min-w-0 flex-1 leading-tight">
+        <p className="truncate text-[10px] font-black"><UserName uid={item.sender.uid || item.sender.id} name={item.sender.name} /></p>
+        <p className="truncate text-[8px] text-white/75">المرسل</p>
+      </div>
+    </div>
+    <div className="relative z-[1] flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-black/25 px-1.5 py-1">
+      <Media src={item.gift.img} mime={item.gift.mime} alt="" autoPlay muted loop className="h-8 w-8 object-contain" />
+      <strong className="min-w-[30px] text-center text-[17px] font-black text-amber-200" dir="ltr">×{item.count}</strong>
+    </div>
+    <div className="relative z-[1] flex min-w-0 flex-1 items-center justify-end gap-1.5">
+      <div className="flex shrink-0 -space-x-2 rtl:space-x-reverse">
+        {item.receivers.slice(0, 3).map(receiver => <Avatar key={receiver.id || receiver.uid} img={receiver.avatar} frame={receiver.frame} size={28} className="rounded-full ring-2 ring-[#1b2140]" />)}
+        {item.receivers.length > 3 && <span className="grid h-7 min-w-7 place-items-center rounded-full bg-black/50 px-1 text-[9px] font-black ring-2 ring-[#1b2140]">+{item.receivers.length - 3}</span>}
+      </div>
+      <div className="min-w-0 flex-1 leading-tight text-end">
+        <p className="truncate text-[10px] font-black">{receiverNames}</p>
+        <p className="truncate text-[8px] text-white/75">{item.receivers.length > 1 ? `${item.receivers.length} مستلمين` : "المستلم"}</p>
+      </div>
+    </div>
+  </div>;
 }
 
 function RouletteWinBanner({ event, gameImageUrl, barAsset, barSize, onReady }: { event: RouletteWinEvent; gameImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; onReady: () => void }) {
