@@ -56,18 +56,6 @@ function Home() {
       <div className="space-y-3 px-3.5 pt-2">
         <LiveCatalog home />
 
-        <Link
-          to="/farm-wheel"
-          className="press flex items-center gap-3 rounded-2xl border border-amber-300/30 bg-gradient-to-l from-[#2c553e] to-[#1a3652] p-3 shadow-md"
-        >
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-amber-300/15 text-3xl">🎡</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-black text-white">عجلة المزرعة</span>
-            <span className="block text-[11px] text-white/70">جرب لعبة الروليت الجديدة</span>
-          </span>
-          <span className="rounded-full bg-amber-300 px-3 py-1 text-[11px] font-black text-[#352710]">دخول</span>
-        </Link>
-
         <div className="grid grid-cols-3 gap-2">
           {ranks.map((r) => (
             <Link
