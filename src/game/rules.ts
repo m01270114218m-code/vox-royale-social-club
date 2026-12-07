@@ -24,7 +24,7 @@ export const MULTIPLIER: Record<ItemId, number> = {
   chicken: 45,
   octopus: 25,
   fish: 15,
-  meat: 15,
+  meat: 10,
   grapes: 5,
   lettuce: 5,
   corn: 5,
@@ -37,29 +37,17 @@ export const GROUP_ITEMS: Record<GroupId, readonly ItemId[]> = {
   pizza: ["chicken", "octopus", "fish", "meat"],
 };
 
-/** Share of rounds, out of 10,000, that land on a x5 food and on a high-multiplier food. */
-export const LOW_SHARE = 8_000;
-export const HIGH_SHARE = 2_000;
-
-function buildWeights(): Record<ItemId, number> {
-  const low = GROUP_ITEMS.salad;
-  const high = GROUP_ITEMS.pizza;
-  const weights = {} as Record<ItemId, number>;
-  for (const id of low) weights[id] = LOW_SHARE / low.length;
-  // The high foods split their share in inverse proportion to what they pay.
-  const inverseSum = high.reduce((sum, id) => sum + 1 / MULTIPLIER[id], 0);
-  let left = HIGH_SHARE;
-  for (const id of high.slice(1)) {
-    weights[id] = Math.round((HIGH_SHARE / MULTIPLIER[id]) / inverseSum);
-    left -= weights[id];
-  }
-  const first = high[0];
-  if (first) weights[first] = left;
-  return weights;
-}
-
-/** Chances out of 10,000 for each round result. */
-export const WEIGHTS: Record<ItemId, number> = buildWeights();
+/** Normal-result weights out of 10,000. The x45 result is server-scheduled once per hour. */
+export const WEIGHTS: Record<ItemId, number> = {
+  chicken: 0,
+  octopus: 200,
+  fish: 600,
+  meat: 1_200,
+  grapes: 2_000,
+  lettuce: 2_000,
+  corn: 2_000,
+  strawberry: 2_000,
+};
 
 /** A player may bet on at most this many of the eight foods in one round. */
 export const MAX_BET_ITEMS = 6;
