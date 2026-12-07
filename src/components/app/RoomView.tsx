@@ -2511,8 +2511,10 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const ownProfile = useCloudStateSlice('profile');
   const winnerProfile = profiles.find(profile => profile.id === event.user_id)
     || (ownProfile?.id === event.user_id ? ownProfile : undefined);
-  const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || event.user_name || "لاعب");
-  const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
+  // The win event is a server-side snapshot taken from profiles at settlement.
+  // Prefer it over a possibly stale room cache; fall back to the latest profile.
+  const winnerName = String(event.user_name || (winnerProfile as any)?.display_name || winnerProfile?.name || "لاعب");
+  const winnerAvatar = event.avatar_url || winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || "/avatar.webp";
   const gameArt = event.outcome === "seven" ? (sevenWinImageUrl || gameImageUrl || "/avatar.webp") : (gameImageUrl || sevenWinImageUrl || "/avatar.webp");
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
