@@ -16,7 +16,7 @@ type NativeMediaPlugin = {
   attach(options: {
     id: string; src: string; mime: string; kind: "video" | "image" | "gif" | "svga";
     loop: boolean; controls: boolean; muted: boolean; playbackRate: number;
-    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill"; clipShape: "none" | "circle" | "roundRect"; cornerRadius: number; zIndex: number;
+    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill"; clipShape: "none" | "circle" | "roundRect"; cornerRadius: number; saturation: number; zIndex: number;
     x: number; y: number; width: number; height: number; visible: boolean;
   }): Promise<void>;
   syncBounds(options: { items: Array<{
@@ -199,6 +199,8 @@ export function NativeMediaLayer({
   const [nativeFailed, setNativeFailed] = useState(false);
   const inferredClipShape = clipShape !== "none" ? clipShape : className.includes("rounded-full") ? "circle" : /(?:^|\s)rounded-(?:sm|md|lg|xl|2xl|3xl|4xl|\[\d+px\])(?:\s|$)/.test(className) ? "roundRect" : "none";
   const roundedMatch = /rounded-\[(\d+)px\]/.exec(className);
+  const grayscaleMatch = /grayscale-\[(\d+)%\]/.exec(className);
+  const saturation = grayscaleMatch ? Math.max(0, 1 - Number(grayscaleMatch[1]) / 100) : /(?:^|\s)grayscale(?:\s|$)/.test(className) ? 0 : 1;
   const inferredCornerRadius = cornerRadius ?? (roundedMatch ? Number(roundedMatch[1]) : className.includes("rounded-4xl") ? 32 : className.includes("rounded-3xl") ? 24 : className.includes("rounded-2xl") ? 16 : className.includes("rounded-xl") ? 12 : className.includes("rounded-lg") ? 8 : className.includes("rounded-md") ? 6 : className.includes("rounded-sm") ? 2 : className.includes("rounded") ? 4 : 0);
 
   const [shouldLoad, setShouldLoad] = useState(!lazy);
@@ -293,6 +295,7 @@ export function NativeMediaLayer({
           scaleMode: className.includes("object-cover") ? "cover" : className.includes("object-fill") ? "fill" : "contain",
           clipShape: finalClipShape,
           cornerRadius: finalCornerRadius,
+          saturation,
           zIndex: bounds.zIndex,
         });
         if (!alive) {
