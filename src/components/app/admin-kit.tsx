@@ -258,9 +258,9 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
             if (previewKind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
             if (previewAs === 'frame' || previewAsset.section === 'frame' || previewAsset.category === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
               <img src={avatarAt(0)} alt="صورة مستخدم للمعاينة" className="h-24 w-24 rounded-full object-cover" />
-              <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} autoPlay muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+              <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} autoPlay className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
             </div>;
-            return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={previewKind === 'video'} className="max-h-64 w-full object-contain" />;
+            return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} autoPlay={previewKind === 'video'} className="max-h-64 w-full object-contain" />;
           })()}
         </div>
         <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
