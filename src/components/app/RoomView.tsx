@@ -2014,7 +2014,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     <Avatar img={u.avatar} frame={u.frame} size={avatarSize} className="relative z-[10]" ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
                   ) : s.locked ? (
                     <span className="relative grid place-items-center" style={{ width: avatarSize, height: avatarSize }}>
-                      <img src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="object-contain opacity-45 grayscale-[60%]" />
+                      <NativeImage src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="object-contain opacity-45 grayscale-[60%]" />
                       <span className="absolute bottom-0 grid h-4 w-4 place-items-center rounded-full bg-night/85"><Lock className="h-2.5 w-2.5 text-gold" strokeWidth={2.6} /></span>
                     </span>
                   ) : (
