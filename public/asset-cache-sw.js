@@ -52,27 +52,58 @@ self.addEventListener("install", event => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 
 self.addEventListener("fetch", event => {
-  if (event.request.method !== "GET" || !assetInfo(event.request)) return;
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const hit = await cachedResponse(event.request, cache);
-    if (hit) return hit;
-    const info = assetInfo(event.request);
+  if (event.request.method !== "GET") return;
+  const info = assetInfo(event.request);
+  if (!info) return;
+
+  // The APK snapshot is the first paint source. Never make the user wait for
+  // Supabase or a signed-URL round trip before showing an already bundled asset.
+  // Refresh the same versioned cache key in the background so the next render
+  // can use a newer online copy without delaying this render.
+  const refreshRemote = async cache => {
+    if (isStreamMedia(event.request)) return;
     try {
-      const response = await fetch(event.request);
-      if (response.status === 200 && response.type !== "opaque" && info && !isStreamMedia(event.request)) {
+      const response = await fetch(event.request, { cache: "no-store" });
+      if (response.status === 200 && response.type !== "opaque") {
         await cache.put(info.key, response.clone());
       }
-      if (response.ok) return response;
-    } catch (_) { /* Offline: use the exact matching file included in this APK. */ }
+    } catch (_) { /* The bundled snapshot remains the reliable offline source. */ }
+  };
+
+  event.respondWith((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    if (!isStreamMedia(event.request)) {
+      const hit = await cache.match(info.key);
+      if (hit) {
+        event.waitUntil(refreshRemote(cache));
+        return hit;
+      }
+    }
+
     try {
-      const localHeaders = new Headers();
-      const range = event.request.headers.get("range");
-      if (range) localHeaders.set("range", range);
-      const bundled = await fetch(info.local, { cache: "force-cache", headers: localHeaders });
-      if (bundled.ok) return bundled;
-    } catch (_) { /* Both sources failed. */ }
-    return new Response("Asset unavailable in Storage and bundled APK snapshot.", { status: 503 });
+      const bundled = await fetch(info.local, { cache: "force-cache" });
+      if (bundled.ok) {
+        if (!isStreamMedia(event.request)) {
+          event.waitUntil((async () => {
+            await cache.put(info.key, bundled.clone());
+            await refreshRemote(cache);
+          })());
+        }
+        return bundled;
+      }
+    } catch (_) { /* Continue to the online source if this file is not in the snapshot. */ }
+
+    // Some assets may be uploaded after this APK was built. Fetch those only
+    // when no local snapshot exists; cache successful non-streaming responses.
+    try {
+      const response = await fetch(event.request);
+      if (response.status === 200 && response.type !== "opaque" && !isStreamMedia(event.request)) {
+        await cache.put(info.key, response.clone());
+      }
+      return response;
+    } catch (_) {
+      return new Response("Asset unavailable in Storage and bundled APK snapshot.", { status: 503 });
+    }
   })());
 });
 
