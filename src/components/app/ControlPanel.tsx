@@ -493,7 +493,7 @@ function Assets({ d, busy, save, refresh }: P) {
     <Pills value={type} onChange={v => { setType(v); setVisibleAssets(12); }} options={[{ k: 'all', n: 'كل الأنواع' }, { k: 'image', n: 'صور' }, { k: 'gif', n: 'GIF' }, { k: 'svga', n: 'SVGA' }, { k: 'video', n: 'فيديو' }, { k: 'audio', n: 'صوت' }]} />
     <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(12); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
     <p className="text-[10px] text-muted-foreground">يتم عرض 12 أصلًا فقط في كل دفعة. المعاينات المتحركة لا تعمل تلقائيًا حتى لا تستهلك ذاكرة ومعالج الهاتف.</p>
-    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); const previewUrl = a.url || assetPreviewUrls[a.id] || ''; const kind = assetType(a.mime || a.mime_type || ''); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
+    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
       <button type="button" onClick={() => setPreviewAsset(a)} className="grid h-28 w-full place-items-center overflow-hidden rounded-xl bg-muted">
         <span className="flex flex-col items-center gap-1 text-[11px] font-black text-muted-foreground"><span className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary">▶</span>معاينة</span>
       </button>
