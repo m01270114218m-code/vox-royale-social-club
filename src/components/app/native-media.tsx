@@ -316,11 +316,12 @@ export function NativeMediaLayer({
 
 export type NativeImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> & {
   src: string;
+  mime?: string | null;
   clipShape?: "none" | "circle" | "roundRect";
 };
 
 export function NativeImage({
-  src, alt = "", className = "", style, loading = "eager", clipShape, onError, title, width, height, ...rest
+  src, mime, alt = "", className = "", style, loading = "eager", clipShape, onError, title, width, height, ...rest
 }: NativeImageProps) {
   const nativeStyle: CSSProperties = {
     ...style,
@@ -331,7 +332,8 @@ export function NativeImage({
   return (
     <NativeMediaLayer
       src={src}
-      kind="image"
+      mime={mime}
+      kind={(mime ?? "").toLowerCase().includes("gif") || src.split("?")[0].toLowerCase().endsWith(".gif") ? "gif" : "image"}
       className={className}
       style={nativeStyle}
       alt={alt}
