@@ -2026,8 +2026,21 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         }, hasQueuedTicker ? 3000 : 5000);
       }} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} onReady={() => startBannerDuration(banner)} />}
-      {bigGifts.map((bigGift) => (
-        <div key={bigGift.k} className={`big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center`}>
+      {bigGifts.map((bigGift, index) => {
+        // Give simultaneous gifts independent screen tiles instead of stacking
+        // every full-screen animation at the exact same center point.
+        const columns = Math.min(2, bigGifts.length);
+        const rows = Math.ceil(bigGifts.length / columns);
+        const tileWidth = 100 / columns;
+        const tileHeight = 100 / rows;
+        return (
+        <div key={bigGift.k} className="big-gift pointer-events-none absolute z-40 grid place-items-center" style={{
+          left: `${(index % columns) * tileWidth}%`,
+          top: `${Math.floor(index / columns) * tileHeight}%`,
+          width: `${tileWidth}%`,
+          height: `${tileHeight}%`,
+          zIndex: 40 + index,
+        }}>
           <div
             className="grid h-full w-full place-items-center"
             style={{
@@ -2050,7 +2063,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             />
           </div>
         </div>
-      ))}
+        );
+      })}
 
 
       {flys.map((fly) => (
