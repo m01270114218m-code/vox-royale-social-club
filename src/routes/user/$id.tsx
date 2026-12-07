@@ -22,12 +22,15 @@ function UserPage() {
   const cardFontScale = Math.max(.9, Math.min(1.4, Number(cardDisplay["font_scale"] ?? 1.12) || 1.12));
   // Dark translucent reading surfaces preserve the selected artwork while keeping every text row legible.
   const cardPanelOpacity = Math.max(.5, Math.min(.85, Number(cardDisplay["panel_opacity"] ?? .72) || .72));
-  const cardTextColor = /^#[0-9a-fA-F]{6}$/.test(String(cardDisplay["text_color"] ?? "")) ? String(cardDisplay["text_color"]) : "#FFFFFF";
+  const configuredCardTextColor = /^#[0-9a-fA-F]{6}$/.test(String(cardDisplay["text_color"] ?? "")) ? String(cardDisplay["text_color"]) : "#FFFFFF";
+  const cardTextColorValue = Number.parseInt(configuredCardTextColor.slice(1), 16);
+  const cardTextLuminance = (0.2126 * ((cardTextColorValue >> 16) & 255)) + (0.7152 * ((cardTextColorValue >> 8) & 255)) + (0.0722 * (cardTextColorValue & 255));
+  const cardTextColor = cardTextLuminance < 145 ? "#FFFFFF" : configuredCardTextColor;
   const cardPanelStyle = {
     backgroundColor: `rgba(8, 14, 28, ${cardPanelOpacity})`, color: cardTextColor,
     borderColor: "rgba(255,255,255,.42)",
     boxShadow: "0 3px 12px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.12)",
-    textShadow: "0 1px 3px rgba(0,0,0,.85)", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
+    textShadow: "0 1px 3px rgba(0,0,0,.9)", WebkitTextStroke: "0.2px rgba(0,0,0,.55)", backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
   };
   const { id } = Route.useParams();
   const p = useProfile();
