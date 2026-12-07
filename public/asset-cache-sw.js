@@ -55,11 +55,11 @@ self.addEventListener("fetch", event => {
     const info = assetInfo(event.request);
     try {
       const response = await fetch(event.request);
-      if (response.status === 200 && response.type !== "opaque" && info) await cache.put(info.key, response.clone());
+      if (response.status === 200 && response.type !== "opaque" && info && !/\\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|3gp|mpeg|mpg|flv|ts)(?:[?#]|$)/i.test(new URL(event.request.url).pathname)) await cache.put(info.key, response.clone());
       if (response.ok) return response;
     } catch (_) { /* Offline: try the matching object included in this APK. */ }
     try {
-      const bundled = await fetch(info.local, { cache: "force-cache" });
+      const localHeaders = new Headers();\n      const range = event.request.headers.get("range");\n      if (range) localHeaders.set("range", range);\n      const bundled = await fetch(info.local, { cache: "force-cache", headers: localHeaders });
       if (bundled.ok) return bundled;
     } catch (_) { /* Both sources failed. */ }
     return new Response("Asset unavailable in Storage and bundled APK snapshot.", { status: 503 });
