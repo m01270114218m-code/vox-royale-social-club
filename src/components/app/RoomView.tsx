@@ -1781,6 +1781,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
+    const requiredCoins = Math.max(0, Number(g.p) || 0) * Math.max(1, Number(quantity) || 1);
+    if (Number(profile.coins ?? 0) < requiredCoins) { toast("رصيدك غير كافٍ لإرسال هذه الهدية"); return; }
     try {
       // The server must confirm the wallet debit and delivery before any
       // optimistic animation is shown. An insufficient balance never appears sent.
@@ -1798,8 +1800,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
+    const requiredCoins = Math.max(0, Number(g.p) || 0) * Math.max(1, Number(quantity) || 1) * uniqueTargets.length;
+    if (Number(profile.coins ?? 0) < requiredCoins) { toast("رصيدك غير كافٍ لإرسال الهدايا إلى كل المستلمين المحددين"); return; }
+    const confirmedTargets: string[] = [];
     try {
-      const confirmedTargets: string[] = [];
       // The RPC is the authority for balance and delivery. Animate only targets
       // whose transaction has been accepted; failed recipients are never shown.
       for (let offset = 0; offset < uniqueTargets.length; offset += 100) {
@@ -1829,6 +1833,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       }
       // Wallet and inventory are updated by their incremental realtime rows.
     } catch (e) {
+      if (confirmedTargets.length) {
+        presentOptimisticGift(g, confirmedTargets, quantity);
+        finishGiftQuick(g, confirmedTargets[0]!, quantity);
+      }
       setGiftQuick(false);
       setQuickGift(null);
       toast(e instanceof Error ? e.message : "تعذّر إرسال الهدية للجميع");
