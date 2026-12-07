@@ -336,13 +336,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const sendRouletteAuth = async (targetOrigin = rouletteGameOriginRef.current) => {
     const { data, error } = await supabase.auth.getSession();
     if (error || !data.session?.access_token) { toast("سجّل الدخول أولاً لفتح اللعبة"); return; }
+    // Use the live Supabase profile first; the local room profile can lag behind
+    // an avatar/name change made moments before opening the game.
+    const liveProfile = cloudProfile?.id === data.session.user.id ? cloudProfile : null;
+    const profileName = String((liveProfile as any)?.display_name || liveProfile?.name || meU.name || "لاعب");
+    const profileAvatar = String(liveProfile?.avatar_url || (liveProfile as any)?.avatar || meU.avatar || "");
     rouletteFrameRef.current?.contentWindow?.postMessage({
       type: "VOX_ROULETTE_AUTH",
       accessToken: data.session.access_token,
       refreshToken: data.session.refresh_token,
       supabaseUrl: import.meta.env["VITE_SUPABASE_URL"],
       publishableKey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
-      user: { id: data.session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
+      user: { id: data.session.user.id, name: profileName, avatar: profileAvatar },
     }, targetOrigin);
   };
   useEffect(() => {
@@ -371,20 +376,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [nav]);
   useEffect(() => {
     if (!rouletteOpen) return;
+    // Send the current profile on open and whenever the app session/profile changes.
     void sendRouletteAuth();
     const { data } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!session?.access_token) return;
-      rouletteFrameRef.current?.contentWindow?.postMessage({
-        type: "VOX_ROULETTE_AUTH",
-        accessToken: session.access_token,
-        refreshToken: session.refresh_token,
-        supabaseUrl: import.meta.env["VITE_SUPABASE_URL"],
-        publishableKey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"],
-        user: { id: session.user.id, name: meU.name || "لاعب", avatar: meU.avatar || "" },
-      }, rouletteGameOriginRef.current);
+      if (session?.access_token) void sendRouletteAuth(rouletteGameOriginRef.current);
     });
     return () => data.subscription.unsubscribe();
-  }, [rouletteOpen, meU.name, meU.avatar]);
+  }, [rouletteOpen, meU.name, meU.avatar, cloudProfile?.id, cloudProfile?.name, cloudProfile?.avatar_url, (cloudProfile as any)?.display_name, (cloudProfile as any)?.avatar]);
   useEffect(() => {
     const channel = supabase.channel("global-server-megaphone")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "server_megaphone_events" }, payload => {
