@@ -2250,7 +2250,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </button>}
           {farmWheelCardEnabled && <button type="button" onClick={() => { setSheet(null); setFarmWheelOpen(true); }} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-amber-300/35 bg-night-foreground/5 p-2 text-center shadow-lg active:scale-[.98]">
             <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-xl border border-amber-300/35 bg-gradient-to-br from-[#477a45] via-[#244b3d] to-[#172b3e] shadow-inner">
-              <span className="text-6xl drop-shadow-lg">🎡</span>
+              <img src="https://raw.githubusercontent.com/m01270114218m-code/remix-of-3d-game-design-studio/main/src/assets/game/cabin.webp" alt="عجلة المزرعة" className="h-4/5 w-4/5 object-contain drop-shadow-lg" />
               <span className="absolute inset-x-1 bottom-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-black text-white">العب الآن</span>
             </span>
             <span className="truncate text-[12px] font-black text-night-foreground">عجلة المزرعة</span>
