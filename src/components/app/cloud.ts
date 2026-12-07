@@ -298,11 +298,18 @@ export function CloudBridge() {
   const queryClient = useQueryClient();
   const cloudQueryKey = ["cloud", auth?.userId ?? "public"] as const;
   const assetWorkerRegistered = useRef(false);
+  const publishedAssetsRef = useRef<{ source: CloudData['assets']; value: ReturnType<typeof readCloud>['assets'] } | null>(null);
   useEffect(() => {
     if (!data) return;
     installCatalog(data.catalog);
     installRooms(data.roomList);
-    publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: data.assets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime, presentation: a.presentation ?? null })), profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
+    const sourceAssets = data.assets;
+    const cachedAssets = publishedAssetsRef.current;
+    const publishedAssets = cachedAssets?.source === sourceAssets
+      ? cachedAssets.value
+      : sourceAssets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime, presentation: a.presentation ?? null }));
+    if (cachedAssets?.source !== sourceAssets) publishedAssetsRef.current = { source: sourceAssets, value: publishedAssets };
+    publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: publishedAssets, profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
     // Register the on-demand cache only. Never pre-download the entire asset
     // library in the background: that saturated mobile bandwidth, memory and CPU.
     if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !assetWorkerRegistered.current) {
