@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { useCloud } from "@/components/app/cloud";
+import { useCloudStateSlice } from "@/components/app/cloud-state";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { ART, FOOD_ART, FOOD_NAME, MEDAL_ART } from "@/game/assets";
 import {
@@ -67,6 +67,7 @@ type Action =
   | { type: "repeat" }
   | { type: "settle"; outcome: OutcomeId; balance: number }
   | { type: "failed" }
+  | { type: "wallet"; walletBalance: number }
   | { type: "next" };
 
 const STORAGE_KEY = "food-wheel-save-v1";
@@ -134,6 +135,10 @@ function reducer(state: GameState, action: Action): GameState {
     }
     case "failed":
       return { ...state, phase: "preparing", seconds: PREPARE_SECONDS, balance: state.balance + totalStaked(state.bets), bets: {}, outcome: null };
+    case "wallet": {
+      if (state.phase !== "preparing" && state.phase !== "betting") return state;
+      return { ...state, balance: Math.max(0, action.walletBalance - totalStaked(state.bets)) };
+    }
     case "settle": {
       if (state.phase !== "spinning") return state;
       const staked = totalStaked(state.bets);
@@ -225,8 +230,7 @@ function Coin({ className }: { className: string }) {
 }
 
 export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
-  const { data: cloud } = useCloud();
-  const profile = cloud?.profile ?? null;
+  const profile = useCloudStateSlice("profile");
   const [state, dispatch] = useReducer(reducer, initialState);
   const [chip, setChip] = useState<number>(CHIPS[0]);
   const [highlight, setHighlight] = useState<number | null>(null);
@@ -260,7 +264,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         setNotice("يجب تسجيل الدخول بحساب VOX ROYALE للعب");
         return;
       }
-      const current: Player = { id: data.user.id, name: String(profile.special_id || "لاعب") };
+      const current: Player = { id: data.user.id, name: String(profile.display_name || profile.name || profile.username || "لاعب") };
       setPlayer(current);
       const today = new Date().toDateString();
       const emptySaved: Saved = { round: 1, lastBets: {}, balance: 0, todayWin: 0, day: today, bestWin: 0, history: [], records: [] };
@@ -295,6 +299,15 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       // Saving is best effort.
     }
   }, [hydrated, state]);
+
+  // Keep the displayed wallet in sync with the canonical profile balance while
+  // preserving the locally reserved stake during an open betting phase.
+  useEffect(() => {
+    if (!hydrated || profile?.coins == null) return;
+    if (state.phase === "preparing" || state.phase === "betting") {
+      dispatch({ type: "wallet", walletBalance: Number(profile.coins) || 0 });
+    }
+  }, [hydrated, profile?.coins, state.phase]);
 
   // Countdown while bets are open.
   useEffect(() => {
@@ -432,7 +445,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-[2.5cqw] pt-[2.5cqw]">
             <div className="flex min-w-0 items-center gap-[1.4cqw] rounded-full bg-fw-ink/35 px-[2cqw] py-[0.6cqw]">
               <img src={String(profile?.avatar_url || profile?.avatar || "/avatar.webp")} onError={(event) => { event.currentTarget.src = "/avatar.webp"; }} alt="" className="size-[7cqw] shrink-0 rounded-full border border-fw-gold object-cover" />
-              <span className="max-w-[18cqw] truncate font-fw-display text-[2.7cqw] text-fw-cream">{String(profile?.display_name || profile?.name || "لاعب")}</span>
+              <span className="max-w-[18cqw] truncate font-fw-display text-[2.7cqw] text-fw-cream">{String(profile?.display_name || profile?.name || profile?.username || "لاعب")}</span>
               <span className="whitespace-nowrap font-fw-display text-[3.2cqw] text-fw-cream">الجولة: <span data-testid="round">{state.round}</span></span>
             </div>
             <div className="flex gap-[2cqw]">
