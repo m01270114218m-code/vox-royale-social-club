@@ -17,7 +17,7 @@ const foods = [
 ] as const;
 const fmt=(n:number)=>Math.max(0,Math.floor(n)).toLocaleString("en-US");
 type Config={enabled?:boolean;bet_seconds?:number;spin_seconds?:number;multipliers?:Record<string,number>;};
-export function FarmWheelGame(){
+export function FarmWheelGame({ embedded = false }: { embedded?: boolean }){
   const cloud=useCloud();
   const [balance,setBalance]=useState(Number(cloud.data?.profile?.coins??0));
   const [bets,setBets]=useState<Record<string,number>>({});
@@ -56,7 +56,7 @@ export function FarmWheelGame(){
       window.setTimeout(()=>{setPhase("result");window.setTimeout(()=>{setBets({});setOutcome(null);setWon(0);setSeconds(Number(config.bet_seconds??20));setPhase("betting");},3500);},Number(config.spin_seconds??5)*1000);
     }catch(e){setPhase("betting");setSeconds(Number(config.bet_seconds??20));setNotice(e instanceof Error?e.message:"تعذر تنفيذ الجولة. تحقق من الرصيد والاتصال.");}
   }
-  return <main dir="ltr" className="fw-root">
+  return <main dir="ltr" className={`fw-root ${embedded ? "fw-embedded" : ""}`}>
     <div className="fw-sheet" style={{backgroundImage:`url(${art.sky})`}}>
       <div className="fw-top"><span>الجولة التالية</span><div className="fw-tools"><button onClick={()=>setSoundOn(v=>!v)} aria-label="الصوت"><img src={art.music}/></button><button onClick={()=>setNotice("اختر الطعام من العجلة ثم حدد قيمة الرهان واضغط عليه.")} aria-label="المساعدة"><img src={art.help}/></button></div></div>
       <div className="fw-wheel">
@@ -76,6 +76,8 @@ export function FarmWheelGame(){
     </div>
     <style>{`
       .fw-root{min-height:calc(100dvh - 105px);display:flex;justify-content:center;align-items:flex-start;background:#14233d;padding:8px 0 24px;font-family:system-ui,sans-serif;color:#fff}
+      .fw-root.fw-embedded{min-height:100%;height:100%;overflow-y:auto;background:transparent;padding:88px 0 24px}
+      .fw-root.fw-embedded .fw-sheet{border-radius:20px 20px 0 0}
       .fw-sheet{width:min(100%,460px);min-height:700px;background-color:#77b6d0;background-size:cover;background-position:top center;border-radius:20px 20px 0 0;overflow:hidden;padding:12px 12px 18px;box-shadow:0 10px 30px #0005;position:relative}
       .fw-top{display:flex;align-items:center;justify-content:space-between;font-weight:900;font-size:13px}.fw-tools{display:flex;gap:8px}.fw-tools button{width:38px;height:38px;background:none;border:0}.fw-tools img{width:100%;height:100%;object-fit:contain}
       .fw-wheel{height:min(100vw,420px);max-height:420px;position:relative;margin:10px auto 0;aspect-ratio:1}
