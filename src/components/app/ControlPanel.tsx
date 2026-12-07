@@ -1987,6 +1987,16 @@ function RouletteSettings(p: P) {
       <div className="grid grid-cols-3 gap-2">{field('payout_seven','مضاعف 77',1,50)}{field('payout_melon','مضاعف البطيخ',1,50)}{field('payout_grape','مضاعف الزيتون',1,50)}</div>
       <Button className="h-11 w-full font-black" disabled={p.busy || total !== 100} onClick={saveAll}>حفظ إعدادات اللعبة</Button>
     </Block>
+     <Block title="صورة مكسب 77 داخل شريط الغرفة">
+       <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة نتيجة 77 لتظهر كصورة فعلية داخل شريط المكسب بدل رمز الرقم فقط.</p>
+       <Field label="صورة نتيجة 77">
+         <select className={fieldClass} value={String(cfg['seven_win_asset_id'] ?? '')} onChange={e => void update('roulette_game',{seven_win_asset_id:e.target.value || null})}>
+           <option value="">استخدم صورة بطاقة روليت 77</option>
+           {winBarAssets.filter((asset: any) => String(asset.mime || asset.mime_type || '').startsWith('image/')).map((asset: any) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+         </select>
+       </Field>
+       {(() => { const selected = p.assets.find((asset: any) => asset.id === String(cfg['seven_win_asset_id'] ?? '')); return selected?.url ? <div className="mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-xl bg-slate-950 p-1"><img src={selected.url} alt="نتيجة 77" className="h-full w-full object-contain" /></div> : null; })()}
+     </Block>
      <Block title="شريط مكاسب الروليت في كل الغرف">
        <div className="flex items-center justify-between text-[12px] font-bold text-navy"><span>تفعيل شريط المكاسب</span><Switch checked={winBarCfg['roulette_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{roulette_win_bar_enabled:v})}/></div>
        <Field label="أصل شريط مكاسب اللعبة من Supabase">
