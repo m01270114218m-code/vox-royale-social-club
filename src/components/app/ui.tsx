@@ -260,9 +260,13 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
-  // Render the exact uploaded file. A failed request must never be replaced by
-  // a bundled mascot or another unrelated image; still release media lifecycle.
-  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
+  // Defer off-screen art so large rooms and profile lists do not compete for
+  // bandwidth/decoding at once. The service worker keeps the first successful
+  // Storage response locally for later views.
+  return <img src={src} alt={alt} loading="lazy" fetchPriority="auto" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={event => {
+    event.currentTarget.style.visibility = 'hidden';
+    console.warn('[assets] image unavailable:', src);
+  }} />;
 }
 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
