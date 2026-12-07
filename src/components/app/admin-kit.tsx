@@ -14,7 +14,7 @@ export const fieldClass = 'h-10 w-full rounded-xl border border-border bg-second
 export const ASSET_SECTIONS: readonly { k: string; n: string }[] = [
   { k: 'emoji', n: 'الإيموجي المتحرك' }, { k: 'gift', n: 'الهدايا' }, { k: 'entry', n: 'الدخوليات' }, { k: 'frame', n: 'الإطارات' }, { k: 'bubble', n: 'الفقاعات' },
   { k: 'seat', n: 'المايكات' }, { k: 'badge', n: 'الشارات' }, { k: 'sid', n: 'الأرقام المميزة' }, { k: 'vip', n: 'VIP' },
-  { k: 'level', n: 'المستويات' }, { k: 'banner', n: 'البنرات' }, { k: 'event', n: 'الفعاليات' }, { k: 'welcome', n: 'الترحيب' },
+  { k: 'level', n: 'المستويات' }, { k: 'voice_wave', n: 'موجات الصوت' }, { k: 'banner', n: 'البنرات' }, { k: 'event', n: 'الفعاليات' }, { k: 'welcome', n: 'الترحيب' },
   { k: 'room_frame', n: 'إطارات الغرف' }, { k: 'music', n: 'الأغاني' }, { k: 'splash', n: 'إعلان الفتح' }, { k: 'font', n: 'الخطوط' }, { k: 'bar_lucky', n: 'شريط الحظ' }, { k: 'bar_luxury', n: 'شريط الهدايا الفاخرة' }, { k: 'general', n: 'عام' },
 ];
 export const sectionName = (k: string) => ASSET_SECTIONS.find(s => s.k === k)?.n ?? k;
@@ -36,12 +36,15 @@ export function assetMime(name: string, type: string): string {
   return type || EXT_MIME[ext] || 'application/octet-stream';
 }
 export type AssetType = 'image' | 'gif' | 'video' | 'audio' | 'svga' | 'other';
-export function assetType(mime: string): AssetType {
-  if (mime.includes('svga')) return 'svga';
-  if (mime.includes('gif')) return 'gif';
-  if (mime.startsWith('image')) return 'image';
-  if (mime.startsWith('video')) return 'video';
-  if (mime.startsWith('audio')) return 'audio';
+export function assetType(mime: string, source = ''): AssetType {
+  const type = String(mime || '').toLowerCase();
+  const path = String(source || '').split(/[?#]/, 1)[0] ?? '';
+  const ext = path.split('/').pop()?.split('.').pop()?.toLowerCase() ?? '';
+  if (type.includes('svga') || ext === 'svga') return 'svga';
+  if (type.includes('gif') || ext === 'gif') return 'gif';
+  if (type.startsWith('video') || ['mp4','webm','mov','m4v','ogv','mkv','avi','mpeg','mpg','3gp','flv','ts'].includes(ext)) return 'video';
+  if (type.startsWith('image') || ['png','jpg','jpeg','webp','svg','avif','apng','bmp','tif','tiff','heic','heif'].includes(ext)) return 'image';
+  if (type.startsWith('audio') || ['mp3','wav','ogg','m4a','aac','flac','opus','wma','aiff','aif','amr','mid','midi','caf','ac3'].includes(ext)) return 'audio';
   return 'other';
 }
 /** Uploads one file into the private library under its section and records it. */
@@ -223,9 +226,11 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
     <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto">
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className="press flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-[10.5px] font-black text-primary"><Upload className="h-5 w-5" />{busy ? 'جارٍ الرفع' : 'رفع ملفات'}</button>
       {list.slice(0, visibleCount).map(a => {
-        const kind = assetType(a.mime || a.mime_type || '');
+        const kind = assetType(a.mime || a.mime_type || '', a.path || a.name || '');
         return <button type="button" key={a.id} title={a.name} onClick={() => { onChange(a.id); setPreviewAsset(a); }} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
-          {(kind === 'image' || kind === 'gif') && (a.url || previewUrls[a.id]) ? (
+          {kind === 'video' && (a.url || previewUrls[a.id]) ? (
+            <video src={a.url || previewUrls[a.id] || ''} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-contain" onLoadedMetadata={e => { try { e.currentTarget.currentTime = 0.04; } catch { /* wait for a decodable first frame */ } }} onLoadedData={e => e.currentTarget.pause()} />
+          ) : (kind === 'image' || kind === 'gif') && (a.url || previewUrls[a.id]) ? (
             <img
               src={a.url || previewUrls[a.id] || ''}
               alt={a.name}
@@ -246,13 +251,13 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
         <div className="grid min-h-48 place-items-center overflow-hidden rounded-xl bg-slate-950 p-3">
           {(() => {
             const previewUrl = previewAsset.url || previewUrls[previewAsset.id] || '';
-            const previewKind = assetType(previewAsset.mime || previewAsset.mime_type || '');
+            const previewKind = assetType(previewAsset.mime || previewAsset.mime_type || '', previewAsset.path || previewAsset.name || '');
             if (!previewUrl) return <span className="text-xs font-bold text-white">جارٍ تجهيز المعاينة…</span>;
             if (previewKind === 'audio') return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} controls className="w-full" />;
             if (previewKind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
             if (previewAs === 'frame' || previewAsset.section === 'frame' || previewAsset.category === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
               <img src={avatarAt(0)} alt="صورة مستخدم للمعاينة" className="h-24 w-24 rounded-full object-cover" />
-              <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+              <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} autoPlay muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
             </div>;
             return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={previewKind === 'video'} className="max-h-64 w-full object-contain" />;
           })()}
