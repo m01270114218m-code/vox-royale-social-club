@@ -63,3 +63,6 @@ Latest room fixes (2026-12-07T15:39:34.277Z):
 - Roulette 77 room iframe now targets the active Vercel main-branch deployment URL so its VOX auth handshake can connect again.
 - Admin asset previews now show GIF/video thumbnails and play entrance/frame videos in the preview instead of remaining on a blank paused frame.
 - Farm Wheel server odds are x5 90%, x10 7%, x15 2.5%, x25 0.5%, with x45 reserved for one server-scheduled random jackpot per hour; repeated consecutive results are excluded.
+
+
+Farm Wheel timing defaults are synchronized to 4 seconds preparation, 15 seconds betting, and 3 seconds spin; the admin settings show the same 15/3 values. The active Supabase settings row stores those timings and the weighted x5/x10/x15/x25 distribution.
