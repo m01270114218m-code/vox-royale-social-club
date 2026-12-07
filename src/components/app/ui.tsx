@@ -4,7 +4,6 @@ import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameK
 import { useCloudState } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
-import { NativeImage, NativeMediaLayer } from './native-media';
 
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
@@ -401,24 +400,20 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
       // never start the shrink timer from an error callback.
       setStarted(true);
     }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
-    {endedFrame && <NativeImage src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
+    {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady,nativeRenderer=false}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined;nativeRenderer?:boolean}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   if(!src)return null;
   const k=mediaKind(src,mime);
   if(k==='svga') {
     const fallback = <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
-    return nativeRenderer
-      ? <NativeMediaLayer src={src} mime={mime} kind="svga" className={className} loop={loop} controls={false} muted={true} playbackRate={playbackRate} introSkipSeconds={0} repeatCount={repeatCount} onEnded={onEnded} onReady={onReady} colorTolerance={colorTolerance} transparentColor={transparentColor} fallback={fallback}/>
-      : fallback;
+    return fallback;
   }
   if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video') {
     const fallback = <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>;
-    return nativeRenderer
-      ? <NativeMediaLayer src={src} mime={mime} kind="video" className={className} muted={muted ?? !controls} loop={loop} controls={controls} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} repeatCount={repeatCount} onEnded={onEnded} onReplay={onReplay} onReady={onReady} colorTolerance={colorTolerance} transparentColor={transparentColor} fallback={fallback}/>
-      : fallback;
+    return fallback;
   }
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay} onReady={onReady}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
@@ -426,20 +421,14 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
   if(chroma) {
     const fallback = <ChromaImage src={src} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
-    return nativeRenderer
-      ? <NativeMediaLayer src={src} mime={mime} kind="image" className={className} loop={loop} controls={false} muted={true} playbackRate={playbackRate} introSkipSeconds={0} repeatCount={repeatCount} onReady={onReady} colorTolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} transparentColor={transparentColor} fallback={fallback}/>
-      : fallback;
+    return fallback;
   }
   if ((ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) && (onEnded || playbackRate !== 1 || loop)) {
     const fallback = <GifMedia src={src} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
-    return nativeRenderer
-      ? <NativeMediaLayer src={src} mime={mime} kind="gif" className={className} loop={loop} controls={false} muted={true} playbackRate={playbackRate} introSkipSeconds={0} repeatCount={repeatCount} onEnded={onEnded} onReady={onReady} colorTolerance={colorTolerance} fallback={fallback}/>
-      : fallback;
+    return fallback;
   }
   const fallback = <LoadedAssetImage src={src} alt={alt} className={className} onReady={onReady}/>;
-  return nativeRenderer
-    ? <NativeMediaLayer src={src} mime={mime} kind="image" className={className} loop={loop} controls={false} muted={true} playbackRate={playbackRate} introSkipSeconds={0} repeatCount={repeatCount} onReady={onReady} colorTolerance={colorTolerance} fallback={fallback}/>
-    : fallback;
+  return fallback;
 }
 
 /** Color the admin set for a user's ID / name. */
