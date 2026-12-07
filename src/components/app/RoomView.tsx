@@ -2366,7 +2366,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTiers=vipRoot["tiers"]&&typeof vipRoot["tiers"]==="object"&&!Array.isArray(vipRoot["tiers"])?vipRoot["tiers"] as Record<string,unknown>:{};
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
-  const entryBarId=vipActive?String(vipTier["entry_bar_asset_id"]??""):"";
+  const entryBarId=vipActive?String(vipTier["vip_entry_bar_asset_id"]??vipTier["entry_bar_asset_id"]??""):"";
   const entryBarAsset=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url);
   const entryBar=entryBarAsset?.url;
   const entryMediaKind = cloud?.url ? mediaKind(cloud.url, cloud.mime) : "file";
