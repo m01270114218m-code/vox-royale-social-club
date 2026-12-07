@@ -680,13 +680,19 @@ function VipProtectionSettings(p: P) {
   }, [p.d.settings]);
   const tierSettings = read('vip_tiers');
   const tiers = obj(tierSettings['tiers']);
+  const tiersRef = useRef(tiers);
+  const [tiersSnapshot, setTiersSnapshot] = useState(tiers);
+  useEffect(() => {
+    tiersRef.current = tiers;
+    setTiersSnapshot(tiers);
+  }, [p.d.settings]);
   const [selectedTier, setSelectedTier] = useState(1);
   const [minVip, setMinVip] = useState(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10)));
   useEffect(() => setMinVip(String(Math.max(1, Number(cfg['min_vip'] ?? 10) || 10))), [cfg['min_vip']]);
   const saveNum = () => void update('vip_protection', { min_vip: Math.max(1, Math.min(100, Number(minVip) || 10)) });
   const vipCatalog = (kind: string) => p.d.catalog.filter(c => c.kind === kind && c.enabled);
   const sel = (key: string) => String(cfg[key] ?? '');
-  const tierCfg = obj(tiers[String(selectedTier)]);
+  const tierCfg = obj(tiersSnapshot[String(selectedTier)]);
   const tierCatalog = p.d.catalog.find(item => item.kind === 'vip' && item.rank === selectedTier);
   const saveTier = (patch: Record<string, Json>) => {
     const normalized: Record<string, Json> = { ...patch };
@@ -702,7 +708,16 @@ function VipProtectionSettings(p: P) {
       if (Object.prototype.hasOwnProperty.call(patch, primary)) normalized[legacy] = patch[primary]!;
       else if (Object.prototype.hasOwnProperty.call(patch, legacy)) normalized[primary] = patch[legacy]!;
     }
-    void update('vip_tiers', { tiers: { ...tiers, [String(selectedTier)]: { ...tierCfg, ...normalized } } as Json });
+    const tierKey = String(selectedTier);
+    const nextTiers = {
+      ...tiersRef.current,
+      [tierKey]: { ...obj(tiersRef.current[tierKey]), ...normalized },
+    };
+    // Update the picker immediately and serialize against the latest tier map,
+    // rather than repeatedly spreading a stale settings snapshot.
+    tiersRef.current = nextTiers;
+    setTiersSnapshot(nextTiers);
+    void update('vip_tiers', { tiers: nextTiers as Json });
   };
   const tierValue = (key: string) => {
     const aliases: Record<string, string> = {
