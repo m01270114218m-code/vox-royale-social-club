@@ -19,10 +19,13 @@ import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Emp
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
-  { n: 'المستخدمون', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'style', n: 'ألوان الاسم', i: Palette }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }] },
+  { n: 'المستخدمون والإدارة', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }, { k: 'style', n: 'ألوان الاسم', i: Palette }] },
+  { n: 'المعرفات والشارات', items: [{ k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'level', n: 'المستويات', i: TrendingUp }] },
+  { n: 'VIP والمقتنيات', items: [{ k: 'vip', n: 'VIP', i: Crown }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }] },
+  { n: 'شرائط الهدايا', items: [{ k: 'gift_bars', n: 'إدارة شرائط الهدايا', i: Gift }] },
+  { n: 'الصوت وموجات الحركة', items: [{ k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
+  { n: 'واجهة التطبيق ومكتبة الأصول', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'profile_card', n: 'بطاقة ملف تعريف المستخدم', i: ImageIcon }, { k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات اللعبة', i: CircleDashed }] },
-  { n: 'المحتوى والمتجر', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }, { k: 'gift_bars', n: 'شرائط الهدايا', i: Gift }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'vip', n: 'VIP', i: Crown }, { k: 'level', n: 'المستويات', i: TrendingUp }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
-  { n: 'واجهة التطبيق', items: [{ k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -48,7 +51,7 @@ export function ControlPanel() {
   const admin = canAdmin(d?.roles ?? []);
   const catalogAssetsQuery = useQuery({
     queryKey: ['admin-catalog-assets', d?.profile?.id],
-    enabled: !!d?.profile?.id && admin && (catalogKinds.includes(section) || ['room_assets', 'asset_sounds', 'voice_wave', 'asset_display', 'updates', 'typography'].includes(section)),
+    enabled: !!d?.profile?.id && admin && (catalogKinds.includes(section) || ['room_assets', 'asset_sounds', 'voice_wave', 'asset_display', 'updates', 'typography', 'profile_card'].includes(section)),
     staleTime: 60000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
@@ -144,6 +147,7 @@ export function ControlPanel() {
       {section === 'agencies' && <Agencies {...p} />}
       {section === 'rooms' && <Rooms {...p} />}
       {section === 'asset_display' && <AssetDisplay {...p} />}
+      {section === 'profile_card' && <ProfileCardSettings {...p} />}
       {section === 'voice_wave' && <VoiceWaveSettings {...p} />}
       {section === 'updates' && <Updates {...p} />}
       {section === 'development' && <Development {...p} />}
@@ -1425,15 +1429,56 @@ function VoiceWaveSettings(p: P) {
   const { read, update } = useSetting(p);
   const wave = read('voice_wave');
   const assetId = typeof wave['asset_id'] === 'string' ? String(wave['asset_id']) : '';
-  return <Block title="إعداد موجات الصوت في الغرف">
-    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر أصل موجة صوت ليظهر حول صورة المتحدث عندما يكون الميكروفون نشطاً. الإعدادات تُحفظ مركزياً وتظهر في كل الغرف دون تحديث التطبيق.</p>
-    <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
-    <div className="grid grid-cols-2 gap-2">
-      <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
-      <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
-      <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
-    </div>
-    <p className="mt-1 text-[10.5px] text-muted-foreground">السرعة 1 = طبيعية، أعلى = أسرع، أقل = أبطأ. الحجم يضبط التكبير، والعرض يضبط مساحة الأصل حول صورة المتحدث.</p>
+  const byUser = obj(wave['by_user']);
+  const [targetUid, setTargetUid] = useState('');
+  const userAssetId = targetUid ? String(byUser[targetUid] ?? '') : '';
+  const saveUserWave = (id: string | null) => {
+    if (!targetUid || !findProfile(p.d.profiles, targetUid)) return;
+    const next = { ...byUser };
+    if (id) next[targetUid] = id;
+    else delete next[targetUid];
+    void update('voice_wave', { by_user: next });
+  };
+  return <>
+    <Block title="موجة الصوت العامة">
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">هذه الموجة تظهر لكل المتحدثين افتراضياً. يمكنك تعيين موجة مختلفة لمستخدم محدد بالـ ID من القسم التالي، دون تغيير الموجة العامة لباقي المستخدمين.</p>
+      <AssetPicker includeAll assets={p.assets} section="general" value={assetId || null} onChange={id => void update('voice_wave', { asset_id: id ?? null })} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(wave['size'] ?? 1)} onBlur={e => void update('voice_wave', { size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
+        <Field label="عرض الموجة بالبكسل"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(wave['width'] ?? 42)} onBlur={e => void update('voice_wave', { width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
+        <Field label="سرعة الحركة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(wave['speed'] ?? 1)} onBlur={e => void update('voice_wave', { speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
+      </div>
+      <p className="mt-1 text-[10.5px] text-muted-foreground">السرعة 1 = طبيعية، أعلى = أسرع، أقل = أبطأ. الحجم يضبط التكبير، والعرض يضبط مساحة الأصل حول صورة المتحدث.</p>
+    </Block>
+    <Block title="تخصيص موجة لمستخدم محدد">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">اكتب ID المستخدم واختر موجة خاصة به. تظهر الموجة المخصصة لهذا المستخدم فقط عند حديثه؛ وتبقى الموجة العامة لبقية المستخدمين. اترك الاختيار فارغاً لإزالة التخصيص.</p>
+      <UserPick uid={targetUid} setUid={setTargetUid} profiles={p.d.profiles} label="ID المستخدم" />
+      {targetUid && findProfile(p.d.profiles, targetUid) && <AssetPicker includeAll assets={p.assets} section="general" value={userAssetId || null} onChange={saveUserWave} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />}
+      {targetUid && !findProfile(p.d.profiles, targetUid) && <p className="text-[11px] font-bold text-destructive">أدخل ID صحيحاً لمستخدم موجود.</p>}
+      {targetUid && userAssetId && <p className="text-[10.5px] text-primary">تم تعيين موجة خاصة لهذا المستخدم.</p>}
+    </Block>
+  </>;
+}
+
+function ProfileCardSettings(p: P) {
+  const { read, update } = useSetting(p);
+  const cfg = read('user_profile_cards');
+  const byUser = obj(cfg['by_user']);
+  const [targetUid, setTargetUid] = useState('');
+  const assetId = targetUid ? String(byUser[targetUid] ?? '') : '';
+  const saveCard = (id: string | null) => {
+    if (!targetUid || !findProfile(p.d.profiles, targetUid)) return;
+    const next = { ...byUser };
+    if (id) next[targetUid] = id;
+    else delete next[targetUid];
+    void update('user_profile_cards', { by_user: next });
+  };
+  return <Block title="بطاقة ملف تعريف المستخدم">
+    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">هذا أصل خلفية يظهر خلف بيانات الملف الشخصي في مكان البطاقة الحالية، وليس زرّاً أو بطاقة قابلة للضغط. الأصل المخصص للمستخدم له الأولوية على خلفية VIP؛ وإذا لم يوجد أصل مخصص أو VIP تظهر الخلفية باللون الأبيض، مع بقاء المقاس ومواقع العناصر كما هي.</p>
+    <UserPick uid={targetUid} setUid={setTargetUid} profiles={p.d.profiles} label="ID المستخدم" />
+    {targetUid && findProfile(p.d.profiles, targetUid) && <AssetPicker assets={p.assets} section="profile_card" value={assetId || null} onChange={saveCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />}
+    {targetUid && !findProfile(p.d.profiles, targetUid) && <p className="text-[11px] font-bold text-destructive">أدخل ID صحيحاً لمستخدم موجود.</p>}
+    {targetUid && assetId && <p className="text-[10.5px] text-primary">تم تعيين بطاقة خلفية لهذا المستخدم.</p>}
   </Block>;
 }
 

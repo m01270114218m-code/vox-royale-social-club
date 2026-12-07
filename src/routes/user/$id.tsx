@@ -28,8 +28,14 @@ function UserPage() {
   const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
   const vipProfile = data?.profiles.find((profile) => profile.id === u.id || String(profile.uid) === String(u.uid));
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
-  const profileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
-  const profileCardAsset = profileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === profileCardAssetId && asset.url) : undefined;
+  const userCardSettingRaw = data?.settings.find((setting: { key?: string }) => setting.key === "user_profile_cards")?.value;
+  const userCardSetting = userCardSettingRaw && typeof userCardSettingRaw === "object" && !Array.isArray(userCardSettingRaw) ? userCardSettingRaw as Record<string, unknown> : {};
+  const userCardMap = userCardSetting["by_user"] && typeof userCardSetting["by_user"] === "object" && !Array.isArray(userCardSetting["by_user"]) ? userCardSetting["by_user"] as Record<string, unknown> : {};
+  const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : "") ?? userCardMap[u.id] ?? "");
+  const assignedProfileCard = assignedProfileCardId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === assignedProfileCardId && asset.url) : undefined;
+  const vipProfileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
+  const vipProfileCard = vipProfileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === vipProfileCardAssetId && asset.url) : undefined;
+  const profileCardAsset = assignedProfileCard || vipProfileCard;
   const self = id === "me";
   const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
   const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? data?.catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
@@ -46,7 +52,7 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl">
+      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl bg-white">
         {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
         {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
         <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">

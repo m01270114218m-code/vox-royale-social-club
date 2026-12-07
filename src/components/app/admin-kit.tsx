@@ -14,7 +14,7 @@ export const fieldClass = 'h-10 w-full rounded-xl border border-border bg-second
 export const ASSET_SECTIONS: readonly { k: string; n: string }[] = [
   { k: 'emoji', n: 'الإيموجي المتحرك' }, { k: 'gift', n: 'الهدايا' }, { k: 'entry', n: 'الدخوليات' }, { k: 'frame', n: 'الإطارات' }, { k: 'bubble', n: 'الفقاعات' },
   { k: 'seat', n: 'المايكات' }, { k: 'badge', n: 'الشارات' }, { k: 'sid', n: 'الأرقام المميزة' }, { k: 'vip', n: 'VIP' },
-  { k: 'level', n: 'المستويات' }, { k: 'banner', n: 'البنرات' }, { k: 'event', n: 'الفعاليات' }, { k: 'welcome', n: 'الترحيب' },
+  { k: 'level', n: 'المستويات' }, { k: 'banner', n: 'البنرات' }, { k: 'event', n: 'الفعاليات' }, { k: 'welcome', n: 'الترحيب' }, { k: 'profile_card', n: 'بطاقة ملف تعريف المستخدم' },
   { k: 'room_frame', n: 'إطارات الغرف' }, { k: 'music', n: 'الأغاني' }, { k: 'splash', n: 'إعلان الفتح' }, { k: 'font', n: 'الخطوط' }, { k: 'bar_lucky', n: 'شريط الحظ' }, { k: 'bar_luxury', n: 'شريط الهدايا الفاخرة' }, { k: 'general', n: 'عام' },
 ];
 export const sectionName = (k: string) => ASSET_SECTIONS.find(s => s.k === k)?.n ?? k;
@@ -78,6 +78,7 @@ export async function uploadAsset(file: File, section: string, userId: string, n
     bubble: 'page_element',
     seat: 'page_element',
     welcome: 'page_element',
+    profile_card: 'page_element',
     bar_lucky: 'page_element',
     bar_luxury: 'page_element',
     emoji: 'icon',
