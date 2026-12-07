@@ -2166,7 +2166,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <RoomGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
-      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url} sevenWinImageUrl={rouletteCardImage?.url || sevenWinAsset?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
+      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url} sevenWinImageUrl={sevenWinAsset?.url || rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         const hasQueuedTicker = rouletteWinQueueRef.current.length > 0 || bannerQ.current.length > 0;
         rouletteWinTimerRef.current = setTimeout(() => {
@@ -2512,7 +2512,7 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const winnerProfile = profiles.find(profile => profile.id === event.user_id);
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || event.user_name || "لاعب");
   const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
-  const gameArt = gameImageUrl || sevenWinImageUrl || "/avatar.webp";
+  const gameArt = event.outcome === "seven" ? (sevenWinImageUrl || gameImageUrl || "/avatar.webp") : (gameImageUrl || sevenWinImageUrl || "/avatar.webp");
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
   useEffect(() => { if (!barAsset?.url) notifyReady(); }, [barAsset?.url]);
