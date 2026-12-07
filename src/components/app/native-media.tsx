@@ -94,12 +94,16 @@ function hasHigherOverlappingSibling(element: HTMLElement) {
   while (node?.parentElement) {
     const ownStyle = getComputedStyle(node);
     const ownZ = ownStyle.zIndex === "auto" ? 0 : Number(ownStyle.zIndex) || 0;
-    for (const sibling of Array.from(node.parentElement.children)) {
+    const siblings = Array.from(node.parentElement.children);
+    const nodeIndex = siblings.indexOf(node);
+    for (const sibling of siblings) {
       if (!(sibling instanceof HTMLElement) || sibling === node) continue;
       if (sibling.querySelector("[data-native-media-kind]")) continue;
       const style = getComputedStyle(sibling);
       const z = style.zIndex === "auto" ? 0 : Number(style.zIndex) || 0;
-      if (z <= ownZ || style.display === "none" || style.visibility === "hidden" || Number(style.opacity) <= 0) continue;
+      const siblingIndex = siblings.indexOf(sibling);
+      const paintsAbove = z > ownZ || (z === ownZ && siblingIndex > nodeIndex);
+      if (!paintsAbove || style.display === "none" || style.visibility === "hidden" || Number(style.opacity) <= 0) continue;
       const rect = sibling.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0 &&
           rect.left < mediaRect.right && rect.right > mediaRect.left &&
