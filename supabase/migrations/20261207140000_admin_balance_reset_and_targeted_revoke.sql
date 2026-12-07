@@ -56,10 +56,9 @@ begin
   select id into target
     from public.profiles
    where uid::text = btrim(p_target_uid)
-      or public_id::text = btrim(p_target_uid)
       or special_id = btrim(p_target_uid)
    order by case when special_id = btrim(p_target_uid) then 0
-                 when public_id::text = btrim(p_target_uid) then 1 else 2 end
+                 else 1 end
    limit 1
    for update;
 
@@ -76,7 +75,6 @@ begin
       update public.profiles set gift_value = 0, updated_at = now() where id = target;
     when 'remove_vip' then
       update public.profiles set vip = 0, vip_until = null, updated_at = now() where id = target;
-      delete from public.user_vips where user_id = target;
       delete from public.user_items ui
        using public.app_catalog c
        where ui.catalog_id = c.id and ui.user_id = target and c.kind = 'vip';
