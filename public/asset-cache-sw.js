@@ -56,38 +56,22 @@ self.addEventListener("fetch", event => {
   const info = assetInfo(event.request);
   if (!info) return;
 
-  // The APK snapshot is the first paint source. Never make the user wait for
-  // Supabase or a signed-URL round trip before showing an already bundled asset.
-  // Refresh the same versioned cache key in the background so the next render
-  // can use a newer online copy without delaying this render.
-  const refreshRemote = async cache => {
-    if (isStreamMedia(event.request)) return;
-    try {
-      const response = await fetch(event.request, { cache: "no-store" });
-      if (response.status === 200 && response.type !== "opaque") {
-        await cache.put(info.key, response.clone());
-      }
-    } catch (_) { /* The bundled snapshot remains the reliable offline source. */ }
-  };
+  // APK-bundled objects are authoritative for this installed build. Do not
+  // trigger a background Supabase download for bytes already shipped locally.
+  // A newly uploaded object absent from this APK falls through to Storage below.
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
     if (!isStreamMedia(event.request)) {
       const hit = await cache.match(info.key);
-      if (hit) {
-        event.waitUntil(refreshRemote(cache));
-        return hit;
-      }
+      if (hit) return hit;
     }
 
     try {
       const bundled = await fetch(info.local, { cache: "force-cache" });
       if (bundled.ok) {
         if (!isStreamMedia(event.request)) {
-          event.waitUntil((async () => {
-            await cache.put(info.key, bundled.clone());
-            await refreshRemote(cache);
-          })());
+          event.waitUntil(cache.put(info.key, bundled.clone()));
         }
         return bundled;
       }
