@@ -1651,8 +1651,23 @@ function Rooms({ d, busy, save }: P) {
   </div>; })}</Block>;
 }
 function useSetting({ d, save }: Pick<P, 'd' | 'save'>) {
-  const read = (key: string) => obj(d.settings.find(s => s.key === key)?.value);
-  const update = (key: string, patch: Record<string, Json>) => save(() => supabase.from('app_settings').upsert({ key, setting_key: key, value: { ...read(key), ...patch } } as any));
+  // Keep an optimistic per-key snapshot so two quick asset selections cannot
+  // each merge against the same stale d.settings value and overwrite one another.
+  const latest = useRef<Record<string, Record<string, Json>>>({});
+  useEffect(() => {
+    for (const setting of d.settings) latest.current[setting.key] = obj(setting.value);
+  }, [d.settings]);
+  const read = (key: string) => latest.current[key] ?? obj(d.settings.find(s => s.key === key)?.value);
+  const update = (key: string, patch: Record<string, Json>) => {
+    const previous = read(key);
+    const value = { ...previous, ...patch };
+    latest.current[key] = value;
+    return save(async () => {
+      const result = await supabase.from('app_settings').upsert({ key, setting_key: key, value } as any);
+      if (result.error && latest.current[key] === value) latest.current[key] = previous;
+      return result;
+    });
+  };
   return { read, update };
 }
 function Updates(p: P) {
