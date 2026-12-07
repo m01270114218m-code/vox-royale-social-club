@@ -27,3 +27,8 @@ npm run dev
 - TypeScript
 - React
 - Tailwind CSS
+
+
+## Cloudflare Pages
+
+The web app is deployed from the `room-assets-performance-fixes-2026-12-07` branch. Static build output is generated with `npm run build` into `dist`.
