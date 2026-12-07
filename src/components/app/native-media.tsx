@@ -348,39 +348,3 @@ export type NativeImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> 
 
 export function NativeImage({
   src, mime: _mime, alt = "", className = "", style, loading = "eager", onError, title, width, height, ...rest
-}: NativeImageProps) {
-  return <img src={src} alt={alt} className={className} style={{
-    ...style,
-    ...(width !== undefined && style?.width === undefined ? { width } : {}),
-    ...(height !== undefined && style?.height === undefined ? { height } : {}),
-  }} loading={loading} decoding="async" onError={onError} title={title} width={width} height={height} {...rest} />;
-}: NativeImageProps) {
-  const nativeStyle: CSSProperties = {
-    ...style,
-    ...(width !== undefined && style?.width === undefined ? { width } : {}),
-    ...(height !== undefined && style?.height === undefined ? { height } : {}),
-  };
-  const fallback = <img src={src} alt={alt} className={className} style={nativeStyle} loading={loading} onError={onError} title={title} width={width} height={height} {...rest} />;
-  return (
-    <NativeMediaLayer
-      src={src}
-      mime={mime}
-      kind={(mime ?? "").toLowerCase().includes("gif") || (src.split("?")[0]?.toLowerCase().endsWith(".gif") ?? false) ? "gif" : "image"}
-      className={className}
-      style={nativeStyle}
-      alt={alt}
-      title={title}
-      loop={true}
-      controls={false}
-      muted={true}
-      playbackRate={1}
-      introSkipSeconds={0}
-      repeatCount={1}
-      colorTolerance={18}
-      clipShape={clipShape}
-      cornerRadius={cornerRadius}
-      lazy={loading === "lazy"}
-      fallback={fallback}
-    />
-  );
-}
