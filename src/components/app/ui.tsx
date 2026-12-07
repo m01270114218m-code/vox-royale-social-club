@@ -4,7 +4,7 @@ import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameK
 import { useCloudState } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
-import { NativeImage } from './native-media';
+import { NativeImage, NativeMediaLayer } from './native-media';
 
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
