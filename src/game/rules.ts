@@ -40,13 +40,13 @@ export const GROUP_ITEMS: Record<GroupId, readonly ItemId[]> = {
 /** Normal-result weights out of 10,000. The x45 result is server-scheduled once per hour. */
 export const WEIGHTS: Record<ItemId, number> = {
   chicken: 0,
-  octopus: 200,
-  fish: 600,
-  meat: 1_200,
-  grapes: 2_000,
-  lettuce: 2_000,
-  corn: 2_000,
-  strawberry: 2_000,
+  octopus: 50,
+  fish: 250,
+  meat: 700,
+  grapes: 2_250,
+  lettuce: 2_250,
+  corn: 2_250,
+  strawberry: 2_250,
 };
 
 /** A player may bet on at most this many of the eight foods in one round. */
