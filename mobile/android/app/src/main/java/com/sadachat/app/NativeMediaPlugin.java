@@ -29,7 +29,6 @@ import androidx.vectordrawable.graphics.drawable.Animatable2Compat;
 
 import com.caverock.androidsvg.SVG;
 import com.bumptech.glide.Glide;
-import com.bumptech.glide.RequestManager;
 import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.request.target.CustomTarget;
 import com.bumptech.glide.request.transition.Transition;
@@ -56,7 +55,6 @@ public class NativeMediaPlugin extends Plugin {
     private final Map<String, MediaSlot> slots = new HashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private FrameLayout overlayHost;
-    private RequestManager glide;
 
     private static final class MediaSlot {
         String id;
@@ -81,12 +79,6 @@ public class NativeMediaPlugin extends Plugin {
         String transparentColor;
         int colorTolerance;
         String scaleMode = "contain";
-    }
-
-    @Override
-    public void load() {
-        super.load();
-        glide = Glide.with(this);
     }
 
     @PluginMethod
@@ -419,9 +411,9 @@ public class NativeMediaPlugin extends Plugin {
             Uri uri = Uri.parse(source);
             if (isCapacitorLocal(uri)) {
                 String assetPath = "public" + uri.getPath();
-                parser.decodeFromAssets(assetPath, callback);
+                parser.decodeFromAssets(assetPath, callback, null);
             } else {
-                parser.decodeFromURL(new URL(source), callback);
+                parser.decodeFromURL(new URL(source), callback, null);
             }
         } catch (Exception error) {
             emitError(slot, error.getMessage() == null ? "SVGA source invalid" : error.getMessage());
