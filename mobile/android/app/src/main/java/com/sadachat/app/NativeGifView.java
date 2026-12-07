@@ -3,6 +3,8 @@ package com.sadachat.app;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Movie;
 import android.graphics.Paint;
 import android.os.SystemClock;
@@ -23,7 +25,7 @@ public final class NativeGifView extends View {
     private boolean running;
     private boolean endedSent;
 
-    public NativeGifView(Context context, float speed, boolean loop, int totalCycles, String scaleMode, Runnable onEnded) {
+    public NativeGifView(Context context, float speed, boolean loop, int totalCycles, String scaleMode, float saturation, Runnable onEnded) {
         super(context);
         this.speed = Math.max(0.1f, Math.min(10f, speed));
         this.loop = loop;
@@ -31,6 +33,7 @@ public final class NativeGifView extends View {
         this.cover = "cover".equals(scaleMode);
         this.fill = "fill".equals(scaleMode);
         this.onEnded = onEnded;
+        if (saturation < 0.999f) { ColorMatrix matrix = new ColorMatrix(); matrix.setSaturation(Math.max(0f, Math.min(1f, saturation))); paint.setColorFilter(new ColorMatrixColorFilter(matrix)); }
         setLayerType(View.LAYER_TYPE_SOFTWARE, null);
         setBackgroundColor(Color.TRANSPARENT);
     }
