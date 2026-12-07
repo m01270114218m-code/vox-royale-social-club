@@ -119,14 +119,17 @@ export function addBet(bets: Bets, target: BetTarget, chip: number): Bets {
 }
 
 /** Picks the round result from a random number in [0, 1). */
-export function pickOutcome(random: number): OutcomeId {
-  const total = ITEM_IDS.reduce((sum, id) => sum + WEIGHTS[id], 0);
+export function pickOutcome(random: number, previous?: OutcomeId | null): OutcomeId {
+  // Avoid a repeated result in consecutive free/demo rounds while preserving
+  // the configured weighted distribution across the remaining outcomes.
+  const total = ITEM_IDS.reduce((sum, id) => sum + (id === previous ? 0 : WEIGHTS[id]), 0);
   let cursor = Math.min(Math.max(random, 0), 0.999999) * total;
   for (const id of ITEM_IDS) {
+    if (id === previous) continue;
     cursor -= WEIGHTS[id];
     if (cursor < 0) return id;
   }
-  return "grapes";
+  return ITEM_IDS.find(id => id !== previous && WEIGHTS[id] > 0) ?? "grapes";
 }
 
 export function totalStaked(bets: Bets): number {
