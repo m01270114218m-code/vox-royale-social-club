@@ -262,10 +262,13 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
   // Render the exact uploaded file. A failed request must never be replaced by
   // a bundled mascot or another unrelated image; still release media lifecycle.
-  return <img src={src} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
+  return <img src={src} alt={alt} loading="lazy" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
 }
 
-function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
+function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, autoPlay = false, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; autoPlay?: boolean; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
+  // Video is opt-in: off-screen/configured media must not fetch or decode until
+  // the user opens it, or the gift/room event explicitly starts it.
+  const [activated, setActivated] = useState(autoPlay);
   const [started, setStarted] = useState(false);
   const [endedFrame, setEndedFrame] = useState<string | null>(null);
   const ready = useRef(onReady);
@@ -280,6 +283,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   replayCallback.current = onReplay;
   endedCallback.current = onEnded;
   useEffect(() => {
+    setActivated(autoPlay);
     setStarted(false);
     setEndedFrame(null);
     seekReady.current = false;
@@ -393,13 +397,13 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // Preserve an explicit caller position (especially absolute room-card
   // backgrounds). For ordinary media, keep the wrapper positioned for its video.
   const hasPosition = /(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className);
-  return <span className={`${hasPosition ? '' : 'relative'} block ${className}`}>
-    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
+  return <span className={`${hasPosition ? '' : 'relative'} block ${className}`} onClick={!activated ? () => setActivated(true) : undefined} role={!activated ? 'button' : undefined} aria-label={!activated ? 'تشغيل الفيديو' : undefined}>
+    {activated && <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="metadata" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
       // A decode/network error is not playback completion. Keep the media
       // at full size and wait for a real ended event or a successful retry;
       // never start the shrink timer from an error callback.
       setStarted(true);
-    }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
+    }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />}
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
@@ -408,7 +412,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const k=mediaKind(src,mime);
   if(k==='svga')return <Svga src={src} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
   if(k==='pdf')return <iframe src={src} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
-  if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
+  if(k==='video')return <LoadedAssetVideo src={src} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} autoPlay={autoPlay} onReady={onReady}/>
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={src} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay} onReady={onReady}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(src.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
   const ext=(src.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
