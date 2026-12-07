@@ -8,18 +8,17 @@ function assetInfo(input) {
     const at = url.pathname.indexOf(marker);
     if (at < 0) return null;
     const tail = url.pathname.slice(at + marker.length);
-    const match = tail.match(/^(?:sign|public|authenticated)\/app-assets\/(.+)$/);
+    const match = tail.match(/^(?:sign|public|authenticated)\/([^/]+)\/(.+)$/);
     if (!match) return null;
-    const bucket = decodeURIComponent(match[1]);\n    const objectPath = decodeURIComponent(match[2]);
-    // Native video playback relies on byte-range requests. Let Android WebView
-    // stream MP4/MOV/WebM directly from Storage instead of reconstructing ranges
-    // from CacheStorage blobs (which can truncate or restart clips on WebView).
-    if (/\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|3gp|mpeg|mpg|flv|ts)$/i.test(objectPath)) return null;
+    const bucket = decodeURIComponent(match[1]);
+    const objectPath = decodeURIComponent(match[2]);
     const version = url.searchParams.get("voxv") || "1";
-    return { bucket, objectPath, local: "/vox-bundled-assets/" + encodeURIComponent(bucket) + "/" + objectPath.split("/").map(encodeURIComponent).join("/"), key: new URL(STORAGE_PREFIX + encodeURIComponent(bucket + "/" + objectPath) + "?v=" + encodeURIComponent(version), self.location.origin).href };
-  } catch (_) {
-    return null;
-  }
+    return {
+      bucket, objectPath,
+      local: "/vox-bundled-assets/" + encodeURIComponent(bucket) + "/" + objectPath.split("/").map(encodeURIComponent).join("/"),
+      key: new URL(STORAGE_PREFIX + encodeURIComponent(bucket + "/" + objectPath) + "?v=" + encodeURIComponent(version), self.location.origin).href
+    };
+  } catch (_) { return null; }
 }
 
 async function cachedResponse(request, cache) {
@@ -34,9 +33,7 @@ async function cachedResponse(request, cache) {
   const blob = await response.blob();
   const start = match[1] ? Number(match[1]) : Math.max(0, blob.size - Number(match[2] || 0));
   const end = match[2] && match[1] ? Math.min(blob.size - 1, Number(match[2])) : blob.size - 1;
-  if (start > end || start >= blob.size) {
-    return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + blob.size } });
-  }
+  if (start > end || start >= blob.size) return new Response(null, { status: 416, headers: { "Content-Range": "bytes */" + blob.size } });
   const part = blob.slice(start, end + 1, blob.type);
   const headers = new Headers(response.headers);
   headers.delete("Content-Encoding");
@@ -55,12 +52,17 @@ self.addEventListener("fetch", event => {
     const cache = await caches.open(CACHE_NAME);
     const hit = await cachedResponse(event.request, cache);
     if (hit) return hit;
-    const response = await fetch(event.request);
-    if (response.status === 200 && response.type !== "opaque") {
-      const info = assetInfo(event.request);
-      if (info) await cache.put(info.key, response.clone());
-    }
-    return response;
+    const info = assetInfo(event.request);
+    try {
+      const response = await fetch(event.request);
+      if (response.status === 200 && response.type !== "opaque" && info) await cache.put(info.key, response.clone());
+      if (response.ok) return response;
+    } catch (_) { /* Offline: try the matching object included in this APK. */ }
+    try {
+      const bundled = await fetch(info.local, { cache: "force-cache" });
+      if (bundled.ok) return bundled;
+    } catch (_) { /* Both sources failed. */ }
+    return new Response("Asset unavailable in Storage and bundled APK snapshot.", { status: 503 });
   })());
 });
 
@@ -71,10 +73,7 @@ self.addEventListener("message", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     const wanted = new Set();
-    let failed = false;
-    let cursor = 0;
-    let downloaded = 0;
-    let reused = 0;
+    let failed = false, cursor = 0, downloaded = 0, reused = 0;
     const worker = async () => {
       while (cursor < urls.length) {
         const url = urls[cursor++];
@@ -90,26 +89,18 @@ self.addEventListener("message", event => {
             await cache.put(info.key, response);
             downloaded++;
             stored = true;
-          } catch (_) {
-            if (attempt === 2) failed = true;
-          }
+          } catch (_) { if (attempt === 2) failed = true; }
         }
       }
     };
-    // Limit parallel downloads for mobile devices; cache.put stores complete
-    // responses atomically, leaving the previous version available until ready.
     await Promise.all(Array.from({ length: Math.min(6, Math.max(1, urls.length)) }, worker));
     const complete = authoritative && !failed;
     if (complete) {
       for (const request of await cache.keys()) {
-        if (request.url.startsWith(self.location.origin + STORAGE_PREFIX) && !wanted.has(request.url)) {
-          await cache.delete(request);
-        }
+        if (request.url.startsWith(self.location.origin + STORAGE_PREFIX) && !wanted.has(request.url)) await cache.delete(request);
       }
     }
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const client of clients) {
-      client.postMessage({ type: "VOX_ASSETS_SYNCED", total: wanted.size, downloaded, reused, failed: failed || !authoritative, complete });
-    }
+    for (const client of clients) client.postMessage({ type: "VOX_ASSETS_SYNCED", total: wanted.size, downloaded, reused, failed: failed || !authoritative, complete });
   })());
 });
