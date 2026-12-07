@@ -14,7 +14,7 @@ type NativeMediaPlugin = {
   attach(options: {
     id: string; src: string; kind: "video" | "image" | "gif" | "svga";
     loop: boolean; controls: boolean; muted: boolean; playbackRate: number;
-    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number;
+    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill";
     x: number; y: number; width: number; height: number; visible: boolean;
   }): Promise<void>;
   syncBounds(options: { items: Array<{
@@ -142,6 +142,8 @@ export function NativeMediaLayer({
     const element = elementRef.current;
     if (!element) return;
     let alive = true;
+    readySent.current = false;
+    setNativeFailed(false);
     let listener: PluginListenerHandle | undefined;
     let removeTarget: (() => void) | undefined;
     const nativeId = id.current;
@@ -169,6 +171,7 @@ export function NativeMediaLayer({
           id: nativeId, src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
           x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
           transparentColor: transparentColor ?? "", colorTolerance,
+          scaleMode: className.includes("object-cover") ? "cover" : className.includes("object-fill") ? "fill" : "contain",
         });
         if (!alive) {
           await NativeMedia.detach({ id: nativeId });
@@ -194,7 +197,7 @@ export function NativeMediaLayer({
     <span
       ref={elementRef}
       className={kind === "video"
-        ? `block ${className}`
+        ? `${/(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className) ? "" : "relative"} block ${className}`
         : `inline-block ${className}`}
       aria-hidden="true"
       data-native-media-kind={kind}
