@@ -495,7 +495,7 @@ function Assets({ d, busy, save, refresh }: P) {
     <p className="text-[10px] text-muted-foreground">يتم عرض 12 أصلًا فقط في كل دفعة. المعاينات المتحركة لا تعمل تلقائيًا حتى لا تستهلك ذاكرة ومعالج الهاتف.</p>
     <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
       <button type="button" onClick={() => setPreviewAsset(a)} className="grid h-28 w-full place-items-center overflow-hidden rounded-xl bg-muted">
-        <span className="flex flex-col items-center gap-1 text-[11px] font-black text-muted-foreground"><span className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary">▶</span>معاينة</span>
+        <span className="text-[11px] font-black text-muted-foreground">معاينة</span>
       </button>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
