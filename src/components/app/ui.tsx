@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { frames, roleImg, icons, images, avatarAt, sidTone, type FrameKey } from "./data";
-import { useCloudState } from './cloud-state';
+import { useCloudStateSlice } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
 
 /** Avatar with an optional decorative frame drawn around it. */
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
-  const { catalog, assets, settings } = useCloudState();
+  const catalog = useCloudStateSlice('catalog');
+  const assets = useCloudStateSlice('assets');
+  const settings = useCloudStateSlice('settings');
   const isAssetFrame = typeof frame === "string" && frame.startsWith("asset-");
   const isCloudFrame = typeof frame === "string" && frame.startsWith("cloud-");
   const directFrameAsset = isAssetFrame
@@ -425,14 +427,17 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
 
 /** Color the admin set for a user's ID / name. */
 export function useUserColors(uid:string){
-  const {profiles,profile}=useCloudState();
+  const profiles=useCloudStateSlice('profiles');
+  const profile=useCloudStateSlice('profile');
   const row=uid==='me'?profile:profiles.find(p=>String(p.uid)===uid||p.id===uid||p.special_id===uid);
   return {name:row?.name_color??null,id:row?.id_color??null};
 }
 /** User name painted with the admin-selected color. */
 export function UserName({uid,name,className=''}:{uid:string;name:string;className?:string}){
   const c=useUserColors(uid);
-  const {profiles,settings,profile:currentProfile}=useCloudState();
+  const profiles=useCloudStateSlice('profiles');
+  const settings=useCloudStateSlice('settings');
+  const currentProfile=useCloudStateSlice('profile');
   const profile=uid==='me'?currentProfile:profiles.find(row=>String(row.uid)===uid||row.id===uid||row.special_id===uid);
   const vipLevel=Math.max(0,Number(profile?.vip??0));
   const vipActive=!!profile&&vipLevel>0&&(!profile.vip_until||Date.parse(profile.vip_until)>Date.now());
@@ -449,7 +454,11 @@ export function UserName({uid,name,className=''}:{uid:string;name:string;classNa
 /** User ID; transparent glass chip tinted with the admin color, special IDs animated. */
 export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: string | null; className?: string }) {
   const colors=useUserColors(uid);
-  const { settings, assets, profiles, catalog, profile: currentProfile } = useCloudState();
+  const settings=useCloudStateSlice('settings');
+  const assets=useCloudStateSlice('assets');
+  const profiles=useCloudStateSlice('profiles');
+  const catalog=useCloudStateSlice('catalog');
+  const currentProfile=useCloudStateSlice('profile');
   const row = uid === 'me' ? currentProfile : profiles.find(p => String(p.uid) === uid || p.id === uid || p.special_id === uid);
   const vipCfgRaw = settings.find(s => s.key === 'vip_protection')?.value;
   const vipCfg = vipCfgRaw && typeof vipCfgRaw === 'object' && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
@@ -507,7 +516,9 @@ export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; classNa
 
 /** Level badge — restore the original individual artwork for every level number. */
 export function LevelChip({ level }: { level: number }) {
-  const {catalog,assets,settings} = useCloudState();
+  const catalog=useCloudStateSlice('catalog');
+  const assets=useCloudStateSlice('assets');
+  const settings=useCloudStateSlice('settings');
   const lv=Math.min(100,Math.max(1,level));
   const custom=catalog.find(c=>c.kind==='level'&&c.rank===lv&&c.enabled);
   const levelArtRaw=settings.find(s=>s.key==='level_art')?.value;
@@ -524,7 +535,10 @@ export function LevelChip({ level }: { level: number }) {
 /** VIP badge — restore the original numbered VIP artwork and color tiers. */
 /** Active VIP membership badge using the newly isolated VIP artwork and admin-selected tier asset. */
 export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
-  const {settings,assets,profiles,profile:currentProfile} = useCloudState();
+  const settings=useCloudStateSlice('settings');
+  const assets=useCloudStateSlice('assets');
+  const profiles=useCloudStateSlice('profiles');
+  const currentProfile=useCloudStateSlice('profile');
   const profile = uid === 'me' ? currentProfile : uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : currentProfile;
   const level = Math.min(6,Math.max(0,Number(profile ? profile.vip : vip)));
   if (level <= 0) return null;
@@ -544,7 +558,8 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26,nowrap=false}:{userId:string;align?:'center'|'start';size?:number;nowrap?:boolean}) {
-  const {catalog,items}=useCloudState();
+  const catalog=useCloudStateSlice('catalog');
+  const items=useCloudStateSlice('items');
   const owned=new Set(items.filter(i=>i.user_id===userId).map(i=>i.catalog_id));
   const list=catalog.filter(c=>c.kind==='badge'&&c.enabled&&c.url&&owned.has(c.id));
   if(!userId||!list.length)return null;
