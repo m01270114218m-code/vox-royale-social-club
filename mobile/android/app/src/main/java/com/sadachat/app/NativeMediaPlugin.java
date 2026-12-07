@@ -338,10 +338,10 @@ public class NativeMediaPlugin extends Plugin {
 
 
     private void loadGif(MediaSlot slot) {
-        Uri uri = Uri.parse(slot.source);
-        if (isCapacitorLocal(uri)) {
+        String bundled = bundledAssetPath(slot.source);
+        if (bundled != null) {
             Thread worker = new Thread(() -> {
-                try (java.io.InputStream input = getActivity().getAssets().open("public" + uri.getPath())) {
+                try (java.io.InputStream input = getActivity().getAssets().open(bundled)) {
                     Movie movie = Movie.decodeStream(input);
                     if (movie == null) throw new IllegalStateException("Android GIF decoder returned no movie");
                     mainHandler.post(() -> {
@@ -377,10 +377,10 @@ public class NativeMediaPlugin extends Plugin {
     private void loadSvg(MediaSlot slot) {
         Thread worker = new Thread(() -> {
             try {
-                Uri uri = Uri.parse(slot.source);
+                String bundled = bundledAssetPath(slot.source);
                 java.io.InputStream stream;
-                if (isCapacitorLocal(uri)) {
-                    stream = getActivity().getAssets().open("public" + uri.getPath());
+                if (bundled != null) {
+                    stream = getActivity().getAssets().open(bundled);
                 } else {
                     stream = new URL(slot.source).openStream();
                 }
@@ -443,9 +443,8 @@ public class NativeMediaPlugin extends Plugin {
             @Override public void onError() { emitError(slot, "SVGA parse failed"); }
         };
         try {
-            Uri uri = Uri.parse(source);
-            if (isCapacitorLocal(uri)) {
-                String assetPath = "public" + uri.getPath();
+            String assetPath = bundledAssetPath(source);
+            if (assetPath != null) {
                 parser.decodeFromAssets(assetPath, callback, null);
             } else {
                 parser.decodeFromURL(new URL(source), callback, null);
@@ -468,16 +467,39 @@ public class NativeMediaPlugin extends Plugin {
         } catch (Exception ignored) { }
     }
 
-    private String resolveVideoSource(String source) {
+    private String bundledAssetPath(String source) {
         Uri uri = Uri.parse(source);
-        if (isCapacitorLocal(uri)) return "asset:///public" + uri.getPath();
-        return source;
+        String candidate = null;
+        if (isCapacitorLocal(uri)) {
+            candidate = "public" + uri.getPath();
+        } else {
+            String path = uri.getPath();
+            String marker = "/storage/v1/object/";
+            int index = path == null ? -1 : path.indexOf(marker);
+            if (index >= 0) {
+                String remainder = path.substring(index + marker.length());
+                String[] parts = remainder.split("/", 3);
+                if (parts.length == 3 && !parts[1].isEmpty() && !parts[2].isEmpty()) {
+                    candidate = "public/vox-bundled-assets/" + parts[1] + "/" + parts[2];
+                }
+            }
+        }
+        if (candidate == null) return null;
+        try (java.io.InputStream ignored = getActivity().getAssets().open(candidate)) {
+            return candidate;
+        } catch (Exception missing) {
+            return null;
+        }
+    }
+
+    private String resolveVideoSource(String source) {
+        String bundled = bundledAssetPath(source);
+        return bundled != null ? "asset:///" + bundled : source;
     }
 
     private String resolveImageSource(String source) {
-        Uri uri = Uri.parse(source);
-        if (isCapacitorLocal(uri)) return "file:///android_asset/public" + uri.getPath();
-        return source;
+        String bundled = bundledAssetPath(source);
+        return bundled != null ? "file:///android_asset/" + bundled : source;
     }
 
     private boolean isCapacitorLocal(Uri uri) {
