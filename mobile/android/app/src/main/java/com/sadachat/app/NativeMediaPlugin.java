@@ -10,6 +10,7 @@ import android.graphics.drawable.PictureDrawable;
 import android.graphics.Rect;
 import android.graphics.Outline;
 import android.net.Uri;
+import android.net.http.HttpResponseCache;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
@@ -60,6 +61,18 @@ public class NativeMediaPlugin extends Plugin {
     private final Map<String, MediaSlot> slots = new HashMap<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private FrameLayout overlayHost;
+
+    @Override
+    public void load() {
+        super.load();
+        try {
+            if (HttpResponseCache.getInstalled() == null) {
+                HttpResponseCache.install(new File(getContext().getCacheDir(), "native-media-http-cache"), 128L * 1024L * 1024L);
+            }
+        } catch (Exception ignored) {
+            // Local APK snapshots and Glide's own cache remain available if HTTP cache cannot be installed.
+        }
+    }
 
     private static final class MediaSlot {
         String id;
