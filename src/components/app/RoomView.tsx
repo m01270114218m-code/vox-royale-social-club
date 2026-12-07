@@ -2165,7 +2165,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <RoomGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
-      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url} sevenWinImageUrl={sevenWinAsset?.url || rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
+      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         const hasQueuedTicker = rouletteWinQueueRef.current.length > 0 || bannerQ.current.length > 0;
         rouletteWinTimerRef.current = setTimeout(() => {
