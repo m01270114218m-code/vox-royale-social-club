@@ -216,6 +216,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftBatches = useRef<Map<string, { gift: ShopGift; sender: User; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receivers: User[]; receiverIds: Set<string>; total: number; quantity: number; timer?: number }>>(new Map());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
+  const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => {
@@ -504,6 +505,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const shrinkMs = 2000;
     const k = Date.now() + Math.random();
     let finished = false;
+    let cancelled = false;
     let timer: number | undefined;
     let shrinkTimer: number | undefined;
     let startedAt = 0;
@@ -511,7 +513,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     let mediaEnded = !usesNativeEnd;
     let soundEnded = !gift.soundUrl;
     const finish = () => {
-      if (finished) return;
+      if (finished || cancelled) return;
       finished = true;
       if (timer) window.clearTimeout(timer);
       if (shrinkTimer) window.clearTimeout(shrinkTimer);
@@ -521,12 +523,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (audio) { audio.pause(); audio.currentTime = 0; audio.onended = null; audio.onerror = null; giftAudioRef.current.delete(k); }
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
+        giftCancelHandlersRef.current.delete(k);
+        if (cancelled) return;
         setBigGifts(current => current.filter(item => item.k !== k));
         showGiftFly(gift.img, targets, 1400, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : 0);
       }, shrinkMs);
     };
     const tryFinish = () => {
-      if (!startedAt || finished) return;
+      if (!startedAt || finished || cancelled) return;
       const remaining = duration - (Date.now() - startedAt);
       if (remaining > 0) {
         if (timer) window.clearTimeout(timer);
@@ -538,6 +542,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       // events instead of polling or allowing either track to loop.
     };
     const onVideoEnded = () => {
+      if (cancelled) return;
       mediaEnded = true;
       // If the source ends naturally (no configured repeat window), stop its
       // companion track at the same media boundary. Never leave audio running
@@ -554,13 +559,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     const onVideoReplay = () => {
       const audio = giftAudioRef.current.get(k);
-      if (!audio || finished) return;
+      if (!audio || finished || cancelled) return;
       mediaEnded = false;
       soundEnded = false;
       try { audio.currentTime = 0; } catch { /* the audio element will reset on play */ }
       void audio.play().catch(() => { soundEnded = true; tryFinish(); });
     };
     const onMediaReady = (video?: HTMLVideoElement) => {
+      if (cancelled) return;
       if (video && Number.isFinite(video.duration) && video.duration > 0) actualVideoDurationMs = video.duration * 1000;
       // A decode/network failure is not completion. Keep the original-size gift visible;
       // only a confirmed native ended event may start the shrink transition.
@@ -575,7 +581,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         audio.onerror = () => { soundEnded = true; tryFinish(); };
         giftAudioRef.current.set(k, audio);
         const startCompanionAudio = () => {
-          if (finished || !giftAudioRef.current.has(k)) return;
+          if (finished || cancelled || !giftAudioRef.current.has(k)) return;
           // Align the sound to the video's actual playback clock, not to the
           // time the network happened to finish loading the audio file.
           if (video && Number.isFinite(video.currentTime)) audio.currentTime = video.currentTime;
@@ -583,7 +589,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           void audio.play().catch(() => { soundEnded = true; tryFinish(); });
           if (video) {
             const syncTimer = window.setInterval(() => {
-              if (finished || mediaEnded || audio.ended || audio.paused) return;
+              if (finished || cancelled || mediaEnded || audio.ended || audio.paused) return;
               const drift = video.currentTime - audio.currentTime;
               if (Math.abs(drift) > 0.12) {
                 try { audio.currentTime = Math.max(0, video.currentTime); } catch { /* wait for next sync tick */ }
@@ -599,7 +605,35 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       timer = window.setTimeout(tryFinish, duration);
     };
     const loop = timedAnimatedLoop || loopVideoGiftForDuration;
+    const cancel = () => {
+      if (cancelled) return;
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+      if (shrinkTimer) window.clearTimeout(shrinkTimer);
+      const syncTimer = giftAudioSyncRef.current.get(k);
+      if (syncTimer !== undefined) { window.clearInterval(syncTimer); giftAudioSyncRef.current.delete(k); }
+      const audio = giftAudioRef.current.get(k);
+      if (audio) { audio.pause(); audio.currentTime = 0; audio.onended = null; audio.onerror = null; giftAudioRef.current.delete(k); }
+      giftCancelHandlersRef.current.delete(k);
+      setBigGifts(current => current.filter(item => item.k !== k));
+    };
+    giftCancelHandlersRef.current.set(k, cancel);
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
+  };
+
+  const cancelGiftAnimations = (broadcast = false) => {
+    if (broadcast) {
+      const channel = giftLiveChannelRef.current;
+      if (channel) void channel.send({ type: "broadcast", event: "gift_skip", payload: { room_id: roomDbId, user_id: cloud?.profile?.id ?? null, at: Date.now() } });
+    }
+    for (const cancel of [...giftCancelHandlersRef.current.values()]) cancel();
+    giftCancelHandlersRef.current.clear();
+    for (const audio of giftAudioRef.current.values()) { audio.pause(); audio.currentTime = 0; }
+    giftAudioRef.current.clear();
+    for (const timer of giftAudioSyncRef.current.values()) window.clearInterval(timer);
+    giftAudioSyncRef.current.clear();
+    setBigGifts([]);
+    setFlys([]);
   };
 
   const isVideoGift = (gift: ShopGift) => mediaKind(gift.img, gift.mime) === "video" ||
@@ -1323,6 +1357,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   useEffect(() => {
     if (!live || !roomDbId || !membershipReady) return;
     const channel = supabase.channel(`global-room-gifts:${roomDbId}`)
+      .on("broadcast", { event: "gift_skip" }, () => {
+        for (const cancel of [...giftCancelHandlersRef.current.values()]) cancel();
+        giftCancelHandlersRef.current.clear();
+        for (const audio of giftAudioRef.current.values()) { audio.pause(); audio.currentTime = 0; }
+        giftAudioRef.current.clear();
+        for (const timer of giftAudioSyncRef.current.values()) window.clearInterval(timer);
+        giftAudioSyncRef.current.clear();
+        setBigGifts([]);
+        setFlys([]);
+      })
       .on("postgres_changes", {
         event: "INSERT",
         schema: "public",
@@ -1416,24 +1460,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           }
         }
 
-        // Keep the existing banner eligibility, appearance and timed dismissal;
-        // only its audience changes from this room to every active room.
-        // Video gifts have their own room-only ticker above. Keep them out
-        // of the pre-existing lucky/luxury strips so those legacy bars remain
-        // unchanged and never duplicate the new video-gift announcement.
-        if (!isVideoGift(gift) && gift.lucky && giftBarConfig.enabled) {
-          const x = Number(event.lucky_multiplier) || 0;
-          const win = Number(event.lucky_win) || 0;
-          const eventReturnPercent = Number(event.metadata?.["lucky_return_percent"]);
-          const returnPercent = Number.isFinite(eventReturnPercent) ? eventReturnPercent : giftBarConfig.rtp;
-          if (win <= 0) return;
-          // Use the percentage saved with the actual gift event, so the bar always
-          // shows the exact return rate used for that gift, even if the admin changes
-          // the setting later. The setting is read from Supabase without an app update.
-          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: String(event.room_id) === String(roomDbId) });
-        } else if (!isVideoGift(gift) && gift.animated && giftBarConfig.luxury.enabled) {
-          enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: String(event.room_id) === String(roomDbId) });
-        }
+        // Legacy lucky/luxury banners are handled by the separate app-wide
+        // subscription below. This room-scoped channel is reserved for the new
+        // video-gift ticker and room-local gift animation only.
         // Gift inventory, notifications and balances are patched by their own
         // realtime channels; avoid a full cold-start snapshot after every send.
       })
@@ -1444,6 +1473,36 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       void supabase.removeChannel(channel);
     };
   }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.soundUrl, seats, assetDisplay]);
+
+  // Preserve the original lucky/luxury strip independently from the new
+  // room-only video-gift strip. The legacy strip remains app-wide, as before.
+  useEffect(() => {
+    if (!live || !membershipReady) return;
+    const channel = supabase.channel("global-room-gift-banners")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_gift_events" }, payload => {
+        const event = payload.new as {
+          room_id: string; sender_id: string; receiver_id: string; catalog_id: string;
+          quantity: number; lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
+        };
+        const gift = cloudGifts.find(item => item.id === event.catalog_id);
+        if (!gift || isVideoGift(gift)) return;
+        const sender = user(event.sender_id === cloud?.profile?.id ? "me" : event.sender_id);
+        const receiver = user(event.receiver_id === cloud?.profile?.id ? "me" : event.receiver_id);
+        const amount = Math.max(1, Number(event.quantity) || 1);
+        if (gift.lucky && giftBarConfig.enabled) {
+          const win = Number(event.lucky_win) || 0;
+          if (win <= 0) return;
+          const x = Number(event.lucky_multiplier) || 0;
+          const savedReturn = Number(event.metadata?.["lucky_return_percent"]);
+          const returnPercent = Number.isFinite(savedReturn) ? savedReturn : giftBarConfig.rtp;
+          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: true });
+        } else if (gift.animated && giftBarConfig.luxury.enabled) {
+          enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: true });
+        }
+      })
+      .subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [live, membershipReady, cloudGifts, cloud?.profile?.id, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.luxury.enabled]);
 
   // Roulette wins are announced globally in every active room. The database
   // trigger creates one event only after a bet is settled as a win.
@@ -1938,6 +1997,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <span className={`relative z-[1] ${roomUiAsset("resend") ? "absolute inset-0 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]" : ""}`}>×{Math.max(1, comboCount)}</span>
         </button>
       )}
+      {(bigGifts.length > 0 || flys.length > 0) && <button type="button" onClick={() => cancelGiftAnimations(true)} className="pointer-events-auto absolute right-3 top-3 z-[95] rounded-full border border-white/50 bg-black/75 px-4 py-2 text-[12px] font-black text-white shadow-lg active:scale-95">تخطي الهدية</button>}
       {videoGiftBars.map((bar, index) => {
         const cfg = videoGiftBarConfig(bar.section);
         const stackIndex = videoGiftBars.slice(0, index).filter(item => item.section === bar.section).length;
