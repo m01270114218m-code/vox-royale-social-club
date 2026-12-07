@@ -303,6 +303,25 @@ export function CloudBridge() {
       console.warn('[assets] on-demand cache registration unavailable:', error);
     });
   }, []);
+  // Warm every published app asset into CacheStorage once per device.
+  // The worker keeps existing cache entries and only downloads missing URLs;
+  // this includes MP4 assets so later views can use local byte-range playback.
+  const syncedAssetUrls = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const urls = [...new Set((data?.assets ?? []).map(asset => asset.url).filter((url): url is string => !!url))];
+    if (!urls.length || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    let cancelled = false;
+    void navigator.serviceWorker.ready.then(registration => {
+      if (cancelled) return;
+      const worker = navigator.serviceWorker.controller ?? registration.active ?? registration.waiting;
+      if (!worker) return;
+      const missing = urls.filter(url => !syncedAssetUrls.current.has(url));
+      if (!missing.length) return;
+      missing.forEach(url => syncedAssetUrls.current.add(url));
+      worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: missing, authoritative: false });
+    }).catch(error => console.warn('[assets] local warmup unavailable:', error));
+    return () => { cancelled = true; };
+  }, [data?.assets]);
   useEffect(() => {
     if (!data) return;
     installCatalog(data.catalog);
