@@ -109,7 +109,7 @@ function hasHigherOverlappingSibling(element: HTMLElement) {
   while (node?.parentElement) {
     const ownStyle = getComputedStyle(node);
     const ownZ = ownStyle.zIndex === "auto" ? 0 : Number(ownStyle.zIndex) || 0;
-    const siblings = Array.from(node.parentElement.children);
+    const siblings: Element[] = Array.from(node.parentElement.children);
     const nodeIndex = siblings.indexOf(node);
     for (const sibling of siblings) {
       if (!(sibling instanceof HTMLElement) || sibling === node) continue;
@@ -174,7 +174,7 @@ export function NativeMediaLayer({
   onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none", cornerRadius, lazy = false, style, alt, title,
 }: {
   src: string;
-  mime?: string | null;
+  mime?: string | null | undefined;
   kind: "video" | "image" | "gif" | "svga";
   className: string;
   loop: boolean;
@@ -189,12 +189,12 @@ export function NativeMediaLayer({
   fallback: ReactNode;
   transparentColor?: string | null;
   colorTolerance: number;
-  clipShape?: "none" | "circle" | "roundRect";
-  cornerRadius?: number;
+  clipShape?: "none" | "circle" | "roundRect" | undefined;
+  cornerRadius?: number | undefined;
   lazy?: boolean;
-  style?: CSSProperties;
-  alt?: string;
-  title?: string;
+  style?: CSSProperties | undefined;
+  alt?: string | undefined;
+  title?: string | undefined;
 }) {
   const [nativeFailed, setNativeFailed] = useState(false);
   const inferredClipShape = clipShape !== "none" ? clipShape : className.includes("rounded-full") ? "circle" : /(?:^|\s)rounded-(?:sm|md|lg|xl|2xl|3xl|4xl|\[\d+px\])(?:\s|$)/.test(className) ? "roundRect" : "none";
@@ -340,10 +340,11 @@ export type NativeImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> 
   src: string;
   mime?: string | null;
   clipShape?: "none" | "circle" | "roundRect";
+  cornerRadius?: number;
 };
 
 export function NativeImage({
-  src, mime, alt = "", className = "", style, loading = "eager", clipShape, onError, title, width, height, ...rest
+  src, mime, alt = "", className = "", style, loading = "eager", clipShape, cornerRadius, onError, title, width, height, ...rest
 }: NativeImageProps) {
   const nativeStyle: CSSProperties = {
     ...style,
@@ -355,7 +356,7 @@ export function NativeImage({
     <NativeMediaLayer
       src={src}
       mime={mime}
-      kind={(mime ?? "").toLowerCase().includes("gif") || src.split("?")[0].toLowerCase().endsWith(".gif") ? "gif" : "image"}
+      kind={(mime ?? "").toLowerCase().includes("gif") || (src.split("?")[0]?.toLowerCase().endsWith(".gif") ?? false) ? "gif" : "image"}
       className={className}
       style={nativeStyle}
       alt={alt}
@@ -368,6 +369,7 @@ export function NativeImage({
       repeatCount={1}
       colorTolerance={18}
       clipShape={clipShape}
+      cornerRadius={cornerRadius}
       lazy={loading === "lazy"}
       fallback={fallback}
     />
