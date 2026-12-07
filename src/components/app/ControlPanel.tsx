@@ -1908,7 +1908,7 @@ function FarmWheelSettings(p: P) {
     setImageId(String(cfg['image_asset_id'] ?? ''));
     setForm(current => ({ ...current, enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 20), spin_seconds: String(cfg['spin_seconds'] ?? 5), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 15), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) }));
   }, [p.d.settings]);
-  const imageAssets = p.assets.filter(asset => asset.is_active !== false && /^image\//i.test(String(asset.mime || asset.mime_type || '')));
+  const imageAssets = p.assets.filter(asset => asset.is_active !== false && !!asset.url && /^image\//i.test(String(asset.mime || asset.mime_type || '')));
   const selectedImage = imageAssets.find(asset => asset.id === imageId);
   const saveAll = () => {
     const values: Record<string, Json> = { enabled: form.enabled, name: gameName.trim() || 'عجلة المزرعة', image_asset_id: imageId || null };
