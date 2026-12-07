@@ -130,7 +130,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-voice-play.vercel.app");
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
-  const [giftSending, setGiftSending] = useState(false);
+  const [, setGiftSending] = useState(false);
   const [giftQuick, setGiftQuick] = useState(false);
   const [quickGift, setQuickGift] = useState<{ g: ShopGift & { id?: string }; to: string; qty: number } | null>(null);
   const [comboCount, setComboCount] = useState(0);
@@ -525,7 +525,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
     const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(configuredGiftScale) && configuredGiftScale > 0 ? configuredGiftScale : 1);
-    const shrinkMs = 500;
+    const shrinkMs = 250;
     const k = Date.now() + Math.random();
     let finished = false;
     let cancelled = false;
@@ -549,7 +549,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         giftCancelHandlersRef.current.delete(k);
         if (cancelled) return;
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, 500, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : 0);
+        showGiftFly(gift.img, targets, 250, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : 0);
       }, shrinkMs);
     };
     const tryFinish = () => {
