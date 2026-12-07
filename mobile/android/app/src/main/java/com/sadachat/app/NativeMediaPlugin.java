@@ -84,9 +84,9 @@ public class NativeMediaPlugin extends Plugin {
     @PluginMethod
     public void attach(PluginCall call) {
         JSObject options = call.getData();
-        String id = options.getString("id");
-        String source = options.getString("src");
-        String kind = options.getString("kind");
+        String id = options.optString("id", null);
+        String source = options.optString("src", null);
+        String kind = options.optString("kind", null);
         if (id == null || source == null || kind == null) {
             call.reject("Native media requires id, src and kind");
             return;
@@ -492,7 +492,7 @@ public class NativeMediaPlugin extends Plugin {
         slot.clock = new Runnable() {
             @Override public void run() {
                 if (slot.player == null || !slots.containsKey(slot.id)) return;
-                emit(slot, "timeUpdate", slot.player.getCurrentPosition(), slot.player.getDuration());
+                emit(slot, "timeUpdate", slot.player.getCurrentPosition(), slot.player.getDuration() > 0 ? slot.player.getDuration() / 1000.0 : 0);
                 if (slot.player.isPlaying()) mainHandler.postDelayed(this, 200);
                 else slot.clock = null;
             }
@@ -516,6 +516,10 @@ public class NativeMediaPlugin extends Plugin {
     }
 
     private void emitError(MediaSlot slot, String message) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post(() -> emitError(slot, message));
+            return;
+        }
         JSObject data = new JSObject();
         data.put("id", slot.id);
         data.put("event", "error");
