@@ -857,9 +857,9 @@ function VipProtectionSettings(p: P) {
         {vipAssetPicker('profile_card_asset_id', `خلفية بطاقة عرض الملف الشخصي · VIP ${selectedTier}`)}
         {vipAssetPicker('voice_wave_asset_id', `موجة الصوت الخاصة بمستوى VIP ${selectedTier}`)}
         <div className="grid grid-cols-3 gap-2">
-          <Field label="حجم الموجة"><Input type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(tierCfg['voice_wave_size'] ?? 1)} onBlur={e => saveTier({ voice_wave_size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
-          <Field label="عرض الموجة"><Input type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(tierCfg['voice_wave_width'] ?? 42)} onBlur={e => saveTier({ voice_wave_width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
-          <Field label="سرعة الموجة"><Input type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(tierCfg['voice_wave_speed'] ?? 1)} onBlur={e => saveTier({ voice_wave_speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
+          <Field label="حجم الموجة"><Input key={`vip-${selectedTier}-wave-size-${tierCfg['voice_wave_size'] ?? 1}`} type="number" min=".5" max="2.5" step=".1" className={fieldClass} defaultValue={String(tierCfg['voice_wave_size'] ?? 1)} onBlur={e => saveTier({ voice_wave_size: Math.max(.5, Math.min(2.5, Number(e.target.value) || 1)) })} /></Field>
+          <Field label="عرض الموجة"><Input key={`vip-${selectedTier}-wave-width-${tierCfg['voice_wave_width'] ?? 42}`} type="number" min="24" max="120" step="2" className={fieldClass} defaultValue={String(tierCfg['voice_wave_width'] ?? 42)} onBlur={e => saveTier({ voice_wave_width: Math.max(24, Math.min(120, Number(e.target.value) || 42)) })} /></Field>
+          <Field label="سرعة الموجة"><Input key={`vip-${selectedTier}-wave-speed-${tierCfg['voice_wave_speed'] ?? 1}`} type="number" min=".25" max="3" step=".1" className={fieldClass} defaultValue={String(tierCfg['voice_wave_speed'] ?? 1)} onBlur={e => saveTier({ voice_wave_speed: Math.max(.25, Math.min(3, Number(e.target.value) || 1)) })} /></Field>
         </div>
         {vipAssetPicker('entry_bar_asset_id', 'أصل شريط دخول VIP')}
         {vipAssetPicker('mount_asset_id', 'أصل الركوبة / حركة الدخول')}
