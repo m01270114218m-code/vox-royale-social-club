@@ -138,6 +138,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; repeatCount: number; phase: "original" | "shrinking"; onEnd: () => void; onVideoEnded: () => void; onVideoReplay: () => void; onMediaReady: () => void }>>([]);
+  const [videoGiftBars, setVideoGiftBars] = useState<VideoGiftBarItem[]>([]);
+  const videoGiftBarTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  const videoGiftComboRef = useRef<Map<string, { id: number; lastAt: number; count: number }>>(new Map());
   const cloudState = useCloudState();
   const roomGiftDisplayRaw = cloudState.settings.find(row => row.key === "gift_display")?.value
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
@@ -208,7 +211,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
   const qc = useQueryClient();
   const [flys, setFlys] = useState<Array<{ k: number; img: string; mime?: string | null | undefined; playbackRate: number; dx: number; dy: number; durationMs: number; holdMs: number; scale: number; targetSize: number; naturalEnd: boolean; phase: "moving" | "arrived" }>>([]);
-  const giftBatches = useRef<Map<string, { gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receiverIds: Set<string>; total: number; timer?: number }>>(new Map());
+  const giftBatches = useRef<Map<string, { gift: ShopGift; sender: User; targets: Array<{ dx: number; dy: number; targetSize?: number }>; receivers: User[]; receiverIds: Set<string>; total: number; quantity: number; timer?: number }>>(new Map());
+  const videoGiftBatches = useRef<Map<string, { gift: ShopGift; sender: User; receivers: User[]; receiverIds: Set<string>; quantity: number; total: number; timer?: number }>>(new Map());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
@@ -427,14 +431,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     scale = 1,
     mime?: string | null,
     minimumHoldMs = 0,
+    forceTimed = false,
   ) => {
-    const duration = Math.max(1000, Number(durationMs) || 1400);
+    const duration = Math.max(250, Number(durationMs) || 1400);
     const kind = mediaKind(img, mime);
     const extension = img.split(/[?#]/, 1)[0]?.split(".").pop()?.toLowerCase() ?? "";
-    const naturalEnd = kind === "video" || kind === "svga" || (kind === "image" && extension === "gif");
-    // Animated copies stay mounted until their own native end event. Static
-    // images use a fresh 2s hold; old admin fly/hold timers are ignored.
-    const holdMs = naturalEnd ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
+    const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && extension === "gif"));
+    // Video-gift thumbnails are deliberately short-lived after reaching the
+    // recipient avatar; the full video is announced in its own room ticker.
+    const holdMs = forceTimed ? Math.max(1000, Number(minimumHoldMs) || 1000) : naturalEnd ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
     const items = targets.map((target, i) => ({
       k: Date.now() + i + Math.random(),
       img,
@@ -445,7 +450,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       holdMs,
       playbackRate: 1,
       scale,
-      targetSize: Math.max(Number(target.targetSize ?? 88), 88),
+      targetSize: forceTimed
+        ? Math.min(56, Math.max(36, Number(target.targetSize ?? 44)))
+        : Math.max(Number(target.targetSize ?? 88), 88),
       naturalEnd,
       phase: "moving" as const,
     }));
@@ -479,7 +486,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Let the native player reach its real end (and complete configured repeats);
     // the configured duration is a minimum hold, not permission to cut the clip.
     const loopVideoGiftForDuration = false;
-    const duration = usesNativeEnd ? 0 : 4200; // Ignore legacy per-asset timing; native animations end naturally, still images use a fresh 4.2s default.
+    const duration = usesNativeEnd ? 0 : 4200; // Non-video gifts retain the existing room presentation.
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
@@ -583,6 +590,60 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     const loop = timedAnimatedLoop || loopVideoGiftForDuration;
     setBigGifts(current => [...current, { k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
+  };
+
+  const isVideoGift = (gift: ShopGift) => mediaKind(gift.img, gift.mime) === "video" ||
+    String(gift.mime ?? "").toLowerCase().startsWith("video/");
+  const videoGiftBarConfig = (section: GiftTab) => {
+    const prefix = `video_bar_${section}`;
+    const assetId = String(roomGiftDisplayConfig[`${prefix}_asset_id`] ?? "");
+    const asset = assetId ? cloudState.assets.find(item => item.id === assetId && item.url) : undefined;
+    const horizontal = String(roomGiftDisplayConfig[`${prefix}_horizontal`] ?? "center");
+    const vertical = String(roomGiftDisplayConfig[`${prefix}_vertical`] ?? "top");
+    return {
+      asset,
+      width: Math.max(180, Math.min(520, Number(roomGiftDisplayConfig[`${prefix}_width`] ?? 360))),
+      height: Math.max(38, Math.min(120, Number(roomGiftDisplayConfig[`${prefix}_height`] ?? 58))),
+      durationMs: Math.max(1000, Math.min(30000, Number(roomGiftDisplayConfig[`${prefix}_duration_seconds`] ?? 5) * 1000)),
+      horizontal: ["left", "right"].includes(horizontal) ? horizontal : "center",
+      vertical: ["center", "bottom"].includes(vertical) ? vertical : "top",
+      offset: Math.max(0, Math.min(240, Number(roomGiftDisplayConfig[`${prefix}_offset`] ?? 76))),
+    };
+  };
+  const enqueueVideoGiftBar = (gift: ShopGift, sender: User, receivers: User[], quantity: number) => {
+    const section: GiftTab = gift.lucky ? "lucky" : gift.animated ? "animated" : "static";
+    const uniqueReceivers = [...new Map(receivers.map(receiver => [receiver.id || receiver.uid, receiver])).values()];
+    const comboKey = [gift.id ?? gift.img, sender.id || sender.uid, ...uniqueReceivers.map(receiver => receiver.id || receiver.uid).sort()].join(":");
+    const now = Date.now();
+    const previous = videoGiftComboRef.current.get(comboKey);
+    const continuing = !!previous && now - previous.lastAt <= 1400;
+    const id = continuing ? previous!.id : now + Math.random();
+    const count = continuing ? previous!.count + Math.max(1, quantity) : Math.max(1, quantity);
+    videoGiftComboRef.current.set(comboKey, { id, lastAt: now, count });
+    setVideoGiftBars(current => {
+      const next = continuing
+        ? current.map(item => item.k === id ? { ...item, count, updatedAt: now } : item)
+        : [...current, { k: id, comboKey, gift, sender, receivers: uniqueReceivers, section, count, updatedAt: now }];
+      return next.slice(-9);
+    });
+    const oldTimer = videoGiftBarTimers.current.get(id);
+    if (oldTimer) clearTimeout(oldTimer);
+    const durationMs = videoGiftBarConfig(section).durationMs;
+    const timer = setTimeout(() => {
+      setVideoGiftBars(current => current.filter(item => item.k !== id));
+      videoGiftBarTimers.current.delete(id);
+      const latest = videoGiftComboRef.current.get(comboKey);
+      if (latest?.id === id) videoGiftComboRef.current.delete(comboKey);
+    }, durationMs);
+    videoGiftBarTimers.current.set(id, timer);
+  };
+  const presentGiftInRoom = (gift: ShopGift, sender: User, receivers: User[], targets: Array<{ dx: number; dy: number; targetSize?: number }>, quantity: number) => {
+    if (isVideoGift(gift)) {
+      enqueueVideoGiftBar(gift, sender, receivers, quantity);
+      showGiftFly(gift.img, targets, 650, 0.55, gift.mime, 1000, true);
+      return;
+    }
+    showBigGift(gift, targets);
   };
 
   // gift banner queue (luxury + lucky), shown one after another
