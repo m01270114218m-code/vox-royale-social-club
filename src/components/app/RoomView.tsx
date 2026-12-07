@@ -2424,7 +2424,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const allowed = acts.filter((a) => a.ok);
   return (
     <div className="relative isolate overflow-hidden rounded-t-[20px] bg-white px-4 pb-4 text-navy shadow-inner">
-      {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill opacity-35" />}
+      {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ''} alt="" autoPlay loop muted className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill opacity-35" />}
       <div className="pointer-events-none absolute inset-0 z-0 bg-white/85" />
       <div className="relative z-[1]">
       <div className="flex items-start gap-3 pt-3">
