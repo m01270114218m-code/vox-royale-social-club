@@ -66,8 +66,8 @@ revoke all on function private.farm_wheel_play_round_core(jsonb,text) from publi
 grant usage on schema private to authenticated;
 grant execute on function private.farm_wheel_play_round_core(jsonb,text) to authenticated;
 create or replace function public.farm_wheel_play_round(p_bets jsonb,p_idempotency_key text)
-returns jsonb language sql security invoker set search_path=pg_catalog,public,private as $
+returns jsonb language sql security invoker set search_path=pg_catalog,public,private as $farmwheel$
   select private.farm_wheel_play_round_core(p_bets,p_idempotency_key);
-$;
+$farmwheel$;
 revoke all on function public.farm_wheel_play_round(jsonb,text) from public,anon;
 grant execute on function public.farm_wheel_play_round(jsonb,text) to authenticated;
