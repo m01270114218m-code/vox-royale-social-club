@@ -153,14 +153,26 @@ export async function fetchCloud() {
   const assetPresentationResult = assetIdsForPresentation.length
     ? await supabase.from('asset_presentation_controls').select('*').in('asset_id', assetIdsForPresentation)
     : { data: [], error: null };
+  // Presentation audio is referenced by asset_presentation_controls, not by
+  // app_catalog/settings. Fetch those exact audio rows too, or gift/entry audio
+  // silently disappears from the receiver's room after an admin assigns it.
+  const presentationAudioIds = [...new Set((assetPresentationResult.data ?? [])
+    .map((row: any) => row.audio_asset_id)
+    .filter((id: unknown): id is string => typeof id === 'string' && !!id))];
+  const presentationAudioAssetsResult = presentationAudioIds.length
+    ? await supabase.from('app_assets').select('*').in('id', presentationAudioIds)
+    : { data: [], error: null };
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
-  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, audit, userRooms, recharges, roomMembers })) {
+  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
   }
   const now = Date.now();
   let url = (path: string) => signed.get(path)?.url ?? '';
-  const allAssetRows = assets.data ?? [];
+  const allAssetRows = [...new Map([
+    ...(assets.data ?? []),
+    ...(presentationAudioAssetsResult.data ?? []),
+  ].map(asset => [String(asset.id), asset])).values()];
   const activeAssetRows = allAssetRows.filter(a => a.is_active !== false);
   const splashValue = (settings.data ?? []).find(s => s.key === 'splash')?.value;
   const splashAssetId = splashValue && typeof splashValue === 'object' && !Array.isArray(splashValue)
@@ -189,8 +201,11 @@ export async function fetchCloud() {
   collectAssetRefs(catalog.data ?? []);
   const recentAssetIds = new Set(activeAssetRows.slice(0, 120).map(a => String(a.id)));
   // Before login, sign only the explicitly selected splash asset.
+  const presentationAudioAssetIdSet = new Set(presentationAudioIds);
   const referencedRows = allAssetRows.filter(a =>
-    referenced.has(String(a.id)) || referenced.has(String(a.asset_key ?? ''))
+    referenced.has(String(a.id)) ||
+    referenced.has(String(a.asset_key ?? '')) ||
+    presentationAudioAssetIdSet.has(String(a.id))
   );
   // Only sign assets that are actually used by the running app. The admin
   // library signs visible previews on demand through AssetPicker; signing 120
