@@ -36,3 +36,14 @@ The web app is deployed from the `room-assets-performance-fixes-2026-12-07` bran
 Deployment trigger verification: README changes are included in the Pages build path.
 
 Cloudflare Pages uses `SKIP_DEPENDENCY_INSTALL=1` and runs `bun install && bun run build`.
+
+
+## Latest room and game fixes
+
+- Room winner ticker keeps the winner avatar, display name, exact round payout, and game artwork inside the existing ticker.
+- Roulette 77 wins use the selected game artwork in the ticker.
+- Store previews show the current user's avatar under selected frames and entry effects; animated previews can be played from the preview.
+- Farm Wheel uses x5 (80%), x10 (12%), x15 (6%), x25 (2%), and one server-scheduled random x45 jackpot per hour at most. Three identical consecutive outcomes are prevented for the same player.
+- Farm Wheel result animation starts as soon as the server confirms settlement; leaderboard refresh runs in the background.
+
+Cloudflare Pages builds this branch with `bun install && bun run build` into `dist`.
