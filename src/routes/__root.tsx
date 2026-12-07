@@ -39,38 +39,40 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  console.error(error);
   const router = useRouter();
   useEffect(() => {
-    console.error("[App] root error", error);
-  }, [error]);
+    // Keep the technical exception in diagnostics, never expose a browser-like
+    // "page could not be displayed" screen to the user.
+    console.error("[App] recoverable route error", error);
+    let homeTimer: ReturnType<typeof setTimeout> | undefined;
+    const retryTimer = setTimeout(() => {
+      router.invalidate();
+      reset();
+      homeTimer = setTimeout(() => {
+        void router.navigate({ to: "/" });
+      }, 1800);
+    }, 900);
+    return () => {
+      clearTimeout(retryTimer);
+      if (homeTimer) clearTimeout(homeTimer);
+    };
+  }, [error, reset, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-xl font-black tracking-tight text-navy">
-          تعذّر فتح الصفحة
-        </h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          حدث خطأ مؤقت. حاول مرة أخرى أو ارجع للرئيسية.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
-            onClick={() => {
-              router.invalidate();
-              reset();
-            }}
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Try again
-          </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
-        </div>
+    <div className="flex min-h-screen items-center justify-center bg-background px-4" role="status" aria-live="polite">
+      <div className="flex flex-col items-center gap-3 text-center">
+        <span className="h-9 w-9 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+        <span className="text-sm font-semibold text-muted-foreground">جارٍ استعادة التطبيق…</span>
+        <button
+          onClick={() => {
+            router.invalidate();
+            reset();
+            void router.navigate({ to: "/" });
+          }}
+          className="rounded-md px-4 py-2 text-sm font-semibold text-primary"
+        >
+          متابعة
+        </button>
       </div>
     </div>
   );
