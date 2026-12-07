@@ -97,12 +97,12 @@ public class NativeMediaPlugin extends Plugin {
                 slot.id = id;
                 slot.kind = kind;
                 slot.source = source;
-                slot.loop = options.getBoolean("loop", true);
-                slot.controls = options.getBoolean("controls", false);
-                slot.muted = options.getBoolean("muted", true);
-                slot.speed = (float) Math.max(0.1, Math.min(10.0, options.getDouble("playbackRate", 1.0)));
-                slot.introSkip = Math.max(0.0, options.getDouble("introSkipSeconds", 0.0));
-                int repeats = options.getInteger("repeatCount", 1);
+                slot.loop = options.optBoolean("loop", true);
+                slot.controls = options.optBoolean("controls", false);
+                slot.muted = options.optBoolean("muted", true);
+                slot.speed = (float) Math.max(0.1, Math.min(10.0, options.optDouble("playbackRate", 1.0)));
+                slot.introSkip = Math.max(0.0, options.optDouble("introSkipSeconds", 0.0));
+                int repeats = options.optInt("repeatCount", 1);
                 slot.repeatsRemaining = Math.max(0, Math.min(100, repeats) - 1);
                 slot.frame = new FrameLayout(getActivity());
                 slot.frame.setBackgroundColor(Color.TRANSPARENT);
@@ -234,6 +234,11 @@ public class NativeMediaPlugin extends Plugin {
                             player.seekTo((long) (slot.introSkip * 1000.0));
                         }
                         player.play();
+                        if (!slot.readySent) {
+                            slot.readySent = true;
+                            emit(slot, "ready", player.getCurrentPosition(), slot.durationSeconds);
+                        }
+                        startClock(slot);
                     } else if (state == Player.STATE_ENDED) {
                         if (slot.loop) {
                             player.seekTo(0);
@@ -249,14 +254,6 @@ public class NativeMediaPlugin extends Plugin {
                             stopClock(slot);
                         }
                     }
-                }
-
-                @Override public void onRenderedFirstFrame() {
-                    if (!slot.readySent) {
-                        slot.readySent = true;
-                        emit(slot, "ready", player.getCurrentPosition(), slot.durationSeconds);
-                    }
-                    startClock(slot);
                 }
 
                 @Override public void onPlayerError(@NonNull androidx.media3.common.PlaybackException error) {
@@ -393,11 +390,11 @@ public class NativeMediaPlugin extends Plugin {
     private void updateBounds(MediaSlot slot, JSObject bounds) {
         WebView webView = getBridge() == null ? null : getBridge().getWebView();
         if (webView == null || overlayHost == null || slot.frame == null) return;
-        double x = bounds.getDouble("x", 0.0);
-        double y = bounds.getDouble("y", 0.0);
-        double width = bounds.getDouble("width", 0.0);
-        double height = bounds.getDouble("height", 0.0);
-        boolean visible = bounds.getBoolean("visible", true) && width > 0.5 && height > 0.5;
+        double x = bounds.optDouble("x", 0.0);
+        double y = bounds.optDouble("y", 0.0);
+        double width = bounds.optDouble("width", 0.0);
+        double height = bounds.optDouble("height", 0.0);
+        boolean visible = bounds.optBoolean("visible", true) && width > 0.5 && height > 0.5;
         if (!visible) {
             slot.frame.setVisibility(View.INVISIBLE);
             return;
