@@ -4,6 +4,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { ART, FOOD_ART, FOOD_NAME, MEDAL_ART } from "@/game/assets";
 import {
   BET_SECONDS,
+  PREPARE_SECONDS,
   RESULT_SECONDS,
   SPIN_SECONDS,
   CHIPS,
@@ -33,7 +34,7 @@ import { sound } from "@/game/sound";
 
 import { GameModal } from "./GameModal";
 
-type Phase = "betting" | "spinning" | "result";
+type Phase = "preparing" | "betting" | "spinning" | "result";
 
 type RoundRecord = { round: number; outcome: OutcomeId; staked: number; won: number };
 
@@ -74,8 +75,8 @@ const storageKeyForUser = (userId: string) => `${STORAGE_KEY}:${userId}`;
 type TopPlayer = { name: string; total: number; isMe: boolean };
 
 const initialState: GameState = {
-  phase: "betting",
-  seconds: BET_SECONDS,
+  phase: "preparing",
+  seconds: PREPARE_SECONDS,
   round: 1,
   bets: {},
   lastBets: {},
@@ -106,9 +107,12 @@ function reducer(state: GameState, action: Action): GameState {
       };
     }
     case "tick": {
-      if (state.phase !== "betting") return state;
+      if (state.phase !== "preparing" && state.phase !== "betting") return state;
       const seconds = state.seconds - 1;
-      return seconds <= 0 ? { ...state, seconds: 0, phase: "spinning" } : { ...state, seconds };
+      if (seconds > 0) return { ...state, seconds };
+      return state.phase === "preparing"
+        ? { ...state, seconds: BET_SECONDS, phase: "betting" }
+        : { ...state, seconds: 0, phase: "spinning" };
     }
     case "place": {
       if (state.phase !== "betting") return state;
@@ -129,7 +133,7 @@ function reducer(state: GameState, action: Action): GameState {
       return { ...state, balance: state.balance - cost, bets: { ...state.lastBets } };
     }
     case "failed":
-      return { ...state, phase: "betting", seconds: BET_SECONDS, balance: state.balance + totalStaked(state.bets), bets: {}, outcome: null };
+      return { ...state, phase: "preparing", seconds: PREPARE_SECONDS, balance: state.balance + totalStaked(state.bets), bets: {}, outcome: null };
     case "settle": {
       if (state.phase !== "spinning") return state;
       const staked = totalStaked(state.bets);
@@ -157,8 +161,8 @@ function reducer(state: GameState, action: Action): GameState {
     case "next":
       return {
         ...state,
-        phase: "betting",
-        seconds: BET_SECONDS,
+        phase: "preparing",
+        seconds: PREPARE_SECONDS,
         round: state.round + 1,
         bets: {},
         outcome: null,
@@ -294,7 +298,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
   // Countdown while bets are open.
   useEffect(() => {
-    if (!hydrated || !player || state.phase !== "betting") return;
+    if (!hydrated || !player || (state.phase !== "preparing" && state.phase !== "betting")) return;
     const timer = window.setInterval(() => dispatch({ type: "tick" }), 1000);
     return () => window.clearInterval(timer);
   }, [hydrated, player, state.phase, state.round]);
@@ -375,6 +379,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
   }, [notice]);
 
   const betting = state.phase === "betting";
+  const preparing = state.phase === "preparing";
   const winners: ItemId[] = state.phase === "result" && state.outcome ? [state.outcome] : [];
   const chosenCount = betItems(state.bets).length;
   const group = activeGroup(state.bets);
@@ -389,7 +394,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
   function placeBet(target: BetTarget) {
     if (!hydrated || !player) { setNotice("يجب تسجيل الدخول بحساب VOX ROYALE للعب"); return; }
     if (!betting) {
-      setNotice("انتظر الجولة القادمة");
+      setNotice("جاري احتساب الجولة، انتظر الجولة الأخرى");
       return;
     }
     const block = betBlock(state.bets, target, chip, state.balance);
