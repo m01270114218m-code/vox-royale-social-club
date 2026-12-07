@@ -277,7 +277,7 @@ export function useCloud() {
   const auth = useAuth();
   // A retry replays the entire parallel snapshot wave; under pool pressure that
   // doubles the number of requests precisely when the backend is saturated.
-  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 120000, refetchInterval: 300000, refetchOnWindowFocus: false, retry: 0 });
+  return useQuery({ queryKey: ['cloud', auth?.userId ?? 'public'], queryFn: fetchCloud, staleTime: 300000, refetchInterval: 600000, refetchOnWindowFocus: false, retry: 0 });
 }
 const LIVE_APP_TABLES = [
   // Only low-frequency shared configuration changes invalidate the full
@@ -419,7 +419,7 @@ export function CloudBridge() {
         // The initial query is already running/fresh on first mount. Avoid a
         // second full snapshot fetch immediately after the first one completes.
         const state = queryClient.getQueryState(cloudQueryKey);
-        if (state?.fetchStatus !== 'fetching' && (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000)) refresh();
+        if (state?.fetchStatus !== 'fetching' && (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 300_000)) refresh();
       } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
         console.warn("[cloud] live data subscription:", status);
         refresh();
@@ -427,7 +427,7 @@ export function CloudBridge() {
     });
     const refreshIfStale = () => {
       const state = queryClient.getQueryState(cloudQueryKey);
-      if (state?.fetchStatus !== 'fetching' && (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 120_000)) refresh();
+      if (state?.fetchStatus !== 'fetching' && (!state?.dataUpdatedAt || Date.now() - state.dataUpdatedAt > 300_000)) refresh();
     };
     const onForeground = () => {
       if (document.visibilityState === "visible") refreshIfStale();
