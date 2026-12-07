@@ -2384,7 +2384,6 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const isVideo = entryMediaKind === "video";
   const isNaturallyEndedMedia = isVideo || entryMediaKind === "svga" ||
     (entryMediaKind === "image" && (/gif/i.test(cloud?.mime ?? "") || /\.gif(?:[?#]|$)/i.test(cloud?.url ?? "")));
-  const isTimedMedia = isNaturallyEndedMedia;
   const giftDisplaySettings = settings.find(item => item.key === "gift_display")?.value;
   const giftDisplayConfig = giftDisplaySettings && typeof giftDisplaySettings === "object" && !Array.isArray(giftDisplaySettings) ? giftDisplaySettings as Record<string, unknown> : {};
   const globalEntryDuration = Number(giftDisplayConfig["entry_duration_ms"] ?? 0);
