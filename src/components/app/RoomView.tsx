@@ -1313,7 +1313,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 if (!pending) return;
                 giftBatches.current.delete(batchId);
                 if (pending.targets.length) showBigGift(pending.gift, pending.targets);
-              }, 1000);
+              }, 3000);
             }
           } else {
             showBigGift(gift, [target]);
@@ -1508,27 +1508,29 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (giftSending) return;
     setGiftSending(true);
     try {
-      const batchId = uniqueTargets.length > 1 ? crypto.randomUUID() : undefined;
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
-      // Keep a small concurrent window: firing one PostgREST request per
-      // recipient at once exhausted the project's connection pool on large rooms.
-      // Each wave still sends several gifts together and preserves batch indexes.
-      let cursor = 0;
-      const results: Array<PromiseSettledResult<string>> = new Array(uniqueTargets.length);
-      await Promise.all(Array.from({ length: Math.min(4, uniqueTargets.length) }, async () => {
-        while (cursor < uniqueTargets.length) {
-          const index = cursor++;
-          const uid = uniqueTargets[index]!;
-          try {
-            await sendGiftRpc(g, uid, quantity, batchId, index + 1, uniqueTargets.length);
-            results[index] = { status: "fulfilled", value: uid };
-          } catch (reason) {
-            results[index] = { status: "rejected", reason };
+      // The RPC caps one animation batch at 100 recipients. Split larger rooms
+      // into bounded batches and keep only four database transactions in flight.
+      for (let offset = 0; offset < uniqueTargets.length; offset += 100) {
+        const group = uniqueTargets.slice(offset, offset + 100);
+        const batchId = group.length > 1 ? crypto.randomUUID() : undefined;
+        let cursor = 0;
+        const results: Array<PromiseSettledResult<string>> = new Array(group.length);
+        await Promise.all(Array.from({ length: Math.min(4, group.length) }, async () => {
+          while (cursor < group.length) {
+            const index = cursor++;
+            const uid = group[index]!;
+            try {
+              await sendGiftRpc(g, uid, quantity, batchId, index + 1, group.length);
+              results[index] = { status: "fulfilled", value: uid };
+            } catch (reason) {
+              results[index] = { status: "rejected", reason };
+            }
           }
-        }
-      }));
-      const failed = results.find(result => result?.status === "rejected") as PromiseRejectedResult | undefined;
-      if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال الهدية لبعض المستلمين");
+        }));
+        const failed = results.find(result => result?.status === "rejected") as PromiseRejectedResult | undefined;
+        if (failed) throw failed.reason instanceof Error ? failed.reason : new Error("تعذّر إرسال الهدية لبعض المستلمين");
+      }
       void qc.invalidateQueries({ queryKey: ["cloud"] });
     } catch (e) {
       setGiftQuick(false);
