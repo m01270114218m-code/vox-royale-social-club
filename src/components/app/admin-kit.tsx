@@ -68,6 +68,7 @@ export async function uploadAsset(file: File, section: string, userId: string, n
   // custom sections added later by the admin.
   const category = ({
     gift: 'gift',
+    voice_wave: 'page_element',
     entry: 'entrance',
     frame: 'frame',
     vip: 'vip',
@@ -263,7 +264,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
           })()}
         </div>
         <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
-        <p className="text-center text-[10px] text-muted-foreground">{sectionName(previewAsset.section)} · {assetType(previewAsset.mime || previewAsset.mime_type || '').toUpperCase()}</p>
+        <p className="text-center text-[10px] text-muted-foreground">{sectionName(previewAsset.section)} · {assetType(previewAsset.mime || previewAsset.mime_type || '', previewAsset.path || previewAsset.name || '').toUpperCase()}</p>
       </div>}
     </Sheet>
     {error && <p className="text-[11px] font-bold text-destructive">{error}</p>}
