@@ -12,7 +12,7 @@ permissions:
 jobs:
   native-media:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Checkout working branch
         shell: bash
@@ -29,6 +29,27 @@ jobs:
           npx tsc --noEmit
           npm test
 
+      - name: Build web bundle for the unchanged Capacitor shell
+        working-directory: source
+        shell: bash
+        run: |
+          set -euo pipefail
+          CAPACITOR=1 VITE_LOGIN_VIDEO=/media/ice_palace_login.mp4 npx vite build
+          WEB_DIR="$PWD/.output/public"
+          test -d "$WEB_DIR/assets"
+          SHELL_HTML=""
+          for candidate in "$WEB_DIR/_shell.html" "$WEB_DIR/index.html"; do
+            if [ -s "$candidate" ]; then SHELL_HTML="$candidate"; break; fi
+          done
+          test -n "$SHELL_HTML"
+          rm -rf mobile/www
+          mkdir -p mobile/www
+          cp -a "$WEB_DIR/." mobile/www/
+          rm -f mobile/www/_headers
+          if [ "$SHELL_HTML" != "$WEB_DIR/index.html" ]; then cp "$SHELL_HTML" mobile/www/index.html; fi
+          test -s mobile/www/index.html
+          grep -qE '<script[^>]+src=' mobile/www/index.html
+
       - name: Install Capacitor Android dependencies
         working-directory: source/mobile
         shell: bash
@@ -37,10 +58,34 @@ jobs:
           npm install --no-audit --no-fund
           npx cap sync android
 
+      - name: Install Android API 36 build tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          test -n "$SDK_ROOT"
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          test -n "$SDKMANAGER"
+          set +o pipefail
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platforms;android-36" "build-tools;36.0.0"
+          set -o pipefail
+
       - name: Compile Android native renderers
         working-directory: source/mobile/android
         shell: bash
         run: |
           set -euo pipefail
+          cat > gradle-ci-repositories.init.gradle <<'GRADLE'
+          gradle.beforeProject { project ->
+              project.buildscript.repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  maven { url = uri("https://maven.aliyun.com/repository/central") }
+              }
+              project.repositories {
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+                  maven { url = uri("https://maven.aliyun.com/repository/central") }
+              }
+          }
+          GRADLE
           chmod +x gradlew
-          ./gradlew --no-daemon --max-workers=2 assembleDebug testDebugUnitTest
+          ./gradlew --no-daemon --max-workers=2 --init-script gradle-ci-repositories.init.gradle assembleDebug testDebugUnitTest
