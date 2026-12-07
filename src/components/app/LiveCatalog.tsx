@@ -19,13 +19,12 @@ function TapToPlayVideo({ src, className }: { src: string; className?: string })
     src={src}
     muted
     playsInline
-    preload="metadata"
+    preload="auto"
     controls={false}
     className={className}
     onLoadedData={event => {
       const video = event.currentTarget;
       video.pause();
-      try { video.currentTime = 0; } catch { /* metadata may not be seekable yet */ }
     }}
     onClick={() => {
       const video = ref.current;
