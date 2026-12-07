@@ -505,7 +505,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
     const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(configuredGiftScale) && configuredGiftScale > 0 ? configuredGiftScale : 1);
-    const shrinkMs = 2000;
+    const shrinkMs = 500;
     const k = Date.now() + Math.random();
     let finished = false;
     let cancelled = false;
@@ -529,7 +529,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         giftCancelHandlersRef.current.delete(k);
         if (cancelled) return;
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, 1400, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : 0);
+        showGiftFly(gift.img, targets, 500, displayScale, gift.mime, isVideoGift ? actualVideoDurationMs : 0);
       }, shrinkMs);
     };
     const tryFinish = () => {
@@ -660,7 +660,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const enqueueRoomGiftBar = (gift: ShopGift, sender: User, receivers: User[], quantity: number) => {
     const section: GiftTab = gift.lucky ? "lucky" : gift.animated ? "animated" : "static";
     const uniqueReceivers = [...new Map(receivers.map(receiver => [receiver.id || receiver.uid, receiver] as const)).values()];
-    const comboKey = [gift.id ?? gift.img, sender.id || sender.uid, ...uniqueReceivers.map(receiver => receiver.id || receiver.uid).sort()].join(":");
+    const comboKey = [gift.id ?? gift.img, sender.id || sender.uid].join(":");
     const now = Date.now();
     // One visual animation represents the batch, while the ticker count reflects
     // every gift delivered to every selected recipient.
@@ -672,7 +672,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     roomGiftComboRef.current.set(comboKey, { id, lastAt: now, count });
     setRoomGiftBars(current => {
       const next = continuing
-        ? current.map(item => item.k === id ? { ...item, count, updatedAt: now } : item)
+        ? current.map(item => item.k === id ? {
+            ...item,
+            count,
+            updatedAt: now,
+            receivers: [...new Map([...item.receivers, ...uniqueReceivers].map(receiver => [receiver.id || receiver.uid, receiver] as const)).values()],
+          } : item)
         : [...current, { k: id, comboKey, gift, sender, receivers: uniqueReceivers, section, count, updatedAt: now }];
       return next.slice(-9);
     });
@@ -1695,7 +1700,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
-    if (giftSending) return;
     setGiftSending(true);
     try {
       // Immediate local acknowledgement; server transaction and room-wide Realtime
@@ -1717,7 +1721,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
-    if (giftSending) return;
     setGiftSending(true);
     try {
       presentOptimisticGift(g, uniqueTargets, quantity);
@@ -1755,7 +1758,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGiftFromBag = async (gift: ShopGift & { id?: string; quantity?: number }, targets: string[], requestedQuantity: number) => {
-    if (!gift.id || !roomDbId || giftSending) return;
+    if (!gift.id || !roomDbId) return;
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     const eachQuantity = Math.min(Math.max(1, requestedQuantity), Math.floor(Number(gift.quantity ?? 1) / uniqueTargets.length));
@@ -2043,8 +2046,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       {giftQuick && !sheet && quickGift && (
         <button
           type="button"
-          disabled={giftSending}
-          onClick={() => { if (giftSending) return; void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
+          onClick={() => { void sendGift(quickGift.g, quickGift.to, quickGift.qty); }}
           aria-label={`إعادة إرسال الهدية ×${Math.max(1, comboCount)}`}
           title="إعادة إرسال نفس الهدية"
           className={`absolute bottom-[76px] right-3 z-30 grid h-11 min-w-11 place-items-center overflow-hidden rounded-full px-2 text-[13px] font-black disabled:cursor-wait disabled:opacity-50 ${roomUiAsset("resend") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow-xl ring-2 ring-gold/30"}`}
@@ -2367,6 +2369,8 @@ function RoomGiftBar({ item, asset, height }: {
   asset?: { url: string; mime?: string | null } | undefined;
   height: number;
 }) {
+  const [assetReady, setAssetReady] = useState(!asset?.url);
+  useEffect(() => { setAssetReady(!asset?.url); }, [asset?.url]);
   const receiverNames = item.receivers.length === 1
     ? item.receivers[0]?.name ?? "المستلم"
     : item.receivers.length <= 3
@@ -2374,10 +2378,17 @@ function RoomGiftBar({ item, asset, height }: {
       : `${item.receivers.slice(0, 2).map(receiver => receiver.name).join("، ")} +${item.receivers.length - 2}`;
   return <div
     dir="rtl"
-    className="relative isolate flex h-full w-full items-center justify-between gap-1.5 overflow-hidden rounded-2xl border border-amber-200/50 px-2 text-white shadow-[0_5px_20px_rgba(0,0,0,.38)]"
-    style={{ width: "100%", height, background: asset?.url ? "transparent" : "linear-gradient(110deg,rgba(12,19,42,.96),rgba(65,38,94,.94),rgba(13,21,43,.96))" }}
+    className="relative isolate flex h-full w-full items-center justify-between gap-1.5 overflow-hidden rounded-2xl px-2 text-white"
+    style={{
+      width: "100%",
+      height,
+      visibility: asset?.url && !assetReady ? "hidden" : "visible",
+      background: asset?.url ? "transparent" : "linear-gradient(110deg,rgba(12,19,42,.96),rgba(65,38,94,.94),rgba(13,21,43,.96))",
+      border: asset?.url ? 0 : "1px solid rgba(252,211,77,.5)",
+      boxShadow: asset?.url ? "none" : "0 5px 20px rgba(0,0,0,.38)",
+    }}
   >
-    {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" />}
+    {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={() => setAssetReady(true)} /> }
     <div className="relative z-[1] flex min-w-0 flex-1 items-center gap-1.5">
       <Avatar img={item.sender.avatar} frame={item.sender.frame} size={30} />
       <div className="min-w-0 flex-1 leading-tight">
@@ -2385,20 +2396,20 @@ function RoomGiftBar({ item, asset, height }: {
         <p className="truncate text-[8px] text-white/75">المرسل</p>
       </div>
     </div>
-    <div className="relative z-[1] flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-black/25 px-1.5 py-1">
+    <div className="relative z-[1] flex shrink-0 items-center justify-center gap-1.5">
+      <strong className="min-w-[30px] text-center text-[17px] font-black text-amber-200" dir="ltr">×{item.count}</strong>
       {mediaKind(item.gift.img, item.gift.mime) === "video"
         ? <video src={item.gift.img} autoPlay muted loop playsInline preload="auto" className="h-10 w-10 object-contain" />
-        : <Media src={item.gift.img} mime={item.gift.mime} alt="" loop className="h-10 w-10 object-contain" />}
-      <strong className="min-w-[30px] text-center text-[17px] font-black text-amber-200" dir="ltr">×{item.count}</strong>
+        : <Media src={item.gift.img} mime={item.gift.mime} alt="" loop className="h-10 w-10 object-contain" /> }
     </div>
     <div className="relative z-[1] flex min-w-0 flex-1 items-center justify-end gap-1.5">
-      <div className="flex shrink-0 -space-x-2 rtl:space-x-reverse">
-        {item.receivers.slice(0, 3).map(receiver => <Avatar key={receiver.id || receiver.uid} img={receiver.avatar} frame={receiver.frame} size={28} className="rounded-full ring-2 ring-[#1b2140]" />)}
-        {item.receivers.length > 3 && <span className="grid h-7 min-w-7 place-items-center rounded-full bg-black/50 px-1 text-[9px] font-black ring-2 ring-[#1b2140]">+{item.receivers.length - 3}</span>}
-      </div>
       <div className="min-w-0 flex-1 leading-tight text-end">
         <p className="truncate text-[10px] font-black">{receiverNames}</p>
         <p className="truncate text-[8px] text-white/75">{item.receivers.length > 1 ? `${item.receivers.length} مستلمين` : "المستلم"}</p>
+      </div>
+      <div className="flex shrink-0 -space-x-2" dir="ltr">
+        {item.receivers.slice(0, 4).map(receiver => <Avatar key={receiver.id || receiver.uid} img={receiver.avatar} frame={receiver.frame} size={28} className="rounded-full ring-2 ring-[#1b2140]" />)}
+        {item.receivers.length > 4 && <span className="grid h-7 min-w-7 place-items-center rounded-full bg-black/50 px-1 text-[9px] font-black ring-2 ring-[#1b2140]">+{item.receivers.length - 4}</span>}
       </div>
     </div>
   </div>;
