@@ -20,14 +20,14 @@ type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
   { n: 'الحسابات والإدارة', items: [
     { k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck },
-    { k: 'roles', n: 'الصلاحيات', i: ShieldCheck },
+    { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'grants', n: 'إرسال عناصر للمستخدمين', i: Send },
     { k: 'notifications', n: 'الرسائل', i: Bell },
     { k: 'audit', n: 'سجل الإدارة', i: ScrollText },
   ] },
   { n: 'المالية والمحافظ', items: [
     { k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins },
     { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign },
-    { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'grants', n: 'إرسال مباشر', i: Send },
+    { k: 'agencies', n: 'الوكالات', i: Building2 },
   ] },
   { n: 'الغرف والصوت والألعاب', items: [
     { k: 'rooms', n: 'الغرف', i: DoorOpen }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen },
