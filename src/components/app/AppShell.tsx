@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { VipChip } from "./ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Search, AudioLines, X } from "lucide-react";
+import { ChevronRight, Search, AudioLines, X, Activity, Wifi } from "lucide-react";
 import { images, roomById, roomExists, ui, appName, type Room } from "./data";
 import { RoomView } from "./RoomView";
 import { setActiveRoom, useActiveRoom, useAuth } from "./session";
@@ -16,6 +16,67 @@ import { unreadByKind, useInboxRead } from './inbox';
 import { toast } from './toast';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
+
+function PerformanceHud() {
+  const [fps, setFps] = useState(0);
+  const [network, setNetwork] = useState<{ type: string; downlink: number | null; rtt: number | null }>({ type: '', downlink: null, rtt: null });
+  useEffect(() => {
+    type ConnectionInfo = EventTarget & { effectiveType?: string; downlink?: number; rtt?: number };
+    const connection = (navigator as Navigator & { connection?: ConnectionInfo }).connection;
+    const readNetwork = () => setNetwork({
+      type: String(connection?.effectiveType ?? ''),
+      downlink: Number.isFinite(connection?.downlink) ? Number(connection?.downlink) : null,
+      rtt: Number.isFinite(connection?.rtt) ? Number(connection?.rtt) : null,
+    });
+    readNetwork();
+    connection?.addEventListener?.('change', readNetwork);
+    let frame = 0;
+    let count = 0;
+    let last = 0;
+    let raf = 0;
+    let active = true;
+    const tick = (now: number) => {
+      if (!active) return;
+      count++;
+      if (!last) last = now;
+      if (now - last >= 1000) {
+        setFps(Math.max(0, Math.min(240, Math.round(count * 1000 / (now - last)))));
+        count = 0;
+        last = now;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const start = () => {
+      if (raf) cancelAnimationFrame(raf);
+      count = 0;
+      last = 0;
+      raf = requestAnimationFrame(tick);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') start();
+      else { cancelAnimationFrame(raf); raf = 0; }
+    };
+    start();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      active = false;
+      cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onVisibility);
+      connection?.removeEventListener?.('change', readNetwork);
+    };
+  }, []);
+  const networkLabel = network.downlink !== null
+    ? network.downlink.toLocaleString('en', { maximumFractionDigits: 1 }) + ' Mbps'
+    : network.type ? network.type.toUpperCase() : '--';
+  return (
+    <div dir="ltr" title={network.rtt !== null ? `FPS: ${fps} · Network: ${networkLabel} · RTT: ${network.rtt} ms` : `FPS: ${fps} · Network: ${networkLabel}`}
+      className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top)+5px)] z-[95] flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-[#101a35]/85 px-2.5 py-1 text-[9px] font-black text-white shadow-lg backdrop-blur-md">
+      <span className="flex items-center gap-1"><Activity className="h-3 w-3 text-emerald-300" /><span className="text-white/65">FPS</span><b className={fps < 30 ? 'text-amber-300' : 'text-emerald-300'}>{fps}</b></span>
+      <span className="h-3 w-px bg-white/20" />
+      <span className="flex items-center gap-1"><Wifi className="h-3 w-3 text-sky-300" /><span className="text-white/65">NET</span><b>{networkLabel}</b></span>
+    </div>
+  );
+}
 
 export function IceHeader({ children, tall = false }: { children: ReactNode; tall?: boolean }) {
   return (
@@ -215,6 +276,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   ];
   return (
     <div dir="rtl" onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => event.preventDefault()} className={`relative isolate mx-auto min-h-screen max-w-[440px] bg-background ${showNav ? "pb-[76px]" : ""}`}>
+      <PerformanceHud />
 
       {children}
       {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom} />}
