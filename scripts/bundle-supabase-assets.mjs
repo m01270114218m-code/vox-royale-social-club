@@ -16,7 +16,7 @@ const buckets = (process.env.VOX_ASSET_BUCKETS || 'app-assets,imchat-avatars,sad
 const outRoot = path.resolve('public/vox-bundled-assets');
 const manifestPath = path.join(outRoot, 'manifest.json');
 const headers = { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
-const records = [];
+const records = [];\nconst catalogByPath = new Map();\n\n// Preserve the authoritative app_assets classification (frame/entry/gift/VIP/etc.)\n// alongside each byte-for-byte Storage object; file extensions never decide UI role.\nconst catalogResponse = await request(`${base}/rest/v1/app_assets?select=id,asset_key,category,path,mime_type,metadata,is_active,updated_at`);\nconst catalogRows = await catalogResponse.json();\nfor (const row of catalogRows) if (row.path) catalogByPath.set(String(row.path), row);
 const encodeKey = value => value.split('/').map(encodeURIComponent).join('/');
 
 async function request(url, init = {}) {
@@ -61,7 +61,7 @@ async function walk(bucket, prefix = '') {
       bucket, key: objectKey, local: `/vox-bundled-assets/${bucket}/${objectKey.split('/').map(encodeURIComponent).join('/')}`,
       size: bytes.length, sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
       mime, updated_at: entry.updated_at || entry.created_at || null,
-      metadata: entry.metadata || {}
+      metadata: entry.metadata || {},\n      catalog: catalogByPath.get(objectKey) || null
     });
     console.log(`Bundled ${bucket}/${objectKey} (${bytes.length} bytes)`);
   }
