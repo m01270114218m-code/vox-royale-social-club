@@ -44,6 +44,9 @@ public final class NativeGifView extends View {
         postInvalidateOnAnimation();
     }
 
+    public int getMovieWidth() { return movie == null ? 0 : movie.width(); }
+    public int getMovieHeight() { return movie == null ? 0 : movie.height(); }
+
     public void stop() { running = false; movie = null; }
 
     @Override protected void onDraw(Canvas canvas) {
