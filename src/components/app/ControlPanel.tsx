@@ -518,13 +518,13 @@ function Assets({ d, busy, save, refresh }: P) {
             if (previewAsset.section === 'frame' || previewAsset.category === 'frame') return <div className="flex flex-col items-center gap-2">
               <div className="relative grid h-36 w-36 place-items-center">
                 <span className="absolute inset-[18px] overflow-hidden rounded-full"><img src={d.profile?.avatar_url || d.profile?.avatar || avatarAt(0)} alt="صورة حساب المستخدم" className="h-full w-full object-cover" /></span>
-                <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop controls={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+                {kind === 'video' ? <video src={url} autoPlay muted loop playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-contain" onLoadedData={event => { event.currentTarget.play().catch(() => undefined); }} /> : kind === 'image' || kind === 'gif' ? <img src={url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
               </div>
               <div className="text-center"><p className="text-xs font-black text-white">{d.profile?.name || 'حساب المستخدم'}</p><div className="mt-1"><SpecialId uid="me" sid={d.profile?.special_id ?? null} /></div></div>
             </div>;
             if (previewAsset.section === 'entry' || previewAsset.category === 'entrance') return <div className="relative grid h-56 w-full place-items-center overflow-hidden rounded-xl bg-gradient-to-b from-slate-900 to-slate-800">
               <img src={d.profile?.avatar_url || d.profile?.avatar || avatarAt(0)} alt="المستخدم أثناء الدخول" className="h-24 w-24 rounded-full border-2 border-amber-300 object-cover shadow-xl" />
-              <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls={kind === 'video'} muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+              {kind === 'video' ? <video src={url} autoPlay muted loop playsInline preload="auto" className="pointer-events-none absolute inset-0 h-full w-full object-contain" onLoadedData={event => { event.currentTarget.play().catch(() => undefined); }} /> : kind === 'image' || kind === 'gif' ? <img src={url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
               <span className="absolute bottom-2 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-white">{d.profile?.name || 'حساب المستخدم'}</span>
             </div>;
             return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls={kind === 'video'} muted loop className="max-h-64 w-full object-contain" />;
