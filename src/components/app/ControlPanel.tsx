@@ -495,7 +495,7 @@ function Assets({ d, busy, save, refresh }: P) {
     <p className="text-[10px] text-muted-foreground">يتم عرض 12 أصلًا فقط في كل دفعة. المعاينات المتحركة لا تعمل تلقائيًا حتى لا تستهلك ذاكرة ومعالج الهاتف.</p>
     <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); const previewUrl = a.url || assetPreviewUrls[a.id] || ''; const kind = assetType(a.mime || a.mime_type || ''); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
       <button type="button" onClick={() => setPreviewAsset(a)} className="grid h-28 w-full place-items-center overflow-hidden rounded-xl bg-muted">
-        {previewUrl && (kind === 'image' || kind === 'gif') ? <img src={previewUrl} alt={a.name} loading="eager" decoding="async" className="h-full w-full object-contain" /> : previewUrl && kind === 'video' ? <Media src={previewUrl} mime={a.mime || a.mime_type || ''} preview className="h-full w-full object-contain" /> : <span className="px-2 text-center text-[11px] font-bold text-muted-foreground">{kind === 'audio' ? 'ملف صوت · اضغط للمعاينة' : kind === 'video' ? 'فيديو · اضغط للمعاينة' : kind === 'gif' ? 'GIF · اضغط للمعاينة' : kind === 'svga' ? 'SVGA · اضغط للمعاينة' : kind === 'other' ? 'ملف ' + kind : previewUrl ? 'اضغط للمعاينة' : 'جارٍ تجهيز المعاينة'}</span>}
+        <span className="flex flex-col items-center gap-1 text-[11px] font-black text-muted-foreground"><span className="grid h-9 w-9 place-items-center rounded-full bg-primary/10 text-primary">▶</span>معاينة</span>
       </button>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
@@ -513,21 +513,21 @@ function Assets({ d, busy, save, refresh }: P) {
             const url = previewAsset.url || assetPreviewUrls[previewAsset.id] || '';
             const kind = assetType(previewAsset.mime || previewAsset.mime_type || '');
             if (!url) return <span className="text-xs font-bold text-white">جارٍ تجهيز المعاينة…</span>;
-            if (kind === 'audio') return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls className="w-full" />;
+            if (kind === 'audio') return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} autoPlay className="w-full" />;
             if (kind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
             if (previewAsset.section === 'frame' || previewAsset.category === 'frame') return <div className="flex flex-col items-center gap-2">
               <div className="relative grid h-36 w-36 place-items-center">
                 <span className="absolute inset-[18px] overflow-hidden rounded-full"><img src={d.profile?.avatar_url || d.profile?.avatar || avatarAt(0)} alt="صورة حساب المستخدم" className="h-full w-full object-cover" /></span>
-                {kind === 'video' ? <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop autoPlay className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : kind === 'image' || kind === 'gif' ? <img src={url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
+                {kind === 'video' ? <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted={false} loop autoPlay className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : kind === 'image' || kind === 'gif' ? <img src={url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
               </div>
               <div className="text-center"><p className="text-xs font-black text-white">{d.profile?.name || 'حساب المستخدم'}</p><div className="mt-1"><SpecialId uid="me" sid={d.profile?.special_id ?? null} /></div></div>
             </div>;
             if (previewAsset.section === 'entry' || previewAsset.category === 'entrance') return <div className="relative grid h-56 w-full place-items-center overflow-hidden rounded-xl bg-gradient-to-b from-slate-900 to-slate-800">
               <img src={d.profile?.avatar_url || d.profile?.avatar || avatarAt(0)} alt="المستخدم أثناء الدخول" className="h-24 w-24 rounded-full border-2 border-amber-300 object-cover shadow-xl" />
-              {kind === 'video' ? <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop autoPlay className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : kind === 'image' || kind === 'gif' ? <img src={url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
+              {kind === 'video' ? <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted={false} loop autoPlay className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : kind === 'image' || kind === 'gif' ? <img src={url} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" /> : <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} muted loop className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
               <span className="absolute bottom-2 rounded-full bg-black/65 px-3 py-1 text-[11px] font-bold text-white">{d.profile?.name || 'حساب المستخدم'}</span>
             </div>;
-            return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls={kind === 'video'} muted loop className="max-h-64 w-full object-contain" />;
+            return <Media src={url} mime={previewAsset.mime || previewAsset.mime_type || ''} controls={false} muted={false} loop autoPlay={kind === 'audio'} className="max-h-64 w-full object-contain" />;
           })()}
         </div>
         <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
