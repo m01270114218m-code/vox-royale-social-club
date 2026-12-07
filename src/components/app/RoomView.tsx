@@ -23,7 +23,7 @@ type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean; durationMs?: number };
-type VideoGiftBarItem = { k: number; comboKey: string; gift: ShopGift; sender: User; receivers: User[]; section: GiftTab; count: number; updatedAt: number };
+type RoomGiftBarItem = { k: number; comboKey: string; gift: ShopGift; sender: User; receivers: User[]; section: GiftTab; count: number; updatedAt: number };
 type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven" };
 
 const QTYS = [1, 10, 66, 99, 520];
@@ -139,9 +139,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const quickGiftTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [giftTo, setGiftTo] = useState<string>(room.hostId);
   const [bigGifts, setBigGifts] = useState<Array<{ k: number; g: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }>; durationMs: number; displayScale: number; loop: boolean; repeatCount: number; phase: "original" | "shrinking"; onEnd: () => void; onVideoEnded: () => void; onVideoReplay: () => void; onMediaReady: () => void }>>([]);
-  const [videoGiftBars, setVideoGiftBars] = useState<VideoGiftBarItem[]>([]);
-  const videoGiftBarTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
-  const videoGiftComboRef = useRef<Map<string, { id: number; lastAt: number; count: number }>>(new Map());
+  const [roomGiftBars, setRoomGiftBars] = useState<RoomGiftBarItem[]>([]);
+  const roomGiftBarTimers = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+  const roomGiftComboRef = useRef<Map<string, { id: number; lastAt: number; count: number }>>(new Map());
   const cloudState = useCloudState();
   const roomGiftDisplayRaw = cloudState.settings.find(row => row.key === "gift_display")?.value
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
@@ -220,8 +220,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftLiveChannelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const roomRef = useRef<HTMLDivElement>(null);
   useEffect(() => () => {
-    for (const timer of videoGiftBarTimers.current.values()) clearTimeout(timer);
-    videoGiftBarTimers.current.clear();
+    for (const timer of roomGiftBarTimers.current.values()) clearTimeout(timer);
+    roomGiftBarTimers.current.clear();
     for (const batch of giftBatches.current.values()) if (batch.timer) clearTimeout(batch.timer);
     giftBatches.current.clear();
   }, []);
@@ -638,7 +638,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   const isVideoGift = (gift: ShopGift) => mediaKind(gift.img, gift.mime) === "video" ||
     String(gift.mime ?? "").toLowerCase().startsWith("video/");
-  const videoGiftBarConfig = (section: GiftTab) => {
+  const roomGiftBarConfig = (section: GiftTab) => {
     const prefix = `video_bar_${section}`;
     const assetId = String(roomGiftDisplayConfig[`${prefix}_asset_id`] ?? "");
     const asset = assetId ? cloudState.assets.find(item => item.id === assetId && item.url) : undefined;
@@ -654,7 +654,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       offset: Math.max(0, Math.min(240, Number(roomGiftDisplayConfig[`${prefix}_offset`] ?? 76))),
     };
   };
-  const enqueueVideoGiftBar = (gift: ShopGift, sender: User, receivers: User[], quantity: number) => {
+  const enqueueRoomGiftBar = (gift: ShopGift, sender: User, receivers: User[], quantity: number) => {
     const section: GiftTab = gift.lucky ? "lucky" : gift.animated ? "animated" : "static";
     const uniqueReceivers = [...new Map(receivers.map(receiver => [receiver.id || receiver.uid, receiver] as const)).values()];
     const comboKey = [gift.id ?? gift.img, sender.id || sender.uid, ...uniqueReceivers.map(receiver => receiver.id || receiver.uid).sort()].join(":");
@@ -662,35 +662,37 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // One visual animation represents the batch, while the ticker count reflects
     // every gift delivered to every selected recipient.
     const batchGiftCount = Math.max(1, quantity) * Math.max(1, uniqueReceivers.length);
-    const previous = videoGiftComboRef.current.get(comboKey);
+    const previous = roomGiftComboRef.current.get(comboKey);
     const continuing = !!previous && now - previous.lastAt <= 1400;
     const id = continuing ? previous!.id : now + Math.random();
     const count = continuing ? previous!.count + batchGiftCount : batchGiftCount;
-    videoGiftComboRef.current.set(comboKey, { id, lastAt: now, count });
-    setVideoGiftBars(current => {
+    roomGiftComboRef.current.set(comboKey, { id, lastAt: now, count });
+    setRoomGiftBars(current => {
       const next = continuing
         ? current.map(item => item.k === id ? { ...item, count, updatedAt: now } : item)
         : [...current, { k: id, comboKey, gift, sender, receivers: uniqueReceivers, section, count, updatedAt: now }];
       return next.slice(-9);
     });
-    const oldTimer = videoGiftBarTimers.current.get(id);
+    const oldTimer = roomGiftBarTimers.current.get(id);
     if (oldTimer) clearTimeout(oldTimer);
-    const durationMs = videoGiftBarConfig(section).durationMs;
+    const durationMs = roomGiftBarConfig(section).durationMs;
     const timer = setTimeout(() => {
-      setVideoGiftBars(current => current.filter(item => item.k !== id));
-      videoGiftBarTimers.current.delete(id);
-      const latest = videoGiftComboRef.current.get(comboKey);
-      if (latest?.id === id) videoGiftComboRef.current.delete(comboKey);
+      setRoomGiftBars(current => current.filter(item => item.k !== id));
+      roomGiftBarTimers.current.delete(id);
+      const latest = roomGiftComboRef.current.get(comboKey);
+      if (latest?.id === id) roomGiftComboRef.current.delete(comboKey);
     }, durationMs);
-    videoGiftBarTimers.current.set(id, timer);
+    roomGiftBarTimers.current.set(id, timer);
   };
   const presentGiftInRoom = (gift: ShopGift, sender: User, receivers: User[], targets: Array<{ dx: number; dy: number; targetSize?: number }>, quantity: number) => {
+    // Every gift type gets the new room-local ticker. The legacy lucky/luxury
+    // ticker remains on its separate app-wide subscription and is not replaced.
+    enqueueRoomGiftBar(gift, sender, receivers, quantity);
     if (isVideoGift(gift)) {
-      // Video gifts are announced only by the dedicated room-local ticker.
-      // Do not shrink the source video or clone it beneath every recipient avatar.
-      enqueueVideoGiftBar(gift, sender, receivers, quantity);
+      // Video gifts stay in the ticker only; never shrink or clone the source video.
       return;
     }
+    // Preserve the existing in-room animation for non-video gifts.
     showBigGift(gift, targets);
   };
 
@@ -2001,9 +2003,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </button>
       )}
       {(bigGifts.length > 0 || flys.length > 0) && <button type="button" onClick={() => cancelGiftAnimations(true)} className="pointer-events-auto absolute right-3 top-3 z-[95] rounded-full border border-white/50 bg-black/75 px-4 py-2 text-[12px] font-black text-white shadow-lg active:scale-95">تخطي الهدية</button>}
-      {videoGiftBars.map((bar, index) => {
-        const cfg = videoGiftBarConfig(bar.section);
-        const stackIndex = videoGiftBars.slice(0, index).filter(item => item.section === bar.section).length;
+      {roomGiftBars.map((bar, index) => {
+        const cfg = roomGiftBarConfig(bar.section);
+        const stackIndex = roomGiftBars.slice(0, index).filter(item => item.section === bar.section).length;
         const stackOffset = stackIndex * (cfg.height + 8);
         const horizontalStyle = cfg.horizontal === "left" ? { left: 8 } : cfg.horizontal === "right" ? { right: 8 } : { left: "50%" };
         const verticalStyle = cfg.vertical === "bottom"
@@ -2015,7 +2017,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           ? (cfg.vertical === "center" ? "translate(-50%, -50%)" : "translateX(-50%)")
           : (cfg.vertical === "center" ? "translateY(-50%)" : undefined);
         return <div key={bar.k} className="pointer-events-none absolute z-[86]" style={{ ...horizontalStyle, ...verticalStyle, width: `min(94vw, ${cfg.width}px)`, height: cfg.height, transform }}>
-          <VideoGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
+          <RoomGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
       {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameImageUrl={rouletteCardImage?.url} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
@@ -2309,8 +2311,8 @@ function RoomAssetIcon({ asset, Icon, className = "h-5 w-5", full = true }: { as
   return <Media src={asset.url} mime={asset.mime ?? ""} alt="" className={full ? "pointer-events-none block h-full w-full max-h-full max-w-full object-contain" : className + " max-h-full max-w-full object-contain"} />;
 }
 
-function VideoGiftBar({ item, asset, height }: {
-  item: VideoGiftBarItem;
+function RoomGiftBar({ item, asset, height }: {
+  item: RoomGiftBarItem;
   asset?: { url: string; mime?: string | null } | undefined;
   height: number;
 }) {
