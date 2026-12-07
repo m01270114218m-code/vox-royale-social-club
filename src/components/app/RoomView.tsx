@@ -1562,11 +1562,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             };
             if (batch.receiverIds.size >= batch.total) flush();
             else batch.timer = window.setTimeout(flush, 80);
-          } else if (!wasOptimistic && isVideoGift(gift)) {
-            // Bag sends use a legacy RPC without batch metadata. Briefly group
-            // same-sender/same-gift events so a multi-select still produces one
-            // ticker with every recipient instead of several separate bars.
-            const pendingKey = `video:${event.sender_id}:${event.catalog_id}`;
+          } else if (!wasOptimistic) {
+            // Legacy bag RPCs may omit batch metadata for any gift format.
+            // Group a short same-sender/same-gift burst so multi-recipient sends
+            // produce one shared animation and one recipient-aware room ticker.
+            const pendingKey = `gift:${event.sender_id}:${event.catalog_id}`;
             let pending = giftBatches.current.get(pendingKey);
             if (!pending) {
               pending = { gift, sender, targets: [], receivers: [], receiverIds: new Set<string>(), total: 1, quantity: amount };
@@ -1585,9 +1585,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               if (!grouped) return;
               giftBatches.current.delete(pendingKey);
               if (grouped.targets.length) presentGiftInRoom(grouped.gift, grouped.sender, grouped.receivers, grouped.targets, grouped.quantity);
-            }, 80);
-          } else if (!wasOptimistic) {
-            presentGiftInRoom(gift, sender, [receiver], [target], amount);
+            }, 60);
           }
         }
 
