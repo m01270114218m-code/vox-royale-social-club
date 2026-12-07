@@ -43,7 +43,10 @@ function UserPage() {
   const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
   const vipProfile = data?.profiles.find((profile) => profile.id === u.id || String(profile.uid) === String(u.uid));
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
-  const profileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
+  const cardDisplayUsers = cardDisplay["user_cards"] && typeof cardDisplay["user_cards"] === "object" && !Array.isArray(cardDisplay["user_cards"])
+    ? cardDisplay["user_cards"] as Record<string, unknown> : {};
+  const userSpecificCardAssetId = vipProfile?.id ? String(cardDisplayUsers[vipProfile.id] ?? "") : "";
+  const profileCardAssetId = userSpecificCardAssetId || (vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "");
   const profileCardAsset = profileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === profileCardAssetId && asset.url) : undefined;
   const self = id === "me";
   const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
