@@ -42,6 +42,13 @@ function TapToPlayVideo({ src, className }: { src: string; className?: string })
   />;
 }
 
+function CatalogPreviewMedia({ src, mime, alt, className }: { src: string; mime?: string | null; alt: string; className: string }) {
+  const kind = mediaKind(src, mime);
+  if (kind === "video") return <TapToPlayVideo src={src} className={className} />;
+  if (kind === "image") return <img src={src} alt={alt} loading="eager" decoding="async" className={`object-contain ${className}`} onError={event => { event.currentTarget.style.visibility = "hidden"; }} />;
+  return <Media src={src} mime={mime} alt={alt} loop controls={false} className={className} />;
+}
+
 /** Items published by the administration: store goods, banners, events. */
 export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home?: boolean; empty?: ReactNode }) {
   const { data } = useCloud();
@@ -115,11 +122,19 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
       <span className="text-[10px] text-muted-foreground">{owned ? remainingLabel(owned.expires_at, now) : c.duration_days ? `${c.duration_days} يوم` : 'دائم'}</span>
       {owned ? <span className={`rounded-full px-2 text-[10.5px] font-bold ${owned.equipped ? 'bg-primary/10 text-primary' : 'bg-muted text-navy'}`}>{owned.equipped ? 'مُرتدى' : 'ارتداء'}</span> : <Coin n={c.price} className="text-[11.5px] text-navy" />}
     </button>;
-  })}</div><Sheet open={!!sel} onClose={() => setSelected(null)} title={sel?.name ?? ''}>{sel && <div className="space-y-4 px-4 pt-3"><div className="relative mx-auto grid h-44 max-w-[300px] place-items-center">
-    {sel.kind === 'frame' && <img src={data?.profile?.avatar_url || data?.profile?.avatar || avatars[0]} alt={data?.profile?.name || 'صورة المستخدم'} className="h-24 w-24 rounded-full object-cover" />}
-    {sel.kind === 'vip' ? <span className="scale-[4]"><VipChip vip={sel.rank} /></span> : sel.url && (mediaKind(sel.url, sel.mime) === 'video' ? <TapToPlayVideo src={sel.url} className={`h-40 w-64 object-contain ${sel.kind === 'frame' ? 'absolute inset-0 mx-auto' : ''}`} /> : <Media src={sel.url} mime={sel.mime} alt={sel.name} preview={sel.kind === 'entry'} controls={false} className={`h-40 w-64 ${sel.kind === 'frame' ? 'absolute inset-0 mx-auto' : ''}`} />)}
-    {sel.kind === 'bubble' && <p className="absolute inset-x-6 text-center text-[13px] font-semibold text-navy">أهلاً بالجميع، نورتوا الغرفة</p>}
-  </div>{(sel.kind === 'frame' || sel.kind === 'entry') && <p className="text-center text-[11px] font-bold text-navy">{data?.profile?.name || 'حساب المستخدم'} · معاينة على حسابك</p>}
+  })}</div><Sheet open={!!sel} onClose={() => setSelected(null)} title={sel?.name ?? ''}>{sel && <div className="space-y-4 px-4 pt-3"><div className="relative mx-auto flex h-44 w-full max-w-[300px] items-center justify-center overflow-hidden rounded-xl bg-muted/30">
+    {sel.kind === 'frame' && <div className="relative grid h-36 w-36 shrink-0 place-items-center">
+      <img src={data?.profile?.avatar_url || data?.profile?.avatar || avatars[0]} alt={data?.profile?.name || 'صورة المستخدم'} loading="eager" decoding="async" className="absolute z-0 h-24 w-24 rounded-full object-cover" />
+      {sel.url && <CatalogPreviewMedia src={sel.url} mime={sel.mime} alt={sel.name} className="absolute inset-0 z-10 h-full w-full object-contain" />}
+    </div>}
+    {sel.kind === 'entry' && <div className="relative grid h-40 w-full max-w-[260px] place-items-center">
+      <img src={data?.profile?.avatar_url || data?.profile?.avatar || avatars[0]} alt={data?.profile?.name || 'صورة المستخدم'} loading="eager" decoding="async" className="absolute z-0 h-24 w-24 rounded-full object-cover" />
+      {sel.url && <CatalogPreviewMedia src={sel.url} mime={sel.mime} alt={sel.name} className="absolute inset-0 z-10 h-full w-full object-contain" />}
+    </div>}
+    {sel.kind !== 'frame' && sel.kind !== 'entry' && sel.kind === 'vip' && <span className="scale-[4]"><VipChip vip={sel.rank} /></span>}
+    {sel.kind !== 'frame' && sel.kind !== 'entry' && sel.kind !== 'vip' && sel.url && <CatalogPreviewMedia src={sel.url} mime={sel.mime} alt={sel.name} className="h-40 w-64 object-contain" />}
+    {sel.kind === 'bubble' && <p className="absolute inset-x-6 z-20 text-center text-[13px] font-semibold text-navy">أهلاً بالجميع، نورتوا الغرفة</p>}
+  </div>{(sel.kind === 'frame' || sel.kind === 'entry') && <p className="text-center text-[11px] font-bold text-navy">{data?.profile?.name || 'حساب المستخدم'} · معاينة مباشرة على صورتك</p>}
     {sel.description && <p className="text-center text-[12px] text-muted-foreground">{sel.description}</p>}
     <p className="text-center text-[12px] font-bold text-navy">{ownedItem ? `المتبقي: ${remainingLabel(ownedItem.expires_at, now)}` : `المدة: ${sel.duration_days ? `${sel.duration_days} يوم` : 'دائم'}`}</p>
     {OWN.includes(sel.kind) && <Button disabled={!data?.profile || busy || ownedItem?.equipped} className="h-11 w-full font-black" onClick={() => void purchase()}>{ownedItem?.equipped ? 'مُرتدى' : ownedItem ? 'ارتداء' : <>شراء <Coin n={sel.price} /></>}</Button>}</div>}</Sheet></>;
