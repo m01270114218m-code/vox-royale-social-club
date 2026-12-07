@@ -659,10 +659,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const uniqueReceivers = [...new Map(receivers.map(receiver => [receiver.id || receiver.uid, receiver] as const)).values()];
     const comboKey = [gift.id ?? gift.img, sender.id || sender.uid, ...uniqueReceivers.map(receiver => receiver.id || receiver.uid).sort()].join(":");
     const now = Date.now();
+    // One visual animation represents the batch, while the ticker count reflects
+    // every gift delivered to every selected recipient.
+    const batchGiftCount = Math.max(1, quantity) * Math.max(1, uniqueReceivers.length);
     const previous = videoGiftComboRef.current.get(comboKey);
     const continuing = !!previous && now - previous.lastAt <= 1400;
     const id = continuing ? previous!.id : now + Math.random();
-    const count = continuing ? previous!.count + Math.max(1, quantity) : Math.max(1, quantity);
+    const count = continuing ? previous!.count + batchGiftCount : batchGiftCount;
     videoGiftComboRef.current.set(comboKey, { id, lastAt: now, count });
     setVideoGiftBars(current => {
       const next = continuing
