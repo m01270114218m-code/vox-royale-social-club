@@ -16,12 +16,12 @@ type NativeMediaPlugin = {
   attach(options: {
     id: string; src: string; kind: "video" | "image" | "gif" | "svga";
     loop: boolean; controls: boolean; muted: boolean; playbackRate: number;
-    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill";
+    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number; scaleMode: "contain" | "cover" | "fill"; clipShape: "none" | "circle"; zIndex: number;
     x: number; y: number; width: number; height: number; visible: boolean;
   }): Promise<void>;
   syncBounds(options: { items: Array<{
     id: string; x: number; y: number; width: number; height: number; visible: boolean;
-    clipLeft: number; clipTop: number; clipRight: number; clipBottom: number; alpha: number;
+    clipLeft: number; clipTop: number; clipRight: number; clipBottom: number; alpha: number; zIndex: number;
   }> }): Promise<void>;
   setPlayback(options: { id: string; action: "play" | "pause" | "stop" }): Promise<void>;
   seek(options: { id: string; seconds: number }): Promise<void>;
@@ -49,11 +49,14 @@ function collectBounds(id: string, element: HTMLElement) {
   const rect = element.getBoundingClientRect();
   let clip = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
   let alpha = 1;
+  let zIndex = 0;
   let ancestor: HTMLElement | null = element;
   let visible = element.isConnected && rect.width > 0.5 && rect.height > 0.5;
   while (ancestor && visible) {
     const style = getComputedStyle(ancestor);
     if (style.display === "none" || style.visibility === "hidden") visible = false;
+    const ownZ = style.zIndex === "auto" ? 0 : Number(style.zIndex);
+    if (Number.isFinite(ownZ)) zIndex = Math.max(zIndex, ownZ);
     const opacity = Number(style.opacity);
     if (Number.isFinite(opacity)) alpha *= opacity;
     if (ancestor !== element && /(hidden|clip|scroll|auto)/.test(style.overflow + style.overflowX + style.overflowY)) {
@@ -79,6 +82,7 @@ function collectBounds(id: string, element: HTMLElement) {
     clipRight: Math.max(0, rect.right - clip.right),
     clipBottom: Math.max(0, rect.bottom - clip.bottom),
     alpha: Math.max(0, Math.min(1, alpha)),
+    zIndex,
   };
 }
 
@@ -91,6 +95,7 @@ function hasHigherOverlappingSibling(element: HTMLElement) {
     const ownZ = ownStyle.zIndex === "auto" ? 0 : Number(ownStyle.zIndex) || 0;
     for (const sibling of Array.from(node.parentElement.children)) {
       if (!(sibling instanceof HTMLElement) || sibling === node) continue;
+      if (sibling.querySelector("[data-native-media-kind]")) continue;
       const style = getComputedStyle(sibling);
       const z = style.zIndex === "auto" ? 0 : Number(style.zIndex) || 0;
       if (z <= ownZ || style.display === "none" || style.visibility === "hidden" || Number(style.opacity) <= 0) continue;
@@ -146,7 +151,7 @@ export type NativeVideoClock = HTMLVideoElement;
 /** A native Android media surface aligned to the existing DOM layout box. */
 export function NativeMediaLayer({
   src, kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
-  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance,
+  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance, clipShape = "none",
 }: {
   src: string;
   kind: "video" | "image" | "gif" | "svga";
@@ -163,6 +168,7 @@ export function NativeMediaLayer({
   fallback: ReactNode;
   transparentColor?: string | null;
   colorTolerance: number;
+  clipShape?: "none" | "circle";
 }) {
   const [nativeFailed, setNativeFailed] = useState(false);
   const readySent = useRef(false);
@@ -230,6 +236,8 @@ export function NativeMediaLayer({
           x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
           transparentColor: transparentColor ?? "", colorTolerance,
           scaleMode: className.includes("object-cover") ? "cover" : className.includes("object-fill") ? "fill" : "contain",
+          clipShape,
+          zIndex: bounds.zIndex,
         });
         if (!alive) {
           await NativeMedia.detach({ id: nativeId });
@@ -248,7 +256,7 @@ export function NativeMediaLayer({
       void listener?.remove();
       void NativeMedia.detach({ id: nativeId });
     };
-  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance, nativeFailed]);
+  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance, clipShape, nativeFailed]);
 
   if (Capacitor.getPlatform() !== "android" || nativeFailed) return <>{fallback}</>;
   return (
