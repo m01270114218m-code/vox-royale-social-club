@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 type NativeMediaEvent = {
   id: string;
@@ -14,7 +14,7 @@ type NativeMediaPlugin = {
   attach(options: {
     id: string; src: string; kind: "video" | "image" | "gif" | "svga";
     loop: boolean; controls: boolean; muted: boolean; playbackRate: number;
-    introSkipSeconds: number; repeatCount: number;
+    introSkipSeconds: number; repeatCount: number; transparentColor: string; colorTolerance: number;
     x: number; y: number; width: number; height: number; visible: boolean;
   }): Promise<void>;
   syncBounds(options: { items: Array<{
@@ -109,7 +109,7 @@ export type NativeVideoClock = HTMLVideoElement;
 /** A native Android media surface aligned to the existing DOM layout box. */
 export function NativeMediaLayer({
   src, kind, className, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
-  onEnded, onReplay, onReady, fallback,
+  onEnded, onReplay, onReady, fallback, transparentColor, colorTolerance,
 }: {
   src: string;
   kind: "video" | "image" | "gif" | "svga";
@@ -124,7 +124,11 @@ export function NativeMediaLayer({
   onReplay?: (() => void) | undefined;
   onReady?: ((video?: HTMLVideoElement) => void) | undefined;
   fallback: ReactNode;
+  transparentColor?: string | null;
+  colorTolerance: number;
 }) {
+  const [nativeFailed, setNativeFailed] = useState(false);
+  const readySent = useRef(false);
   const generatedId = useId();
   const id = useRef("vox-native-" + generatedId.replace(/[^a-zA-Z0-9_-]/g, ""));
   const elementRef = useRef<HTMLSpanElement>(null);
@@ -155,15 +159,16 @@ export function NativeMediaLayer({
           if (typeof event.currentTime === "number") clockRef.current.currentTime = event.currentTime;
           if (typeof event.duration === "number") clockRef.current.duration = event.duration;
           if (typeof event.playbackRate === "number") clockRef.current.playbackRate = event.playbackRate;
-          if (event.event === "ready") callbackRef.current.onReady?.(kind === "video" ? clock : undefined);
+          if (event.event === "ready") { readySent.current = true; callbackRef.current.onReady?.(kind === "video" ? clock : undefined); }
           else if (event.event === "ended") callbackRef.current.onEnded?.();
           else if (event.event === "replay") callbackRef.current.onReplay?.();
-          else if (event.event === "error") console.error("[native-media] renderer error:", event.message);
+          else if (event.event === "error") { console.error("[native-media] renderer error:", event.message); if (!readySent.current) setNativeFailed(true); }
         });
         const bounds = collectBounds(nativeId, element);
         await NativeMedia.attach({
           id: nativeId, src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount,
           x: bounds.x, y: bounds.y, width: bounds.width, height: bounds.height, visible: bounds.visible,
+          transparentColor: transparentColor ?? "", colorTolerance,
         });
         if (!alive) {
           await NativeMedia.detach({ id: nativeId });
@@ -172,7 +177,7 @@ export function NativeMediaLayer({
         removeTarget = registerTarget(nativeId, element);
       } catch (error) {
         console.error("[native-media] native renderer unavailable; using the compatible fallback", error);
-        if (alive) element.dataset.nativeFallback = "true";
+        if (alive) setNativeFailed(true);
       }
     })();
 
@@ -182,9 +187,9 @@ export function NativeMediaLayer({
       void listener?.remove();
       void NativeMedia.detach({ id: nativeId });
     };
-  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount]);
+  }, [src, kind, loop, controls, muted, playbackRate, introSkipSeconds, repeatCount, transparentColor, colorTolerance]);
 
-  if (Capacitor.getPlatform() !== "android") return <>{fallback}</>;
+  if (Capacitor.getPlatform() !== "android" || nativeFailed) return <>{fallback}</>;
   return (
     <span
       ref={elementRef}
