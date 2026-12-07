@@ -283,7 +283,7 @@ const LIVE_APP_TABLES = [
   // Only low-frequency shared configuration and inventory changes invalidate
   // the full snapshot. High-volume room/gift/ledger events are handled by their
   // room-local channels or the profile row patch below.
-  "app_catalog", "user_items", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
+  "app_catalog", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls",
   "app_notifications", "recharge_requests", "user_vips", "vip_packages",
 ] as const;
@@ -333,6 +333,31 @@ export function CloudBridge() {
     // Profile heartbeats and balance/name updates are frequent. Patch the
     // existing snapshot instead of refetching catalog, assets, wallet and rooms
     // on every profile UPDATE.
+    // user_items is high-volume during gift-bag sends. Patch the sender's
+    // inventory and every user's equipped items in place instead of refetching
+    // the complete app snapshot for each row update.
+    channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "user_items" }, (payload: any) => {
+      const row = payload.new as Record<string, any> | undefined;
+      const previous = payload.old as Record<string, any> | undefined;
+      const itemId = String(row?.['id'] ?? previous?.['id'] ?? "");
+      const ownerId = String(row?.['user_id'] ?? previous?.['user_id'] ?? "");
+      if (!itemId) return;
+      const deleted = payload.eventType === "DELETE";
+      queryClient.setQueryData(cloudQueryKey, (current: any) => {
+        if (!current) return current;
+        let items = current.items ?? [];
+        if (ownerId && ownerId === auth?.userId) {
+          items = items.filter((item: any) => String(item.id) !== itemId);
+          if (!deleted && row) items = [...items, row];
+        }
+        let equippedItems = (current.equippedItems ?? []).filter((item: any) => String(item.id) !== itemId);
+        if (!deleted && row && row['equipped'] === true &&
+          (!row['expires_at'] || Date.parse(String(row['expires_at'])) > Date.now())) {
+          equippedItems = [...equippedItems, row];
+        }
+        return { ...current, items, equippedItems };
+      });
+    });
     channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload: any) => {
       const row = payload.new as Record<string, any> | undefined;
       const id = String(row?.['id'] ?? payload.old?.['id'] ?? "");
