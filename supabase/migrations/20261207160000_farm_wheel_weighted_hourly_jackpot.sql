@@ -48,7 +48,7 @@ declare
   outcome text;
   cfg jsonb;
   chance_total integer := 0;
-  weights integer[];
+  weights integer[] := array[0,200,600,1200,2000,2000,2000,2000];
   ids text[] := array['chicken','octopus','fish','meat','grapes','lettuce','corn','strawberry'];
   defaults integer[] := array[0,200,600,1200,2000,2000,2000,2000];
   mult numeric;
