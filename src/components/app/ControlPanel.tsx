@@ -18,8 +18,8 @@ import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Emp
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
-  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
-  { n: 'المستخدمون والإدارة', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }, { k: 'style', n: 'ألوان الاسم', i: Palette }] },
+  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'coin_reset', n: 'تصفير كوينز التطبيق', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
+  { n: 'المستخدمون والإدارة', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'user_revoke', n: 'سحب عناصر وامتيازات', i: ShieldCheck }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }, { k: 'style', n: 'ألوان الاسم', i: Palette }] },
   { n: 'المعرفات والشارات', items: [{ k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'level', n: 'المستويات', i: TrendingUp }] },
   { n: 'VIP والمقتنيات', items: [{ k: 'vip', n: 'VIP', i: Crown }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }] },
   { n: 'شرائط الهدايا', items: [{ k: 'gift_bars', n: 'إدارة شرائط الهدايا', i: Gift }] },
@@ -139,6 +139,8 @@ export function ControlPanel() {
       {section === 'account_requests' && <AccountRequests />}
       {section === 'grants' && <><DirectSend {...p} /><SpecialIdSend {...p} /><Levels {...p} /></>}
       {section === 'coins' && <CoinsSec {...p} />}
+      {section === 'coin_reset' && <ResetAllCoins />}
+      {section === 'user_revoke' && <RevokeUserValue {...p} />}
       {section === 'daily_gifts' && <DailyGiftSettings {...p} />}
       {section === 'recharge_requests' && <Recharge {...p} />}
       {section === 'recharge' && <RoleToggle role="recharge_agent" title="تفعيل وكالة شحن للمستخدم" {...p} />}
@@ -1306,6 +1308,77 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
       </div>
     </div>; })}
     {!list.length && <Empty text="لا يوجد مستخدمون" />}
+  </>;
+}
+
+function ResetAllCoins() {
+  const [working, setWorking] = useState(false);
+  const reset = async () => {
+    if (!window.confirm('تأكيد تصفير رصيد الكوينز لجميع المستخدمين؟ لا يمكن التراجع عن هذه العملية.')) return;
+    setWorking(true);
+    try {
+      const { data, error } = await (supabase as any).rpc('admin_reset_all_app_coins');
+      if (error) throw new Error(error.message);
+      toast.success(`تم تصفير الكوينز بنجاح · ${Number(data?.affected_users ?? 0).toLocaleString('en')} مستخدم`);
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'تعذر تصفير الكوينز');
+    } finally { setWorking(false); }
+  };
+  return <Block title="تصفير كوينز التطبيق">
+    <p className="text-[11px] leading-relaxed text-muted-foreground">يتم تصفير رصيد الكوينز لجميع المستخدمين داخل قاعدة البيانات في عملية واحدة. لا يتم تعديل الألماس أو الشهرة أو VIP.</p>
+    <Button variant="destructive" className="w-full" disabled={working} onClick={() => void reset()}>{working ? 'جارٍ تنفيذ العملية…' : 'تصفير كوينز جميع المستخدمين'}</Button>
+  </Block>;
+}
+
+function RevokeUserValue({ d, uid, setUid, refresh }: P) {
+  const [operation, setOperation] = useState('remove_vip');
+  const [catalogId, setCatalogId] = useState('');
+  const [working, setWorking] = useState(false);
+  const user = findProfile(d.profiles, uid);
+  const items = d.catalog.filter(item => item.enabled);
+  const needsItem = operation === 'remove_item';
+  const labels: Record<string, string> = {
+    remove_vip: 'إزالة VIP بالكامل',
+    remove_coins: 'تصفير كوينز المستخدم',
+    remove_diamonds: 'تصفير الألماس',
+    remove_popularity: 'تصفير الشهرة / قيمة الهدايا',
+    remove_item: 'سحب عنصر محدد من الحقيبة',
+  };
+  const submit = async () => {
+    if (!user) { toast('اختر المستخدم أولاً'); return; }
+    if (needsItem && !catalogId) { toast('اختر العنصر المطلوب سحبه'); return; }
+    const detail = needsItem ? items.find(item => item.id === catalogId)?.name : labels[operation];
+    if (!window.confirm(`تأكيد تنفيذ «${detail}» للمستخدم ${user.name}؟`)) return;
+    setWorking(true);
+    try {
+      const { error } = await (supabase as any).rpc('admin_revoke_user_value', {
+        p_target_uid: uid,
+        p_operation: operation,
+        p_catalog_id: needsItem ? catalogId : null,
+      });
+      if (error) throw new Error(error.message);
+      toast.success('تم تنفيذ السحب وتسجيله في سجل الإدارة');
+      setCatalogId('');
+      await refresh();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'تعذر تنفيذ السحب');
+    } finally { setWorking(false); }
+  };
+  return <>
+    <Block title="سحب عنصر أو امتياز من مستخدم بالـ ID">
+      <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
+      {user && <div className="rounded-xl bg-muted px-3 py-2 text-[11px] text-navy">المستخدم: <b>{user.name}</b> · VIP {user.vip} · الكوينز {Number(user.coins).toLocaleString('en')}</div>}
+      <Field label="نوع السحب">
+        <select className={fieldClass} value={operation} onChange={e => { setOperation(e.target.value); setCatalogId(''); }}>
+          {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </Field>
+      {needsItem && <Field label="العنصر المطلوب سحبه"><select className={fieldClass} value={catalogId} onChange={e => setCatalogId(e.target.value)}><option value="">اختر عنصرًا</option>{items.map(item => <option key={item.id} value={item.id}>{item.kind} · {item.name}</option>)}</select></Field>}
+      <Button variant="destructive" className="w-full" disabled={!user || working || (needsItem && !catalogId)} onClick={() => void submit()}>{working ? 'جارٍ التنفيذ…' : 'تنفيذ السحب'}</Button>
+    </Block>
+    <Block title="توضيح">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">كل عملية تتحقق من صلاحية مسؤول التطبيق داخل الخادم، وتُسجل في سجل الإدارة. إزالة VIP تلغي المستوى والانتهاء وامتيازات VIP المرتبطة به. إزالة عنصر محدد تسحبه من حقيبة المستخدم فقط.</p>
+    </Block>
   </>;
 }
 
