@@ -347,7 +347,13 @@ export type NativeImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> 
 };
 
 export function NativeImage({
-  src, mime, alt = "", className = "", style, loading = "eager", clipShape, cornerRadius, onError, title, width, height, ...rest
+  src, mime: _mime, alt = "", className = "", style, loading = "eager", onError, title, width, height, ...rest
+}: NativeImageProps) {
+  return <img src={src} alt={alt} className={className} style={{
+    ...style,
+    ...(width !== undefined && style?.width === undefined ? { width } : {}),
+    ...(height !== undefined && style?.height === undefined ? { height } : {}),
+  }} loading={loading} decoding="async" onError={onError} title={title} width={width} height={height} {...rest} />;
 }: NativeImageProps) {
   const nativeStyle: CSSProperties = {
     ...style,
