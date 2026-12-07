@@ -187,7 +187,7 @@ export function NativeMediaLayer({
   onReplay?: (() => void) | undefined;
   onReady?: ((video?: HTMLVideoElement) => void) | undefined;
   fallback: ReactNode;
-  transparentColor?: string | null;
+  transparentColor?: string | null | undefined;
   colorTolerance: number;
   clipShape?: "none" | "circle" | "roundRect" | undefined;
   cornerRadius?: number | undefined;
