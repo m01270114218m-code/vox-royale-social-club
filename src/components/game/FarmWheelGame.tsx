@@ -335,11 +335,14 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         return response.data as { outcome?: string; balance?: number };
       };
       settleOnServer()
-        .then(async (result) => {
+        .then((result) => {
           if (!isItem(result?.outcome) || !Number.isFinite(Number(result.balance))) throw new Error("INVALID_ROUND_RESULT");
-          let ranking: TopPlayer[] | null = null;
-          try { ranking = (await loadTop()).top; } catch { /* leaderboard failure never rolls back a paid round */ }
-          run(result.outcome, ranking, Number(result.balance));
+          // Start the server-confirmed wheel result immediately. A leaderboard
+          // request must not delay the animation or make the game feel stuck.
+          run(result.outcome, null, Number(result.balance));
+          void loadTop().then(({ top: ranking }) => {
+            if (!cancelled) setTop(ranking);
+          }).catch(() => undefined);
         })
         .catch((error) => {
           if (cancelled) return;
