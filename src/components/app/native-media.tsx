@@ -319,15 +319,23 @@ export type NativeImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src"> 
   clipShape?: "none" | "circle" | "roundRect";
 };
 
-export function NativeImage({ src, alt = "", className = "", style, loading = "eager", clipShape, onError, ...rest }: NativeImageProps) {
-  const fallback = <img src={src} alt={alt} className={className} style={style} loading={loading} onError={onError} {...rest} />;
+export function NativeImage({
+  src, alt = "", className = "", style, loading = "eager", clipShape, onError, title, width, height, ...rest
+}: NativeImageProps) {
+  const nativeStyle: CSSProperties = {
+    ...style,
+    ...(width !== undefined && style?.width === undefined ? { width } : {}),
+    ...(height !== undefined && style?.height === undefined ? { height } : {}),
+  };
+  const fallback = <img src={src} alt={alt} className={className} style={nativeStyle} loading={loading} onError={onError} title={title} width={width} height={height} {...rest} />;
   return (
     <NativeMediaLayer
       src={src}
       kind="image"
       className={className}
-      style={style}
+      style={nativeStyle}
       alt={alt}
+      title={title}
       loop={true}
       controls={false}
       muted={true}
