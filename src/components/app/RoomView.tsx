@@ -144,7 +144,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [rouletteOpen, setRouletteOpen] = useState(false);
   const [farmWheelOpen, setFarmWheelOpen] = useState(false);
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
-  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-voice-play.vercel.app");
+  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-git-main-voice-play.vercel.app");
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
 
@@ -351,7 +351,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       try {
         const origin = new URL(event.origin);
         trustedGameOrigin = origin.protocol === "https:" &&
-          (origin.hostname === "vox-royale-roulette-77-voice-play.vercel.app" ||
+          (origin.hostname === "vox-royale-roulette-77-git-main-voice-play.vercel.app" ||
+           origin.hostname === "vox-royale-roulette-77-a91dr9m3n-voice-play.vercel.app" ||
            (origin.hostname.startsWith("vox-royale-roulette-77-") && origin.hostname.endsWith("-voice-play.vercel.app")));
       } catch {}
       if (event.source !== rouletteFrameRef.current?.contentWindow || !trustedGameOrigin) return;
@@ -2434,7 +2435,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
           ref={rouletteFrameRef}
-          src="https://vox-royale-roulette-77-voice-play.vercel.app/?embed=room"
+          src="https://vox-royale-roulette-77-git-main-voice-play.vercel.app/?embed=room"
           title="Roulette 77"
           allow="autoplay; fullscreen"
           onLoad={() => { void sendRouletteAuth(); }}
