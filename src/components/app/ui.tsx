@@ -379,7 +379,7 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [src, playbackRate, loop]);
-  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" decoding="sync" className={`object-contain ${className}`} onLoad={event => {
+  return renderSrc ? <img src={renderSrc} alt={alt} loading="eager" fetchPriority="high" decoding="async" className={`object-contain ${className}`} onLoad={event => {
     if (!loop && finalSrc.current && event.currentTarget.src !== finalSrc.current) return;
     if (loop) {
       if (visibleAt.current === null) { visibleAt.current = Date.now(); ready.current?.(); }
