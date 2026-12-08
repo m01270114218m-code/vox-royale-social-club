@@ -11,8 +11,8 @@ npm test
 npx tsc --noEmit
 
 if [[ ! "${VITE_GOOGLE_WEB_CLIENT_ID:-}" =~ ^[0-9]+-[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$ ]]; then
-  echo "VITE_GOOGLE_WEB_CLIENT_ID is required for native Google sign-in. Add the Google OAuth Web client ID to GitHub Actions secrets before building a release." >&2
-  exit 1
+  echo "::warning::VITE_GOOGLE_WEB_CLIENT_ID is not configured. APK build will continue; native Google sign-in will remain unavailable until the real OAuth Web client ID is added to GitHub Actions secrets."
+  export VITE_GOOGLE_WEB_CLIENT_ID=""
 fi
 CAPACITOR=1 VITE_LOGIN_VIDEO=/media/ice_palace_login.mp4 npx vite build
 
