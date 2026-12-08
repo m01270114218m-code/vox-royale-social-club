@@ -31,7 +31,7 @@ function UserPage() {
       // Resolve the route ID directly from Supabase instead of treating a cache miss
       // as a missing route (which previously made the app fall back to Home).
       let result = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
-      if (!result.data && /^\\d+$/.test(id)) {
+      if (!result.data && /^\d+$/.test(id)) {
         result = await supabase.from("profiles").select("*").eq("uid", id).maybeSingle();
       }
       if (!result.data) {
