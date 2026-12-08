@@ -170,7 +170,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   const [nativeFailed,setNativeFailed]=useState(false);
-  const android=Capacitor.getPlatform()==="android";
+  const android=Capacitor.getPlatform()==="android" && !src.startsWith("/bundled-storage/");
   useEffect(()=>{
     if(!android||nativeFailed)return;
     const element=ref.current;
@@ -394,7 +394,7 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
   const [nativeFallback, setNativeFallback] = useState(false);
   const ended = useRef(onEnded); ended.current = onEnded;
   const ready = useRef(onReady); ready.current = onReady;
-  const useNative = autoPlay && Capacitor.getPlatform() === "android";
+  const useNative = autoPlay && Capacitor.getPlatform() === "android" && !src.startsWith("/bundled-storage/");
   useEffect(() => {
     if (!useNative) return;
     let active = true;
@@ -454,7 +454,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   const [nativeVideoFailed, setNativeVideoFailed] = useState(false);
   const nativeVideoRef = useRef<HTMLVideoElement>(null);
   const nativeVideoId = useRef("media3-video-" + Math.random().toString(36).slice(2));
-  const nativeVideoEligible = Capacitor.getPlatform() === "android" && !controls && !onReady && introSkipSeconds <= 0 && repeatCount <= 1;
+  const nativeVideoEligible = Capacitor.getPlatform() === "android" && !src.startsWith("/bundled-storage/") && !controls && !onReady && introSkipSeconds <= 0 && repeatCount <= 1;
   const ready = useRef(onReady);
   const endedCallback = useRef(onEnded);
   const seekReady = useRef(false);
