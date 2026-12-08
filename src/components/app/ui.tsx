@@ -67,7 +67,7 @@ function useNativeGlideImage(src:string,className:string) {
           await NativeMediaBridge.updatePosition({id,...bounds});
         }
       }catch(error){
-        if(shown){shown=false;element.style.visibility=originalVisibility;await NativeMediaBridge.hide({id}).catch(()=>undefined);}
+        if(requested){shown=false;element.style.visibility=originalVisibility;await NativeMediaBridge.hide({id}).catch(()=>undefined);}
         console.warn("[native-media] Glide fallback to WebView image:",error);
       }finally{running=false;}
     };
