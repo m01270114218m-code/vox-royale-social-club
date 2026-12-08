@@ -33,7 +33,8 @@ export function HostCommerceAdmin() {
     queryFn:async()=>{
       const names=['gift_reward_policies','gift_reward_assignments','finance_policy_versions','recharge_packages','payment_methods','recharge_agents','recharge_banners','agencies','host_targets','host_tasks','finance_withdrawal_requests','finance_earnings_ledger','host_center_sections','host_violations','host_events','host_support_tickets'];
       const rows:any={};
-      const results=await Promise.all(names.map(name=>(supabase as any).from(name).select('*').order('created_at',{ascending:false}).limit(500)));
+      const orderBy:Record<string,string>={gift_reward_policies:'updated_at',gift_reward_assignments:'updated_at',host_center_sections:'sort_order'};
+      const results=await Promise.all(names.map(name=>(supabase as any).from(name).select('*').order(orderBy[name]??'created_at',{ascending:name==='host_center_sections'}).limit(500)));
       results.forEach((r,i)=>{if(r.error)throw new Error(r.error.message);rows[names[i]]=r.data??[];});
       return rows;
     },
