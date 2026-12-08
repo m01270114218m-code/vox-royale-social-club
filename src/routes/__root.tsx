@@ -15,6 +15,7 @@ import { AndroidToaster } from "@/components/app/toast";
 import { AuthBridge } from '@/components/app/session';
 import { CloudBridge } from '@/components/app/cloud';
 import appCss from "../styles.css?url";
+import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -41,41 +42,30 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const router = useRouter();
   useEffect(() => {
-    // Keep the technical exception in diagnostics, never expose a browser-like
-    // "page could not be displayed" screen to the user.
-    console.error("[App] recoverable route error", error);
-    let homeTimer: ReturnType<typeof setTimeout> | undefined;
-    const retryTimer = setTimeout(() => {
+    let active = true;
+    console.error("[App] route startup error; redirecting to the correct entry screen", error);
+    // Do not leave users on a recovery interstitial. Resolve the existing
+    // Supabase session and send signed-in users straight to the app, otherwise
+    // show the normal login screen.
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const destination = data.session?.user?.id ? "/" : "/login";
       router.invalidate();
       reset();
-      homeTimer = setTimeout(() => {
-        void router.navigate({ to: "/" });
-      }, 1800);
-    }, 900);
-    return () => {
-      clearTimeout(retryTimer);
-      if (homeTimer) clearTimeout(homeTimer);
-    };
+      void router.navigate({ to: destination, replace: true });
+    }).catch((sessionError) => {
+      console.warn("[App] session check failed during route recovery", sessionError);
+      if (!active) return;
+      router.invalidate();
+      reset();
+      void router.navigate({ to: "/login", replace: true });
+    });
+    return () => { active = false; };
   }, [error, reset, router]);
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4" role="status" aria-live="polite">
-      <div className="flex flex-col items-center gap-3 text-center">
-        <span className="h-9 w-9 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
-        <span className="text-sm font-semibold text-muted-foreground">جارٍ استعادة التطبيق…</span>
-        <button
-          onClick={() => {
-            router.invalidate();
-            reset();
-            void router.navigate({ to: "/" });
-          }}
-          className="rounded-md px-4 py-2 text-sm font-semibold text-primary"
-        >
-          متابعة
-        </button>
-      </div>
-    </div>
-  );
+  // Keep the recovery state visually silent; the user should see only the
+  // app home after login or the regular sign-in screen when signed out.
+  return <div className="min-h-screen bg-background" aria-hidden="true" />;
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
