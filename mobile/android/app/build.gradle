@@ -1,5 +1,4 @@
 apply plugin: 'com.android.application'
-
 android {
     namespace "com.sadachat.app"
     compileSdk rootProject.ext.compileSdkVersion
@@ -10,9 +9,7 @@ android {
         versionCode 12
         versionName "4.0.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-        aaptOptions {
-            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
-        }
+        aaptOptions { ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~' }
     }
     signingConfigs {
         release {
@@ -22,7 +19,6 @@ android {
                 storePassword System.getenv("RELEASE_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("RELEASE_KEY_ALIAS")
                 keyPassword System.getenv("RELEASE_KEY_PASSWORD")
-                // Keep all APK signature schemes for legacy and modern Android installers.
                 enableV1Signing true
                 enableV2Signing true
                 enableV3Signing true
@@ -37,42 +33,31 @@ android {
         }
     }
 }
-
 repositories {
-    flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
-    }
+    flatDir { dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs' }
 }
-
 dependencies {
     implementation fileTree(include: ['*.jar'], dir: 'libs')
     implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation project(':capacitor-cordova-android-plugins')
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
-    implementation project(':capacitor-cordova-android-plugins')
-
-    // Google Play / Credential Manager support for real Google account sign-in.
-    // Credential Manager is the supported Android path; legacy Google Sign-In APIs were removed from Play services in 2026.
-    // Native media rendering with Android image/video engines.
     implementation "com.github.bumptech.glide:glide:4.16.0"
     implementation "androidx.media3:media3-exoplayer:1.5.1"
     implementation "androidx.media3:media3-ui:1.5.1"
+    implementation "com.github.yyued:SVGAPlayer-Android:2.6.1"
     implementation "androidx.credentials:credentials:1.6.0"
     implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
     implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
 }
-
 apply from: 'capacitor.build.gradle'
-
 try {
     def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
+    if (servicesJSON.text) apply plugin: 'com.google.gms.google-services'
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
