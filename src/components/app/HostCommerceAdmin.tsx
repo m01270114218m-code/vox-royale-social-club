@@ -54,6 +54,16 @@ export function HostCommerceAdmin() {
   const catalogGifts=(cloud?.catalog??[]).filter((x:any)=>x.kind==='gift');
   const assets=cloud?.assets??[];
   const currentPolicy=useMemo(()=>[...(data.finance_policy_versions??[])].sort((a:any,b:any)=>Date.parse(b.effective_at)-Date.parse(a.effective_at))[0]??null,[data.finance_policy_versions]);
+  const policyShares = {
+    host: Number(policyForm?.host_share_percent ?? currentPolicy?.host_share_percent ?? 0),
+    agency: Number(policyForm?.agency_share_percent ?? currentPolicy?.agency_share_percent ?? 0),
+    platform: Number(policyForm?.platform_share_percent ?? currentPolicy?.platform_share_percent ?? 100),
+    rechargeAgent: Number(policyForm?.recharge_agent_share_percent ?? currentPolicy?.recharge_agent_share_percent ?? 0),
+    rechargeAgency: Number(policyForm?.recharge_agency_share_percent ?? currentPolicy?.recharge_agency_share_percent ?? 0),
+  };
+  const hostShareTotal = policyShares.host + policyShares.agency + policyShares.platform;
+  const rechargeShareTotal = policyShares.rechargeAgent + policyShares.rechargeAgency;
+  const shareValuesValid = Object.values(policyShares).every(v => Number.isFinite(v) && v >= 0 && v <= 100);
   const save = async (fn:()=>Promise<any>,message='تم الحفظ')=>{
     setBusy(true);
     try{const result=await fn();if(result?.error)throw new Error(result.error.message);toast.success(message);await qc.invalidateQueries({queryKey:['host-commerce-admin']});await qc.invalidateQueries({queryKey:['cloud']});}
@@ -114,12 +124,21 @@ export function HostCommerceAdmin() {
           <Field label="رمز العملة"><Input className={fieldClass} value={policyForm?.currency_code??currentPolicy?.currency_code??'USD'} onChange={e=>setPolicyForm((p:any)=>({...p,currency_code:e.target.value.toUpperCase()}))}/></Field>
           <Field label="تاريخ السريان"><Input className={fieldClass} type="datetime-local" value={policyForm?.effective_at??new Date().toISOString().slice(0,16)} onChange={e=>setPolicyForm((p:any)=>({...p,effective_at:e.target.value}))}/></Field>
         </div>
-        <Button className="w-full" disabled={busy} onClick={()=>void save(()=> (supabase as any).from('finance_policy_versions').insert({
-          host_share_percent:Number(policyForm?.host_share_percent??currentPolicy?.host_share_percent??0),
-          agency_share_percent:Number(policyForm?.agency_share_percent??currentPolicy?.agency_share_percent??0),
-          recharge_agent_share_percent:Number(policyForm?.recharge_agent_share_percent??currentPolicy?.recharge_agent_share_percent??0),
-          recharge_agency_share_percent:Number(policyForm?.recharge_agency_share_percent??currentPolicy?.recharge_agency_share_percent??0),
-          platform_share_percent:Number(policyForm?.platform_share_percent??currentPolicy?.platform_share_percent??100),
+        <div className="rounded-lg border border-border/60 bg-muted/40 p-2 text-[10.5px] leading-relaxed">
+          <p className={hostShareTotal>100.0001?'text-destructive font-bold':'text-muted-foreground'}>حصص المضيف والوكالة والتطبيق: {Number.isFinite(hostShareTotal)?hostShareTotal.toFixed(2):'—'}% من 100%</p>
+          <p className={rechargeShareTotal>100.0001?'text-destructive font-bold':'text-muted-foreground'}>حصص وكيل الشحن ووكالة الشحن: {Number.isFinite(rechargeShareTotal)?rechargeShareTotal.toFixed(2):'—'}% من 100%</p>
+          {!shareValuesValid&&<p className="mt-1 font-bold text-destructive">راجع النسب: يجب أن تكون كل نسبة بين 0 و100.</p>}
+        </div>
+        <Button className="w-full" disabled={busy} onClick={()=>{
+          if(!shareValuesValid){toast('كل نسبة يجب أن تكون رقماً من 0 إلى 100');return;}
+          if(hostShareTotal>100.0001){toast(`مجموع المضيف والوكالة والتطبيق ${hostShareTotal.toFixed(2)}%؛ يجب ألا يتجاوز 100%. خفّض إحدى النسب.`);return;}
+          if(rechargeShareTotal>100.0001){toast(`مجموع وكيل الشحن ووكالة الشحن ${rechargeShareTotal.toFixed(2)}%؛ يجب ألا يتجاوز 100%.`);return;}
+          void save(()=> (supabase as any).from('finance_policy_versions').insert({
+          host_share_percent:policyShares.host,
+          agency_share_percent:policyShares.agency,
+          recharge_agent_share_percent:policyShares.rechargeAgent,
+          recharge_agency_share_percent:policyShares.rechargeAgency,
+          platform_share_percent:policyShares.platform,
           currency_per_1000_points:Number(policyForm?.currency_per_1000_points??currentPolicy?.currency_per_1000_points??0),
           custom_recharge_price_per_1000:Number(policyForm?.custom_recharge_price_per_1000??currentPolicy?.custom_recharge_price_per_1000??0),
           min_custom_recharge_coins:Number(policyForm?.min_custom_recharge_coins??currentPolicy?.min_custom_recharge_coins??1000),
@@ -129,7 +148,8 @@ export function HostCommerceAdmin() {
           minimum_withdrawal:Number(policyForm?.minimum_withdrawal??currentPolicy?.minimum_withdrawal??0),
           settlement_days:Number(policyForm?.settlement_days??currentPolicy?.settlement_days??0),
           effective_at:new Date(policyForm?.effective_at??new Date()).toISOString(),created_by:cloud?.profile?.id
-        }), 'تم نشر نسخة سياسة مالية جديدة')}>حفظ ونشر السياسة</Button>
+        }), 'تم نشر نسخة سياسة مالية جديدة');
+        }}>حفظ ونشر السياسة</Button>
         <p className="text-[10px] text-muted-foreground">الحالية: المضيف {currentPolicy?.host_share_percent??0}% · الوكالة {currentPolicy?.agency_share_percent??0}% · التطبيق {currentPolicy?.platform_share_percent??100}% · {currentPolicy?.currency_per_1000_points??0} لكل 1000 نقطة.</p>
       </Block>
     </>}
