@@ -19,7 +19,7 @@ import { ChatText } from './ChatText';
 import { RoomMusic } from './RoomMusic';
 import { useAgoraRoom } from './voice';
 import { FarmWheelGame } from '@/components/game/FarmWheelGame';
-import { ART as FARM_WHEEL_ART } from '@/game/assets';
+import { ART as FARM_WHEEL_ART, FOOD_ART as FARM_WHEEL_FOOD_ART } from '@/game/assets';
 
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
@@ -2678,11 +2678,11 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || (winnerProfile as any)?.username || event.user_name || "لاعب");
   const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
   const gameArt = event.outcome === "seven" ? (sevenWinImageUrl || gameImageUrl || "/avatar.webp") : (gameImageUrl || sevenWinImageUrl || "/avatar.webp");
+  const prizeArt = event.outcome === "seven" ? (sevenWinImageUrl || gameImageUrl || "/avatar.webp") : event.outcome === "grape" ? FARM_WHEEL_FOOD_ART.grapes : gameArt;
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
   useEffect(() => { if (!barAsset?.url) notifyReady(); }, [barAsset?.url]);
   const amount = Math.max(0, Number(event.payout) || 0);
-  const resultName = event.outcome === "seven" ? "77" : event.outcome === "melon" ? "البطيخ" : "الزيتون";
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86]" style={{ height: (barSize?.height ?? 48) + 10 }}>
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
@@ -2691,12 +2691,12 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
         {!barAsset?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         <div className="gb-frame absolute inset-0 z-10 rounded-[20px] p-[2px]" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none", padding: 0 } : undefined}>
           <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none", padding: 0 } : undefined}>
-            <img src={gameArt} alt={event.outcome === "seven" ? "لعبة 77" : gameName || "اللعبة"} loading="eager" decoding="async" className="relative z-20 h-[32px] w-[32px] shrink-0 rounded-lg border border-amber-200/80 object-cover" />
+            <img src={prizeArt} alt="صورة المكسب" loading="eager" decoding="async" className="relative z-20 h-[34px] w-[34px] shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />
             <div className="min-w-0 flex-1 text-center leading-tight">
               <p className="flex min-w-0 items-center justify-center gap-1 truncate text-[11px] font-black">
                 <UserName uid={event.user_id} name={winnerName} />
                 <VipChip vip={Number(winnerProfile?.vip ?? 0)} uid={event.user_id} />
-                <span className="text-amber-100/90">· {gameName || "روليت 77"} · {resultName}</span>
+                <span className="text-amber-100/90">· {gameName || "روليت 77"}</span>
               </p>
               <p className="flex min-w-0 items-center justify-center gap-1 truncate text-[10px] font-bold text-amber-100">
                 <LevelChip level={Number(winnerProfile?.level ?? 1)} />
@@ -2726,14 +2726,14 @@ function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: Fa
   const notifyReady = () => { if (ready.current) return; ready.current = true; onReady(); };
   useEffect(() => { if (!config.url) notifyReady(); }, [config.url]);
   const amount = Math.max(0, Number(event.payout) || 0);
-  const food = ({ chicken: 'الدجاج', octopus: 'الأخطبوط', fish: 'السمك', meat: 'اللحم', grapes: 'العنب', lettuce: 'الخس', corn: 'الذرة', strawberry: 'الفراولة' } as Record<string,string>)[event.outcome] || 'نتيجة العجلة';
+  const prizeArt = FARM_WHEEL_FOOD_ART[event.outcome as keyof typeof FARM_WHEEL_FOOD_ART] || FARM_WHEEL_ART.coin;
   return <div className='pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[87]' style={{height:config.height+10}}>
     <style>{`@keyframes farmWheelTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
     <div className='relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl' style={{width:`min(94vw,${config.width}px)`,height:config.height,minHeight:config.height,maxHeight:config.height,animation:`farmWheelTickerIn ${450/Math.max(.25,Math.min(4,config.speed))}ms ease-out both`,background:config.url?'transparent':undefined,borderColor:config.url?'transparent':undefined}}>
       {config.url && <div className='pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]' aria-hidden='true'><Media src={config.url} mime={config.mime} alt='' className='!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill' onReady={notifyReady}/></div>}
       <div className='relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden'>
         <Avatar img={avatar} size={36} className='shrink-0' ring='border-2 border-amber-200 shadow-sm'/>
-        <div className='min-w-0 flex-1 text-center leading-tight'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة · {food}</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div>
+        <div className='flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-center leading-tight'><div className='min-w-0 flex-1'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div><img src={prizeArt} alt='صورة المكسب' loading='eager' decoding='async' className='h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5'/></div>
         <span className='shrink-0 rounded-full bg-black/50 px-1.5 py-0.5 text-[9px] font-black' dir='ltr'>{startNumber}</span>
       </div>
     </div>
