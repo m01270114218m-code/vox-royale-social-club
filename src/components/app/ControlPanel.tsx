@@ -975,6 +975,18 @@ function DailyGiftSettings(p: P) {
         {header?.url && <div className="rounded-xl border border-border p-2"><Media src={header.url} mime={header.mime || header.mime_type} className="h-20 w-full rounded-lg" /><p className="mt-1 text-[10px] font-bold">معاينة صورة العنوان</p></div>}
       </div>
     </Block>
+    <Block title="هدية إضافية مع تسجيل الدخول (اختياري)" right={<Switch checked={read("daily_reward_gift")["enabled"] === true} onCheckedChange={enabled => void update("daily_reward_gift", { enabled })} />}>
+      <p className="mb-2 text-[11px] text-muted-foreground">يمكن منح هدية من الحقيبة بالإضافة إلى العملات أو VIP أو الإطار أو الدخولية، وتُضاف تلقائيًا بعد نجاح الاستلام كل 24 ساعة.</p>
+      <Field label="الهدية الإضافية">
+        <select className={fieldClass} value={String(read("daily_reward_gift")["catalog_id"] ?? "")} onChange={e => void update("daily_reward_gift", { catalog_id: e.target.value || null })}>
+          <option value="">اختر هدية</option>
+          {p.d.catalog.filter(item => item.kind === "gift" && item.enabled && !!item.url).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </Field>
+      <Field label="عدد نسخ الهدية لكل استلام">
+        <Input type="number" min="1" max="100" className={fieldClass} defaultValue={String(read("daily_reward_gift")["quantity"] ?? 1)} onBlur={e => void update("daily_reward_gift", { quantity: Math.max(1, Math.min(100, Math.floor(Number(e.target.value) || 1))) })} />
+      </Field>
+    </Block>
   </>;
 }
 function AnimatedEmojiSettings({ d, save, refresh }: P) {
