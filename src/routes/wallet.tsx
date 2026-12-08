@@ -36,24 +36,27 @@ function WalletPage() {
   const [customMode,setCustomMode]=useState(false);
   const [customCoins,setCustomCoins]=useState('10000');
   const rechargeCatalog = useQuery({queryKey:["wallet-recharge-catalog",me],enabled:!!me,staleTime:30000,queryFn:async()=>{
-    const [packages,methods,banners,agents,assigned] = await Promise.all([
+    const [packages,methods,banners,agents,assigned,packageMethods] = await Promise.all([
       (supabase as any).from("recharge_packages").select("*").eq("is_active",true).order("sort_order"),
       (supabase as any).from("payment_methods").select("*").eq("is_active",true).order("sort_order"),
       (supabase as any).from("recharge_banners").select("*").eq("is_active",true).order("sort_order"),
       (supabase as any).rpc("get_recharge_directory"),
       (supabase as any).rpc("get_my_recharge_agent"),
+      (supabase as any).from("recharge_package_methods").select("*"),
     ]);
-    for(const r of [packages,methods,banners,agents,assigned])if(r.error)throw r.error;
+    for(const r of [packages,methods,banners,agents,assigned,packageMethods])if(r.error)throw r.error;
     const assetIds=[...new Set([...(packages.data??[]).map((x:any)=>x.image_asset_id),...(banners.data??[]).map((x:any)=>x.image_asset_id),...(methods.data??[]).map((x:any)=>x.logo_asset_id)].filter(Boolean))];
     const assetRows=assetIds.length?await (supabase as any).from("app_assets").select("*").in("id",assetIds):{data:[],error:null};
     if(assetRows.error)throw assetRows.error;
     const resolve=await signMany((assetRows.data??[]).map((x:any)=>x.path).filter(Boolean));
     const resolvedAssets=(assetRows.data??[]).map((x:any)=>({...x,url:resolve(x.path)}));
-    return {packages:packages.data??[],methods:methods.data??[],banners:banners.data??[],agents:agents.data??[],assigned:assigned.data??null,assets:resolvedAssets};
+    return {packages:packages.data??[],methods:methods.data??[],banners:banners.data??[],agents:agents.data??[],assigned:assigned.data??null,packageMethods:packageMethods.data??[],assets:resolvedAssets};
   }});
   const rechargeData=rechargeCatalog.data;
   const customQuoteQuery=useQuery({queryKey:['custom-recharge-quote',customCoins],enabled:customMode&&!!me&&Number(customCoins)>0,queryFn:async()=>{const {data,error}=await (supabase as any).rpc('get_custom_recharge_quote',{p_coins:Number(customCoins)});if(error)throw error;return data??{};},staleTime:15000});
-  const availableMethods=(rechargeData?.methods??[]).filter((m:any)=>!customMode||m.currency_code==='USD');
+  const packageMethodIds=(rechargeData?.packageMethods??[]).filter((x:any)=>x.package_id===pack.id).map((x:any)=>x.payment_method_id);
+  const packageHasMethodRules=packageMethodIds.length>0;
+  const availableMethods=(rechargeData?.methods??[]).filter((m:any)=>customMode?m.currency_code==='USD':(!packageHasMethodRules||packageMethodIds.includes(m.id)));
   const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
   const pack:any=availablePacks[Math.min(sel,availablePacks.length-1)]??packs[0];
   const packCoins=Number(pack.total_coins??pack.c??0);
@@ -125,7 +128,7 @@ function WalletPage() {
             <div className="flex gap-2 rounded-xl bg-secondary p-1"><button type="button" onClick={()=>{setCustomMode(false);setPaymentMethodId('');}} className={`flex-1 rounded-lg py-2 text-[11px] font-bold ${!customMode?'bg-background text-primary shadow':'text-muted-foreground'}`}>الباقات الجاهزة</button><button type="button" onClick={()=>{setCustomMode(true);setPaymentMethodId('');}} className={`flex-1 rounded-lg py-2 text-[11px] font-bold ${customMode?'bg-background text-primary shadow':'text-muted-foreground'}`}>شحن بمبلغ مخصص</button></div>
             {!customMode&&<div className="grid grid-cols-3 gap-2">
               {availablePacks.map((p:any, i:number) => (
-                <button key={p.id??p.c} onClick={() => setSel(i)} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
+                <button key={p.id??p.c} onClick={() => {setSel(i);setPaymentMethodId('');}} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
                   {(p.b || Number(p.bonus_coins??0)>0) && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b??`+${Number(p.bonus_coins).toLocaleString("en")} إضافي`}</span>}
                   <img src={(rechargeData?.assets??[]).find((a:any)=>a.id===p.image_asset_id)?.url||ui.coin} alt="" className="h-9 w-9 object-contain" />
                   <span className="text-[13px] font-black text-navy">{Number(p.total_coins??p.c).toLocaleString("en")}</span>
