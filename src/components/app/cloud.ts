@@ -465,6 +465,7 @@ export function CloudBridge() {
       : sourceAssets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime, presentation: a.presentation ?? null }));
     if (cachedAssets?.source !== sourceAssets) publishedAssetsRef.current = { source: sourceAssets, value: publishedAssets };
     publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: publishedAssets, profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
+  }, [data]);
   // Cache new cloud assets only when the app actually requests them. The
   // service worker's fetch handler commits complete responses atomically;
   // bulk-prefetching the whole catalog at login delayed first paint and flooded
