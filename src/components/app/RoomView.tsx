@@ -124,7 +124,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     for (const uid of seatedIds) {
       if (Object.prototype.hasOwnProperty.call(micGiftBaselinesRef.current, uid)) continue;
       const profile = cloud?.profiles.find(item => item.id === uid);
-      if (profile && typeof (profile as any).gift_received_points === "number") micGiftBaselinesRef.current[uid] = Number((profile as any).gift_received_points) || 0;
+      // Capture the starting value once when the user first takes a mic.
+      // If the profile snapshot is not ready yet, use zero rather than
+      // silently treating the first incoming gift as the session baseline.
+      const startingPoints = Number((profile as any)?.gift_received_points ?? 0);
+      micGiftBaselinesRef.current[uid] = Number.isFinite(startingPoints) ? startingPoints : 0;
     }
   }, [seats, cloud?.profiles, cloud?.profile?.id]);
   const seatsRef = useRef(seats);
@@ -2167,7 +2171,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
             const lifetimeGiftPoints = Number((micVipProfile as any)?.gift_received_points ?? 0);
             const profileId = micVipProfile?.id || (s.uid === "me" ? cloud?.profile?.id : s.uid) || "";
-            const receivedGiftPoints = Math.max(0, lifetimeGiftPoints - (micGiftBaselinesRef.current[profileId] ?? lifetimeGiftPoints));
+            const receivedGiftPoints = Math.max(0, lifetimeGiftPoints - (micGiftBaselinesRef.current[profileId] ?? 0));
             const heartColor = typeof heartPolicy?.heart_color==='string' ? heartPolicy.heart_color : '#ef476f';
             const heartVisible = heartPolicy?.heart_visible !== false;
             const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
