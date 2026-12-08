@@ -2319,7 +2319,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <RoomGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
-      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} startNumber={rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
+      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} startNumber={rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         rouletteWinTimerRef.current = setTimeout(() => {
           setRouletteWinBanner(null);
@@ -2674,14 +2674,12 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const ownProfile = useCloudStateSlice('profile');
   const winnerProfile = profiles.find(profile => profile.id === event.user_id)
     || (ownProfile?.id === event.user_id ? ownProfile : undefined);
+  // The win event is a server-side snapshot taken from profiles at settlement.
+  // Prefer it over a possibly stale room cache; fall back to the latest profile.
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || (winnerProfile as any)?.username || event.user_name || "لاعب");
   const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
-  const gameArt = gameImageUrl || sevenWinImageUrl || "/avatar.webp";
-  const prizeArt = event.outcome === "seven"
-    ? (sevenWinImageUrl || gameArt)
-    : event.outcome === "melon"
-      ? "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/watermelon.webp"
-      : "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/plum.webp";
+  const gameArt = event.outcome === "seven" ? (sevenWinImageUrl || gameImageUrl || "/avatar.webp") : (gameImageUrl || sevenWinImageUrl || "/avatar.webp");
+  const prizeArt = event.outcome === "seven" ? (sevenWinImageUrl || gameImageUrl || "/avatar.webp") : event.outcome === "grape" ? FARM_WHEEL_FOOD_ART.grapes : gameArt;
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
   useEffect(() => { if (!barAsset?.url) notifyReady(); }, [barAsset?.url]);
@@ -2690,34 +2688,35 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
-      <div className="gift-banner gb gb-gold gb-style-lucky relative isolate mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] max-w-[360px] items-center gap-1.5 overflow-hidden rounded-[18px] px-2" style={{ width: `min(94vw, ${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
+      <div className="gift-banner gb gb-gold gb-style-lucky relative isolate mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] max-w-[360px] items-center overflow-hidden rounded-[18px]" style={{ width: `min(94vw, ${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
         {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
         {!barAsset?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
-        <div className="relative z-10 flex h-full w-full min-w-0 items-center gap-1.5 overflow-hidden">
-          <img src={gameArt} alt={gameName || "روليت 77"} loading="eager" decoding="async" className="h-[30px] w-[30px] shrink-0 rounded-lg border border-amber-200/70 bg-black/25 object-contain p-0.5" />
-          <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden text-center leading-tight">
-            <img src={prizeArt} alt="صورة المكسب" loading="eager" decoding="async" className="h-[30px] w-[30px] shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />
-            <div className="min-w-0 flex-1">
+        <div className="gb-frame absolute inset-0 z-10 rounded-[20px] p-[2px]" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none", padding: 0 } : undefined}>
+          <div className="gb-plate relative flex h-full items-center gap-2 overflow-hidden rounded-[16px] px-2" style={barAsset?.url ? { background: "transparent", border: 0, boxShadow: "none", padding: 0 } : undefined}>
+            <img src={prizeArt} alt="صورة المكسب" loading="eager" decoding="async" className="relative z-20 h-[34px] w-[34px] shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />
+            <div className="min-w-0 flex-1 text-center leading-tight">
               <p className="flex min-w-0 items-center justify-center gap-1 truncate text-[11px] font-black">
                 <UserName uid={event.user_id} name={winnerName} />
                 <VipChip vip={Number(winnerProfile?.vip ?? 0)} uid={event.user_id} />
-                <span className="truncate text-amber-100/90">· {gameName || "روليت 77"} · {resultName}</span>
+                <span className="text-amber-100/90">· {gameName || "روليت 77"} · {resultName}</span>
               </p>
               <p className="flex min-w-0 items-center justify-center gap-1 truncate text-[10px] font-bold text-amber-100">
                 <LevelChip level={Number(winnerProfile?.level ?? 1)} />
                 <SpecialId uid={event.user_id} sid={winnerProfile?.special_id ?? null} />
-                <span className="truncate">مكسب فعلي +{amount.toLocaleString("en")} عملة</span>
+                <span>مكسب فعلي +{amount.toLocaleString("en")} عملة</span>
               </p>
             </div>
+            <Avatar img={winnerAvatar} size={34} className="relative z-20 shrink-0" ring="border-2 border-amber-200" />
+            <span className="relative z-20 rounded-full bg-black/45 px-1.5 py-0.5 text-[9px] font-black text-amber-100" dir="ltr">{startNumber}</span>
+            <span className="gb-gloss" />
           </div>
-          <span className="shrink-0 rounded-full bg-black/45 px-1.5 py-0.5 text-[9px] font-black text-amber-100" dir="ltr">{startNumber}</span>
-          <Avatar img={winnerAvatar} size={32} className="relative z-20 shrink-0" ring="border-2 border-amber-200" />
         </div>
-        <span className="gb-gloss" />
+        {!barAsset?.url && [8, 26, 47, 63, 81, 94].map((left, index) => <i key={left} className="gb-spark" style={{ left: `${left}%`, top: index % 2 ? "-6px" : "58px", animationDelay: `${index * 0.25}s` }} />)}
       </div>
     </div>
   );
 }
+
 
 function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: FarmWheelWinEvent; config: FarmWheelWinBarConfig; startNumber: number; onReady: () => void }) {
   const profiles = useCloudStateSlice('profiles');
