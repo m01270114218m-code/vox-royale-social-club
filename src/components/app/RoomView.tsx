@@ -147,7 +147,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [rouletteOpen, setRouletteOpen] = useState(false);
   const [farmWheelOpen, setFarmWheelOpen] = useState(false);
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
-  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-git-main-voice-play.vercel.app");
+  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-mu.vercel.app");
   const [gSel, setGSel] = useState(0);
   const [qty, setQty] = useState(1);
 
@@ -388,7 +388,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       try {
         const origin = new URL(event.origin);
         trustedGameOrigin = origin.protocol === "https:" &&
-          (origin.hostname === "vox-royale-roulette-77-git-main-voice-play.vercel.app" ||
+          (origin.hostname === "vox-royale-roulette-77-mu.vercel.app" ||
+           origin.hostname === "vox-royale-roulette-77-git-main-voice-play.vercel.app" ||
            origin.hostname === "vox-royale-roulette-77-a91dr9m3n-voice-play.vercel.app" ||
            (origin.hostname.startsWith("vox-royale-roulette-77-") && origin.hostname.endsWith("-voice-play.vercel.app")));
       } catch {}
@@ -2595,7 +2596,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <button onClick={() => setRouletteOpen(false)} aria-label="إغلاق لعبة روليت 77" className="absolute right-3 top-3 z-[82] grid h-9 w-9 place-items-center rounded-full bg-night/80 text-white shadow-lg"><X className="h-5 w-5" /></button>
         <iframe
           ref={rouletteFrameRef}
-          src="https://vox-royale-roulette-77-git-main-voice-play.vercel.app/?embed=room"
+          src="https://vox-royale-roulette-77-mu.vercel.app/?embed=room"
           title="Roulette 77"
           allow="autoplay; fullscreen"
           onLoad={() => { void sendRouletteAuth(); }}
@@ -2859,6 +2860,38 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const vipProfileCardAssetId = vipActive ? String(vipTierCfg['profile_card_asset_id'] ?? '') : '';
   const vipProfileCard = vipProfileCardAssetId ? cloudState.assets.find(asset => asset.id === vipProfileCardAssetId && asset.url) : undefined;
   const profileCardAsset = assignedProfileCard || vipProfileCard;
+  const resolveEquippedAsset = (value: unknown, kind: "frame" | "entry") => {
+    const raw = String(value ?? "").trim();
+    if (!raw || raw === "none") return { key: null as string | null, asset: undefined as (typeof cloudState.assets)[number] | undefined };
+    const directKey = raw.replace(/^(asset-|frame-|entry-)/, "");
+    const isDirect = /^(asset-|frame-|entry-)/.test(raw);
+    const catalogId = raw.startsWith("cloud-") ? raw.slice(6) : directKey;
+    const catalogItem = !isDirect ? cloudState.catalog.find(item => item.id === catalogId && item.kind === kind) : undefined;
+    const directAsset = cloudState.assets.find(asset =>
+      (asset.id === directKey || asset.asset_key === directKey) && !!asset.url
+    );
+    const linkedAsset = catalogItem?.asset_id
+      ? cloudState.assets.find(asset => (asset.id === catalogItem.asset_id || asset.asset_key === catalogItem.asset_id) && !!asset.url)
+      : undefined;
+    if (catalogItem) return { key: `cloud-${catalogItem.id}`, asset: linkedAsset };
+    if (directAsset) return { key: `asset-${directAsset.id}`, asset: directAsset };
+    return { key: raw.startsWith("cloud-") || raw.startsWith("asset-") ? raw : null, asset: undefined };
+  };
+  const equippedProfile = cloudState.profiles.find(profile => profile.id === u.id || String(profile.uid) === String(u.uid));
+  const equippedFrame = resolveEquippedAsset(
+    u.frame ?? equippedProfile?.["frame"] ?? equippedProfile?.["frame_id"] ?? equippedProfile?.["equipped_frame"] ?? equippedProfile?.["frame_asset_id"],
+    "frame",
+  );
+  const equippedEntry = resolveEquippedAsset(
+    u.entry ?? equippedProfile?.["entry"] ?? equippedProfile?.["entry_id"] ?? equippedProfile?.["equipped_entry"] ?? equippedProfile?.["entry_asset_id"],
+    "entry",
+  );
+  const entryPresentation = equippedEntry.asset
+    ? { url: equippedEntry.asset.url, mime: equippedEntry.asset.mime ?? "", name: equippedEntry.asset.name || "دخولية" }
+    : (() => {
+        const legacy = equippedEntry.key ? entries[equippedEntry.key as keyof typeof entries] : undefined;
+        return legacy?.img ? { url: legacy.img, mime: "", name: legacy.n } : undefined;
+      })();
   const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
@@ -2876,7 +2909,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
       
       <div className="relative z-[1]">
       <div className="flex items-start gap-3 pt-3">
-        <Avatar img={u.avatar} frame={u.frame} size={72} className="m-3" />
+        <Avatar img={u.avatar} frame={equippedFrame.key as typeof u.frame} size={72} className="m-3" />
         <div className="min-w-0 flex-1 pt-2">
           <p className="flex items-center gap-1 text-[16px] font-black text-navy"><UserName className="user-name" uid={u.uid} name={u.name}/><span className="text-[13px]">{u.flag}</span></p>
           <div className="mt-0.5"><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
@@ -2888,7 +2921,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
       <div className={`mt-2 grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}>
         {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[14px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[10.5px] text-muted-foreground">{l}</p></div>)}
       </div>
-      {u.entry && entries[u.entry]?.img && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><img src={entries[u.entry]?.img ?? ""} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry]?.n ?? ""}</b></span></div>}
+      {entryPresentation?.url && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><Media src={entryPresentation.url} mime={entryPresentation.mime} alt="" className="h-9 w-12 shrink-0 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entryPresentation.name}</b></span></div>}
       <div className="mt-3 grid grid-cols-4 gap-2 text-[11px] font-bold">
         {!self && <button onClick={onFollow} className={`press flex flex-col items-center gap-1 rounded-xl py-2 ${following ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground"}`}>{following ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{following ? "متابَع" : "متابعة"}</button>}
         {!self && <button onClick={onGift} className="press flex flex-col items-center gap-1 rounded-xl gold-bg py-2 text-navy"><GiftIcon className="h-4 w-4" />هدية</button>}
