@@ -289,8 +289,8 @@ export async function fetchCloud() {
     ? referencedRows
     : allAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
   const profileMediaPromise = signMediaMany([
-    ...(profiles.data ?? []).map(row => row.avatar_url ?? ''),
-    ...(ownResult.data ? [ownResult.data.avatar_url ?? ''] : []),
+    ...(profiles.data ?? []).map(row => row.avatar_url ?? (row as any).avatar ?? ''),
+    ...(ownResult.data ? [ownResult.data.avatar_url ?? (ownResult.data as any).avatar ?? ''] : []),
   ]);
   try {
     url = await signMany(signableRows.map(a => a.path));
@@ -327,14 +327,14 @@ export async function fetchCloud() {
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
   const people = (profiles.data ?? []).map(p => {
     const live = liveVip(p as typeof p & { country?: string | null });
-    const avatar = resolveProfileMedia(live.avatar_url);
-    return { ...live, ...(avatar ? { avatar_url: avatar } : {}) };
+    const avatar = resolveProfileMedia(live.avatar_url ?? (live as any).avatar);
+    return { ...live, ...(avatar ? { avatar_url: avatar, avatar } : {}) };
   });
   const own = ownResult;
   const profile = own.data ? (() => {
     const live = liveVip(own.data as typeof own.data & { country?: string | null });
-    const avatar = resolveProfileMedia(live.avatar_url);
-    return { ...live, ...(avatar ? { avatar_url: avatar } : {}) };
+    const avatar = resolveProfileMedia(live.avatar_url ?? (live as any).avatar);
+    return { ...live, ...(avatar ? { avatar_url: avatar, avatar } : {}) };
   })() : null;
   const memberCounts = new Map<string, number>();
   for (const member of roomMembers.data ?? []) {
