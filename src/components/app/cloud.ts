@@ -555,6 +555,50 @@ export function CloudBridge() {
       console.warn('[assets] local cache registration unavailable:', error);
     });
   }, []);
+  // Room presence changes much more often than room metadata. Refresh only
+  // the aggregate counts on a small interval instead of refetching the full
+  // cloud snapshot or leaving the home-page counts stale for ten minutes.
+  useEffect(() => {
+    const roomIds = [...new Set((data?.roomList ?? []).map(room => String(room.dbId ?? '')).filter(Boolean))];
+    if (!roomIds.length) return;
+    let active = true;
+    let inFlight = false;
+    const refreshCounts = async () => {
+      if (!active || inFlight || (typeof document !== 'undefined' && document.visibilityState !== 'visible')) return;
+      inFlight = true;
+      try {
+        const { data: rows, error } = await (supabase as any).rpc('get_room_member_counts', { p_room_ids: roomIds });
+        if (!active || error || !Array.isArray(rows)) return;
+        const counts = new Map<string, number>(rows.map((row: any) => [String(row.room_id), Math.max(0, Number(row.online_count ?? 0))]));
+        queryClient.setQueryData<CloudData>(["cloud", auth?.userId ?? "public"], current => {
+          if (!current) return current;
+          let changed = false;
+          const roomList = current.roomList.map(room => {
+            if (!room.dbId) return room;
+            const count = counts.get(String(room.dbId));
+            if (count === undefined || count === room.online) return room;
+            changed = true;
+            return { ...room, online: count };
+          });
+          return changed ? { ...current, roomList } : current;
+        });
+      } catch (error) {
+        console.warn('[cloud] room presence count refresh failed:', error);
+      } finally {
+        inFlight = false;
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshCounts();
+    };
+    const timer = setInterval(() => { void refreshCounts(); }, 60_000);
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      active = false;
+      clearInterval(timer);
+      if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [data?.roomList, queryClient, auth?.userId]);
   useEffect(() => {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
