@@ -10,9 +10,11 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Persistent, atomic cache for remotely uploaded media used by native Android renderers. */
 final class NativeAssetCache {
+    private static final ConcurrentHashMap<String, Object> KEY_LOCKS = new ConcurrentHashMap<>();
     private NativeAssetCache() {}
 
     static File resolve(Context context, String source) throws IOException {
@@ -28,7 +30,14 @@ final class NativeAssetCache {
         if (!directory.exists() && !directory.mkdirs()) throw new IOException("Cannot create private asset cache");
         File target = new File(directory, sha256(canonical) + extension);
         if (target.isFile() && target.length() > 0) return target;
+        Object keyLock = KEY_LOCKS.computeIfAbsent(target.getAbsolutePath(), ignored -> new Object());
+        synchronized (keyLock) {
+            if (target.isFile() && target.length() > 0) return target;
+            return downloadAtomically(source, directory, target);
+        }
+    }
 
+    private static File downloadAtomically(String source, File directory, File target) throws IOException {
         File temporary = new File(directory, target.getName() + ".part");
         HttpURLConnection connection = null;
         try {
@@ -47,7 +56,9 @@ final class NativeAssetCache {
                 output.getFD().sync();
             }
             if (!temporary.isFile() || temporary.length() == 0) throw new IOException("Downloaded asset is empty");
-            if (target.exists() && !target.delete()) throw new IOException("Cannot replace cached asset");
+            // The committed file is never opened for writing. A completed temporary
+            // file is atomically renamed into its version-specific cache key.
+            if (target.exists() && !target.delete()) throw new IOException("Cannot replace incomplete cached asset");
             if (!temporary.renameTo(target)) throw new IOException("Cannot commit cached asset");
             return target;
         } catch (IOException error) {
