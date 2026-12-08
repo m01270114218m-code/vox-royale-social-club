@@ -120,17 +120,20 @@ export function DailyCard() {
               }
             };
             const uniqueRewardItems = [...new Map(rewardItems.map(item => [normalizeImage(item.url), item])).values()];
-            const selectedImageIsCoin = uniqueRewardItems.some(item =>
-              normalizeImage(item.url) === normalizeImage(ui.coin) ||
-              /coin|currency|gold|عملة|عملات|ذهب/i.test(String(item.name ?? ""))
+            // Coins are represented by the single standard currency icon below.
+            // Never render a second coin image from a selected catalog/app asset.
+            const displayRewardItems = uniqueRewardItems.filter(item =>
+              normalizeImage(item.url) !== normalizeImage(ui.coin) &&
+              !/coin|currency|gold|عملة|عملات|ذهب/i.test(String(item.name ?? "")) &&
+              !/coin|currency|gold|عملة|عملات|ذهب/i.test(normalizeImage(item.url))
             );
             return (
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
                 <span className="flex items-center gap-1.5">
-                  {uniqueRewardItems.map(item => <img key={normalizeImage(item.url)} src={item.url} alt={item.name} title={item.name} loading="eager" decoding="async" className="h-10 w-10 rounded-lg object-contain drop-shadow" onError={event => event.currentTarget.remove()} />)}
+                  {displayRewardItems.map(item => <img key={normalizeImage(item.url)} src={item.url} alt={item.name} title={item.name} loading="eager" decoding="async" className="h-10 w-10 rounded-lg object-contain drop-shadow" onError={event => event.currentTarget.remove()} />)}
                   {r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}
-                  {r.coins > 0 && !selectedImageIsCoin && <img src={ui.coin} alt="عملة ذهبية" className="h-7 w-7 drop-shadow" />}
+                  {r.coins > 0 && <img src={ui.coin} alt="عملة ذهبية" className="h-7 w-7 drop-shadow" />}
                 </span>
                 <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip}` : "", r.coins ? r.coins.toLocaleString("en") : ""].filter(Boolean).join(" + ")}</span>
                 {got && <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary"><Check className="h-3 w-3" strokeWidth={3} /></span>}
