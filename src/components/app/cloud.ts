@@ -7,6 +7,7 @@ import { useAuth } from './session';
 import { toast } from './toast';
 import { installCatalog, installRooms, bundledAssets, type Room } from './data';
 import { stillValid } from './daily';
+import bundledStorageAssets from '@/generated/bundled-assets.json';
 
 export async function cloudAction(action: string, payload: Record<string, Json>) {
   const { data, error } = await supabase.rpc('app_action', { action, payload });
@@ -18,7 +19,8 @@ const signed = new Map<string, { url: string; until: number }>();
 const SIGN_SECONDS = 6 * 3600;
 export async function signMany(paths: string[]) {
   const now = Date.now();
-  const need = [...new Set(paths)].filter(p => p && (signed.get(p)?.until ?? 0) < now);
+  const bundled = bundledStorageAssets as Record<string, string>;
+  const need = [...new Set(paths)].filter(p => p && !bundled[`app-assets:${p}`] && (signed.get(p)?.until ?? 0) < now);
   const store = (row: { path?: string | null; signedUrl?: string | null }) => {
     if (row.path && row.signedUrl) signed.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
   };
@@ -50,6 +52,8 @@ export async function signMany(paths: string[]) {
   return (path: string) => {
     if (!path) return '';
     if (bundledAssets[path]) return bundledAssets[path];
+    const packaged = (bundledStorageAssets as Record<string, string>)[`app-assets:${path}`];
+    if (packaged) return packaged;
     return signed.get(path)?.url ?? '';
   };
 }
