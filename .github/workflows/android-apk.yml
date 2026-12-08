@@ -20,6 +20,7 @@ on:
       - admin-assets-user-targeting-2026-12-07
       - work-new-2026-12-08
       - native-media-integration-2026-12-08
+      - assets-instant-local-2026-12-08
       - room-assets-performance-fixes-2026-12-07
   workflow_dispatch:
 
