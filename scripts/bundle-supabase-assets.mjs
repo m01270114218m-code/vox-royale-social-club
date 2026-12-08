@@ -39,80 +39,72 @@ async function api(url, options = {}) {
   }
   throw lastError || new Error(`Supabase Storage request failed: ${url}`);
 }
-async function walk(bucket, prefix = '') {
-  const entries = [];
-  for (let offset = 0; ; offset += 1000) {
-    const response = await api(`${supabaseUrl}/storage/v1/object/list/${encodeURIComponent(bucket)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prefix, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }),
-    });
-    const page = await response.json();
-    entries.push(...page);
-    if (page.length < 1000) break;
-  }
-  const files = [];
-  for (const entry of entries) {
-    const name = String(entry.name || '');
-    if (!name || name === '.' || name === '..') continue;
-    const key = prefix ? `${prefix}/${name}` : name;
-    if (entry.id == null && !entry.metadata) files.push(...await walk(bucket, key));
-    else files.push({ key, metadata: entry.metadata || {} });
-  }
-  return files;
-}
 function encodedPath(value) {
   return value.split('/').map(segment => encodeURIComponent(segment)).join('/');
 }
-await fs.rm(root, { recursive: true, force: true });
-await fs.mkdir(root, { recursive: true });
-for (const bucket of buckets) {
-  const files = await walk(bucket);
-  console.log(`[bundle] ${bucket}: ${files.length} objects`);
-  for (const file of files) {
-    const relative = path.join(bucket, ...file.key.split('/'));
-    const destination = path.join(root, relative);
-    await fs.mkdir(path.dirname(destination), { recursive: true });
-    const response = await api(`${supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${encodedPath(file.key)}`);
-    const bytes = Buffer.from(await response.arrayBuffer());
-    await fs.writeFile(destination, bytes);
-    manifest[`${bucket}:${file.key}`] = `/bundled-storage/${bucket}/${file.key.split('/').map(encodeURIComponent).join('/')}`;
-  }
-}
-// Build a compact metadata index alongside the file map. The app imports this
-// index at module startup, so packaged assets can be resolved before Supabase
-// catalog/settings queries finish or even when the device is offline.
-const tableResponse = await api(
-  `${supabaseUrl}/rest/v1/app_assets?select=id,asset_key,path,storage_path,mime_type,mime,updated_at,name,title,category,section,is_active,metadata&order=updated_at.desc&limit=1000`
-);
+
+// Package only the newly uploaded library assets requested for this APK build.
+// Static assets already shipped in the app remain in src/assets and are never
+// copied or downloaded again. This keeps the APK from absorbing the entire
+// 279 MB Storage library on every build.
+const since = process.env.VOX_BUNDLE_SINCE || '2026-12-08T00:00:00Z';
+const tableUrl = new URL(`${supabaseUrl}/rest/v1/app_assets`);
+tableUrl.searchParams.set('select', 'id,asset_key,path,storage_path,mime_type,mime,updated_at,created_at,name,title,category,section,is_active,metadata');
+tableUrl.searchParams.set('created_at', `gte.${since}`);
+tableUrl.searchParams.set('is_active', 'eq.true');
+tableUrl.searchParams.set('order', 'created_at.asc');
+tableUrl.searchParams.set('limit', '1000');
+const tableResponse = await api(tableUrl.toString());
 const rows = await tableResponse.json();
 if (!Array.isArray(rows)) throw new Error('Supabase app_assets metadata response was not an array.');
+
+await fs.rm(root, { recursive: true, force: true });
+await fs.mkdir(root, { recursive: true });
 const assetIndex = [];
+let totalBytes = 0;
 for (const row of rows) {
-  const candidates = [row.path, row.storage_path].filter(value => typeof value === 'string' && value);
-  let localUrl = '';
+  const candidates = [...new Set([row.path, row.storage_path].filter(value => typeof value === 'string' && value))];
+  let packaged = null;
   for (const candidate of candidates) {
     for (const bucket of buckets) {
-      const found = manifest[`${bucket}:${candidate}`];
-      if (found) { localUrl = found; break; }
+      const key = `${bucket}:${candidate}`;
+      const relative = path.join(bucket, ...candidate.split('/'));
+      const destination = path.join(root, relative);
+      try {
+        await fs.mkdir(path.dirname(destination), { recursive: true });
+        const response = await api(`${supabaseUrl}/storage/v1/object/${encodeURIComponent(bucket)}/${encodedPath(candidate)}`);
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (!bytes.length) throw new Error(`Empty storage object: ${key}`);
+        await fs.writeFile(destination, bytes);
+        manifest[key] = `/bundled-storage/${bucket}/${candidate.split('/').map(encodeURIComponent).join('/')}`;
+        totalBytes += bytes.length;
+        packaged = { url: manifest[key], bucket, candidate };
+        console.log(`[bundle] ${key}: ${(bytes.length / 1024 / 1024).toFixed(2)} MiB`);
+        break;
+      } catch (error) {
+        if (error?.permanentStorageError && !String(error.message).includes('(404)')) throw error;
+        await fs.rm(destination, { force: true }).catch(() => undefined);
+      }
     }
-    if (localUrl) break;
+    if (packaged) break;
   }
-  if (!localUrl) continue;
+  if (!packaged) {
+    throw new Error(`New app asset is not present in configured buckets: ${row.id} (${candidates.join(', ')})`);
+  }
   assetIndex.push({
     id: String(row.id),
     asset_key: String(row.asset_key || ''),
     path: String(row.path || row.storage_path || ''),
     storage_path: String(row.storage_path || row.path || ''),
-    url: localUrl,
+    url: packaged.url,
     mime_type: row.mime_type || row.mime || null,
     mime: row.mime || row.mime_type || null,
-    updated_at: row.updated_at || null,
+    updated_at: row.updated_at || row.created_at || null,
     name: row.name || row.title || '',
     title: row.title || row.name || '',
     category: row.category || '',
     section: row.section || '',
-    is_active: row.is_active !== false,
+    is_active: true,
     metadata: row.metadata || {},
   });
 }
@@ -120,8 +112,8 @@ await fs.mkdir(path.dirname(manifestPath), { recursive: true });
 await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 await fs.writeFile(indexPath, JSON.stringify(assetIndex) + '\n');
 const total = Object.keys(manifest).length;
-if (!total) throw new Error('No Supabase app assets were bundled.');
-console.log(`[bundle] Bundled ${total} storage objects and indexed ${assetIndex.length} app_assets rows`);
+if (!total) throw new Error('No new Supabase app assets were bundled for VOX_BUNDLE_SINCE.');
+console.log(`[bundle] Packaged ${total} new assets (${(totalBytes / 1024 / 1024).toFixed(2)} MiB); indexed ${assetIndex.length} rows since ${since}`);
 if (!assetIndex.length || assetIndex.length !== rows.length) {
   throw new Error(`Offline asset index is incomplete: indexed ${assetIndex.length} of ${rows.length} app_assets rows.`);
 }
