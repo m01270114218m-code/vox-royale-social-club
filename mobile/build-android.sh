@@ -41,7 +41,7 @@ const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
 const entries = Object.entries(manifest);
 if (!entries.length) throw new Error("APK asset manifest is empty; refusing to build a network-dependent APK.");
 const missing = entries.filter(([, url]) => {
-  const relative = decodeURIComponent(String(url).replace(/^\\//, ""));
+  const relative = decodeURIComponent(String(url).replace(/^\/+/, ""));
   return !fs.existsSync(path.join(webRoot, relative));
 });
 if (missing.length) {
