@@ -433,7 +433,7 @@ export function CloudBridge() {
       ];
       const urls = [...new Set(candidateUrls.filter((url): url is string =>
         typeof url === 'string' && url.includes('/storage/v1/object/') &&
-        /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets|media)\//.test(url)
+        /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets|media|imchat-avatars)\//.test(url)
       ))];
       const sync = () => {
         const worker = navigator.serviceWorker.controller;
