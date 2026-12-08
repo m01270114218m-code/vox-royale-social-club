@@ -104,7 +104,7 @@ export function HostCommerceAdmin() {
         <div className="grid grid-cols-2 gap-2">
           {[
             ['host_share_percent','حصة المضيف %'],['agency_share_percent','عمولة الوكالة %'],['platform_share_percent','حصة التطبيق %'],
-            ['currency_per_1000_points','قيمة كل 1000 نقطة بالعملة'],['recharge_agent_share_percent','حصة وكيل الشحن %'],['recharge_agency_share_percent','حصة وكالة الشحن %'],['withdrawal_fee_percent','رسوم السحب %'],['minimum_withdrawal','الحد الأدنى للسحب'],
+            ['currency_per_1000_points','قيمة كل 1000 نقطة بالعملة'],['custom_recharge_price_per_1000','سعر الشحن المخصص لكل 1000 عملة بالدولار'],['min_custom_recharge_coins','أقل شحن مخصص'],['max_custom_recharge_coins','أقصى شحن مخصص'],['recharge_agent_share_percent','حصة وكيل الشحن %'],['recharge_agency_share_percent','حصة وكالة الشحن %'],['withdrawal_fee_percent','رسوم السحب %'],['minimum_withdrawal','الحد الأدنى للسحب'],
             ['settlement_days','أيام التسوية'],
           ].map(([k,label])=><Field key={k} label={label}><Input className={fieldClass} type="number" min="0" step=".01" value={policyForm?.[k]??String(currentPolicy?.[k]??0)} onChange={e=>setPolicyForm((p:any)=>({...p,[k]:e.target.value}))}/></Field>)}
           <Field label="رمز العملة"><Input className={fieldClass} value={policyForm?.currency_code??currentPolicy?.currency_code??'USD'} onChange={e=>setPolicyForm((p:any)=>({...p,currency_code:e.target.value.toUpperCase()}))}/></Field>
@@ -117,6 +117,9 @@ export function HostCommerceAdmin() {
           recharge_agency_share_percent:Number(policyForm?.recharge_agency_share_percent??currentPolicy?.recharge_agency_share_percent??0),
           platform_share_percent:Number(policyForm?.platform_share_percent??currentPolicy?.platform_share_percent??100),
           currency_per_1000_points:Number(policyForm?.currency_per_1000_points??currentPolicy?.currency_per_1000_points??0),
+          custom_recharge_price_per_1000:Number(policyForm?.custom_recharge_price_per_1000??currentPolicy?.custom_recharge_price_per_1000??0),
+          min_custom_recharge_coins:Number(policyForm?.min_custom_recharge_coins??currentPolicy?.min_custom_recharge_coins??1000),
+          max_custom_recharge_coins:Number(policyForm?.max_custom_recharge_coins??currentPolicy?.max_custom_recharge_coins??1000000000),
           currency_code:String(policyForm?.currency_code??currentPolicy?.currency_code??'USD'),
           withdrawal_fee_percent:Number(policyForm?.withdrawal_fee_percent??currentPolicy?.withdrawal_fee_percent??0),
           minimum_withdrawal:Number(policyForm?.minimum_withdrawal??currentPolicy?.minimum_withdrawal??0),
