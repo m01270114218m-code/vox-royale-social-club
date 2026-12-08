@@ -48,6 +48,7 @@ final class NativeAssetCache {
             connection.setRequestProperty("Accept", "*/*");
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) throw new IOException("Asset download failed: HTTP " + status);
+            long expectedLength = connection.getContentLengthLong();
             try (InputStream input = connection.getInputStream();
                  FileOutputStream output = new FileOutputStream(temporary)) {
                 byte[] buffer = new byte[64 * 1024];
@@ -56,6 +57,10 @@ final class NativeAssetCache {
                 output.getFD().sync();
             }
             if (!temporary.isFile() || temporary.length() == 0) throw new IOException("Downloaded asset is empty");
+            if (expectedLength > 0 && temporary.length() != expectedLength) {
+                throw new IOException("Downloaded asset is incomplete: expected " + expectedLength
+                        + " bytes, received " + temporary.length());
+            }
             // The committed file is never opened for writing. A completed temporary
             // file is atomically renamed into its version-specific cache key.
             if (target.exists() && !target.delete()) throw new IOException("Cannot replace incomplete cached asset");
