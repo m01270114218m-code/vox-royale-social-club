@@ -50,7 +50,26 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
   const [speakingUids, setSpeakingUids] = useState<Set<string>>(() => new Set());
   const [speakingLevels, setSpeakingLevels] = useState<Map<string, number>>(() => new Map());
   const indicatorLevelsRef = useRef<Map<string, number>>(new Map());
+  const lastPublishedLevelsRef = useRef<Map<string, number>>(new Map());
   const joinedUidRef = useRef<number | null>(null);
+
+  // Avoid forcing the entire room tree to render on every tiny audio-meter fluctuation.
+  // Speaking state is still refreshed promptly, but only when a user starts/stops speaking
+  // or the measured level changes enough to be visible.
+  const publishSpeakingLevels = (next: Map<string, number>) => {
+    const previous = lastPublishedLevelsRef.current;
+    let changed = previous.size !== next.size;
+    if (!changed) {
+      for (const [uid, level] of next) {
+        const old = previous.get(uid);
+        if (old === undefined || Math.abs(old - level) >= 2) { changed = true; break; }
+      }
+    }
+    if (!changed) return;
+    lastPublishedLevelsRef.current = new Map(next);
+    setSpeakingLevels(next);
+    setSpeakingUids(new Set(next.keys()));
+  };
 
   useEffect(() => { publishRef.current = publishAudio; }, [publishAudio]);
 
@@ -117,8 +136,7 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
             if (level >= 3) next.set(uid, level);
           }
           indicatorLevelsRef.current = next;
-          setSpeakingLevels(next);
-          setSpeakingUids(new Set(next.keys()));
+          publishSpeakingLevels(next);
         }) as (...args: never[]) => void);
 
         instance.on("user-published", (async (user: RemoteAudioUser, mediaType: "audio" | "video") => {
@@ -222,9 +240,8 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
           for (const [uid, level] of indicatorLevelsRef.current) {
             if (level >= 3 && !next.has(uid)) next.set(uid, level);
           }
-          setSpeakingLevels(next);
-          setSpeakingUids(new Set(next.keys()));
-        }, 120);
+          publishSpeakingLevels(next);
+        }, 250);
 
         (instance as RtcClient & { __speakingTimer?: number }).__speakingTimer = speakingTimer;
         setReady(true);
@@ -257,8 +274,8 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
       setReady(false);
       setSpeakingUids(new Set());
       indicatorLevelsRef.current.clear();
+      lastPublishedLevelsRef.current.clear();
       remoteUsersRef.current.clear();
-      indicatorLevelsRef.current.clear();
       clientRef.current = null;
       joinedUidRef.current = null;
 
@@ -324,6 +341,7 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
 
   useEffect(() => {
     if (!enabled || !ready) {
+      lastPublishedLevelsRef.current.clear();
       setSpeakingUids(new Set());
       setSpeakingLevels(new Map());
     }
