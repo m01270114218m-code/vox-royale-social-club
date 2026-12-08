@@ -185,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!auth) return;
     void cloudAction('activity',{kind:'app'}).catch(()=>{});
-    const t = setInterval(() => { if (document.visibilityState === "visible") {addStat("app", 15);void cloudAction('activity',{kind:'app'}).catch(()=>{});} }, 15000);
+    const t = setInterval(() => { if (document.visibilityState === "visible") {addStat("app", 30);void cloudAction('activity',{kind:'app'}).catch(()=>{});} }, 30000);
     return () => clearInterval(t);
   }, [auth]);
   // Android phone back button: close an open sheet, else go back one page; exit only from home on a second press
