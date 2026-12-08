@@ -104,14 +104,15 @@ jobs:
         env:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://pkqcxcfuelubonlkjgoq.supabase.co' }}
-          VOX_BUNDLE_BUCKETS: app-assets,sada-app-assets
-          VOX_BUNDLE_SINCE: '2026-12-08T00:00:00Z'
+          VOX_BUNDLE_BUCKETS: app-assets,sada-app-assets,imchat-avatars,shadow-live-media
         run: |
           set -euo pipefail
           node scripts/bundle-supabase-assets.mjs
           test -s src/generated/bundled-assets.json
           test -s src/generated/bundled-assets-index.json
           test -d public/bundled-storage/app-assets
+          test -d public/bundled-storage/imchat-avatars
+          node -e "const m=require('./src/generated/bundled-assets.json'); const a=require('./src/generated/bundled-assets-index.json'); if(a.length!==389 || !Object.keys(m).some(k=>k.startsWith('id:'))) process.exit(1); console.log('Verified bundled asset IDs:',a.length)"
 
       - name: Build Android APK
         shell: bash
