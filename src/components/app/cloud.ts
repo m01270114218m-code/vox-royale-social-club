@@ -153,7 +153,7 @@ const none = Promise.resolve({ data: [], error: null });
 // Load only the recent app library plus assets explicitly referenced by
 // catalog/settings. The complete library is fetched lazily inside the admin
 // asset manager, not on every screen or every realtime refresh.
-async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any[]) {
+async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any[], extraRefs: unknown[] = []) {
   const refs = new Set<string>();
   const collect = (value: unknown): void => {
     if (typeof value === 'string') { if (value.length > 5) refs.add(value); return; }
@@ -163,6 +163,7 @@ async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any
   collect(catalog);
   collect(settings);
   collect(roomControls);
+  collect(extraRefs);
   const values = [...refs];
   const ids = values.filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value));
   const keys = [...new Set([...values.filter(value => value.includes('/')), 'host_center_header', 'host_agency_center_header', 'bd_center_header', 'recharge_agent_center_header'])];
@@ -195,7 +196,7 @@ export async function fetchCloud() {
   const [
     catalog, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings,
     items, equippedItems, follows, notifications, ledger, roomControlsResult,
-    userRooms, roomMembers, ownResult, ownRecharges,
+    userRooms, roomMembers, ownResult, ownRecharges, hostCenterSectionsResult,
   ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
@@ -215,13 +216,14 @@ export async function fetchCloud() {
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
     id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     id ? supabase.from('recharge_requests').select('*').eq('user_id', id).order('created_at', { ascending: false }).limit(100) : none,
+    id ? (supabase as any).from('host_center_sections').select('config') : none,
   ]);
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
   // Run the admin-only queues alongside the asset metadata request instead of
   // waiting for storage signing; ordinary users never pay for these queries.
   const [assets, adminData] = await Promise.all([
-    fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? []),
+    fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? [], hostCenterSectionsResult.data ?? []),
     isAdmin
       ? Promise.all([
           supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50),
@@ -249,7 +251,7 @@ export async function fetchCloud() {
   // Admin-only audit and recharge queries were started in parallel with asset metadata above.
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
-  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers, ownRecharges })) {
+  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers, ownRecharges, hostCenterSectionsResult })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
   }
   const now = Date.now();
