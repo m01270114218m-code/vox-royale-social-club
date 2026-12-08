@@ -57,6 +57,62 @@ export async function signedAsset(path: string) {
   if (!path) return '';
   return (await signMany([path]))(path);
 }
+
+/** Resolve profile uploads stored as media:<path> references in the private media bucket. */
+const signedMedia = new Map<string, { url: string; until: number }>();
+const mediaStoragePath = (value: string): string | null => {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (raw.startsWith('media:')) return raw.slice(6).replace(/^\\/+/, '') || null;
+  if (!/^https?:\\/\\//i.test(raw)) return null;
+  try {
+    const parsed = new URL(raw);
+    const marker = '/storage/v1/object/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index < 0) return null;
+    const parts = parsed.pathname.slice(index + marker.length).split('/');
+    const access = parts.shift();
+    const bucket = parts.shift();
+    if (bucket !== 'media' || access === 'public') return null;
+    return decodeURIComponent(parts.join('/').replace(/^\\/+/, '')) || null;
+  } catch { return null; }
+};
+export async function signMediaMany(values: string[]) {
+  const paths = [...new Set(values.map(value => mediaStoragePath(value)).filter((path): path is string => !!path))];
+  const now = Date.now();
+  const need = paths.filter(path => (signedMedia.get(path)?.until ?? 0) < now);
+  const batches: string[][] = [];
+  for (let offset = 0; offset < need.length; offset += 40) batches.push(need.slice(offset, offset + 40));
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
+    while (cursor < batches.length) {
+      const batch = batches[cursor++]!;
+      const { data, error } = await supabase.storage.from('media').createSignedUrls(batch, SIGN_SECONDS);
+      if (!error) for (const row of data ?? []) {
+        if (row.path && row.signedUrl) signedMedia.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
+      }
+      const missing = batch.filter(path => !signedMedia.get(path)?.url || (signedMedia.get(path)?.until ?? 0) < now);
+      if (error || missing.length) {
+        for (const path of missing) {
+          const { data: one, error: oneError } = await supabase.storage.from('media').createSignedUrl(path, SIGN_SECONDS);
+          if (!oneError && one?.signedUrl) signedMedia.set(path, { url: one.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
+          else console.warn('[cloud] profile media signing failed:', path, oneError?.message ?? error?.message ?? 'signed URL missing');
+        }
+      }
+    }
+  });
+  await Promise.all(workers);
+  return (value: string | null | undefined) => {
+    if (!value) return '';
+    const path = mediaStoragePath(value);
+    if (!path) return value;
+    return signedMedia.get(path)?.url ?? '';
+  };
+}
+export async function signedMediaAsset(value: string | null | undefined) {
+  if (!value) return '';
+  return (await signMediaMany([value]))(value);
+}
 function assetMime(row: { mime_type?: string | null; mime?: string | null; path?: string | null }, metadata?: unknown): string {
   const meta = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata as Record<string, unknown> : {};
   let path = String(row.path ?? '').split(/[?#]/, 1)[0] ?? '';
@@ -226,11 +282,16 @@ export async function fetchCloud() {
   const signableRows = id
     ? referencedRows
     : allAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
+  const profileMediaPromise = signMediaMany([
+    ...(profiles.data ?? []).map(row => row.avatar_url ?? ''),
+    ...(ownResult.data ? [ownResult.data.avatar_url ?? ''] : []),
+  ]);
   try {
     url = await signMany(signableRows.map(a => a.path));
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
+  const resolveProfileMedia = await profileMediaPromise;
   // Attach the asset row version to every Storage URL. The silent Android/WebView
   // service worker uses it as a durable cache key and refreshes only changed files.
   const displayAssetRows = id
@@ -258,9 +319,17 @@ export async function fetchCloud() {
     isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id) || equippedCatalogIds.has(c.id)
   ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: assetMime(a ?? { path: '' }, c.metadata) }; });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
-  const people = (profiles.data ?? []).map(p => liveVip(p as typeof p & { country?: string | null }));
+  const people = (profiles.data ?? []).map(p => {
+    const live = liveVip(p as typeof p & { country?: string | null });
+    const avatar = resolveProfileMedia(live.avatar_url);
+    return { ...live, ...(avatar ? { avatar_url: avatar } : {}) };
+  });
   const own = ownResult;
-  const profile = own.data ? liveVip(own.data as typeof own.data & { country?: string | null }) : null;
+  const profile = own.data ? (() => {
+    const live = liveVip(own.data as typeof own.data & { country?: string | null });
+    const avatar = resolveProfileMedia(live.avatar_url);
+    return { ...live, ...(avatar ? { avatar_url: avatar } : {}) };
+  })() : null;
   const memberCounts = new Map<string, number>();
   for (const member of roomMembers.data ?? []) {
     const roomId = String(member.room_id ?? '');
