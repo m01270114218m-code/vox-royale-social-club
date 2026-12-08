@@ -53,7 +53,8 @@ function WalletPage() {
   const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
   const pack:any=availablePacks[Math.min(sel,availablePacks.length-1)]??packs[0];
   const packCoins=Number(pack.total_coins??pack.c??0);
-  const packPrice=pack.price_usd!=null?`$${Number(pack.price_usd).toFixed(2)}`:pack.p;
+  const packPrice=pack.price_usd!=null?`${Number(pack.price_usd).toFixed(2)}`:pack.p;
+  const selectedPayment=rechargeData?.methods?.find((m:any)=>m.id===paymentMethodId);
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
   const request = async () => {
@@ -119,7 +120,7 @@ function WalletPage() {
                 </button>
               ))}
             </div>
-            {rechargeData?.methods?.length>0&&<div className="space-y-2"><p className="text-[12px] font-bold text-muted-foreground">طريقة الدفع</p><div className="grid grid-cols-2 gap-2">{rechargeData.methods.map((m:any)=>{const logo=(rechargeData.assets??[]).find((a:any)=>a.id===m.logo_asset_id);return <button type="button" key={m.id} onClick={()=>setPaymentMethodId(m.id)} className={`flex items-center gap-2 rounded-xl border-2 p-2 text-right ${paymentMethodId===m.id?'border-primary bg-primary/5':'border-transparent bg-secondary'}`}><img src={logo?.url||ui.coin} alt="" className="h-8 w-8 rounded-lg object-contain"/><span className="min-w-0"><b className="block truncate text-[11px]">{m.name}</b><small className="text-[9px] text-muted-foreground">{m.fee_percent}% رسوم</small></span></button>;})}</div>{paymentMethodId&&<p className="text-[10px] text-muted-foreground">يتم اعتماد الدفع بعد التحقق وفق سياسة الطريقة المختارة.</p>}</div>}
+            {rechargeData?.methods?.length>0&&<div className="space-y-2"><p className="text-[12px] font-bold text-muted-foreground">طريقة الدفع</p><div className="grid grid-cols-2 gap-2">{rechargeData.methods.map((m:any)=>{const logo=(rechargeData.assets??[]).find((a:any)=>a.id===m.logo_asset_id);return <button type="button" key={m.id} onClick={()=>setPaymentMethodId(m.id)} className={`flex items-center gap-2 rounded-xl border-2 p-2 text-right ${paymentMethodId===m.id?'border-primary bg-primary/5':'border-transparent bg-secondary'}`}><img src={logo?.url||ui.coin} alt="" className="h-8 w-8 rounded-lg object-contain"/><span className="min-w-0"><b className="block truncate text-[11px]">{m.name}</b><small className="text-[9px] text-muted-foreground">{m.fee_percent}% رسوم</small></span></button>;})}</div>{selectedPayment?.description&&<p className="text-[10px] text-muted-foreground">{selectedPayment.description}</p>}{selectedPayment?.payment_url&&<a href={selectedPayment.payment_url} target="_blank" rel="noreferrer" className="inline-block text-[11px] font-bold text-primary underline">فتح صفحة الدفع أو تعليمات التحويل</a>}{paymentMethodId&&<p className="text-[10px] text-muted-foreground">يتم اعتماد الشحن بعد التحقق من العملية.</p>}</div>}
             <label className="block text-[12px] font-bold text-muted-foreground">ملاحظة للإدارة (اختياري)
               <textarea value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="مثال: رقم عملية التحويل أو وسيلة الدفع" className="mt-1 w-full resize-none rounded-xl bg-secondary px-3 py-2 text-[13px] text-navy outline-none ring-1 ring-border focus:ring-primary" />
             </label>
