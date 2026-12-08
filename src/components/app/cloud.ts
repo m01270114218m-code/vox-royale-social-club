@@ -163,9 +163,19 @@ export async function fetchCloudProfilesByIds(ids: string[]) {
   // Keep PostgREST URL/query sizes bounded even when a large room is opened.
   const batches: string[][] = [];
   for (let offset = 0; offset < uniqueIds.length; offset += 100) batches.push(uniqueIds.slice(offset, offset + 100));
-  const results = await Promise.all(batches.map(batch =>
-    (supabase as any).from('profiles').select('*').in('id', batch)
-  ));
+  // Bound profile reads as well as Storage signing. A large room can contain
+  // many batches; launching every PostgREST request at once can saturate the
+  // connection pool and stall other live room actions on low-memory phones.
+  const results: any[] = new Array(batches.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
+    while (cursor < batches.length) {
+      const index = cursor++;
+      const batch = batches[index]!;
+      results[index] = await (supabase as any).from('profiles').select('*').in('id', batch);
+    }
+  });
+  await Promise.all(workers);
   const rows = results.flatMap((result: any) => {
     if (result.error) throw new Error(result.error.message);
     return result.data ?? [];
