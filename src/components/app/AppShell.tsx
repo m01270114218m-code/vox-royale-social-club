@@ -298,10 +298,9 @@ export function buildRoomCardMeta(
   }
   return result;
 }
-export function RoomCard({ r, meta }: { r: Room; meta?: RoomCardMeta }) {
-  const profile = useProfile();
+export function RoomCard({ r, meta, roomMedia }: { r: Room; meta?: RoomCardMeta; roomMedia?: Record<string, { name?: string; cover?: string | null }> }) {
   if(meta?.banned)return null;
-  const ov = profile.roomMedia[r.id];
+  const ov = roomMedia?.[r.id];
   const cover = ov?.cover || r.img;
   const title = ov?.name || r.name;
   return (
