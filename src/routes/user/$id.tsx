@@ -48,14 +48,26 @@ function UserPage() {
       const avatar = String(row["avatar_url"] ?? row["avatar"] ?? avatarAt(0));
       const level = Number(row["level"] ?? 1) || 1;
       const vip = Number(row["vip"] ?? row["vip_level"] ?? 0) || 0;
+      const resolveEquippedAsset = (raw: unknown, kind: "frame" | "entry"): string | null => {
+        const value = String(raw ?? "").trim();
+        if (!value || value === "none") return null;
+        if (value.startsWith("asset-") || value.startsWith("cloud-")) return value;
+        const catalogItem = catalog.find(item => item.id === value && item.kind === kind);
+        if (catalogItem) return `cloud-${catalogItem.id}`;
+        const directAsset = assets.find((item: any) => item.id === value || item.asset_key === value);
+        if (directAsset) return `asset-${directAsset.id}`;
+        return value;
+      };
+      const frame = resolveEquippedAsset(row["frame"] ?? row["frame_id"] ?? row["equipped_frame"] ?? row["frame_asset_id"], "frame") as User["frame"];
+      const entry = resolveEquippedAsset(row["entry"] ?? row["entry_id"] ?? row["equipped_entry"] ?? row["entry_asset_id"], "entry") as User["entry"];
       setLoadedUser({
         id: String(row["id"] ?? id),
         uid: String(row["uid"] ?? id),
         name: displayName,
         avatar,
-        frame: null,
+        frame,
         bubble: "none",
-        entry: null,
+        entry,
         sid: row["special_id"] == null ? null : String(row["special_id"]),
         level,
         vip,
@@ -91,12 +103,18 @@ function UserPage() {
   const self = id === "me";
   const following = follows.some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
   const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
+  const directAsset = (value: string | null, kind: string) => {
+    if (!value) return undefined;
+    const key = value.startsWith("asset-") ? value.slice(6) : value;
+    return assets.find((asset: any) => (asset.id === key || asset.asset_key === key) && asset.url && (asset.category === kind || asset.kind === kind || value.startsWith("asset-")));
+  };
   const cloudFrame = cloudItem(u.frame, "frame"), cloudEntry = cloudItem(u.entry, "entry"), cloudBubble = cloudItem(u.bubble, "bubble");
+  const directFrame = directAsset(u.frame, "frame"), directEntry = directAsset(u.entry, "entry");
   const items = [
-    cloudFrame?.url ? { l: "إطار", img: cloudFrame.url, n: cloudFrame.name } : u.frame && frames[u.frame] && { l: "إطار", img: frames[u.frame]?.img ?? '', n: frames[u.frame]?.n ?? '' },
-    cloudEntry?.url ? { l: "دخولية", img: cloudEntry.url, n: cloudEntry.name } : u.entry && entries[u.entry] && { l: "دخولية", img: entries[u.entry]?.img ?? '', n: entries[u.entry]?.n ?? '' },
-    cloudBubble?.url ? { l: "فقاعة", img: cloudBubble.url, n: cloudBubble.name } : u.bubble !== "none" && bubbles[u.bubble] && { l: "فقاعة", img: bubbles[u.bubble]?.img ?? '', n: bubbles[u.bubble]?.n ?? '' },
-  ].filter((x): x is { l: string; img: string; n: string } => !!x);
+    directFrame?.url ? { l: "إطار", img: directFrame.url, mime: directFrame.mime, n: directFrame.name || "إطار" } : cloudFrame?.url ? { l: "إطار", img: cloudFrame.url, mime: cloudFrame.mime, n: cloudFrame.name } : u.frame && frames[u.frame] && { l: "إطار", img: frames[u.frame]?.img ?? '', n: frames[u.frame]?.n ?? '' },
+    directEntry?.url ? { l: "دخولية", img: directEntry.url, mime: directEntry.mime, n: directEntry.name || "دخولية" } : cloudEntry?.url ? { l: "دخولية", img: cloudEntry.url, mime: cloudEntry.mime, n: cloudEntry.name } : u.entry && entries[u.entry] && { l: "دخولية", img: entries[u.entry]?.img ?? '', n: entries[u.entry]?.n ?? '' },
+    cloudBubble?.url ? { l: "فقاعة", img: cloudBubble.url, mime: cloudBubble.mime, n: cloudBubble.name } : u.bubble !== "none" && bubbles[u.bubble] && { l: "فقاعة", img: bubbles[u.bubble]?.img ?? '', n: bubbles[u.bubble]?.n ?? '' },
+  ].filter((x): x is { l: string; img: string; n: string; mime?: string } => !!x);
   return (
     <div className="pb-20">
       <div className="relative h-[190px]">
@@ -169,7 +187,7 @@ function UserPage() {
           {items.length ? (
             <div className="grid grid-cols-3 gap-2">
               {items.map((d) => <div key={d.l} className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-border/60 bg-secondary/70 px-1 py-2">
-                <img src={d.img} alt="" loading="lazy" decoding="async" className="h-12 w-14 object-contain" />
+                <Media src={d.img} mime={d.mime ?? ""} alt="" className="h-12 w-14 object-contain" />
                 <span className="text-[10px] font-semibold text-muted-foreground">{d.l}</span>
                 <span className="w-full truncate px-1 text-center text-[11px] font-bold text-navy">{d.n}</span>
               </div>)}
