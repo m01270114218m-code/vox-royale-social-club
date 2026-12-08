@@ -286,13 +286,6 @@ export async function fetchCloud() {
   // immediately and preserves it if the network query fails or is delayed.
   const packagedAssetRows = bundledAssetIndex as unknown as Database['public']['Tables']['app_assets']['Row'][];
   const packagedRowsById = new Map(packagedAssetRows.map(asset => [String(asset.id), asset]));
-  const isBundledRowCurrent = (asset: (typeof packagedAssetRows)[number]) => {
-    const packaged = packagedRowsById.get(String(asset.id));
-    return !!packaged &&
-      String(packaged.path ?? '') === String(asset.path ?? '') &&
-      String(packaged.storage_path ?? packaged.path ?? '') === String(asset.storage_path ?? asset.path ?? '') &&
-      String(packaged.updated_at ?? '') === String(asset.updated_at ?? '');
-  };
   const allAssetRows = [...new Map([
     ...packagedAssetRows,
     ...(assets.data ?? []),
@@ -353,8 +346,9 @@ export async function fetchCloud() {
     ...(ownResult.data ? [ownResult.data.avatar_url ?? (ownResult.data as any).avatar ?? ''] : []),
   ]);
   try {
-    const changedPackagedPaths = signableRows.filter(a => !isBundledRowCurrent(a)).map(a => a.path);
-    url = await signMany(signableRows.map(a => a.path), changedPackagedPaths);
+    // Resolve bundled IDs first. Do not make an asset wait for a Storage
+    // signature or a server-side freshness check when its exact UUID is in APK.
+    url = await signMany(signableRows.map(a => a.path));
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
@@ -368,11 +362,15 @@ export async function fetchCloud() {
     // Prefer the immutable APK mapping by Supabase UUID, then asset_key/path.
     // A packaged asset never waits for URL signing or a Storage round trip.
     const manifest = bundledStorageAssets as Record<string, string>;
-    const base = isBundledRowCurrent(a)
-      ? (manifest[`id:${a.id}`] || manifest[`asset-key:${a.asset_key ?? ''}`] || url(a.path))
-      : url(a.path);
+    const packaged = manifest[`id:${a.id}`] ||
+      manifest[`asset-key:${a.asset_key ?? ''}`] ||
+      manifest[`app-assets:${a.storage_path || a.path}`] ||
+      manifest[`sada-app-assets:${a.storage_path || a.path}`];
+    const base = packaged || url(a.path);
     let versionedUrl = base;
-    if (base) {
+    // Version remote cache entries only. APK paths are immutable and should be
+    // served directly with no URL signing, freshness check, or extra request.
+    if (base && !packaged) {
       try {
         const parsed = new URL(base);
         parsed.searchParams.set('voxv', a.updated_at || a.id);
