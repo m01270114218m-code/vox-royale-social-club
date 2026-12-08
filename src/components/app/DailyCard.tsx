@@ -109,12 +109,23 @@ export function DailyCard() {
               ];
               return [...new Map(resolved.map(item => [item.id, item])).values()];
             })();
-            const selectedImageIsCoin = rewardItems.some(item => item.url === ui.coin);
+            // De-duplicate by the actual image URL as well as asset ID. The catalog
+            // and app_assets can contain two records for the same uploaded coin.
+            const normalizeImage = (value: string) => {
+              try {
+                const url = new URL(value, window.location.origin);
+                return url.origin + url.pathname;
+              } catch {
+                return value.split(/[?#]/, 1)[0] ?? value;
+              }
+            };
+            const uniqueRewardItems = [...new Map(rewardItems.map(item => [normalizeImage(item.url), item])).values()];
+            const selectedImageIsCoin = uniqueRewardItems.some(item => normalizeImage(item.url) === normalizeImage(ui.coin));
             return (
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
                 <span className="flex items-center gap-1.5">
-                  {rewardItems.map(item => <img key={item.id} src={item.url} alt={item.name} title={item.name} loading="eager" decoding="async" className="h-10 w-10 rounded-lg object-contain drop-shadow" onError={event => event.currentTarget.remove()} />)}
+                  {uniqueRewardItems.map(item => <img key={normalizeImage(item.url)} src={item.url} alt={item.name} title={item.name} loading="eager" decoding="async" className="h-10 w-10 rounded-lg object-contain drop-shadow" onError={event => event.currentTarget.remove()} />)}
                   {r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}
                   {r.coins > 0 && !selectedImageIsCoin && <img src={ui.coin} alt="عملة ذهبية" className="h-7 w-7 drop-shadow" />}
                 </span>
