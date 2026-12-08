@@ -5,7 +5,7 @@ import { frames, roleImg, icons, images, avatarAt, sidTone, type FrameKey } from
 import { useCloudStateSlice } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
-import { signedMediaAsset } from './cloud';
+import { bundledMediaAsset, signedMediaAsset } from './cloud';
 
 type NativeMediaPlugin = {
   showImage(options: { id: string; url: string; x: number; y: number; width: number; height: number; fit?: string }): Promise<void>;
@@ -87,22 +87,26 @@ function useNativeGlideImage(src:string,className:string) {
 
 /** Resolve private media:<path> references before rendering any image or uploaded asset. */
 function useResolvedMediaSource(src: string) {
-  const [resolved, setResolved] = useState(src);
+  // Return packaged media synchronously on the first render. This avoids a
+  // broken `media:` URL flash and guarantees APK assets display without a
+  // Storage request or signed-URL round trip.
+  const packaged = bundledMediaAsset(src);
+  const [resolved, setResolved] = useState(() => packaged || src);
   useEffect(() => {
     let active = true;
     if (!src) { setResolved(''); return () => { active = false; }; }
+    const local = bundledMediaAsset(src);
+    if (local) { setResolved(local); return () => { active = false; }; }
     const needsSigning = src.startsWith('media:') || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
     if (!needsSigning) { setResolved(src); return () => { active = false; }; }
     void signedMediaAsset(src).then(url => {
-      // Keep the currently displayed version until a valid replacement URL
-      // is ready. A temporary signing failure must not blank an existing asset.
       if (active && url) setResolved(url);
     }).catch(error => {
       console.warn('[assets] media reference could not be signed; retaining the last displayed asset:', error);
     });
     return () => { active = false; };
   }, [src]);
-  return resolved;
+  return packaged || resolved;
 }
 
 /** Avatar with an optional decorative frame drawn around it. */
