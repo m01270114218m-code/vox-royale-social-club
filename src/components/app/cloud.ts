@@ -18,10 +18,12 @@ export async function cloudAction(action: string, payload: Record<string, Json>)
 /** Signed URLs are cached so media does not reload every time cloud data refreshes. */
 const signed = new Map<string, { url: string; until: number }>();
 const SIGN_SECONDS = 6 * 3600;
-export async function signMany(paths: string[]) {
+export async function signMany(paths: string[], forceRemotePaths: string[] = []) {
   const now = Date.now();
   const bundled = bundledStorageAssets as Record<string, string>;
-  const need = [...new Set(paths)].filter(p => p && !(bundled[`app-assets:${p}`] || bundled[`sada-app-assets:${p}`]) && (signed.get(p)?.until ?? 0) < now);
+  const forceRemote = new Set(forceRemotePaths);
+  const isBundledPath = (p: string) => !forceRemote.has(p) && !!(bundled[`app-assets:${p}`] || bundled[`sada-app-assets:${p}`]);
+  const need = [...new Set(paths)].filter(p => p && !isBundledPath(p) && (signed.get(p)?.until ?? 0) < now);
   const store = (row: { path?: string | null; signedUrl?: string | null }) => {
     if (row.path && row.signedUrl) signed.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
   };
@@ -54,7 +56,7 @@ export async function signMany(paths: string[]) {
     if (!path) return '';
     if (bundledAssets[path]) return bundledAssets[path];
     const manifest = bundledStorageAssets as Record<string, string>;
-    const packaged = manifest[`app-assets:${path}`] ?? manifest[`sada-app-assets:${path}`];
+    const packaged = isBundledPath(path) ? (manifest[`app-assets:${path}`] ?? manifest[`sada-app-assets:${path}`]) : '';
     if (packaged) return packaged;
     return signed.get(path)?.url ?? '';
   };
@@ -283,6 +285,14 @@ export async function fetchCloud() {
   // metadata where available. This keeps every packaged asset addressable
   // immediately and preserves it if the network query fails or is delayed.
   const packagedAssetRows = bundledAssetIndex as unknown as Database['public']['Tables']['app_assets']['Row'][];
+  const packagedRowsById = new Map(packagedAssetRows.map(asset => [String(asset.id), asset]));
+  const isBundledRowCurrent = (asset: (typeof packagedAssetRows)[number]) => {
+    const packaged = packagedRowsById.get(String(asset.id));
+    return !!packaged &&
+      String(packaged.path ?? '') === String(asset.path ?? '') &&
+      String(packaged.storage_path ?? packaged.path ?? '') === String(asset.storage_path ?? asset.path ?? '') &&
+      String(packaged.updated_at ?? '') === String(asset.updated_at ?? '');
+  };
   const allAssetRows = [...new Map([
     ...packagedAssetRows,
     ...(assets.data ?? []),
@@ -343,7 +353,8 @@ export async function fetchCloud() {
     ...(ownResult.data ? [ownResult.data.avatar_url ?? (ownResult.data as any).avatar ?? ''] : []),
   ]);
   try {
-    url = await signMany(signableRows.map(a => a.path));
+    const changedPackagedPaths = signableRows.filter(a => !isBundledRowCurrent(a)).map(a => a.path);
+    url = await signMany(signableRows.map(a => a.path), changedPackagedPaths);
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
@@ -357,7 +368,9 @@ export async function fetchCloud() {
     // Prefer the immutable APK mapping by Supabase UUID, then asset_key/path.
     // A packaged asset never waits for URL signing or a Storage round trip.
     const manifest = bundledStorageAssets as Record<string, string>;
-    const base = manifest[`id:${a.id}`] || manifest[`asset-key:${a.asset_key ?? ''}`] || url(a.path);
+    const base = isBundledRowCurrent(a)
+      ? (manifest[`id:${a.id}`] || manifest[`asset-key:${a.asset_key ?? ''}`] || url(a.path))
+      : url(a.path);
     let versionedUrl = base;
     if (base) {
       try {
