@@ -18,7 +18,7 @@ const ledgerLabel: Record<string, string> = { gift: "هدية", lucky: "ربح �
 const statusLabel: Record<string, string> = { pending: "قيد المراجعة", approved: "تم القبول", rejected: "مرفوض" };
 const when = (s: string) => new Date(s).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 
-function AgentCard({agent}:{agent:any}) { return <div className="flex items-center gap-3 rounded-xl bg-secondary/70 p-3"><img src={agent.avatar_path?.startsWith("http")?agent.avatar_path:ui.coin} alt="" className="h-11 w-11 rounded-full object-cover"/><div className="min-w-0 flex-1"><b className="block truncate text-[12px]">{agent.display_name}</b><p className="text-[10px] text-muted-foreground">رقم الوكيل: {agent.agent_number} · {agent.status==="active"?"نشط":"غير متاح"}</p><p className="text-[10px] text-muted-foreground">{agent.contact_phone}</p></div>{agent.whatsapp_url?<a href={agent.whatsapp_url} target="_blank" rel="noreferrer" className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground">تواصل</a>:agent.contact_phone?<a href={`tel:${agent.contact_phone}`} className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground">اتصال</a>:null}{agent.page_url&&<a href={agent.page_url} target="_blank" rel="noreferrer" className="text-[10px] text-primary underline">الصفحة</a>}</div>; }
+function AgentCard({agent}:{agent:any}) { return <div className="flex items-center gap-3 rounded-xl bg-secondary/70 p-3"><img src={agent.avatar_path?.startsWith("http")?agent.avatar_path:agent.avatar_url||ui.coin} alt="" className="h-11 w-11 rounded-full object-cover"/><div className="min-w-0 flex-1"><b className="block truncate text-[12px]">{agent.display_name}</b><p className="text-[10px] text-muted-foreground">رقم الوكيل: {agent.agent_number} · {agent.status==="active"?"نشط":"غير متاح"}</p><p className="text-[10px] text-muted-foreground">{agent.contact_phone}</p></div>{agent.whatsapp_url?<a href={agent.whatsapp_url} target="_blank" rel="noreferrer" className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground">تواصل</a>:agent.contact_phone?<a href={`tel:${agent.contact_phone}`} className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground">اتصال</a>:null}{agent.page_url&&<a href={agent.page_url} target="_blank" rel="noreferrer" className="text-[10px] text-primary underline">الصفحة</a>}</div>; }
 
 function WalletPage() {
   const { data } = useCloud();
@@ -42,7 +42,7 @@ function WalletPage() {
       (supabase as any).rpc("get_my_recharge_agent"),
     ]);
     for(const r of [packages,methods,banners,agents,assigned])if(r.error)throw r.error;
-    const assetIds=[...new Set([...(packages.data??[]).map((x:any)=>x.image_asset_id),...(banners.data??[]).map((x:any)=>x.image_asset_id)].filter(Boolean))];
+    const assetIds=[...new Set([...(packages.data??[]).map((x:any)=>x.image_asset_id),...(banners.data??[]).map((x:any)=>x.image_asset_id),...(methods.data??[]).map((x:any)=>x.logo_asset_id)].filter(Boolean))];
     const assetRows=assetIds.length?await (supabase as any).from("app_assets").select("*").in("id",assetIds):{data:[],error:null};
     if(assetRows.error)throw assetRows.error;
     const resolve=await signMany((assetRows.data??[]).map((x:any)=>x.path).filter(Boolean));
@@ -119,13 +119,7 @@ function WalletPage() {
                 </button>
               ))}
             </div>
-            {rechargeData?.methods?.length>0&&<label className="block text-[12px] font-bold text-muted-foreground">طريقة الدفع
-              <select value={paymentMethodId} onChange={e=>setPaymentMethodId(e.target.value)} className="mt-1 w-full rounded-xl bg-secondary px-3 py-2.5 text-[12px] text-navy outline-none ring-1 ring-border">
-                <option value="">اختر طريقة الدفع</option>
-                {rechargeData.methods.map((m:any)=><option key={m.id} value={m.id}>{m.name} · {m.fee_percent}% رسوم</option>)}
-              </select>
-              {paymentMethodId&&<span className="mt-1 block text-[10px] font-normal">يتم اعتماد الدفع بعد التحقق وفق سياسة الطريقة المختارة.</span>}
-            </label>}
+            {rechargeData?.methods?.length>0&&<div className="space-y-2"><p className="text-[12px] font-bold text-muted-foreground">طريقة الدفع</p><div className="grid grid-cols-2 gap-2">{rechargeData.methods.map((m:any)=>{const logo=(rechargeData.assets??[]).find((a:any)=>a.id===m.logo_asset_id);return <button type="button" key={m.id} onClick={()=>setPaymentMethodId(m.id)} className={`flex items-center gap-2 rounded-xl border-2 p-2 text-right ${paymentMethodId===m.id?'border-primary bg-primary/5':'border-transparent bg-secondary'}`}><img src={logo?.url||ui.coin} alt="" className="h-8 w-8 rounded-lg object-contain"/><span className="min-w-0"><b className="block truncate text-[11px]">{m.name}</b><small className="text-[9px] text-muted-foreground">{m.fee_percent}% رسوم</small></span></button>;})}</div>{paymentMethodId&&<p className="text-[10px] text-muted-foreground">يتم اعتماد الدفع بعد التحقق وفق سياسة الطريقة المختارة.</p>}</div>}
             <label className="block text-[12px] font-bold text-muted-foreground">ملاحظة للإدارة (اختياري)
               <textarea value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="مثال: رقم عملية التحويل أو وسيلة الدفع" className="mt-1 w-full resize-none rounded-xl bg-secondary px-3 py-2 text-[13px] text-navy outline-none ring-1 ring-border focus:ring-primary" />
             </label>
