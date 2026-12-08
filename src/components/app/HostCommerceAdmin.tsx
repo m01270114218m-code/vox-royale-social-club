@@ -5,10 +5,10 @@ import { useCloud, useCloudActions } from './cloud';
 import { Button, Block, Empty, Field, Input, fieldClass } from './admin-kit';
 import { toast } from './toast';
 
-type Tab = 'gifts' | 'finance' | 'packages' | 'payments' | 'agents' | 'agencies' | 'targets' | 'withdrawals' | 'sections' | 'governance' | 'recharge_agencies';
+type Tab = 'gifts' | 'finance' | 'packages' | 'payments' | 'agents' | 'agencies' | 'targets' | 'withdrawals' | 'sections' | 'governance' | 'recharge_agencies' | 'withdrawal_methods';
 const tabs: {k:Tab;n:string}[] = [
   {k:'gifts',n:'نسب الهدايا'}, {k:'finance',n:'الأرباح والعمولات'}, {k:'packages',n:'باقات الشحن'},
-  {k:'payments',n:'طرق الدفع'}, {k:'agents',n:'وكلاء الشحن'}, {k:'recharge_agencies',n:'وكالات الشحن'}, {k:'agencies',n:'وكالات المضيفين'},
+  {k:'payments',n:'طرق الدفع'}, {k:'agents',n:'وكلاء الشحن'}, {k:'recharge_agencies',n:'وكالات الشحن'}, {k:'withdrawal_methods',n:'طرق السحب'}, {k:'agencies',n:'وكالات المضيفين'},
   {k:'targets',n:'التارجت والمهام'}, {k:'withdrawals',n:'الأرباح والسحب'}, {k:'sections',n:'إعدادات مركز المضيف'}, {k:'governance',n:'المسابقات والمخالفات والدعم'},
 ];
 const num = (v: unknown) => Number(v ?? 0);
@@ -29,6 +29,7 @@ export function HostCommerceAdmin() {
   const [taskForm,setTaskForm] = useState<any>({title:'',description:'',task_type:'gift_points',reward_points:'0',reward_coins:'0',reward_cash:'0',currency_code:'USD',criteria_target:'0',starts_at:new Date().toISOString().slice(0,16),ends_at:''});
   const [eventForm,setEventForm] = useState<any>({title:'',description:'',starts_at:new Date().toISOString().slice(0,16),ends_at:'',cover_asset_id:'',rules:'{}',rewards:'[]'});
   const [violationForm,setViolationForm] = useState<any>({uid:'',category:'غياب عن النشاط',details:'',severity:'warning'});
+  const [withdrawalMethodForm,setWithdrawalMethodForm] = useState<any>({code:'',name:'',currency_code:'USD',countries:'',required_fields:'[]',instructions:'',is_active:true,sort_order:'0'});
   const [assignmentForm,setAssignmentForm] = useState<any>({uid:'',agent_id:''});
   const [rechargeAgencyForm,setRechargeAgencyForm] = useState<any>({name:'',agency_code:'',owner_uid:'',commission_percent:'0',monthly_target_coins:'0',max_agents:'20',contact_phone:'',contact_url:'',logo_asset_id:'',status:'active'});
   const [policyForm,setPolicyForm] = useState<any>(null);
@@ -36,7 +37,7 @@ export function HostCommerceAdmin() {
   const query = useQuery({
     queryKey:['host-commerce-admin'],
     queryFn:async()=>{
-      const names=['gift_reward_policies','gift_reward_assignments','finance_policy_versions','recharge_packages','payment_methods','recharge_agents','recharge_banners','agencies','host_targets','host_tasks','finance_withdrawal_requests','finance_earnings_ledger','host_center_sections','host_violations','host_events','host_support_tickets','host_reward_claims','recharge_agencies','user_recharge_assignments','recharge_package_methods'];
+      const names=['gift_reward_policies','gift_reward_assignments','finance_policy_versions','recharge_packages','payment_methods','recharge_agents','recharge_banners','agencies','host_targets','host_tasks','finance_withdrawal_requests','finance_earnings_ledger','host_center_sections','host_violations','host_events','host_support_tickets','host_reward_claims','recharge_agencies','user_recharge_assignments','recharge_package_methods','withdrawal_methods'];
       const rows:any={};
       const orderBy:Record<string,string>={gift_reward_policies:'updated_at',gift_reward_assignments:'updated_at',host_center_sections:'sort_order'};
       const results=await Promise.all(names.map(name=>(supabase as any).from(name).select('*').order(orderBy[name]??'created_at',{ascending:name==='host_center_sections'}).limit(500)));
@@ -170,6 +171,17 @@ export function HostCommerceAdmin() {
       <Block title="طرق الدفع">{(data.payment_methods??[]).map((p:any)=><div key={p.id} className="flex items-center gap-2 border-b border-border/60 py-2 last:border-0"><span className="min-w-0 flex-1 text-[12px] font-bold">{p.name}<small className="block text-[10px] text-muted-foreground">{p.verification_mode} · {p.countries?.join(', ')||'كل الدول'}</small></span><Button size="sm" variant="outline" onClick={()=>editPayment(p)}>تعديل</Button></div>)}{!(data.payment_methods??[]).length&&<Empty text="لا توجد طرق دفع بعد"/>}</Block>
     </>}
 
+    {tab==='withdrawal_methods'&&<>
+      <Block title="إضافة أو تعديل طريقة سحب">
+        <div className="grid grid-cols-2 gap-2"><Field label="الاسم الظاهر"><Input className={fieldClass} value={withdrawalMethodForm.name} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,name:e.target.value}))}/></Field><Field label="كود فريد"><Input className={fieldClass} value={withdrawalMethodForm.code} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,code:e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g,'_')}))}/></Field><Field label="العملة"><Input className={fieldClass} value={withdrawalMethodForm.currency_code} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,currency_code:e.target.value.toUpperCase()}))}/></Field><Field label="الدول المسموحة (ISO)"><Input className={fieldClass} value={withdrawalMethodForm.countries} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,countries:e.target.value}))}/></Field></div>
+        <Field label="الحقول المطلوبة (JSON array)"><Input className={fieldClass} value={withdrawalMethodForm.required_fields} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,required_fields:e.target.value}))}/></Field>
+        <Field label="تعليمات السحب"><Input className={fieldClass} value={withdrawalMethodForm.instructions} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,instructions:e.target.value}))}/></Field>
+        <Field label="ترتيب العرض"><Input className={fieldClass} type="number" value={withdrawalMethodForm.sort_order} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,sort_order:e.target.value}))}/></Field>
+        <label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={!!withdrawalMethodForm.is_active} onChange={e=>setWithdrawalMethodForm((p:any)=>({...p,is_active:e.target.checked}))}/> مفعّلة</label>
+        <Button className="w-full" disabled={busy||!withdrawalMethodForm.code.trim()||!withdrawalMethodForm.name.trim()} onClick={()=>void save(()=> (supabase as any).from('withdrawal_methods').upsert({...(withdrawalMethodForm.id?{id:withdrawalMethodForm.id}:{}),code:withdrawalMethodForm.code,name:withdrawalMethodForm.name,currency_code:withdrawalMethodForm.currency_code,countries:withdrawalMethodForm.countries.split(',').map((x:string)=>x.trim().toUpperCase()).filter(Boolean),required_fields:JSON.parse(withdrawalMethodForm.required_fields||'[]'),instructions:withdrawalMethodForm.instructions,is_active:withdrawalMethodForm.is_active,sort_order:num(withdrawalMethodForm.sort_order),updated_at:new Date().toISOString()}),'تم حفظ طريقة السحب')}>حفظ طريقة السحب</Button>
+      </Block>
+      <Block title="طرق السحب المتاحة">{(data.withdrawal_methods??[]).map((m:any)=><div key={m.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[10px] last:border-0"><span><b>{m.name}</b><small className="block text-muted-foreground">{m.code} · {m.currency_code} · {(m.countries??[]).join(', ')||'كل الدول'} · {m.is_active?'نشطة':'موقوفة'}</small></span><Button size="sm" variant="outline" onClick={()=>setWithdrawalMethodForm({id:m.id,code:m.code,name:m.name,currency_code:m.currency_code,countries:(m.countries??[]).join(','),required_fields:JSON.stringify(m.required_fields??[]),instructions:m.instructions,is_active:m.is_active,sort_order:String(m.sort_order)})}>تعديل</Button></div>)}{!(data.withdrawal_methods??[]).length&&<Empty text="لم تتم إضافة طرق سحب بعد"/>}</Block>
+    </>}
     {tab==='recharge_agencies'&&<>
       <Block title="إضافة أو تعديل وكالة شحن">
         <Field label="اسم الوكالة"><Input className={fieldClass} value={rechargeAgencyForm.name} onChange={e=>setRechargeAgencyForm((p:any)=>({...p,name:e.target.value}))}/></Field>
