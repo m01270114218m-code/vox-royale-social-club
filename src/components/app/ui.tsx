@@ -137,10 +137,11 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const actualSize = size * avatarScale;
   const fs = Math.round(actualSize * 1.42 * frameScale * frameAssetScale);
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
+  const avatarIsPackaged = avatarSrc.startsWith('/bundled-storage/');
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
-        <img src={avatarSrc || avatarAt(0)} alt="" loading="lazy" decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
+        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
         <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
