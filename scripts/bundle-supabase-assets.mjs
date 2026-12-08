@@ -66,17 +66,34 @@ const rows = await tableResponse.json();
 if (!Array.isArray(rows) || !rows.length) throw new Error('Supabase app_assets returned no active assets.');
 
 const objectRows = [];
-for (let offset = 0; ; offset += 1000) {
-  const objectsUrl = new URL(`${supabaseUrl}/rest/v1/storage.objects`);
-  objectsUrl.searchParams.set('select', 'bucket_id,name,metadata');
-  objectsUrl.searchParams.set('order', 'bucket_id.asc,name.asc');
-  objectsUrl.searchParams.set('limit', '1000');
-  objectsUrl.searchParams.set('offset', String(offset));
-  const response = await api(objectsUrl.toString());
-  const page = await response.json();
-  if (!Array.isArray(page)) throw new Error('Supabase Storage object inventory was not an array.');
-  objectRows.push(...page.filter(item => buckets.has(item.bucket_id)));
-  if (page.length < 1000) break;
+for (const bucket of buckets) {
+  const pendingPrefixes = [''];
+  const visitedPrefixes = new Set();
+  while (pendingPrefixes.length) {
+    const prefix = pendingPrefixes.shift();
+    if (visitedPrefixes.has(prefix)) continue;
+    visitedPrefixes.add(prefix);
+    for (let offset = 0; ; offset += 1000) {
+      const listUrl = `${supabaseUrl}/storage/v1/object/list/${encodeURIComponent(bucket)}`;
+      const response = await api(listUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prefix, limit: 1000, offset, sortBy: { column: 'name', order: 'asc' } }),
+      });
+      const page = await response.json();
+      if (!Array.isArray(page)) throw new Error(`Storage listing for ${bucket}/${prefix} was not an array.`);
+      for (const entry of page) {
+        if (!entry || typeof entry.name !== 'string' || !entry.name) continue;
+        const objectPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+        if (entry.id || entry.metadata) {
+          objectRows.push({ bucket_id: bucket, name: objectPath, metadata: entry.metadata || {} });
+        } else {
+          pendingPrefixes.push(objectPath);
+        }
+      }
+      if (page.length < 1000) break;
+    }
+  }
 }
 if (!objectRows.length) throw new Error('No Storage objects found in the configured asset buckets.');
 
