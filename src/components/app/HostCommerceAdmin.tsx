@@ -197,7 +197,7 @@ export function HostCommerceAdmin() {
 
     {tab==='withdrawals'&&<>
       <Block title="الأرباح المعلقة للمراجعة">
-        {Object.values(Object.groupBy?Object.groupBy(data.finance_earnings_ledger??[],(x:any)=>x.owner_type+':'+x.owner_id):{}).length===0&&(data.finance_earnings_ledger??[]).filter((x:any)=>x.status==='pending').length===0&&<Empty text="لا توجد أرباح معلقة"/>}
+        {(data.finance_earnings_ledger??[]).filter((x:any)=>x.status==='pending').length===0&&<Empty text="لا توجد أرباح معلقة"/>}
         {(data.finance_earnings_ledger??[]).filter((x:any)=>x.status==='pending').map((x:any)=><div key={x.id} className="flex items-center gap-2 border-b border-border/60 py-2 text-[11px] last:border-0"><span className="min-w-0 flex-1"><b>{x.owner_type==='host'?'مضيف':'وكالة'} · {x.owner_id.slice(0,8)}</b><small className="block text-muted-foreground">{fmt(x.points)} نقطة · {x.currency_amount} {x.currency_code}</small></span><Button size="sm" disabled={busy} onClick={()=>void save(()=>supabase.rpc('admin_approve_finance_earnings',{p_owner_type:x.owner_type,p_owner_id:x.owner_id}) as any,'تم اعتماد أرباح الحساب')}>اعتماد الحساب</Button></div>)}
       </Block>
       <Block title="طلبات السحب">
