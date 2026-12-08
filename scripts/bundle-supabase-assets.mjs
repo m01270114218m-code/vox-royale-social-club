@@ -59,7 +59,7 @@ for (const bucket of buckets) {
   }
 }
 await fs.mkdir(path.dirname(manifestPath), { recursive: true });
-await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\\n');
+await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
 const total = Object.keys(manifest).length;
 if (!total) throw new Error('No Supabase app assets were bundled.');
 console.log(`[bundle] Bundled ${total} app assets into public/bundled-storage`);
