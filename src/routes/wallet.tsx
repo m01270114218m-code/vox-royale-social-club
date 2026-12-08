@@ -27,7 +27,7 @@ function WalletPage() {
   const me = data?.profile?.id;
   const coins = data?.profile?.coins ?? 0;
   const [sel, setSel] = useState(1);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(0);\n  const [tabOrder,setTabOrder]=useState([0,1,2,3,4]);\n  const [draggingTab,setDraggingTab]=useState<number|null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [diamondsToOpen, setDiamondsToOpen] = useState(0);
@@ -98,43 +98,40 @@ function WalletPage() {
           <p className="text-gold-grad mt-0.5 flex items-center gap-1.5 text-[30px] font-black leading-tight"><img src={ui.coin} alt="" className="h-7 w-7" />{coins.toLocaleString("en")}</p>
           <div className="mt-2 flex items-center justify-between text-[12px]"><Coin n={data?.profile?.diamonds ?? 0} gem /></div>
         </div>
-        <div className="flex gap-2">{["شحن العملات", `طلباتي${pending ? ` (${pending})` : ""}`, "سجل المعاملات", "وكلاء الشحن"].map((l, i) => <button key={l} onClick={() => setTab(i)} className={`chip press ${tab === i ? "chip-active" : ""}`}>{l}</button>)}</div>
-        <div className="surface overflow-hidden rounded-2xl p-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <p className="text-[12px] font-bold text-muted-foreground">فك الألماس</p>
-              <p className="mt-0.5 text-[13px] font-black text-navy">تحويل الألماس إلى عملات بنسبة 50%</p>
-            </div>
-            <Coin n={data?.profile?.diamonds ?? 0} gem />
-          </div>
-          <div className="mt-2 flex items-center gap-2">
-            <input type="number" min="2" step="2" inputMode="numeric" value={diamondsToOpen || ""} onChange={e => setDiamondsToOpen(Math.max(0, Number(e.target.value) || 0))} placeholder="عدد الألماس" className="min-w-0 flex-1 rounded-full bg-secondary px-3 py-2 text-[12px] font-bold text-navy outline-none ring-1 ring-border focus:ring-primary" />
-            <button
-              disabled={exchangeBusy || diamondsToOpen <= 0 || diamondsToOpen > (data?.profile?.diamonds ?? 0) || diamondsToOpen % 2 !== 0}
-              onClick={async () => {
-                setExchangeBusy(true);
-                const { error } = await supabase.rpc("exchange_diamonds_to_coins", { p_diamonds: diamondsToOpen });
-                if (error) toast(error.message);
-                else { toast.success(`تم فك ${diamondsToOpen.toLocaleString("en")} ألماسة وإضافة ${(diamondsToOpen / 2).toLocaleString("en")} عملة`); setDiamondsToOpen(0); await qc.invalidateQueries({ queryKey: ["cloud"] }); }
-                setExchangeBusy(false);
-              }}
-              className="press shrink-0 rounded-full gold-bg px-4 py-2 text-[12px] font-black text-navy disabled:opacity-50"
-            >{exchangeBusy ? "جارٍ…" : "فك الألماس"}</button>
-          </div>
-          <p className="mt-1 text-[10px] text-muted-foreground">كل 2 ألماسة = 1 عملة. أدخل عددًا زوجيًا.</p>
-        </div>
-
-
-        {tab === 0 && (
+        {(rechargeData?.banners??[]).map((b:any)=>{const asset=(rechargeData?.assets??[]).find((a:any)=>a.id===b.image_asset_id);const body=<img src={asset?.url||""} alt="بنر وكيل شحن" className="h-auto max-h-24 w-full rounded-xl object-cover"/>;return b.click_url?<a key={b.id} href={b.click_url} target="_blank" rel="noreferrer" className="block">{body}</a>:<div key={b.id}>{body}</div>;})}\n        <div className="flex gap-1.5 overflow-x-auto rounded-2xl bg-secondary/80 p-1.5" dir="rtl">{[0,1,2,3,4].sort((a,b)=>tabOrder.indexOf(a)-tabOrder.indexOf(b)).map((i) => {const labels=["شحن العملات", `طلباتي${pending ? ` (${pending})` : ""}`, "سجل المعاملات", "وكلاء الشحن", "فك الألماس"];return <button key={i} draggable onDragStart={()=>setDraggingTab(i)} onDragOver={e=>e.preventDefault()} onDrop={()=>{if(draggingTab===null||draggingTab===i)return;setTabOrder(order=>{const next=[...order];const from=next.indexOf(draggingTab);const to=next.indexOf(i);next.splice(from,1);next.splice(to,0,draggingTab);return next;});setDraggingTab(null);}} onDragEnd={()=>setDraggingTab(null)} onClick={() => setTab(i)} className={`press shrink-0 rounded-xl px-3 py-2 text-[10.5px] font-bold transition ${tab === i ? "bg-background text-primary shadow-sm" : "text-muted-foreground"} ${draggingTab===i?"opacity-40":""}`}>{labels[i]}</button>;})}</div>
+        {tab === 4 && (\n          <div className="surface overflow-hidden rounded-2xl p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-[12px] font-bold text-muted-foreground">فك الألماس</p>
+                        <p className="mt-0.5 text-[13px] font-black text-navy">تحويل الألماس إلى عملات بنسبة 50%</p>
+                      </div>
+                      <Coin n={data?.profile?.diamonds ?? 0} gem />
+                    </div>
+                    <div className="mt-2 flex items-center gap-2">
+                      <input type="number" min="2" step="2" inputMode="numeric" value={diamondsToOpen || ""} onChange={e => setDiamondsToOpen(Math.max(0, Number(e.target.value) || 0))} placeholder="عدد الألماس" className="min-w-0 flex-1 rounded-full bg-secondary px-3 py-2 text-[12px] font-bold text-navy outline-none ring-1 ring-border focus:ring-primary" />
+                      <button
+                        disabled={exchangeBusy || diamondsToOpen <= 0 || diamondsToOpen > (data?.profile?.diamonds ?? 0) || diamondsToOpen % 2 !== 0}
+                        onClick={async () => {
+                          setExchangeBusy(true);
+                          const { error } = await supabase.rpc("exchange_diamonds_to_coins", { p_diamonds: diamondsToOpen });
+                          if (error) toast(error.message);
+                          else { toast.success(`تم فك ${diamondsToOpen.toLocaleString("en")} ألماسة وإضافة ${(diamondsToOpen / 2).toLocaleString("en")} عملة`); setDiamondsToOpen(0); await qc.invalidateQueries({ queryKey: ["cloud"] }); }
+                          setExchangeBusy(false);
+                        }}
+                        className="press shrink-0 rounded-full gold-bg px-4 py-2 text-[12px] font-black text-navy disabled:opacity-50"
+                      >{exchangeBusy ? "جارٍ…" : "فك الألماس"}</button>
+                    </div>
+                    <p className="mt-1 text-[10px] text-muted-foreground">كل 2 ألماسة = 1 عملة. أدخل عددًا زوجيًا.</p>
+                  </div>\n        )}\n\n        {tab === 0 && (
           <>
             <div className="flex gap-2 rounded-xl bg-secondary p-1"><button type="button" onClick={()=>{setCustomMode(false);setPaymentMethodId('');}} className={`flex-1 rounded-lg py-2 text-[11px] font-bold ${!customMode?'bg-background text-primary shadow':'text-muted-foreground'}`}>الباقات الجاهزة</button><button type="button" onClick={()=>{setCustomMode(true);setPaymentMethodId('');}} className={`flex-1 rounded-lg py-2 text-[11px] font-bold ${customMode?'bg-background text-primary shadow':'text-muted-foreground'}`}>شحن بمبلغ مخصص</button></div>
             {!customMode&&<div className="grid grid-cols-3 gap-2">
               {availablePacks.map((p:any, i:number) => (
-                <button key={p.id??p.c} onClick={() => {setSel(i);setPaymentMethodId('');}} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
+                <button key={p.id??p.c} onClick={() => {setSel(i);setPaymentMethodId('');}} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border bg-secondary py-2 ${sel === i ? "border-primary shadow-sm" : "border-transparent"}`}>
                   {(p.b || Number(p.bonus_coins??0)>0) && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b??`+${Number(p.bonus_coins).toLocaleString("en")} إضافي`}</span>}
-                  <img src={(rechargeData?.assets??[]).find((a:any)=>a.id===p.image_asset_id)?.url||ui.coin} alt="" className="h-9 w-9 object-contain" />
-                  <span className="text-[13px] font-black text-navy">{Number(p.total_coins??p.c).toLocaleString("en")}</span>
-                  <span className="text-[11.5px] font-bold text-muted-foreground">{priceForPack(p)}</span>
+                  <img src={(rechargeData?.assets??[]).find((a:any)=>a.id===p.image_asset_id)?.url||ui.coin} alt="" className="h-7 w-7 object-contain" />
+                  <span className="text-[12px] font-black text-navy">{Number(p.total_coins??p.c).toLocaleString("en")}</span>
+                  <span className="text-[10.5px] font-bold text-muted-foreground">{priceForPack(p)}</span>
                 </button>
               ))}
             </div>}
@@ -167,11 +164,6 @@ function WalletPage() {
         )}
         {tab === 3 && (
           <div className="space-y-3">
-            {(rechargeData?.banners??[]).map((b:any)=>{
-              const asset=(rechargeData?.assets??[]).find((a:any)=>a.id===b.image_asset_id);
-              const body=<img src={asset?.url||""} alt="بنر وكيل شحن" className="w-full rounded-xl object-cover"/>;
-              return b.click_url?<a key={b.id} href={b.click_url} target="_blank" rel="noreferrer" className="block">{body}</a>:<div key={b.id}>{body}</div>;
-            })}
             {rechargeData?.assigned&&<div className="surface space-y-2 p-3"><b className="text-[13px]">وكيل الشحن المخصص لحسابك</b><AgentCard agent={rechargeData.assigned}/></div>}
             <div className="surface space-y-2 p-3"><b className="text-[13px]">وكلاء الشحن المعتمدون</b>
               {(rechargeData?.agents??[]).map((agent:any)=><AgentCard key={agent.id} agent={agent}/>)}
