@@ -1659,10 +1659,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => { void supabase.removeChannel(channel); };
   }, [live, membershipReady, cloudGifts, cloud?.profile?.id, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.luxury.enabled]);
 
-  // Roulette wins are announced globally in every active room. The database
-  // trigger creates one event only after a bet is settled as a win.
+  // Subscribe as soon as a live room is mounted, not after join_room finishes.
+  // This prevents users from missing global wins during room-entry hydration.
   useEffect(() => {
-    if (!live || !membershipReady) return;
+    if (!live || !cloud?.profile?.id) return;
     const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "room_gift_bars");
     const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
       ? cfgRow.value as Record<string, unknown> : {};
@@ -1771,7 +1771,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       rouletteWinPumpActiveRef.current = false;
       void supabase.removeChannel(channel);
     };
-  }, [live, membershipReady, id, cloud?.settings]);
+  }, [live, id, cloud?.profile?.id, cloud?.settings]);
 
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
@@ -2247,7 +2247,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             }}
             onMention={() => { setText((t) => `@${user(sheet.uid).name} ${t}`); setSheet(null); }}
             onMessage={() => { const target = sheet.uid; setSheet(null); setExitMenu(false); void nav({ to: "/messages", search: { chat: target }, replace: true }); }}
-            onMod={(a) => { mod[a](sheet.uid); setSheet(null); }} />
+            onMod={(a) => { mod[a](sheet.uid); setSheet(null); }} onProfile={() => { setSheet(null); setExitMenu(false); }} />
         )}
       </Sheet>
 
@@ -2627,9 +2627,9 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   );
 }
 
-function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, onGift, onMention, onMessage, onMod }: {
+function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, onGift, onMention, onMessage, onMod, onProfile }: {
   u: User; self: boolean; role: Role; myRole: Role; onMic: boolean; muted: boolean; following: boolean;
-  onFollow: () => void; onGift: () => void; onMention: () => void; onMessage: () => void; onMod: (a: "mute" | "down" | "kick" | "admin") => void;
+  onFollow: () => void; onGift: () => void; onMention: () => void; onMessage: () => void; onMod: (a: "mute" | "down" | "kick" | "admin") => void; onProfile: () => void;
 }) {
   const vipCfgRaw = readCloud().settings.find(s => s.key === "vip_protection")?.value;
   const vipCfg = vipCfgRaw && typeof vipCfgRaw === "object" && !Array.isArray(vipCfgRaw) ? vipCfgRaw as Record<string, unknown> : {};
@@ -2686,7 +2686,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
         {!self && <button onClick={onMention} className="press flex flex-col items-center gap-1 rounded-xl bg-secondary py-2 text-navy"><AtSign className="h-4 w-4" />إشارة</button>}
         {!self && <button onClick={onMessage} className="press flex flex-col items-center gap-1 rounded-xl bg-secondary py-2 text-navy"><MessageCircle className="h-4 w-4 text-primary" />رسالة</button>}
       </div>
-      <Link to="/user/$id" params={{ id: u.id }} className="press mt-2 block rounded-full border border-primary py-2 text-center text-[13px] font-bold text-primary">عرض الملف الشخصي</Link>
+      <Link to="/user/$id" params={{ id: u.id || u.uid }} onClick={onProfile} className="press mt-2 block rounded-full border border-primary py-2 text-center text-[13px] font-bold text-primary">عرض الملف الشخصي</Link>
       {self && <Link to="/me/edit" className="press mt-2 block rounded-full gold-bg py-2 text-center text-[13px] font-black text-navy">تعديل ملفي الشخصي</Link>}
       {allowed.length > 0 && (
         <div className="mt-3 border-t border-border/60 pt-2">
