@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SubHeader, Coin } from "@/components/app/AppShell";
 import { ui } from "@/components/app/data";
-import { useCloud, useCloudActions } from '@/components/app/cloud';
+import { useCloud, useCloudActions, signMany } from '@/components/app/cloud';
 import { toast } from "@/components/app/toast";
 
 export const Route = createFileRoute("/wallet")({
@@ -42,7 +42,12 @@ function WalletPage() {
       (supabase as any).rpc("get_my_recharge_agent"),
     ]);
     for(const r of [packages,methods,banners,agents,assigned])if(r.error)throw r.error;
-    return {packages:packages.data??[],methods:methods.data??[],banners:banners.data??[],agents:agents.data??[],assigned:assigned.data??null};
+    const assetIds=[...new Set([...(packages.data??[]).map((x:any)=>x.image_asset_id),...(banners.data??[]).map((x:any)=>x.image_asset_id)].filter(Boolean))];
+    const assetRows=assetIds.length?await (supabase as any).from("app_assets").select("*").in("id",assetIds):{data:[],error:null};
+    if(assetRows.error)throw assetRows.error;
+    const resolve=await signMany((assetRows.data??[]).map((x:any)=>x.path).filter(Boolean));
+    const resolvedAssets=(assetRows.data??[]).map((x:any)=>({...x,url:resolve(x.path)}));
+    return {packages:packages.data??[],methods:methods.data??[],banners:banners.data??[],agents:agents.data??[],assigned:assigned.data??null,assets:resolvedAssets};
   }});
   const rechargeData=rechargeCatalog.data;
   const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
@@ -108,7 +113,7 @@ function WalletPage() {
               {availablePacks.map((p:any, i:number) => (
                 <button key={p.id??p.c} onClick={() => setSel(i)} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
                   {(p.b || Number(p.bonus_coins??0)>0) && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b??`+${Number(p.bonus_coins).toLocaleString("en")} إضافي`}</span>}
-                  <img src={ui.coin} alt="" className="h-9 w-9" />
+                  <img src={(rechargeData?.assets??[]).find((a:any)=>a.id===p.image_asset_id)?.url||ui.coin} alt="" className="h-9 w-9 object-contain" />
                   <span className="text-[13px] font-black text-navy">{Number(p.total_coins??p.c).toLocaleString("en")}</span>
                   <span className="text-[11.5px] font-bold text-muted-foreground">{p.price_usd!=null?`${Number(p.price_usd).toFixed(2)}`:p.p}</span>
                 </button>
@@ -149,7 +154,7 @@ function WalletPage() {
         {tab === 3 && (
           <div className="space-y-3">
             {(rechargeData?.banners??[]).map((b:any)=>{
-              const asset=data?.assets.find((a:any)=>a.id===b.image_asset_id);
+              const asset=(rechargeData?.assets??[]).find((a:any)=>a.id===b.image_asset_id);
               const body=<img src={asset?.url||""} alt="بنر وكيل شحن" className="w-full rounded-xl object-cover"/>;
               return b.click_url?<a key={b.id} href={b.click_url} target="_blank" rel="noreferrer" className="block">{body}</a>:<div key={b.id}>{body}</div>;
             })}
