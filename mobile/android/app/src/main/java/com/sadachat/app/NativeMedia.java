@@ -125,7 +125,7 @@ public class NativeMedia extends Plugin {
                         }
                     }
                     @Override public void onError(){call.reject("SVGA parser could not decode the file");}
-                });
+                }, null);
             } catch(Exception error){call.reject("Native SVGA rendering failed",error);}
         });
     }
