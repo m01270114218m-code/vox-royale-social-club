@@ -115,6 +115,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [roles, setRoles] = useState<Record<string, Role>>({});
   const [present, setPresent] = useState<string[]>([]);
   const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: roomMicCount }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
+  // Track gift points earned during each user's current mic session only.
+  const micGiftBaselinesRef = useRef<Record<string, number>>({});
+  useEffect(() => {
+    const seatedIds = new Set(seats.map(seat => seat.uid).filter((uid): uid is string => !!uid).map(uid => uid === "me" ? String(cloud?.profile?.id ?? "") : uid).filter(Boolean));
+    for (const uid of Object.keys(micGiftBaselinesRef.current)) if (!seatedIds.has(uid)) delete micGiftBaselinesRef.current[uid];
+    for (const uid of seatedIds) {
+      if (Object.prototype.hasOwnProperty.call(micGiftBaselinesRef.current, uid)) continue;
+      const profile = cloud?.profiles.find(item => item.id === uid);
+      if (profile && typeof (profile as any).gift_received_points === "number") micGiftBaselinesRef.current[uid] = Number((profile as any).gift_received_points) || 0;
+    }
+  }, [seats, cloud?.profiles, cloud?.profile?.id]);
   const seatsRef = useRef(seats);
   seatsRef.current = seats;
   const [weeklyGiftCoins, setWeeklyGiftCoins] = useState(0);
@@ -2153,8 +2164,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const micVipProfile = u ? cloud?.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id) : undefined;
             const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
-            const receivedGiftPoints = Number((micVipProfile as any)?.gift_received_points ?? 0);
-            const compactGiftPoints = Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(receivedGiftPoints);
+            const lifetimeGiftPoints = Number((micVipProfile as any)?.gift_received_points ?? 0);
+            const profileId = micVipProfile?.id || (s.uid === "me" ? cloud?.profile?.id : s.uid) || "";
+            const receivedGiftPoints = Math.max(0, lifetimeGiftPoints - (micGiftBaselinesRef.current[profileId] ?? lifetimeGiftPoints));
             const heartColor = typeof heartPolicy?.heart_color==='string' ? heartPolicy.heart_color : '#ef476f';
             const heartVisible = heartPolicy?.heart_visible !== false;
             const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
@@ -2204,7 +2216,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-3.5 w-3.5" /></span>}
-                  {u && heartVisible && <span title={`إجمالي نقاط الهدايا المستلمة: ${receivedGiftPoints.toLocaleString('en')}`} className="relative z-[15] -mt-1 flex items-center gap-0.5 rounded-full bg-night/80 px-1.5 py-[2px] text-[8px] font-black leading-none text-white shadow" style={{color:heartColor}}>{heartIconAsset?.url?<img src={heartIconAsset.url} alt="" className="h-2.5 w-2.5 object-contain"/>:<span aria-hidden="true">♥</span>}<span>{compactGiftPoints}</span></span>}
                   {e && <span className="emoji-pop pointer-events-none absolute z-20" style={{ width: 48 * e.scale, height: 48 * e.scale }}><Media key={e.k} src={e.img} mime={e.mime} alt="" className="h-full w-full object-contain" /></span>}
                   {isTyping && !e && (
                     <span className="typing-bubble pop-in absolute -top-5 left-1/2 z-10 flex h-4 -translate-x-1/2 items-center gap-[2px] rounded-full px-1.5">
@@ -2212,7 +2223,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     </span>
                   )}
                 </span>
-                {u && heartVisible && <span className="relative z-[12] mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1.5 py-[1px] text-[8.5px] leading-3"><span className="grid h-2.5 w-2.5 place-items-center">{heartIconAsset?.url ? <Media src={heartIconAsset.url} mime={heartIconAsset.mime} className="h-2.5 w-2.5 object-contain"/> : <Heart className="h-2.5 w-2.5 fill-current" style={{color:heartColor}}/>}</span><span>{receivedGiftPoints.toLocaleString("en")}</span></span>}
+                {u && heartVisible && <span title={`نقاط الهدايا منذ صعود الميك: ${receivedGiftPoints.toLocaleString("en")}`} className="relative z-[12] mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1.5 py-[1px] text-[8.5px] leading-3"><span className="grid h-2.5 w-2.5 place-items-center">{heartIconAsset?.url ? <Media src={heartIconAsset.url} mime={heartIconAsset.mime} className="h-2.5 w-2.5 object-contain"/> : <Heart className="h-2.5 w-2.5 fill-current" style={{color:heartColor}}/>}</span><span>{receivedGiftPoints.toLocaleString("en")}</span></span>}
                 <span className="relative z-[1] seat-name mt-1 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
                   {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
