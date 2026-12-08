@@ -58,12 +58,21 @@ function publicPath(bucket, objectPath) {
 // current day. The UUID is the stable identity; paths are deduplicated separately.
 const tableUrl = new URL(`${supabaseUrl}/rest/v1/app_assets`);
 tableUrl.searchParams.set('select', 'id,asset_key,path,storage_path,mime_type,mime,updated_at,created_at,name,title,category,section,is_active,metadata');
-tableUrl.searchParams.set('is_active', 'eq.true');
-tableUrl.searchParams.set('order', 'created_at.asc');
-tableUrl.searchParams.set('limit', '2000');
-const tableResponse = await api(tableUrl.toString());
-const rows = await tableResponse.json();
-if (!Array.isArray(rows) || !rows.length) throw new Error('Supabase app_assets returned no active assets.');
+// Read every row, including inactive assets still referenced by owned items.
+// The runtime decides which rows are active; inactive-but-equipped assets must
+// still have a stable ID -> bundled-file mapping.
+tableUrl.searchParams.set('order', 'id.asc');
+tableUrl.searchParams.set('limit', '1000');
+const rows = [];
+for (let offset = 0; ; offset += 1000) {
+  const pageUrl = new URL(tableUrl);
+  pageUrl.searchParams.set('offset', String(offset));
+  const page = await (await api(pageUrl.toString())).json();
+  if (!Array.isArray(page)) throw new Error('Supabase app_assets returned an invalid page.');
+  rows.push(...page);
+  if (page.length < 1000) break;
+}
+if (!rows.length) throw new Error('Supabase app_assets returned no asset rows.');
 
 const objectRows = [];
 for (const bucket of buckets) {
@@ -143,7 +152,7 @@ for (const row of rows) {
   let localUrl = '';
   for (const candidate of candidates) {
     safeObjectPath(candidate);
-    for (const bucket of ['app-assets', 'sada-app-assets']) {
+    for (const bucket of buckets) {
       const found = manifest[`${bucket}:${candidate}`];
       if (found) { localUrl = found; break; }
     }
@@ -165,7 +174,7 @@ for (const row of rows) {
     title: row.title || row.name || '',
     category: row.category || '',
     section: row.section || '',
-    is_active: true,
+    is_active: row.is_active !== false,
     metadata: row.metadata || {},
   });
 }
