@@ -79,12 +79,14 @@ export function DailyCard() {
         <div className="mt-3.5 grid grid-cols-3 gap-2">
           {rewards.map((r, i) => {
             const day = i + 1; const isToday = due && day === today; const got = done(day);
-            const rewardItem = data?.catalog.find(item => item.id === (r.entry_id || r.frame_id));
+            const rewardItems = data?.catalog.filter(item => item.id === r.entry_id || item.id === r.frame_id) ?? [];
             return (
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
                 <span className="flex items-center gap-1.5">
-                  {rewardItem?.url ? <img src={rewardItem.url} alt={rewardItem.name} className="h-10 w-10 rounded-lg object-contain drop-shadow" /> : <>{r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}{r.coins > 0 && <img src={ui.coin} alt="" className="h-7 w-7 drop-shadow" />}</>}
+                  {rewardItems.length > 0 ? rewardItems.map(item => item.url ? <img key={item.id} src={item.url} alt={item.name} title={item.name} className="h-10 w-10 rounded-lg object-contain drop-shadow" /> : null) : <>{r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}{r.coins > 0 && <img src={ui.coin} alt="" className="h-7 w-7 drop-shadow" />}</>}
+                  {r.vip > 0 && rewardItems.length > 0 && <span className="scale-90"><VipChip vip={r.vip} /></span>}
+                  {r.coins > 0 && rewardItems.length > 0 && <img src={ui.coin} alt="" className="h-6 w-6 drop-shadow" />}
                 </span>
                 <span className={`text-[11px] font-black leading-tight ${isToday ? "text-navy" : "text-gold"}`} dir="ltr">{[r.vip ? `VIP${r.vip}` : "", r.coins ? r.coins.toLocaleString("en") : ""].filter(Boolean).join(" + ")}</span>
                 {got && <span className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-primary"><Check className="h-3 w-3" strokeWidth={3} /></span>}
