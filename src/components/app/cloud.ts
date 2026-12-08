@@ -422,9 +422,18 @@ export function CloudBridge() {
     // currently assigned to the app are downloaded once into the device's
     // persistent WebView cache; subsequent displays read the local copy.
     if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const urls = [...new Set(data.assets.map(asset => asset.url).filter(url =>
+      // Prime every media family used by the signed-in app, not just the
+      // admin asset catalog: avatars/profile uploads and room covers/backgrounds
+      // share the same persistent cache when the same Storage object is reused.
+      const candidateUrls = [
+        ...data.assets.map(asset => asset.url),
+        data.profile?.avatar_url,
+        ...data.profiles.map(profile => profile.avatar_url ?? (profile as any).avatar),
+        ...data.roomList.flatMap(room => [room.img, room.bg, room.host]),
+      ];
+      const urls = [...new Set(candidateUrls.filter((url): url is string =>
         typeof url === 'string' && url.includes('/storage/v1/object/') &&
-        /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets)\//.test(url)
+        /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets|media)\//.test(url)
       ))];
       const sync = () => {
         const worker = navigator.serviceWorker.controller;
