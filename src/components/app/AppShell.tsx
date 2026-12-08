@@ -1,10 +1,11 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, VipChip } from "./ui";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, lazy, useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search, AudioLines, X, RefreshCw } from "lucide-react";
 import { images, roomById, roomExists, ui, appName, type Room } from "./data";
-import { RoomView } from "./RoomView";
+const loadRoomView = () => import("./RoomView");
+const RoomView = lazy(() => loadRoomView().then(module => ({ default: module.RoomView })));
 import { setActiveRoom, useActiveRoom, useAuth } from "./session";
 import { addStat, profileAvatar, useProfile } from "./profile";
 import { useCloud, cloudAction } from './cloud';
@@ -240,7 +241,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {path === "/" && <div aria-live="polite" className={`pointer-events-none fixed left-1/2 top-[max(8px,env(safe-area-inset-top))] z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/20 bg-background/95 px-3 py-2 text-[11px] font-bold text-navy shadow-lg backdrop-blur transition-all ${pullRefreshing ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"}`}><RefreshCw className={`h-3.5 w-3.5 ${pullRefreshing ? "animate-spin" : ""}`} />جاري تحديث البيانات والمزامنة</div>}
       {auth && <SplashAd />}
       {children}
-      {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom || isUserProfile} />}
+      {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <Suspense fallback={null}><RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom || isUserProfile} /></Suspense>}
       {!routeRoom && session && cloud && roomExists(session) && !isLogin && <MiniRoom id={session} lifted={showNav} />}
       {auth && !isLogin && !routeRoom && <DailyCard />}
       {showNav && (
@@ -291,7 +292,7 @@ export function RoomCard({ r }: { r: Room }) {
   const cover = ov?.cover || r.img;
   const title = ov?.name || r.name;
   return (
-    <Link to="/room/$id" params={{ id: r.id }} className="room-card-pro press flex items-center gap-3.5 p-2.5">
+    <Link to="/room/$id" params={{ id: r.id }} onPointerDown={() => { void loadRoomView(); }} className="room-card-pro press flex items-center gap-3.5 p-2.5">
       <div className="relative shrink-0">
         <img src={cover || images.room} alt={title} className="h-[76px] w-[76px] rounded-2xl object-cover shadow-sm" onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.room; } }} />
         {frame?.url&&<img src={frame.url} alt="إطار الغرفة" className="pointer-events-none absolute -inset-2 h-[92px] w-[92px] max-w-none object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }}/>}
