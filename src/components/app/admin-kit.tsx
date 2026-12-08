@@ -237,7 +237,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className="press flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-primary/50 bg-primary/5 text-[10.5px] font-black text-primary"><Upload className="h-5 w-5" />{busy ? 'جارٍ الرفع' : 'رفع ملفات'}</button>
       {list.slice(0, visibleCount).map(a => {
         const kind = assetType(a.mime || a.mime_type || '');
-        return <button type="button" key={a.id} title={a.name} onClick={() => { onChange(a.id); setPreviewAsset(a); }} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
+        return <button type="button" key={a.id} title={a.name} onClick={() => { if (!(a.sections?.includes(section) ?? a.section === section)) { void (supabase as any).from('asset_section_assignments').upsert({ asset_id: a.id, section }, { onConflict: 'asset_id,section', ignoreDuplicates: true }).then(({ error }: { error: { message: string } | null }) => { if (error) console.warn('[assets] section assignment failed:', error.message); else void onUploaded(); }); } onChange(a.id); setPreviewAsset(a); }} className={`relative grid aspect-square place-items-center overflow-hidden rounded-xl bg-muted p-1 ${a.id === value ? 'ring-2 ring-primary' : ''}`}>
           {(kind === 'image' || kind === 'gif') && (a.url || previewUrls[a.id]) ? (
             <img
               src={a.url || previewUrls[a.id] || ''}
@@ -263,7 +263,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
             if (!previewUrl) return <span className="text-xs font-bold text-white">جارٍ تجهيز المعاينة…</span>;
             if (previewKind === 'audio') return <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} controls className="w-full" />;
             if (previewKind === 'other') return <span className="text-xs font-bold text-white">لا تتوفر معاينة لهذا النوع</span>;
-            if (previewAs === 'frame' || previewAsset.section === 'frame' || previewAsset.category === 'frame') return <div className="relative grid h-36 w-36 place-items-center">
+            if (previewAs === 'frame' || (!previewAs && section === 'frame')) return <div className="relative grid h-36 w-36 place-items-center">
               <img src={avatarAt(0)} alt="صورة مستخدم للمعاينة" className="h-24 w-24 rounded-full object-cover" />
               <Media src={previewUrl} mime={previewAsset.mime || previewAsset.mime_type || ''} alt={previewAsset.name} muted loop controls={false} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
             </div>;
