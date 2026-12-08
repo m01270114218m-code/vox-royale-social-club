@@ -1,6 +1,8 @@
 package com.sadachat.app;
 
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -34,6 +36,7 @@ public class NativeMedia extends Plugin {
     private final Map<String, View> surfaces = new HashMap<>();
     private final Map<String, ExoPlayer> audioPlayers = new HashMap<>();
     private final Map<String, ExoPlayer> videoPlayers = new HashMap<>();
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout root() {
         return (FrameLayout) getActivity().getWindow().getDecorView();
@@ -99,8 +102,12 @@ public class NativeMedia extends Plugin {
                         target.setVideoItem(item);
                         target.startAnimation();
                         JSObject result=new JSObject();result.put("id",id);
-                        result.put("duration",item.getFPS()>0?(double)item.getFrames()/item.getFPS():0);
+                        double duration=item.getFPS()>0?(double)item.getFrames()/item.getFPS():0;
+                        result.put("duration",duration);
                         call.resolve(result);
+                        if(!loop && duration>0){
+                            handler.postDelayed(()->{JSObject ended=new JSObject();ended.put("id",id);notifyListeners("svgaEnded",ended);},Math.max(1L,Math.round(duration*1000.0)));
+                        }
                     }
                     @Override public void onError(){call.reject("SVGA parser could not decode the file");}
                 });
@@ -168,6 +175,14 @@ public class NativeMedia extends Plugin {
     @PluginMethod public void pauseAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.pause();call.resolve();}
     @PluginMethod public void resumeAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.play();call.resolve();}
     @PluginMethod public void stopAudio(PluginCall call){ExoPlayer p=audioPlayers.remove(call.getString("id"));if(p!=null)p.release();call.resolve();}
+
+    @PluginMethod
+    public void updatePosition(PluginCall call) {
+        String id=call.getString("id");
+        View view=id==null?null:surfaces.get(id);
+        if(view==null){call.reject("Native media surface not found");return;}
+        getActivity().runOnUiThread(()->{try{place(view,call);call.resolve();}catch(Exception error){call.reject("Native media position update failed",error);}});
+    }
 
     @PluginMethod
     public void hide(PluginCall call) {
