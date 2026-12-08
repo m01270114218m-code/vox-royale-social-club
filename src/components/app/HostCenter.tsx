@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +27,7 @@ export function HostCenter(){
   const [supportSubject,setSupportSubject]=useState('');
   const [supportMessage,setSupportMessage]=useState('');
   const [busy,setBusy]=useState(false);
+  const [agencyImageUrl,setAgencyImageUrl]=useState('');
   const userId=cloud.data?.profile?.id;
   const allowed=canHost(cloud.data?.roles??[]);
   const query=useQuery({
@@ -72,7 +73,8 @@ export function HostCenter(){
   const activeSection=tabs.find((x:any)=>x.section_key===activeTab);
   const heroAsset=cloud.data?.assets?.find((a:any)=>a.id===activeSection?.config?.hero_asset_id)?.url||cloud.data?.assets?.find((a:any)=>a.asset_key==='host_center_header')?.url;
   const actionLabel=(key:string,fallback:string)=>tabs.find((x:any)=>x.section_key===key)?.config?.primary_action_label||fallback;
-  const agencyImage=agency?.image_path?.startsWith('http')?agency.image_path:cloud.data?.assets?.find((a:any)=>a.path===agency?.image_path||a.id===agency?.logo_asset_id)?.url;
+  const agencyImage=agencyImageUrl||(agency?.image_path?.startsWith('http')?agency.image_path:cloud.data?.assets?.find((a:any)=>a.path===agency?.image_path||a.id===agency?.logo_asset_id)?.url);
+  useEffect(()=>{let live=true;if(!agency?.image_path||agency.image_path.startsWith('http')){setAgencyImageUrl('');return;}void supabase.storage.from('app-assets').createSignedUrl(agency.image_path,3600).then(({data,error}:any)=>{if(live)setAgencyImageUrl(error?'':data?.signedUrl??'');});return()=>{live=false;};},[agency?.image_path]);
   const membershipDays=membership.membership?.joined_at?Math.max(0,Math.floor((Date.now()-Date.parse(membership.membership.joined_at))/86400000)):0;
   const currentTarget=s.target??null;
   const currentProgress=(s.target_progress??[]).find((x:any)=>x.target_id===currentTarget?.id)||(s.target_progress??[])[0];
