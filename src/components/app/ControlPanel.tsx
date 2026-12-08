@@ -13,12 +13,13 @@ import { toast } from './toast';
 import { Sheet, Media, SpecialId, UserName } from './ui';
 import { remainingLabel } from './daily';
 import { SupervisorPanel } from './SupervisorPanel';
+import { HostCommerceAdmin } from './HostCommerceAdmin';
 import { SPLASH_SECONDS } from './splash';
 import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset, prepareUploadFile } from './admin-kit';
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
-  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'coin_reset', n: 'تصفير كوينز التطبيق', i: Coins }, { k: 'reset_data', n: 'إعادة ضبط بيانات المستخدمين', i: Trash2 }, { k: 'daily_gifts', n: 'تسجيل الدخول اليومي', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
+  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'coin_reset', n: 'تصفير كوينز التطبيق', i: Coins }, { k: 'reset_data', n: 'إعادة ضبط بيانات المستخدمين', i: Trash2 }, { k: 'daily_gifts', n: 'تسجيل الدخول اليومي', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }, { k: 'host_commerce', n: 'نظام الوكالات والشحن والأرباح', i: Building2 }] },
   { n: 'المستخدمون والإدارة', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'user_revoke', n: 'سحب عناصر وامتيازات', i: ShieldCheck }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }, { k: 'style', n: 'ألوان الاسم', i: Palette }] },
   { n: 'المعرفات والشارات', items: [{ k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'level', n: 'المستويات', i: TrendingUp }] },
   { n: 'VIP والمقتنيات', items: [{ k: 'vip', n: 'VIP', i: Crown }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }] },
@@ -148,6 +149,7 @@ export function ControlPanel() {
       {section === 'roles' && <Roles {...p} />}
       {section === 'style' && <Style {...p} />}
       {section === 'agencies' && <Agencies {...p} />}
+      {section === 'host_commerce' && <HostCommerceAdmin />}
       {section === 'rooms' && <Rooms {...p} />}
       {section === 'asset_display' && <AssetDisplay {...p} />}
       {section === 'profile_card' && <ProfileCardSettings {...p} />}
