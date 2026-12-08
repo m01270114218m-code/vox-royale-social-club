@@ -65,26 +65,26 @@ function Me() {
           <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
           <img src={badgeArt.gift} alt="" className="h-14 w-14 drop-shadow-lg" />
         </Link>
-        <div className="surface grid grid-cols-4 py-2.5">
-          {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={g.i} alt="" className="h-9 w-9" /><span className="text-[11px] font-bold text-navy">{g.l}</span></Link>)}
+        <div className="surface grid grid-cols-4 py-2">
+          {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-0.5"><img src={g.i} alt="" className="h-6 w-6" /><span className="text-[10px] font-bold text-navy">{g.l}</span></Link>)}
         </div>
         <Wardrobe />
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-2">
           {agents.map((g) => (
-            <Link key={g.l} to={g.to} className="agent-tile press relative flex flex-col items-center gap-1 overflow-hidden rounded-xl px-2 py-2.5 text-center">
-              <img src={g.i} alt="" className="h-10 w-10 shrink-0 drop-shadow-md" />
-              <span className="w-full min-w-0"><span className="block truncate text-[12.5px] font-black text-navy">{g.l}</span><span className="block truncate text-[10.5px] text-muted-foreground">{g.d}</span></span>
+            <Link key={g.l} to={g.to} className="agent-tile press relative flex flex-col items-center gap-0.5 overflow-hidden rounded-xl px-2 py-2 text-center">
+              <img src={g.i} alt="" className="h-8 w-8 shrink-0 drop-shadow-md" />
+              <span className="w-full min-w-0"><span className="block truncate text-[11px] font-black text-navy">{g.l}</span><span className="block truncate text-[9px] text-muted-foreground">{g.d}</span></span>
             </Link>
           ))}
         </div>
         <div className="surface divide-y overflow-hidden">
-          <button type="button" onClick={openDaily} className="flex h-[52px] w-full items-center gap-3 px-3 text-start active:bg-muted">
-            <img src={icons.rewards} alt="" className="h-7 w-7" />
-            <span className="flex-1 text-[14px] font-semibold text-navy">هدية الدخول اليومي</span>
+          <button type="button" onClick={openDaily} className="flex h-[46px] w-full items-center gap-2.5 px-2.5 text-start active:bg-muted">
+            <img src={icons.rewards} alt="" className="h-6 w-6" />
+            <span className="flex-1 text-[12px] font-semibold text-navy">هدية الدخول اليومي</span>
             <ChevronLeft className="h-4 w-4 text-muted-foreground" />
           </button>
           {menu.map((m) => (
-            <Link key={m.l} to={m.to} className="flex h-[52px] items-center gap-3 px-3 active:bg-muted">
+            <Link key={m.l} to={m.to} className="flex h-[46px] items-center gap-2.5 px-2.5 active:bg-muted">
               <img src={m.i} alt="" className="h-7 w-7" />
               <span className="flex-1 text-[14px] font-semibold text-navy">{m.l}</span>
               {"extra" in m && <span className="flex gap-2 text-[12px] text-navy"><Coin n={data?.profile?.diamonds ?? 0} gem /><Coin n={data?.profile?.coins ?? 0} /></span>}
