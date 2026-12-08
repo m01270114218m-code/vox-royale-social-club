@@ -20,6 +20,7 @@ import { RoomMusic } from './RoomMusic';
 import { useAgoraRoom } from './voice';
 import { FarmWheelGame } from '@/components/game/FarmWheelGame';
 import { ART as FARM_WHEEL_ART, FOOD_ART as FARM_WHEEL_FOOD_ART } from '@/game/assets';
+import { formatCompactNumber } from '@/lib/utils';
 
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
@@ -2223,7 +2224,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     </span>
                   )}
                 </span>
-                {u && heartVisible && <span title={`نقاط الهدايا منذ صعود الميك: ${receivedGiftPoints.toLocaleString("en")}`} className="relative z-[12] mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1.5 py-[1px] text-[8.5px] leading-3"><span className="grid h-2.5 w-2.5 place-items-center">{heartIconAsset?.url ? <Media src={heartIconAsset.url} mime={heartIconAsset.mime} className="h-2.5 w-2.5 object-contain"/> : <Heart className="h-2.5 w-2.5 fill-current" style={{color:heartColor}}/>}</span><span>{receivedGiftPoints.toLocaleString("en")}</span></span>}
+                {u && heartVisible && <span title={`نقاط الهدايا منذ صعود الميك: ${formatCompactNumber(receivedGiftPoints)}`} className="relative z-[12] mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1.5 py-[1px] text-[8.5px] leading-3"><span className="grid h-2.5 w-2.5 place-items-center">{heartIconAsset?.url ? <Media src={heartIconAsset.url} mime={heartIconAsset.mime} className="h-2.5 w-2.5 object-contain"/> : <Heart className="h-2.5 w-2.5 fill-current" style={{color:heartColor}}/>}</span><span>{formatCompactNumber(receivedGiftPoints)}</span></span>}
                 <span className="relative z-[1] seat-name mt-1 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
                   {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
