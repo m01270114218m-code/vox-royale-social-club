@@ -122,4 +122,12 @@ await fs.writeFile(indexPath, JSON.stringify(assetIndex) + '\n');
 const total = Object.keys(manifest).length;
 if (!total) throw new Error('No Supabase app assets were bundled.');
 console.log(`[bundle] Bundled ${total} storage objects and indexed ${assetIndex.length} app_assets rows`);
-if (!assetIndex.length) throw new Error('No app_assets rows matched the bundled Storage objects; refusing to build an APK without the offline asset index.');
+if (!assetIndex.length || assetIndex.length !== rows.length) {
+  throw new Error(`Offline asset index is incomplete: indexed ${assetIndex.length} of ${rows.length} app_assets rows.`);
+}
+for (const asset of assetIndex) {
+  const relative = asset.url.replace(/^\\/+/, '').split('/').map(segment => decodeURIComponent(segment));
+  const localFile = path.resolve('public', ...relative);
+  const stat = await fs.stat(localFile).catch(() => null);
+  if (!stat?.isFile()) throw new Error(`Packaged asset is missing from APK input: ${asset.id} (${asset.path})`);
+}
