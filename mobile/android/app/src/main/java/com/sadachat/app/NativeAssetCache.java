@@ -1,0 +1,87 @@
+package com.sadachat.app;
+
+import android.content.Context;
+import android.net.Uri;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+/** Persistent, atomic cache for remotely uploaded media used by native Android renderers. */
+final class NativeAssetCache {
+    private NativeAssetCache() {}
+
+    static File resolve(Context context, String source) throws IOException {
+        Uri uri = Uri.parse(source);
+        if ("file".equalsIgnoreCase(uri.getScheme())) return new File(uri.getPath());
+        if (!"http".equalsIgnoreCase(uri.getScheme()) && !"https".equalsIgnoreCase(uri.getScheme())) {
+            throw new IOException("Unsupported native asset URI");
+        }
+
+        String canonical = canonicalKey(uri);
+        String extension = extension(uri.getLastPathSegment());
+        File directory = new File(context.getFilesDir(), "vox-asset-cache");
+        if (!directory.exists() && !directory.mkdirs()) throw new IOException("Cannot create private asset cache");
+        File target = new File(directory, sha256(canonical) + extension);
+        if (target.isFile() && target.length() > 0) return target;
+
+        File temporary = new File(directory, target.getName() + ".part");
+        HttpURLConnection connection = null;
+        try {
+            connection = (HttpURLConnection) new URL(source).openConnection();
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(60000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "*/*");
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) throw new IOException("Asset download failed: HTTP " + status);
+            try (InputStream input = connection.getInputStream();
+                 FileOutputStream output = new FileOutputStream(temporary)) {
+                byte[] buffer = new byte[64 * 1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                output.getFD().sync();
+            }
+            if (!temporary.isFile() || temporary.length() == 0) throw new IOException("Downloaded asset is empty");
+            if (target.exists() && !target.delete()) throw new IOException("Cannot replace cached asset");
+            if (!temporary.renameTo(target)) throw new IOException("Cannot commit cached asset");
+            return target;
+        } catch (IOException error) {
+            // Keep any previously committed cache entry intact when a refresh fails.
+            throw error;
+        } finally {
+            if (connection != null) connection.disconnect();
+            if (temporary.exists()) temporary.delete();
+        }
+    }
+
+    private static String canonicalKey(Uri uri) {
+        String version = uri.getQueryParameter("voxv");
+        if (version == null) version = uri.getQueryParameter("v");
+        return uri.getScheme() + "://" + uri.getAuthority() + uri.getPath()
+                + (version == null ? "" : "?v=" + version);
+    }
+
+    private static String extension(String name) {
+        if (name == null) return ".media";
+        int dot = name.lastIndexOf('.');
+        if (dot < 0 || dot == name.length() - 1) return ".media";
+        String value = name.substring(dot).toLowerCase();
+        return value.matches("\\.[a-z0-9]{1,8}") ? value : ".media";
+    }
+
+    private static String sha256(String value) throws IOException {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(value.getBytes("UTF-8"));
+            StringBuilder result = new StringBuilder();
+            for (byte item : digest) result.append(String.format("%02x", item));
+            return result.toString();
+        } catch (Exception error) {
+            throw new IOException("Cannot hash asset cache key", error);
+        }
+    }
+}
