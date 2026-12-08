@@ -54,11 +54,11 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
       if(error)throw error;
       const paths:string[]=[];
       for(const row of rootRows??[]){
-        if(row.id===null||(!row.metadata&&!/\\.(png|jpe?g|webp|gif|avif)$/i.test(row.name))){
+        if(row.id===null||(!row.metadata&&!/\.(png|jpe?g|webp|gif|avif)$/i.test(row.name))){
           const {data:children,error:childError}=await bucket.list(`${root}/${row.name}`,{limit:100,sortBy:{column:'name',order:'asc'}});
           if(childError)continue;
-          for(const child of children??[])if(child.id!==null&&/\\.(png|jpe?g|webp|gif|avif)$/i.test(child.name))paths.push(`${root}/${row.name}/${child.name}`);
-        }else if(/\\.(png|jpe?g|webp|gif|avif)$/i.test(row.name))paths.push(`${root}/${row.name}`);
+          for(const child of children??[])if(child.id!==null&&/\.(png|jpe?g|webp|gif|avif)$/i.test(child.name))paths.push(`${root}/${row.name}/${child.name}`);
+        }else if(/\.(png|jpe?g|webp|gif|avif)$/i.test(row.name))paths.push(`${root}/${row.name}`);
       }
       const unique=[...new Set(paths)];
       if(!unique.length){setUserStorageImages([]);toast('لا توجد صور في تخزين حسابك');return;}
