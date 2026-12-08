@@ -113,6 +113,7 @@ public class NativeMedia extends Plugin {
                 parser.decodeFromURL(new URL(url),new SVGAParser.ParseCompletion(){
                     @Override public void onComplete(@NonNull SVGAVideoEntity item){
                         target.setLoops(loop?0:1);
+                        target.setClearsAfterStop(false);
                         target.setVideoItem(item);
                         target.startAnimation();
                         JSObject result=new JSObject();result.put("id",id);
