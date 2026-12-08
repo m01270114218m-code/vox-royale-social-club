@@ -126,7 +126,7 @@ if (!assetIndex.length || assetIndex.length !== rows.length) {
   throw new Error(`Offline asset index is incomplete: indexed ${assetIndex.length} of ${rows.length} app_assets rows.`);
 }
 for (const asset of assetIndex) {
-  const relative = asset.url.replace(/^\\/+/, '').split('/').map(segment => decodeURIComponent(segment));
+  const relative = asset.url.replace(/^\/+/, '').split('/').map(segment => decodeURIComponent(segment));
   const localFile = path.resolve('public', ...relative);
   const stat = await fs.stat(localFile).catch(() => null);
   if (!stat?.isFile()) throw new Error(`Packaged asset is missing from APK input: ${asset.id} (${asset.path})`);
