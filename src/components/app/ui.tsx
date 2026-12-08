@@ -143,7 +143,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
-        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
+        <img src={avatarSrc || avatarAt(0)} alt="" loading="lazy" fetchPriority="auto" decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
         <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
@@ -266,14 +266,14 @@ function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
     return response.arrayBuffer();
   }).then(buffer => {
     // Avoid retaining large videos in memory on low-end phones.
-    if (buffer.byteLength > 16 * 1024 * 1024) mediaBytesCache.delete(src);
+    if (buffer.byteLength > 4 * 1024 * 1024) mediaBytesCache.delete(src);
     return buffer;
   }).catch(error => {
     mediaBytesCache.delete(src);
     throw error;
   });
   mediaBytesCache.set(src, pending);
-  while (mediaBytesCache.size > 3) {
+  while (mediaBytesCache.size > 2) {
     const oldest = mediaBytesCache.keys().next().value;
     if (!oldest || oldest === src) break;
     mediaBytesCache.delete(oldest);
@@ -429,7 +429,7 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
     };
   }, [src, useNative]);
   if (useNative && !nativeFallback) return <span className={className} aria-hidden="true" />;
-  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} preload="auto" className={className} onCanPlay={() => ready.current?.()} onEnded={() => ended.current?.()} />;
+  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} preload="metadata" className={className} onCanPlay={() => ready.current?.()} onEnded={() => ended.current?.()} />;
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
@@ -439,8 +439,8 @@ function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: 
     ref={nativeRef}
     src={src}
     alt={alt}
-    loading={isPackaged ? 'eager' : 'lazy'}
-    fetchPriority={isPackaged ? 'high' : 'auto'}
+    loading="lazy"
+    fetchPriority="auto"
     decoding="async"
     className={`object-contain ${className}`}
     onLoad={onReady}
@@ -656,7 +656,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // backgrounds). For ordinary media, keep the wrapper positioned for its video.
   const hasPosition = /(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className);
   return <span className={`${hasPosition ? '' : 'relative'} block ${className}`}>
-    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="auto" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
+    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} preload="metadata" onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
       // A decode/network error is not playback completion. Keep the media
       // at full size and wait for a real ended event or a successful retry;
       // never start the shrink timer from an error callback.
@@ -768,7 +768,7 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
 
 export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; className?: string }) {
   if (role === "member") return null;
-  return <img src={roleImg[role]} loading="eager" fetchPriority="high" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
+  return <img src={roleImg[role]} loading="lazy" fetchPriority="auto" decoding="async" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
 }
 
 /** Level badge — restore the original individual artwork for every level number. */
