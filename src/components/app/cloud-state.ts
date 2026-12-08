@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react';
 import type { Database } from '@/integrations/supabase/types';
+import bundledAssetIndex from '@/generated/bundled-assets-index.json';
 export type CloudProfile = Database['public']['Tables']['profiles']['Row'];
 export type CatalogItem = Database['public']['Tables']['app_catalog']['Row'] & { url: string; mime?: string };
-export type CloudAsset = { id: string; asset_key: string; url: string; mime?: string | null; presentation?: Record<string, unknown> | null };
+export type CloudAsset = { id: string; asset_key: string; url: string; path?: string; storage_path?: string; mime_type?: string | null; mime?: string | null; updated_at?: string | null; name?: string; title?: string; category?: string; section?: string; is_active?: boolean; metadata?: unknown; presentation?: Record<string, unknown> | null };
 export type CloudState = { settings: Array<{ key: string; value: Database['public']['Tables']['app_settings']['Row']['value'] }>; profile: CloudProfile | null; roles: string[]; catalog: CatalogItem[]; assets: CloudAsset[]; profiles: CloudProfile[]; items: Database['public']['Tables']['user_items']['Row'][]; equippedItems: Array<{ id: string; user_id: string; catalog_id: string; equipped: boolean; expires_at: string | null }>; follows: Array<{ follower_id: string; following_id: string; created_at: string }> };
-const empty: CloudState = { settings: [], profile: null, roles: [], catalog: [], assets: [], profiles: [], items: [], equippedItems: [], follows: [] };
+type BundledAssetIndexRow = { id: string; asset_key: string; url: string; path?: string; storage_path?: string; mime_type?: string | null; mime?: string | null; updated_at?: string | null; name?: string; title?: string; category?: string; section?: string; is_active?: boolean; metadata?: unknown };
+const packagedAssets: CloudAsset[] = (bundledAssetIndex as BundledAssetIndexRow[]).map(asset => ({ ...asset }));
+const empty: CloudState = { settings: [], profile: null, roles: [], catalog: [], assets: packagedAssets, profiles: [], items: [], equippedItems: [], follows: [] };
 let state = empty;
 const listeners = new Set<() => void>();
 export const readCloud = () => state;
