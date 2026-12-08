@@ -213,6 +213,8 @@ function reducer(state: GameState, action: Action): GameState {
         settlementKey: sameRound ? state.settlementKey : (action.phase === "spinning" ? action.settlementKey : null),
         bets: sameRound ? state.bets : {},
         balance: sameRound ? state.balance : Math.max(0, action.walletBalance),
+        lastWon: sameRound ? state.lastWon : 0,
+        lastStaked: sameRound ? state.lastStaked : 0,
         outcome: action.phase === "spinning" || action.phase === "result" ? action.outcome : null,
         history: action.history.filter(isItem),
       };
