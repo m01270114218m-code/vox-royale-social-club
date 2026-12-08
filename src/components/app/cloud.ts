@@ -396,7 +396,7 @@ const LIVE_APP_TABLES = [
   // incremental realtime patches instead of repeating every startup query.
   "app_catalog", "user_roles", "app_settings", "gift_reward_policies", "gift_reward_assignments", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls", "asset_section_assignments",
-  "recharge_requests", "user_vips", "vip_packages",
+  "recharge_requests", "user_vips", "vip_packages", "host_center_sections", "withdrawal_methods",
 ] as const;
 
 export function CloudBridge() {
