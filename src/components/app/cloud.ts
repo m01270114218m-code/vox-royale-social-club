@@ -8,6 +8,7 @@ import { toast } from './toast';
 import { installCatalog, installRooms, bundledAssets, type Room } from './data';
 import { stillValid } from './daily';
 import bundledStorageAssets from '@/generated/bundled-assets.json';
+import bundledAssetIndex from '@/generated/bundled-assets-index.json';
 
 export async function cloudAction(action: string, payload: Record<string, Json>) {
   const { data, error } = await supabase.rpc('app_action', { action, payload });
@@ -251,7 +252,12 @@ export async function fetchCloud() {
   }
   const now = Date.now();
   let url = (path: string) => signed.get(path)?.url ?? '';
+  // Start from the APK's complete asset catalog, then overlay current cloud
+  // metadata where available. This keeps every packaged asset addressable
+  // immediately and preserves it if the network query fails or is delayed.
+  const packagedAssetRows = bundledAssetIndex as unknown as Database['public']['Tables']['app_assets']['Row'][];
   const allAssetRows = [...new Map([
+    ...packagedAssetRows,
     ...(assets.data ?? []),
     ...(presentationAudioAssetsResult.data ?? []),
   ].map(asset => [String(asset.id), asset])).values()];
