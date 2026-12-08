@@ -68,11 +68,11 @@ type Action =
   | { type: "tick"; now: number; settlementKey: string }
   | { type: "place"; target: BetTarget; chip: number }
   | { type: "repeat" }
-  | { type: "settle"; outcome: OutcomeId; balance: number; now: number }
+  | { type: "settle"; outcome: OutcomeId; balance: number; now: number; won?: number; staked?: number; bestWin?: number }
   | { type: "failed"; now: number }
   | { type: "wallet"; walletBalance: number }
   | { type: "next"; now: number }
-  | { type: "shared"; phase: Phase; seconds: number; phaseStartedAt: number; round: number; outcome: OutcomeId | null; history: OutcomeId[]; settlementKey: string; walletBalance: number };
+  | { type: "shared"; phase: Phase; seconds: number; phaseStartedAt: number; round: number; outcome: OutcomeId | null; history: OutcomeId[]; settlementKey: string; walletBalance: number; playerWon: number; playerStaked: number; bestWin: number };
 
 const STORAGE_KEY = "food-wheel-save-v1";
 const storageKeyForUser = (userId: string) => `${STORAGE_KEY}:${userId}`;
@@ -177,8 +177,8 @@ function reducer(state: GameState, action: Action): GameState {
     }
     case "settle": {
       if (state.phase !== "spinning") return state;
-      const staked = totalStaked(state.bets);
-      const won = payout(state.bets, action.outcome);
+      const staked = Math.max(0, Number.isFinite(action.staked) ? Number(action.staked) : totalStaked(state.bets));
+      const won = Math.max(0, Number.isFinite(action.won) ? Number(action.won) : payout(state.bets, action.outcome));
       return {
         ...state,
         phase: "result",
@@ -190,7 +190,7 @@ function reducer(state: GameState, action: Action): GameState {
         lastStaked: staked,
         balance: action.balance,
         todayWin: state.todayWin + won,
-        bestWin: Math.max(state.bestWin, won),
+        bestWin: Math.max(state.bestWin, won, Number(action.bestWin) || 0),
         lastBets: staked > 0 ? state.bets : state.lastBets,
         history: [action.outcome, ...state.history].slice(0, 8),
         records:
@@ -213,8 +213,9 @@ function reducer(state: GameState, action: Action): GameState {
         settlementKey: sameRound ? state.settlementKey : (action.phase === "spinning" ? action.settlementKey : null),
         bets: sameRound ? state.bets : {},
         balance: sameRound ? state.balance : Math.max(0, action.walletBalance),
-        lastWon: sameRound ? state.lastWon : 0,
-        lastStaked: sameRound ? state.lastStaked : 0,
+        lastWon: action.phase === "result" ? action.playerWon : (sameRound ? state.lastWon : 0),
+        lastStaked: action.phase === "result" ? action.playerStaked : (sameRound ? state.lastStaked : 0),
+        bestWin: Math.max(state.bestWin, action.bestWin),
         outcome: action.phase === "spinning" || action.phase === "result" ? action.outcome : null,
         history: action.history.filter(isItem),
       };
@@ -417,7 +418,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     const syncSharedRound = async () => {
       const { data, error } = await supabase.rpc("farm_wheel_shared_state");
       if (error || !active || !data) return;
-      const shared = data as { phase: Phase; seconds: number; phase_started_at: string; round: number | string; outcome: string | null; history: string[] };
+      const shared = data as { phase: Phase; seconds: number; phase_started_at: string; round: number | string; outcome: string | null; history: string[]; player_won?: number | string; player_staked?: number | string; best_win?: number | string };
       const phaseStartedAt = new Date(shared.phase_started_at).getTime();
       if (!Number.isFinite(phaseStartedAt)) return;
       dispatch({
@@ -430,6 +431,9 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         history: Array.isArray(shared.history) ? shared.history.filter(isItem) : [],
         settlementKey: crypto.randomUUID(),
         walletBalance: Number(profile?.coins ?? state.balance) || 0,
+        playerWon: Number(shared.player_won) || 0,
+        playerStaked: Number(shared.player_staked) || 0,
+        bestWin: Number(shared.best_win) || 0,
       });
       setSharedReady(true);
     };
@@ -459,7 +463,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         pendingSpinTimer = undefined;
       }
     };
-    const run = (outcome: OutcomeId, ranking: TopPlayer[] | null, walletBalance: number) => {
+    const run = (outcome: OutcomeId, ranking: TopPlayer[] | null, walletBalance: number, playerWon = 0, playerStaked = totalStaked(betsRef.current), bestWin = state.bestWin) => {
       if (cancelled) return;
       const total = Math.max(250, SPIN_SECONDS * 1000 - (Date.now() - state.phaseStartedAt));
       const path = spinPath(outcome, spinStart.current);
@@ -471,19 +475,19 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       timers.push(window.setTimeout(() => {
         spinStart.current = path[path.length - 1] ?? 0;
         if (ranking) setTop(ranking);
-        dispatch({ type: "settle", outcome, balance: walletBalance, now: Date.now() });
+        dispatch({ type: "settle", outcome, balance: walletBalance, now: Date.now(), won: playerWon, staked: playerStaked, bestWin });
       }, total));
     };
     const staked = totalStaked(betsRef.current);
     if (staked === 0) {
       void supabase.rpc("farm_wheel_shared_state").then(({ data, error }) => {
         if (cancelled) return;
-        const shared = data as { outcome?: string } | null;
+        const shared = data as { outcome?: string; player_won?: number | string; player_staked?: number | string; best_win?: number | string } | null;
         if (error || !isItem(shared?.outcome)) {
           setNotice("تعذر تحميل نتيجة الجولة المشتركة، جارٍ إعادة المحاولة");
           return;
         }
-        run(shared.outcome, top, Number(profile?.coins ?? state.balance));
+        run(shared.outcome, top, Number(profile?.coins ?? state.balance), Number(shared.player_won) || 0, Number(shared.player_staked) || 0, Number(shared.best_win) || state.bestWin);
       }).catch(() => {
         if (!cancelled) setNotice("تعذر تحميل نتيجة الجولة المشتركة");
       });
@@ -504,7 +508,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         // Retry with the same key after a transient failure: the server returns the first settlement if it already committed.
         if (response.error) response = await supabase.rpc("farm_wheel_play_round", { p_bets, p_idempotency_key: idempotencyKey });
         if (response.error) throw response.error;
-        return response.data as { outcome?: string; balance?: number };
+        return response.data as { outcome?: string; balance?: number; won?: number | string; staked?: number | string };
       };
       settleOnServer()
         .then((result) => {
@@ -513,7 +517,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           spinStart.current = pendingIndex;
           // Decelerate into the exact server-confirmed outcome. A leaderboard
           // request must not delay the animation or make the game feel stuck.
-          run(result.outcome, null, Number(result.balance));
+          run(result.outcome, null, Number(result.balance), Number(result.won) || 0, Number(result.staked) || 0, Math.max(state.bestWin, Number(result.won) || 0));
           void loadTop().then(({ top: ranking }) => {
             if (!cancelled) setTop(ranking);
           }).catch(() => undefined);
