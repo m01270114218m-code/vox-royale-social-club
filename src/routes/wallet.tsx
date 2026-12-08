@@ -53,7 +53,7 @@ function WalletPage() {
   const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
   const pack:any=availablePacks[Math.min(sel,availablePacks.length-1)]??packs[0];
   const packCoins=Number(pack.total_coins??pack.c??0);
-  const packPrice=pack.price_usd!=null?`${Number(pack.price_usd).toFixed(2)}`:pack.p;
+  const packPrice=pack.price_usd!=null?`$${Number(pack.price_usd).toFixed(2)}`:pack.p;
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
   const request = async () => {
