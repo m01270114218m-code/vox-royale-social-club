@@ -66,6 +66,8 @@ export function HostCenter(){
     .sort((a:any,b:any)=>a.sort_order-b.sort_order)
     .filter((x:any)=>['overview','earnings','gifts','targets','activity','agency','withdrawals','notifications','ranking','events','support'].includes(x.section_key));
   const activeTab=tabs.some((x:any)=>x.section_key===tab)?tab:(tabs[0]?.section_key??'overview');
+  const activeSection=tabs.find((x:any)=>x.section_key===activeTab);
+  const heroAsset=cloud.data?.assets?.find((a:any)=>a.id===activeSection?.config?.hero_asset_id)?.url;
   const agencyImage=agency?.image_path?.startsWith('http')?agency.image_path:cloud.data?.assets?.find((a:any)=>a.path===agency?.image_path||a.id===agency?.logo_asset_id)?.url;
   const membershipDays=membership.membership?.joined_at?Math.max(0,Math.floor((Date.now()-Date.parse(membership.membership.joined_at))/86400000)):0;
   const currentTarget=s.target??null;
@@ -117,8 +119,9 @@ export function HostCenter(){
       <div className="surface p-3"><p className="text-[10px] text-muted-foreground">الرصيد المحجوز</p><b className="mt-1 block text-[18px]">{fmt(wallet.reserved_balance)} {wallet.currency_code||'USD'}</b></div>
     </div>
     <div className="flex gap-1.5 overflow-x-auto px-3 pb-1">
-      {tabs.map((x:any)=><button key={x.section_key} onClick={()=>setTab(x.section_key)} className={`shrink-0 rounded-full px-3 py-2 text-[10px] font-bold ${activeTab===x.section_key?'bg-primary text-primary-foreground':'bg-secondary text-foreground'}`}>{x.title}</button>)}
+      {tabs.map((x:any)=>{const iconAsset=cloud.data?.assets?.find((a:any)=>a.id===x.config?.icon_asset_id);return <button key={x.section_key} onClick={()=>setTab(x.section_key)} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-bold ${activeTab===x.section_key?'bg-primary text-primary-foreground':'bg-secondary text-foreground'}`}>{iconAsset?.url&&<img src={iconAsset.url} alt="" className="h-4 w-4 object-contain"/>}{x.title}</button>})}
     </div>
+    {heroAsset&&<img src={heroAsset} alt="" className="mx-3 max-h-32 w-[calc(100%-1.5rem)] rounded-xl object-cover"/>}
     <div className="mx-3 space-y-2">
       {activeTab==='overview'&&<div className="space-y-2">
         <div className="surface space-y-2 p-3"><div className="flex justify-between text-[11px]"><b>التارجت الحالي</b><b>{targetPercent.toFixed(1)}%</b></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary" style={{width:`${targetPercent}%`}}/></div><p className="text-[10px] text-muted-foreground">{fmt(progressValue)} / {fmt(targetValue)} نقطة · {currentTarget?.period_start??''} — {currentTarget?.period_end??''}</p>{currentTarget?.reward_config&&<p className="text-[10px] text-muted-foreground">المكافآت المحددة: {JSON.stringify(currentTarget.reward_config)}</p>}</div>
