@@ -17,30 +17,24 @@ async function api(url, options = {}) {
   let lastError;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 90_000);
-      let response;
-      try {
-        response = await fetch(url, {
-          ...options,
-          signal: options.signal || controller.signal,
-          headers: { ...headers, ...(options.headers || {}) },
-        });
-      } finally {
-        clearTimeout(timeout);
-      }
+      const response = await fetch(url, {
+        ...options,
+        signal: options.signal || AbortSignal.timeout(90_000),
+        headers: { ...headers, ...(options.headers || {}) },
+      });
       if (response.ok) return response;
       const retryable = [408, 425, 429, 500, 502, 503, 504].includes(response.status);
       const error = new Error(`Supabase Storage request failed (${response.status}): ${url}`);
-      if (!retryable || attempt === 4) throw error;
+      if (!retryable) {
+        error.permanentStorageError = true;
+        throw error;
+      }
       lastError = error;
-      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
     } catch (error) {
+      if (error?.permanentStorageError) throw error;
       lastError = error;
-      if (attempt === 4) break;
-      // Abort/network failures and transient Storage gateway failures are retried.
-      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
     }
+    if (attempt < 4) await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
   }
   throw lastError || new Error(`Supabase Storage request failed: ${url}`);
 }
