@@ -1383,18 +1383,24 @@ function RevokeUserValue({ d, uid, setUid, refresh }: P) {
   const [catalogId, setCatalogId] = useState('');
   const [working, setWorking] = useState(false);
   const user = findProfile(d.profiles, uid);
-  const items = d.catalog.filter(item => item.enabled);
+  // Only list catalog entries that this selected user actually owns.
+  // Include both bag inventory and currently equipped catalog items.
+  const ownedCatalogIds = new Set([
+    ...d.items.filter(item => item.user_id === user?.id).map(item => String(item.catalog_id ?? '')),
+    ...d.equippedItems.filter((item: any) => item.user_id === user?.id).map((item: any) => String(item.catalog_id ?? '')),
+  ].filter(Boolean));
+  const items = d.catalog.filter(item => ownedCatalogIds.has(item.id));
   const needsItem = operation === 'remove_item';
   const labels: Record<string, string> = {
     remove_vip: 'إزالة VIP بالكامل',
     remove_coins: 'تصفير كوينز المستخدم',
     remove_diamonds: 'تصفير الألماس',
     remove_popularity: 'تصفير الشهرة / قيمة الهدايا',
-    remove_item: 'سحب عنصر محدد من الحقيبة',
+    remove_item: 'سحب عنصر يملكه المستخدم',
   };
   const submit = async () => {
     if (!user) { toast('اختر المستخدم أولاً'); return; }
-    if (needsItem && !catalogId) { toast('اختر العنصر المطلوب سحبه'); return; }
+    if (needsItem && !items.some(item => item.id === catalogId)) { toast('العنصر غير موجود في حقيبة هذا المستخدم'); return; }
     const detail = needsItem ? items.find(item => item.id === catalogId)?.name : labels[operation];
     if (!window.confirm(`تأكيد تنفيذ «${detail}» للمستخدم ${user.name}؟`)) return;
     setWorking(true);
@@ -1414,18 +1420,24 @@ function RevokeUserValue({ d, uid, setUid, refresh }: P) {
   };
   return <>
     <Block title="سحب عنصر أو امتياز من مستخدم بالـ ID">
-      <UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
+      <UserPick uid={uid} setUid={value => { setUid(value); setCatalogId(''); }} profiles={d.profiles} />
       {user && <div className="rounded-xl bg-muted px-3 py-2 text-[11px] text-navy">المستخدم: <b>{user.name}</b> · VIP {user.vip} · الكوينز {Number(user.coins).toLocaleString('en')}</div>}
       <Field label="نوع السحب">
         <select className={fieldClass} value={operation} onChange={e => { setOperation(e.target.value); setCatalogId(''); }}>
           {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </Field>
-      {needsItem && <Field label="العنصر المطلوب سحبه"><select className={fieldClass} value={catalogId} onChange={e => setCatalogId(e.target.value)}><option value="">اختر عنصرًا</option>{items.map(item => <option key={item.id} value={item.id}>{item.kind} · {item.name}</option>)}</select></Field>}
-      <Button variant="destructive" className="w-full" disabled={!user || working || (needsItem && !catalogId)} onClick={() => void submit()}>{working ? 'جارٍ التنفيذ…' : 'تنفيذ السحب'}</Button>
+      {needsItem && <Field label="العناصر الموجودة لدى المستخدم فقط">
+        <select className={fieldClass} value={catalogId} onChange={e => setCatalogId(e.target.value)}>
+          <option value="">اختر عنصرًا من حقيبته</option>
+          {items.map(item => <option key={item.id} value={item.id}>{item.kind} · {item.name}</option>)}
+        </select>
+        {!items.length && <p className="mt-2 text-[11px] text-muted-foreground">هذا المستخدم لا يملك عناصر قابلة للسحب حاليًا.</p>}
+      </Field>}
+      <Button variant="destructive" className="w-full" disabled={!user || working || (needsItem && (!catalogId || !items.some(item => item.id === catalogId)))} onClick={() => void submit()}>{working ? 'جارٍ التنفيذ…' : 'تنفيذ السحب'}</Button>
     </Block>
     <Block title="توضيح">
-      <p className="text-[11px] leading-relaxed text-muted-foreground">كل عملية تتحقق من صلاحية مسؤول التطبيق داخل الخادم، وتُسجل في سجل الإدارة. إزالة VIP تلغي المستوى والانتهاء وامتيازات VIP المرتبطة به. إزالة عنصر محدد تسحبه من حقيبة المستخدم فقط.</p>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">قائمة العناصر تعرض فقط ما يملكه المستخدم المحدد في حقيبته أو ما هو مجهز عليه، ولا تعرض بقية مكتبة التطبيق. إزالة VIP تلغي امتيازات VIP المرتبطة به، وإزالة عنصر محدد تسحبه من حقيبته فقط.</p>
     </Block>
   </>;
 }
