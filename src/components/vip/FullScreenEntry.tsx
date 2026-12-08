@@ -31,7 +31,7 @@ export function FullScreenEntry({ level, image, bar, kind, name, onClose, onRepl
         <Button variant="ghost" size="icon" aria-label="إعادة الدخولية" onClick={onReplay}><RotateCcw /></Button>
       </div>
       {showMount && <div className="vip-cinematic-flight">
-        <img src={image} alt={`دخولية VIP${level} المتحركة`} className="vip-cinematic-creature" />
+        <img src={image} alt={`دخولية VIP${level} المتحركة`} loading="eager" fetchPriority="high" decoding="async" className="vip-cinematic-creature" />
         <div className="vip-cinematic-dust" aria-hidden="true">
           {Array.from({ length: 20 }, (_, i) => <i key={i} style={{ ["--i" as string]: i }} />)}
         </div>
