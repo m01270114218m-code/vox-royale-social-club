@@ -27,6 +27,7 @@ type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { ki
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean; durationMs?: number };
 type RoomGiftBarItem = { k: number; comboKey: string; gift: ShopGift; sender: User; receivers: User[]; section: GiftTab; count: number; updatedAt: number };
 type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven" };
+type RouletteRoundWinner = { user_id: string; user_name: string; avatar_url: string; payout: number };
 
 const QTYS = [1, 10, 66, 99, 520];
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -208,6 +209,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       width: Math.max(180, Math.min(520, Number(value["roulette_win_bar_width"] ?? 360))),
       height: Math.max(36, Math.min(120, Number(value["roulette_win_bar_height"] ?? 48))),
       durationMs: Math.max(1000, Math.min(60000, Number(value["roulette_win_bar_duration_seconds"] ?? 5) * 1000)),
+      startNumber: Math.max(1, Math.min(999999999, Math.floor(Number(value["roulette_win_bar_start_number"] ?? 1) || 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
@@ -315,6 +317,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const bannerReadyKeyRef = useRef<number | null>(null);
   const [rouletteWinBanner, setRouletteWinBanner] = useState<RouletteWinEvent | null>(null);
+  const [rouletteRoundResult, setRouletteRoundResult] = useState<{ roundId: string; outcome: RouletteWinEvent["outcome"]; winners: RouletteRoundWinner[] } | null>(null);
+  const rouletteRoundResultTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const rouletteRoundResultSeenRef = useRef<Set<string>>(new Set());
+  const rouletteWinSequenceRef = useRef<number | null>(null);
   const rouletteWinTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const showNextRouletteWinnerRef = useRef<(() => void) | null>(null);
   const rouletteWinPumpActiveRef = useRef(false);
@@ -323,7 +329,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteWinActiveRef = useRef<RouletteWinEvent | null>(null);
   useEffect(() => () => {
     if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+    if (rouletteRoundResultTimerRef.current) clearTimeout(rouletteRoundResultTimerRef.current);
     rouletteWinTimerRef.current = undefined;
+    rouletteRoundResultTimerRef.current = undefined;
     rouletteWinQueueRef.current = [];
     rouletteWinActiveRef.current = null;
     if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
@@ -1750,11 +1758,38 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           }
           let accurateNext = next;
           if (next.round_id) {
+            if (!rouletteRoundResultSeenRef.current.has(next.round_id)) {
+              rouletteRoundResultSeenRef.current.add(next.round_id);
+              const { data: roundRows } = await (supabase as any).from("roulette_win_events")
+                .select("user_id,user_name,avatar_url,payout").eq("round_id", next.round_id);
+              if (!cancelled && Array.isArray(roundRows)) {
+                const totals = new Map<string, RouletteRoundWinner>();
+                for (const row of roundRows as RouletteRoundWinner[]) {
+                  const current = totals.get(row.user_id);
+                  if (current) current.payout += Math.max(0, Number(row.payout) || 0);
+                  else totals.set(row.user_id, { ...row, payout: Math.max(0, Number(row.payout) || 0) });
+                }
+                const winners = [...totals.values()].sort((a, b) => b.payout - a.payout || a.user_name.localeCompare(b.user_name)).slice(0, 3);
+                if (winners.length) {
+                  if (rouletteRoundResultTimerRef.current) clearTimeout(rouletteRoundResultTimerRef.current);
+                  setRouletteRoundResult({ roundId: next.round_id, outcome: next.outcome, winners });
+                  rouletteRoundResultTimerRef.current = setTimeout(() => {
+                    setRouletteRoundResult(current => current?.roundId === next.round_id ? null : current);
+                    rouletteRoundResultTimerRef.current = undefined;
+                  }, 7000);
+                }
+              }
+              if (rouletteRoundResultSeenRef.current.size > 300) {
+                const oldest = rouletteRoundResultSeenRef.current.values().next().value;
+                if (oldest) rouletteRoundResultSeenRef.current.delete(oldest);
+              }
+            }
             const { data: payoutRows } = await (supabase as any).from("roulette_win_events").select("payout").eq("round_id", next.round_id).eq("user_id", next.user_id);
             if (Array.isArray(payoutRows) && payoutRows.length) accurateNext = { ...next, payout: payoutRows.reduce((sum: number, row: { payout?: unknown }) => sum + Math.max(0, Number(row.payout) || 0), 0) };
           }
           if (Number(accurateNext.payout || 0) < minimumPayout) { void showNextWinner(); return; }
           rouletteWinActiveRef.current = accurateNext;
+          rouletteWinSequenceRef.current = rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber;
           setRouletteWinBanner(accurateNext);
         };
         showNextRouletteWinnerRef.current = () => { void showNextWinner(); };
@@ -2165,16 +2200,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <RoomGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
-      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
+      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} startNumber={rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         const hasQueuedTicker = rouletteWinQueueRef.current.length > 0 || bannerQ.current.length > 0;
         rouletteWinTimerRef.current = setTimeout(() => {
           setRouletteWinBanner(null);
           rouletteWinActiveRef.current = null;
+          rouletteWinSequenceRef.current = (rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber) + 1;
           rouletteWinTimerRef.current = undefined;
           void showNextRouletteWinnerRef.current?.();
         }, hasQueuedTicker ? 3000 : 5000);
       }} />}
+      {rouletteRoundResult && <RouletteRoundResultCard result={rouletteRoundResult} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} onReady={() => startBannerDuration(banner)} />}
       {bigGifts.slice(0, 1).map((bigGift) => (
         <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center" style={{ width: "100%", height: "100%" }}>
@@ -2506,7 +2543,7 @@ function RoomGiftBar({ item, asset, height }: {
   </div>;
 }
 
-function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, barAsset, barSize, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; onReady: () => void }) {
+function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, barAsset, barSize, startNumber = 1, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; startNumber?: number; onReady: () => void }) {
   const profiles = useCloudStateSlice('profiles');
   const ownProfile = useCloudStateSlice('profile');
   const winnerProfile = profiles.find(profile => profile.id === event.user_id)
@@ -2543,10 +2580,32 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
               </p>
             </div>
             <img src={winnerAvatar} alt={winnerName} loading="eager" decoding="async" onError={e => { e.currentTarget.src = "/avatar.webp"; }} className="relative z-20 h-[34px] w-[34px] shrink-0 rounded-full border-2 border-amber-200 object-cover" />
+            <span className="relative z-20 rounded-full bg-black/45 px-1.5 py-0.5 text-[9px] font-black text-amber-100" dir="ltr">{startNumber}</span>
             <span className="gb-gloss" />
           </div>
         </div>
         {!barAsset?.url && [8, 26, 47, 63, 81, 94].map((left, index) => <i key={left} className="gb-spark" style={{ left: `${left}%`, top: index % 2 ? "-6px" : "58px", animationDelay: `${index * 0.25}s` }} />)}
+      </div>
+    </div>
+  );
+}
+
+function RouletteRoundResultCard({ result }: { result: { roundId: string; outcome: RouletteWinEvent["outcome"]; winners: RouletteRoundWinner[] } }) {
+  return (
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+136px)] z-[85] mx-auto w-[min(94vw,360px)] rounded-2xl border border-amber-300/70 bg-slate-950/95 p-3 text-white shadow-2xl">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <b className="text-[13px] font-black text-amber-200">نتيجة الجولة · {result.outcome === "seven" ? "77" : result.outcome === "melon" ? "البطيخ" : "الزيتون"}</b>
+        <span className="text-[9px] text-white/60" dir="ltr">#{result.roundId.slice(0, 6)}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {result.winners.map((winner, index) => (
+          <div key={winner.user_id} className="flex min-w-0 flex-col items-center rounded-xl bg-white/10 px-1.5 py-2">
+            <span className="text-[12px] font-black text-amber-200">{["🥇","🥈","🥉"][index]}</span>
+            <img src={winner.avatar_url || "/avatar.webp"} alt="" className="mt-1 h-10 w-10 rounded-full border border-amber-200 object-cover" onError={event => { event.currentTarget.src = "/avatar.webp"; }} />
+            <span className="mt-1 w-full truncate text-center text-[10px] font-bold">{winner.user_name || "لاعب"}</span>
+            <span className="mt-0.5 text-[10px] font-black text-emerald-300" dir="ltr">+{Number(winner.payout).toLocaleString("en")}</span>
+          </div>
+        ))}
       </div>
     </div>
   );
