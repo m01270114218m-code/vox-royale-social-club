@@ -3,7 +3,6 @@ import {
   Outlet,
   Link,
   createRootRouteWithContext,
-  useRouter,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -15,7 +14,6 @@ import { AndroidToaster } from "@/components/app/toast";
 import { AuthBridge } from '@/components/app/session';
 import { CloudBridge } from '@/components/app/cloud';
 import appCss from "../styles.css?url";
-import { supabase } from "@/integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -40,32 +38,23 @@ function NotFoundComponent() {
 }
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
-  const router = useRouter();
   useEffect(() => {
-    let active = true;
-    console.error("[App] route startup error; redirecting to the correct entry screen", error);
-    // Do not leave users on a recovery interstitial. Resolve the existing
-    // Supabase session and send signed-in users straight to the app, otherwise
-    // show the normal login screen.
-    void supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      const destination = data.session?.user?.id ? "/" : "/login";
-      router.invalidate();
-      reset();
-      void router.navigate({ to: destination, replace: true });
-    }).catch((sessionError) => {
-      console.warn("[App] session check failed during route recovery", sessionError);
-      if (!active) return;
-      router.invalidate();
-      reset();
-      void router.navigate({ to: "/login", replace: true });
-    });
-    return () => { active = false; };
-  }, [error, reset, router]);
+    console.error("[App] route rendering failed; keeping the current route for recovery", error);
+  }, [error]);
 
-  // Keep the recovery state visually silent; the user should see only the
-  // app home after login or the regular sign-in screen when signed out.
-  return <div className="min-h-screen bg-background" aria-hidden="true" />;
+  return (
+    <div className="flex min-h-[70vh] items-center justify-center bg-background px-5" dir="rtl">
+      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-5 text-center shadow-lg">
+        <h2 className="text-lg font-black text-foreground">تعذر فتح هذه الصفحة</h2>
+        <p className="mt-2 break-words text-sm text-muted-foreground">
+          {error instanceof Error ? error.message : "حدث خطأ غير متوقع أثناء تحميل الصفحة"}
+        </p>
+        <button type="button" onClick={() => reset()} className="mt-4 w-full rounded-full bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">
+          إعادة المحاولة
+        </button>
+      </div>
+    </div>
+  );
 }
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
