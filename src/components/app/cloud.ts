@@ -381,7 +381,22 @@ export async function fetchCloud() {
     if (value && typeof value === 'object') for (const item of Object.values(value as Record<string, unknown>)) collectAssetRefs(item);
   };
   collectAssetRefs(settings.data ?? []);
-  collectAssetRefs(profiles.data ?? []);
+  // Profile snapshots contain many unrelated IDs and strings (social links,
+  // counters, preferences, etc.). Scanning every value made startup sign media
+  // for unrelated users before the room UI could render. Keep only profile
+  // fields that can identify a visual asset; avatars are signed separately.
+  const profileRowsForAssets = [
+    ...(profiles.data ?? []),
+    ...(roomOwners.data ?? []),
+    ...(ownResult.data ? [ownResult.data] : []),
+  ];
+  for (const person of profileRowsForAssets) {
+    for (const [key, value] of Object.entries(person as Record<string, unknown>)) {
+      if (/(asset|frame|entry|bubble|border|effect|background|seat|mic|badge)/i.test(key)) {
+        collectAssetRefs(value);
+      }
+    }
+  }
   collectAssetRefs(roomControlsResult.data ?? []);
   collectAssetRefs(assetPresentationResult.data ?? []);
   collectAssetRefs(catalog.data ?? []);
