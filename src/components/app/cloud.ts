@@ -345,10 +345,17 @@ export async function fetchCloud() {
     ...(profiles.data ?? []).map(row => row.avatar_url ?? (row as any).avatar ?? ''),
     ...(ownResult.data ? [ownResult.data.avatar_url ?? (ownResult.data as any).avatar ?? ''] : []),
   ]);
+  const bundledManifest = bundledStorageAssets as Record<string, string>;
+  const isPackagedAssetRow = (asset: (typeof signableRows)[number]) =>
+    !!(bundledManifest[`id:${asset.id}`] ||
+      bundledManifest[`asset-key:${asset.asset_key ?? ''}`] ||
+      bundledManifest[`app-assets:${asset.storage_path || asset.path}`] ||
+      bundledManifest[`sada-app-assets:${asset.storage_path || asset.path}`] ||
+      bundledManifest[`media:${asset.storage_path || asset.path}`]);
+  const remoteAssetRows = signableRows.filter(asset => !isPackagedAssetRow(asset));
   try {
-    // Resolve bundled IDs first. Do not make an asset wait for a Storage
-    // signature or a server-side freshness check when its exact UUID is in APK.
-    url = await signMany(signableRows.map(a => a.path));
+    // Resolve bundled IDs first. Only assets absent from the APK need signing.
+    url = await signMany(remoteAssetRows.map(a => a.path));
   } catch (error) {
     console.warn('[cloud] asset signing unavailable:', error);
   }
@@ -379,7 +386,7 @@ export async function fetchCloud() {
     }
     return { ...a, url: versionedUrl, mime: assetMime(a) };
   });
-  const assetsSyncReady = !!id && !assets.error && signableRows.every(a => !!url(a.path));
+  const assetsSyncReady = !!id && !assets.error && signableRows.every(a => isPackagedAssetRow(a) || !!url(a.path));
   const ownedCatalogIds = new Set((items.data ?? []).filter(i => i.user_id === id).map(i => i.catalog_id));
   // Keep catalog rows for assets currently equipped by any user, even after
   // their store publication window expires. Other users' avatars must still
