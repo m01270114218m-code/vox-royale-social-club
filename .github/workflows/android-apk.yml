@@ -22,6 +22,7 @@ on:
       - native-media-integration-2026-12-08
       - assets-instant-local-2026-12-08
       - room-assets-performance-fixes-2026-12-07
+      - new-work-copy-2026-12-08
   workflow_dispatch:
 
 concurrency:
