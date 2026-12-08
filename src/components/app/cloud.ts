@@ -223,9 +223,12 @@ export async function fetchCloud() {
   ]);
   const [audit, recharges] = adminData;
   const assetIdsForPresentation = (assets.data ?? []).map(asset => asset.id);
-  const assetPresentationResult = assetIdsForPresentation.length
-    ? await supabase.from('asset_presentation_controls').select('*').in('asset_id', assetIdsForPresentation)
-    : { data: [], error: null };
+  const [assetPresentationResult, assetSectionResult] = await Promise.all([
+    assetIdsForPresentation.length
+      ? supabase.from('asset_presentation_controls').select('*').in('asset_id', assetIdsForPresentation)
+      : Promise.resolve({ data: [], error: null }),
+    (supabase as any).from('asset_section_assignments').select('asset_id,section'),
+  ]);
   // Presentation audio is referenced by asset_presentation_controls, not by
   // app_catalog/settings. Fetch those exact audio rows too, or gift/entry audio
   // silently disappears from the receiver's room after an admin assigns it.
@@ -238,7 +241,7 @@ export async function fetchCloud() {
   // Admin-only audit and recharge queries were started in parallel with asset metadata above.
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
-  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
+  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
   }
   const now = Date.now();
@@ -358,7 +361,12 @@ export async function fetchCloud() {
   const myRoom = roomList.find(r => r.ownerId === id) ?? null;
   // install before returning so the first render with this data already resolves rooms and art
   installCatalog(list); installRooms(roomList);
-  return { profile, roles: ownRoles, catalog: list, assetsSyncReady, assets: art.map(a => ({ ...a, presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
+  const sectionsByAsset = new Map<string, string[]>();
+  for (const assignment of assetSectionResult.data ?? []) {
+    const assetId = String(assignment.asset_id);
+    sectionsByAsset.set(assetId, [...(sectionsByAsset.get(assetId) ?? []), String(assignment.section)]);
+  }
+  return { profile, roles: ownRoles, catalog: list, assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
@@ -372,7 +380,7 @@ const LIVE_APP_TABLES = [
   // snapshot. Gift events, notifications, inventory, and profile balances use
   // incremental realtime patches instead of repeating every startup query.
   "app_catalog", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
-  "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls",
+  "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls", "asset_section_assignments",
   "recharge_requests", "user_vips", "vip_packages",
 ] as const;
 
@@ -595,4 +603,4 @@ export function useCloudActions() {
   };
 }
 export type CatalogInsert = Database['public']['Tables']['app_catalog']['Insert'];
-export type AssetRow = CloudData['assets'][number];
+export type AssetRow = CloudData['assets'][number] & { sections?: string[] };
