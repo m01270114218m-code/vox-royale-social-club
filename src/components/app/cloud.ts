@@ -20,7 +20,7 @@ const SIGN_SECONDS = 6 * 3600;
 export async function signMany(paths: string[]) {
   const now = Date.now();
   const bundled = bundledStorageAssets as Record<string, string>;
-  const need = [...new Set(paths)].filter(p => p && !bundled[`app-assets:${p}`] && (signed.get(p)?.until ?? 0) < now);
+  const need = [...new Set(paths)].filter(p => p && !(bundled[`app-assets:${p}`] || bundled[`sada-app-assets:${p}`]) && (signed.get(p)?.until ?? 0) < now);
   const store = (row: { path?: string | null; signedUrl?: string | null }) => {
     if (row.path && row.signedUrl) signed.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
   };
