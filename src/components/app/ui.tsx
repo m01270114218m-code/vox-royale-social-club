@@ -8,6 +8,9 @@ import { pushBack } from './back';
 import { signedMediaAsset } from './cloud';
 
 type NativeMediaPlugin = {
+  showSvga(options: { id: string; url: string; x: number; y: number; width: number; height: number; loop: boolean }): Promise<{ duration?: number }>;
+  updatePosition(options: { id: string; x: number; y: number; width: number; height: number }): Promise<void>;
+  hide(options: { id: string }): Promise<void>;
   playAudio(options: { id: string; url: string; volume?: number; playbackRate?: number }): Promise<void>;
   stopAudio(options: { id: string }): Promise<void>;
   addListener(eventName: string, listener: (event: { id?: string; message?: string }) => void): Promise<{ remove: () => Promise<void> }>;
@@ -98,8 +101,43 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
+  const [nativeFailed,setNativeFailed]=useState(false);
+  const android=Capacitor.getPlatform()==="android";
   useEffect(()=>{
-    let dead=false; let stop:(()=>void)|undefined;
+    if(!android||nativeFailed)return;
+    const element=ref.current;
+    if(!element)return;
+    const id="svga-"+Math.random().toString(36).slice(2);
+    let dead=false,shown=false;
+    let endedHandle:{remove:()=>Promise<void>}|undefined;
+    const rect=element.getBoundingClientRect();
+    const top=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
+    if(rect.width<2||rect.height<2||(top&&top!==element&&!element.contains(top))){setNativeFailed(true);return;}
+    const bounds=()=>{const r=element.getBoundingClientRect();return{x:r.left,y:r.top,width:r.width,height:r.height};};
+    const update=()=>{if(shown&&!dead)void NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);};
+    void (async()=>{
+      try{
+        endedHandle=await NativeMediaBridge.addListener("svgaEnded",event=>{if(event.id===id)ended.current?.();});
+        await NativeMediaBridge.showSvga({id,url:src,...bounds(),loop});
+        if(dead){await NativeMediaBridge.hide({id}).catch(()=>undefined);return;}
+        shown=true;element.style.visibility="hidden";ready.current?.();
+      }catch(error){
+        if(!dead){console.warn("[native-media] native SVGA failed; using WebView player:",error);setNativeFailed(true);}
+      }
+    })();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
+    observer?.observe(element);
+    window.addEventListener("scroll",update,true);window.addEventListener("resize",update);
+    return()=>{
+      dead=true;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
+      element.style.visibility="";
+      if(shown)void NativeMediaBridge.hide({id}).catch(()=>undefined);
+      void endedHandle?.remove();
+    };
+  },[src,loop,android,nativeFailed]);
+  useEffect(()=>{
+    if(android&&!nativeFailed)return;
+    let dead=false;let stop:(()=>void)|undefined;
     void (async()=>{
       const {Parser,Player}=await import('svga');
       const parser=new Parser();
@@ -108,13 +146,12 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       const player=new Player({container:ref.current,loop:loop?0:1,isCacheFrames:true,isOpenNoExecutionDelay:true});
       await player.mount(video);
       player.onEnd=()=>ended.current?.();
-      player.start();
-      ready.current?.();
+      player.start();ready.current?.();
       stop=()=>{player.destroy();parser.destroy();};
       if(dead)stop();
-    })().catch(error=>{ console.warn('[assets] SVGA load failed; keeping original-size layer mounted:', error); ready.current?.(); });
-    return ()=>{dead=true;stop?.();};
-  },[src,loop]);
+    })().catch(error=>{console.warn('[assets] SVGA load failed:',error);ready.current?.();});
+    return()=>{dead=true;stop?.();};
+  },[src,loop,android,nativeFailed]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
