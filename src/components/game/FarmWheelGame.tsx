@@ -978,8 +978,9 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
                   const outcome = state.history[index];
                   return (
                     <li
-                      key={index}
-                      className="relative flex aspect-square items-center justify-center rounded-full border-[0.4cqw] border-fw-cream-deep bg-fw-cream"
+                      key={`${state.history[index] ?? "empty"}-${index}-${state.history[0] ?? "none"}`}
+                      style={{ animationDelay: `${index * 35}ms` }}
+                      className="relative flex aspect-square items-center justify-center rounded-full border-[0.4cqw] border-fw-cream-deep bg-fw-cream motion-safe:animate-fw-pop"
                     >
                       {outcome && (
                         <img
