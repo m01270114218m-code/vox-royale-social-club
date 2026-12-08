@@ -165,7 +165,7 @@ async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any
   collect(roomControls);
   const values = [...refs];
   const ids = values.filter(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value));
-  const keys = values.filter(value => value.includes('/'));
+  const keys = [...new Set([...values.filter(value => value.includes('/')), 'host_center_header', 'host_agency_center_header', 'bd_center_header', 'recharge_agent_center_header'])];
   const [recent, byId, byKey] = await Promise.all([
     supabase.from('app_assets').select('*').eq('is_active', true).order('created_at', { ascending: false }).limit(120),
     ids.length ? supabase.from('app_assets').select('*').in('id', ids) : none,
