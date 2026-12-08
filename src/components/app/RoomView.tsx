@@ -788,36 +788,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const enqueueRoomGiftBar = (gift: ShopGift, sender: User, receivers: User[], quantity: number) => {
     const section: GiftTab = gift.lucky ? "lucky" : gift.animated ? "animated" : "static";
     const uniqueReceivers = [...new Map(receivers.map(receiver => [receiver.id || receiver.uid, receiver] as const)).values()];
-    const comboKey = [gift.id ?? gift.img, sender.id || sender.uid].join(":");
+    // Keep one live room ticker instead of creating repeated copies for each
+    // gift/recipient. It remains visible while gifts keep arriving and fades
+    // only after a quiet period.
+    const comboKey = "room-live-gift-stream";
     const now = Date.now();
-    // One visual animation represents the batch, while the ticker count reflects
-    // every gift delivered to every selected recipient.
     const batchGiftCount = Math.max(1, quantity) * Math.max(1, uniqueReceivers.length);
     const previous = roomGiftComboRef.current.get(comboKey);
-    const continuing = !!previous && now - previous.lastAt <= 1400;
-    const id = continuing ? previous!.id : now + Math.random();
-    const count = continuing ? previous!.count + batchGiftCount : batchGiftCount;
+    const id = previous?.id ?? now;
+    const count = (previous?.count ?? 0) + batchGiftCount;
     roomGiftComboRef.current.set(comboKey, { id, lastAt: now, count });
-    setRoomGiftBars(current => {
-      const next = continuing
-        ? current.map(item => item.k === id ? {
-            ...item,
-            count,
-            updatedAt: now,
-            receivers: [...new Map([...item.receivers, ...uniqueReceivers].map(receiver => [receiver.id || receiver.uid, receiver] as const)).values()],
-          } : item)
-        : [...current, { k: id, comboKey, gift, sender, receivers: uniqueReceivers, section, count, updatedAt: now }];
-      return next.slice(-9);
-    });
+    setRoomGiftBars([{ k: id, comboKey, gift, sender, receivers: uniqueReceivers, section, count, updatedAt: now }]);
     const oldTimer = roomGiftBarTimers.current.get(id);
     if (oldTimer) clearTimeout(oldTimer);
-    const durationMs = roomGiftBarConfig(section).durationMs;
+    const quietPeriodMs = Math.max(7000, roomGiftBarConfig(section).durationMs);
     const timer = setTimeout(() => {
       setRoomGiftBars(current => current.filter(item => item.k !== id));
       roomGiftBarTimers.current.delete(id);
       const latest = roomGiftComboRef.current.get(comboKey);
       if (latest?.id === id) roomGiftComboRef.current.delete(comboKey);
-    }, durationMs);
+    }, quietPeriodMs);
     roomGiftBarTimers.current.set(id, timer);
   };
   const presentGiftInRoom = (gift: ShopGift, sender: User, receivers: User[], targets: Array<{ dx: number; dy: number; targetSize?: number }>, quantity: number) => {
@@ -2181,8 +2171,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               ? cloud?.profiles.find(profile =>
                   String(profile.uid) === String(u.uid) ||
                   profile.id === u.id ||
-                  profile.special_id === u.sid
-                ) ?? (u.id === cloud?.profile?.id || s.uid === "me" ? cloud?.profile : undefined)
+                  profile.id === s.uid ||
+                  String(profile.uid) === String(s.uid) ||
+                  (!!u.sid && String(profile.special_id) === String(u.sid))
+                ) ?? (u.id === cloud?.profile?.id || s.uid === "me" || String(cloud?.profile?.uid ?? "") === String(s.uid) ? cloud?.profile : undefined)
               : undefined;
             const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
