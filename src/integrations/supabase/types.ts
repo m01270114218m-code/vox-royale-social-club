@@ -406,6 +406,7 @@ export type Database = {
           daily_day: number
           diamonds: number
           gift_value: number
+          gift_received_points: number
           id: string
           id_color: string | null
           last_app_at: string | null
@@ -430,6 +431,7 @@ export type Database = {
           daily_day?: number
           diamonds?: number
           gift_value?: number
+          gift_received_points?: number
           id: string
           id_color?: string | null
           last_app_at?: string | null
@@ -453,6 +455,7 @@ export type Database = {
           daily_day?: number
           diamonds?: number
           gift_value?: number
+          gift_received_points?: number
           id?: string
           id_color?: string | null
           last_app_at?: string | null
