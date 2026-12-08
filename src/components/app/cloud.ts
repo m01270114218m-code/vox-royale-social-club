@@ -52,7 +52,8 @@ export async function signMany(paths: string[]) {
   return (path: string) => {
     if (!path) return '';
     if (bundledAssets[path]) return bundledAssets[path];
-    const packaged = (bundledStorageAssets as Record<string, string>)[`app-assets:${path}`];
+    const manifest = bundledStorageAssets as Record<string, string>;
+    const packaged = manifest[`app-assets:${path}`] ?? manifest[`sada-app-assets:${path}`];
     if (packaged) return packaged;
     return signed.get(path)?.url ?? '';
   };
