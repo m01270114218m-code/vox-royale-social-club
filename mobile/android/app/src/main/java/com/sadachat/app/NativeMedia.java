@@ -34,7 +34,6 @@ import com.opensource.svgaplayer.SVGAParser;
 import com.opensource.svgaplayer.SVGAVideoEntity;
 import java.net.URL;
 import java.io.File;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -45,10 +44,10 @@ import java.util.function.Consumer;
 /** Native media bridge; view bounds are measured from the existing DOM nodes. */
 @CapacitorPlugin(name = "NativeMedia")
 public class NativeMedia extends Plugin {
-    private final Map<String, View> surfaces = new HashMap<>();
-    private final Map<String, ExoPlayer> audioPlayers = new HashMap<>();
-    private final Map<String, ExoPlayer> videoPlayers = new HashMap<>();
-    private final Map<String, SVGAParser> svgaParsers = new HashMap<>();
+    private final Map<String, View> surfaces = new ConcurrentHashMap<>();
+    private final Map<String, ExoPlayer> audioPlayers = new ConcurrentHashMap<>();
+    private final Map<String, ExoPlayer> videoPlayers = new ConcurrentHashMap<>();
+    private final Map<String, SVGAParser> svgaParsers = new ConcurrentHashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     // Storage downloads never run on Android's UI thread. Two workers cap
     // concurrent large downloads on lower-memory devices.
@@ -125,8 +124,8 @@ public class NativeMedia extends Plugin {
     @PluginMethod
     public void showImage(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
-        long generation=beginAssetRequest(id);
         if(id==null||url==null){call.reject("Missing image id or URL");return;}
+        long generation=beginAssetRequest(id);
         withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ImageView view=(ImageView)surfaces.get(id);
@@ -148,9 +147,9 @@ public class NativeMedia extends Plugin {
         @PluginMethod
     public void showSvga(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
-        long generation=beginAssetRequest(id);
         boolean loop=call.getBoolean("loop",true);
         if(id==null||url==null){call.reject("Missing SVGA id or URL");return;}
+        long generation=beginAssetRequest(id);
         withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 SVGAImageView view=(SVGAImageView)surfaces.get(id);
@@ -182,8 +181,8 @@ public class NativeMedia extends Plugin {
         @PluginMethod
     public void showVideo(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
-        long generation=beginAssetRequest(id);
         if(id==null||url==null){call.reject("Missing video id or URL");return;}
+        long generation=beginAssetRequest(id);
         withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ExoPlayer previous=videoPlayers.remove(id);if(previous!=null)previous.release();
@@ -216,8 +215,8 @@ public class NativeMedia extends Plugin {
         @PluginMethod
     public void playAudio(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
-        long generation=beginAssetRequest(id);
         if(id==null||url==null){call.reject("Missing audio id or URL");return;}
+        long generation=beginAssetRequest(id);
         withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ExoPlayer old=audioPlayers.remove(id);if(old!=null)old.release();
