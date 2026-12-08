@@ -107,6 +107,7 @@ jobs:
           set -euo pipefail
           node scripts/bundle-supabase-assets.mjs
           test -s src/generated/bundled-assets.json
+          test -s src/generated/bundled-assets-index.json
           test -d public/bundled-storage/app-assets
 
       - name: Build Android APK
