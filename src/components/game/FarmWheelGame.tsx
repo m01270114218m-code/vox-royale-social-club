@@ -10,6 +10,7 @@ import {
   CHIPS,
   ITEM_IDS,
   MAX_BET_ITEMS,
+  MAX_ROUND_STAKE,
   MULTIPLIER,
   activeGroup,
   addBet,
@@ -101,10 +102,20 @@ function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case "hydrate": {
       const sameDay = action.saved.day === action.today;
+      // A previous client could save more than the server's per-round cap.
+      // Such a round cannot have settled, so discard that local stake and resume cleanly.
+      const invalidSavedStake = totalStaked(action.saved.bets) > MAX_ROUND_STAKE;
+      const phase: Phase = invalidSavedStake ? "preparing" : action.saved.phase;
+      const bets = invalidSavedStake ? {} : action.saved.bets;
       return {
         ...state,
         ...action.saved,
-        balance: action.saved.phase === "spinning" ? action.saved.balance : Math.max(0, action.walletBalance - totalStaked(action.saved.bets)),
+        phase,
+        seconds: invalidSavedStake ? PREPARE_SECONDS : action.saved.seconds,
+        phaseStartedAt: invalidSavedStake ? Date.now() : action.saved.phaseStartedAt,
+        settlementKey: invalidSavedStake ? null : action.saved.settlementKey,
+        bets,
+        balance: phase === "spinning" ? action.saved.balance : Math.max(0, action.walletBalance - totalStaked(bets)),
         // Older saves may hold results the wheel no longer has.
         history: action.saved.history.filter(isItem),
         records: action.saved.records.filter((record) => isItem(record.outcome)),
@@ -152,7 +163,7 @@ function reducer(state: GameState, action: Action): GameState {
     }
     case "repeat": {
       const cost = totalStaked(state.lastBets);
-      if (state.phase !== "betting" || cost === 0 || state.balance < cost) return state;
+      if (state.phase !== "betting" || cost === 0 || cost > MAX_ROUND_STAKE || state.balance < cost) return state;
       if (totalStaked(state.bets) > 0 || betItems(state.lastBets).length > MAX_BET_ITEMS) {
         return state;
       }
@@ -493,6 +504,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
   const canRepeat =
     betting &&
     totalStaked(state.lastBets) > 0 &&
+    totalStaked(state.lastBets) <= MAX_ROUND_STAKE &&
     totalStaked(state.bets) === 0 &&
     betItems(state.lastBets).length <= MAX_BET_ITEMS &&
     state.balance >= totalStaked(state.lastBets);
