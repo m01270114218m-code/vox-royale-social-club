@@ -68,6 +68,24 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
     }catch(e){toast(e instanceof Error?e.message:'تعذّر قراءة صور تخزين المستخدم');}
     finally{setLoadingUserImages(false);}
   };
+  const selectUserStorageImage=async(path:string)=>{
+    if(!data?.profile?.id||!path)return;
+    setBusy(true);
+    try{
+      const {data:file,error:downloadError}=await supabase.storage.from('media').download(path);
+      if(downloadError||!file)throw new Error(downloadError?.message||'تعذّر تنزيل الصورة');
+      const ext=(path.split('.').pop()||'webp').toLowerCase().replace(/[^a-z0-9]/g,'')||'webp';
+      const destination=`agency/${data.profile.id}/${crypto.randomUUID()}.${ext}`;
+      const {error:uploadError}=await supabase.storage.from('app-assets').upload(destination,file,{contentType:file.type||'image/webp',upsert:false});
+      if(uploadError)throw new Error(uploadError.message);
+      const {data:signed,error:signedError}=await supabase.storage.from('app-assets').createSignedUrl(destination,3600);
+      if(signedError)throw new Error(signedError.message);
+      setImage(destination);
+      setAgencyImageUrl(signed?.signedUrl??'');
+      toast.success('تم اختيار صورة من تخزين المستخدم');
+    }catch(e){toast(e instanceof Error?e.message:'تعذّر استيراد الصورة');}
+    finally{setBusy(false);}
+  };
   const upload=async(file:File)=>{
     if(!data?.profile)return;
     setBusy(true);
@@ -100,7 +118,7 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
           <Input aria-label="اسم الوكالة" className={input} placeholder={ag?.name||'اسم الوكالة'} value={name} onChange={e=>setName(e.target.value)}/>
           <Input aria-label="إعلان الوكالة" className={input} placeholder={ag?.slogan||'إعلان الوكالة'} value={slogan} onChange={e=>setSlogan(e.target.value)}/>
           <label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={useUserStorage} onChange={e=>{setUseUserStorage(e.target.checked);if(e.target.checked&&userStorageImages.length===0)void loadUserStorageImages();}}/> اختيار صورة من تخزين المستخدم</label>
-          {useUserStorage&&<div className="space-y-1"><select disabled={loadingUserImages||!userStorageImages.length} className="h-10 w-full rounded-xl bg-secondary px-3 text-[11px]" value={image} onChange={e=>{const selected=userStorageImages.find(x=>x.path===e.target.value);setImage(e.target.value);if(selected)setAgencyImageUrl(selected.url);}}><option value="">{loadingUserImages?'جارٍ تحميل صورك...':'اختر صورة من التخزين'}</option>{userStorageImages.map(x=><option key={x.path} value={x.path}>{x.name}</option>)}</select><Button type="button" size="sm" variant="outline" disabled={loadingUserImages} onClick={()=>void loadUserStorageImages()}>تحديث الصور</Button></div>}
+          {useUserStorage&&<div className="space-y-1"><select disabled={loadingUserImages||!userStorageImages.length} className="h-10 w-full rounded-xl bg-secondary px-3 text-[11px]" value={image} onChange={e=>{if(e.target.value)void selectUserStorageImage(e.target.value);}}><option value="">{loadingUserImages?'جارٍ تحميل صورك...':'اختر صورة من التخزين'}</option>{userStorageImages.map(x=><option key={x.path} value={x.path}>{x.name}</option>)}</select><Button type="button" size="sm" variant="outline" disabled={loadingUserImages} onClick={()=>void loadUserStorageImages()}>تحديث الصور</Button></div>}
           <label className="block text-[11px]">أو ارفع صورة جديدة<input disabled={busy} type="file" accept="image/webp,image/png,image/jpeg" onChange={e=>{const f=e.target.files?.[0];if(f)void upload(f);}} className="mt-1 block w-full text-[10px]"/></label>
           <Button className="w-full" disabled={busy||!(name.trim()||ag?.name)} onClick={async()=>{await perform('agency_edit',{name:name||ag?.name||'',slogan:slogan||ag?.slogan||'',image_path:image||ag?.image_path||''});setAgencySettingsOpen(false);await qc.invalidateQueries({queryKey:['cloud']});}}>حفظ الاسم والصورة والإعلان</Button>
       </section>}
