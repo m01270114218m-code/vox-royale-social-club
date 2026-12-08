@@ -247,7 +247,7 @@ export async function fetchCloud() {
   const [
     catalog, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings,
     items, equippedItems, follows, notifications, ledger, roomControlsResult,
-    userRooms, roomMembers, ownResult, ownRecharges, hostCenterSectionsResult,
+    userRooms, _roomMembersUnused, ownResult, ownRecharges, hostCenterSectionsResult,
   ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
     id ? supabase.from('profiles').select('*').order('uid').limit(200) : none,
@@ -264,11 +264,16 @@ export async function fetchCloud() {
     id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(50) : none,
     supabase.from('room_controls').select('*'),
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
-    id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
+    none, // Room memberships are loaded after the room list so unrelated rooms are not scanned.
     id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     id ? supabase.from('recharge_requests').select('*').eq('user_id', id).order('created_at', { ascending: false }).limit(100) : none,
     id ? (supabase as any).from('host_center_sections').select('config') : none,
   ]);
+  // Only count memberships for the rooms actually displayed in this snapshot.
+  const visibleRoomIds = [...new Set((userRooms.data ?? []).map((room: any) => String(room.id)).filter(Boolean))];
+  const roomMembers = id && visibleRoomIds.length
+    ? await (supabase as any).from('room_members').select('room_id,user_id').in('room_id', visibleRoomIds).limit(5000)
+    : { data: [], error: null };
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
   // Run the admin-only queues alongside the asset metadata request instead of
