@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {children}
       {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom || isUserProfile} />}
-      {!routeRoom && !isUserProfile && session && cloud && roomExists(session) && !isLogin && <MiniRoom id={session} lifted={showNav} />}
+      {!routeRoom && session && cloud && roomExists(session) && !isLogin && <MiniRoom id={session} lifted={showNav} />}
       {auth && !isLogin && !routeRoom && <DailyCard />}
       <SplashAd />
       {showNav && (
