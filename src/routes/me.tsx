@@ -65,15 +65,15 @@ function Me() {
           <div><p className="text-gold-grad text-[28px] font-black leading-none">VIP</p><p className="mt-1 text-[11px] text-primary-foreground/80">افتح VIP للاستمتاع بالامتيازات المميزة</p></div>
           <img src={badgeArt.gift} alt="" className="h-14 w-14 drop-shadow-lg" />
         </Link>
-        <div className="surface grid grid-cols-4 py-3">
-          {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={g.i} alt="" className="h-10 w-10" /><span className="text-[12px] font-bold text-navy">{g.l}</span></Link>)}
+        <div className="surface grid grid-cols-4 py-2.5">
+          {grid.map((g) => <Link key={g.l} to={g.to} className="press flex flex-col items-center gap-1"><img src={g.i} alt="" className="h-9 w-9" /><span className="text-[11px] font-bold text-navy">{g.l}</span></Link>)}
         </div>
         <Wardrobe />
         <div className="grid grid-cols-2 gap-2.5">
           {agents.map((g) => (
-            <Link key={g.l} to={g.to} className="agent-tile press relative flex flex-col items-center gap-1 overflow-hidden rounded-2xl px-2 py-3 text-center">
-              <img src={g.i} alt="" className="h-12 w-12 shrink-0 drop-shadow-md" />
-              <span className="w-full min-w-0"><span className="block truncate text-[13.5px] font-black text-navy">{g.l}</span><span className="block truncate text-[10.5px] text-muted-foreground">{g.d}</span></span>
+            <Link key={g.l} to={g.to} className="agent-tile press relative flex flex-col items-center gap-1 overflow-hidden rounded-xl px-2 py-2.5 text-center">
+              <img src={g.i} alt="" className="h-10 w-10 shrink-0 drop-shadow-md" />
+              <span className="w-full min-w-0"><span className="block truncate text-[12.5px] font-black text-navy">{g.l}</span><span className="block truncate text-[10.5px] text-muted-foreground">{g.d}</span></span>
             </Link>
           ))}
         </div>
