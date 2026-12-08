@@ -918,18 +918,65 @@ function VipProtectionSettings(p: P) {
 
 function DailyGiftSettings(p: P) {
   const { read, update } = useSetting(p);
-  const cfg = read("daily_reward_gift");
-  const giftId = typeof cfg["catalog_id"] === "string" ? String(cfg["catalog_id"]) : "";
-  const quantity = Math.max(1, Math.min(100, Number(cfg["quantity"] ?? 1) || 1));
-  const [quantityText, setQuantityText] = useState(String(quantity));
-  useEffect(() => setQuantityText(String(quantity)), [quantity]);
-  const gifts = p.d.catalog.filter(item => item.kind === "gift" && item.enabled && !!item.url);
-  return <Block title="هدية مكافأة الدخول اليومية">
-    <p className="mb-2 text-[11px] text-muted-foreground">تُضاف الهدية تلقائيًا إلى حقيبة المستخدم عند نجاح مكافأة الدخول اليومية، وتُجمع الكمية في الحقيبة إذا تكرر الاستلام.</p>
-    <div className="flex items-center justify-between py-2 text-[12px] font-bold text-navy"><span>تفعيل هدية الدخول</span><Switch checked={cfg["enabled"] === true} onCheckedChange={enabled => void update("daily_reward_gift", { enabled })} /></div>
-    <Field label="الهدية التي يحصل عليها المستخدم"><select className={fieldClass} value={giftId} onChange={e => void update("daily_reward_gift", { catalog_id: e.target.value || null })}><option value="">اختر هدية</option>{gifts.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
-    <Field label="عدد نسخ الهدية لكل دخول"><Input type="number" min="1" max="100" className={fieldClass} value={quantityText} onChange={e => setQuantityText(e.target.value)} onBlur={() => void update("daily_reward_gift", { quantity: Math.max(1, Math.min(100, Number(quantityText) || 1)) })} /></Field>
-  </Block>;
+  const cfg = read("daily_rewards");
+  const defaults = [
+    { coins: 15000, vip: 0, vip_days: 1, frame_id: null, entry_id: null },
+    { coins: 20000, vip: 0, vip_days: 1, frame_id: null, entry_id: null },
+    { coins: 0, vip: 2, vip_days: 1, frame_id: null, entry_id: null },
+    { coins: 0, vip: 3, vip_days: 1, frame_id: null, entry_id: null },
+    { coins: 15000, vip: 3, vip_days: 1, frame_id: null, entry_id: null },
+    { coins: 0, vip: 5, vip_days: 1, frame_id: null, entry_id: null },
+    { coins: 20000, vip: 5, vip_days: 1, frame_id: null, entry_id: null },
+  ];
+  const days = Array.isArray(cfg["days"]) ? cfg["days"].map((v, i) => ({ ...defaults[i % 7], ...obj(v as Json) })) : defaults;
+  const assets = p.assets.filter(a => a.is_active !== false);
+  const frames = p.d.catalog.filter(item => item.kind === "frame" && item.enabled);
+  const entries = p.d.catalog.filter(item => item.kind === "entry" && item.enabled);
+  const updateDays = (index: number, patch: Record<string, Json>) => {
+    const next = days.map((day, i) => i === index ? { ...day, ...patch } : day);
+    void update("daily_rewards", { days: next as unknown as Json });
+  };
+  const selectAsset = (label: string, key: "card_background_asset_id" | "card_header_asset_id") => (
+    <Field label={label}>
+      <select className={fieldClass} value={String(cfg[key] ?? "")} onChange={e => void update("daily_rewards", { [key]: e.target.value || null })}>
+        <option value="">التصميم الافتراضي</option>
+        {assets.map(asset => <option key={asset.id} value={asset.id}>{asset.name || asset.title || asset.asset_key}</option>)}
+      </select>
+    </Field>
+  );
+  const bg = assets.find(a => a.id === String(cfg["card_background_asset_id"] ?? ""));
+  const header = assets.find(a => a.id === String(cfg["card_header_asset_id"] ?? ""));
+  return <>
+    <Block title="مكافآت تسجيل الدخول كل 24 ساعة" right={<Switch checked={cfg["enabled"] !== false} onCheckedChange={enabled => void update("daily_rewards", { enabled })} />}>
+      <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">حدد مكافأة مستقلة لكل يوم من الأيام السبعة. بعد اليوم السابع تبدأ الدورة من اليوم الأول. لا يمكن للمستخدم الاستلام إلا بعد مرور 24 ساعة كاملة من آخر استلام.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="عملات لكل يوم"><span className="text-[10px] text-muted-foreground">تُضاف إلى محفظة المستخدم</span></Field>
+        <Field label="مدة VIP بالأيام"><span className="text-[10px] text-muted-foreground">تُحسب عند منح VIP</span></Field>
+      </div>
+      <div className="space-y-3">
+        {days.map((day, index) => <div key={index} className="rounded-xl border border-border/70 bg-secondary/40 p-3">
+          <div className="mb-2 flex items-center justify-between"><b className="text-[12px] text-navy">مكافأة اليوم {index + 1}</b><span className="text-[10px] text-muted-foreground">بعد 24 ساعة</span></div>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="عدد العملات"><Input type="number" min="0" max="100000000" className={fieldClass} defaultValue={String(day["coins"] ?? 0)} onBlur={e => updateDays(index, { coins: Math.max(0, Math.min(100000000, Math.floor(Number(e.target.value) || 0))) })} /></Field>
+            <Field label="مستوى VIP (0 للإيقاف)"><Input type="number" min="0" max="6" className={fieldClass} defaultValue={String(day["vip"] ?? 0)} onBlur={e => updateDays(index, { vip: Math.max(0, Math.min(6, Math.floor(Number(e.target.value) || 0))) })} /></Field>
+            <Field label="مدة VIP بالأيام"><Input type="number" min="1" max="365" className={fieldClass} defaultValue={String(day["vip_days"] ?? 1)} onBlur={e => updateDays(index, { vip_days: Math.max(1, Math.min(365, Math.floor(Number(e.target.value) || 1))) })} /></Field>
+            <Field label="إطار كمكافأة"><select className={fieldClass} value={String(day["frame_id"] ?? "")} onChange={e => updateDays(index, { frame_id: e.target.value || null })}><option value="">بدون إطار</option>{frames.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+            <Field label="دخولية كمكافأة"><select className={fieldClass} value={String(day["entry_id"] ?? "")} onChange={e => updateDays(index, { entry_id: e.target.value || null })}><option value="">بدون دخولية</option>{entries.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></Field>
+          </div>
+        </div>)}
+      </div>
+      <p className="mt-2 text-[10px] text-muted-foreground">تُضاف الإطارات والدخوليات إلى حقيبة المستخدم تلقائيًا. مدة العنصر حسب مدة الصلاحية المحددة له في الكتالوج.</p>
+    </Block>
+    <Block title="تصميم بطاقة تسجيل الدخول وصورها">
+      <p className="mb-2 text-[11px] text-muted-foreground">اختر صورة خلفية البطاقة وصورة العنوان من مكتبة الأصول. تظهر صورة الإطار أو الدخولية المختارة داخل بطاقة اليوم الذي سيحصل عليها المستخدم.</p>
+      {selectAsset("خلفية البطاقة بالكامل", "card_background_asset_id")}
+      {selectAsset("صورة العنوان / الزخرفة أعلى البطاقة", "card_header_asset_id")}
+      <div className="grid grid-cols-2 gap-2">
+        {bg?.url && <div className="rounded-xl border border-border p-2"><Media src={bg.url} mime={bg.mime || bg.mime_type} className="h-20 w-full rounded-lg" /><p className="mt-1 text-[10px] font-bold">معاينة الخلفية</p></div>}
+        {header?.url && <div className="rounded-xl border border-border p-2"><Media src={header.url} mime={header.mime || header.mime_type} className="h-20 w-full rounded-lg" /><p className="mt-1 text-[10px] font-bold">معاينة صورة العنوان</p></div>}
+      </div>
+    </Block>
+  </>;
 }
 function AnimatedEmojiSettings({ d, save, refresh }: P) {
   const { read, update } = useSetting({ d, save });
