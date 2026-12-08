@@ -1567,13 +1567,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (event.id && !seenRoomGiftPointEventsRef.current.has(event.id)) {
           seenRoomGiftPointEventsRef.current.add(event.id);
           void (async () => {
-            const { data, error } = await (supabase as any).from("gift_reward_ledger")
-              .select("points")
-              .eq("gift_event_id", event.id)
-              .eq("receiver_id", event.receiver_id)
-              .is("reversed_at", null);
-            if (error || !Array.isArray(data)) return;
-            const awarded = data.reduce((sum: number, row: any) => sum + Math.max(0, Number(row?.points ?? 0)), 0);
+            // The ledger is protected by RLS; use the narrow security-definer
+            // RPC so the client can read only the confirmed points for this event.
+            const { data, error } = await (supabase as any).rpc("room_gift_event_charisma", {
+              p_gift_event_id: event.id,
+              p_receiver_id: event.receiver_id,
+            });
+            if (error) return;
+            const awarded = Math.max(0, Number(data ?? 0));
             if (awarded > 0) {
               setRoomSessionGiftPoints(current => ({
                 ...current,
