@@ -33,6 +33,8 @@ function WalletPage() {
   const [diamondsToOpen, setDiamondsToOpen] = useState(0);
   const [exchangeBusy, setExchangeBusy] = useState(false);
   const [paymentMethodId, setPaymentMethodId] = useState("");
+  const [customMode,setCustomMode]=useState(false);
+  const [customCoins,setCustomCoins]=useState('10000');
   const rechargeCatalog = useQuery({queryKey:["wallet-recharge-catalog",me],enabled:!!me,staleTime:30000,queryFn:async()=>{
     const [packages,methods,banners,agents,assigned] = await Promise.all([
       (supabase as any).from("recharge_packages").select("*").eq("is_active",true).order("sort_order"),
@@ -50,6 +52,8 @@ function WalletPage() {
     return {packages:packages.data??[],methods:methods.data??[],banners:banners.data??[],agents:agents.data??[],assigned:assigned.data??null,assets:resolvedAssets};
   }});
   const rechargeData=rechargeCatalog.data;
+  const customQuoteQuery=useQuery({queryKey:['custom-recharge-quote',customCoins],enabled:customMode&&!!me&&Number(customCoins)>0,queryFn:async()=>{const {data,error}=await (supabase as any).rpc('get_custom_recharge_quote',{p_coins:Number(customCoins)});if(error)throw error;return data??{};},staleTime:15000});
+  const availableMethods=(rechargeData?.methods??[]).filter((m:any)=>!customMode||m.currency_code==='USD');
   const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
   const pack:any=availablePacks[Math.min(sel,availablePacks.length-1)]??packs[0];
   const packCoins=Number(pack.total_coins??pack.c??0);
@@ -57,13 +61,18 @@ function WalletPage() {
   const countryCode=({EGYPT:'EG','مصر':'EG',YEMEN:'YE','اليمن':'YE','SAUDI ARABIA':'SA','السعودية':'SA','UNITED ARAB EMIRATES':'AE','الإمارات':'AE'} as Record<string,string>)[countryRaw.toUpperCase()]??countryRaw.toUpperCase();
   const priceForPack=(p:any)=>{const local=p.local_prices?.[countryCode]??p.local_prices?.[countryRaw];return local?.amount!=null?`${Number(local.amount).toLocaleString('en')} ${local.currency??'EGP'}`:p.price_usd!=null?`${Number(p.price_usd).toFixed(2)}`:p.p;};
   const packPrice=priceForPack(pack);
-  const selectedPayment=rechargeData?.methods?.find((m:any)=>m.id===paymentMethodId);
+  const selectedPayment=availableMethods.find((m:any)=>m.id===paymentMethodId);
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
   const request = async () => {
     setBusy(true);
     try{
-      if(pack.id){
+      if(customMode){
+        const {error}=await (supabase as any).rpc("request_custom_recharge",{p_coins:Number(customCoins),p_payment_method_id:paymentMethodId||null,p_note:note.trim()});
+        if(error)throw error;
+        toast.success("تم إرسال طلب الشحن المخصص للمراجعة");
+        setNote("");setTab(1);await qc.invalidateQueries({queryKey:["cloud"]});
+      }else if(pack.id){
         const {error}=await (supabase as any).rpc("request_package_recharge",{p_package_id:pack.id,p_payment_method_id:paymentMethodId||null,p_note:note.trim()});
         if(error)throw error;
         toast.success("تم إرسال طلب الشحن للمراجعة");
@@ -113,7 +122,8 @@ function WalletPage() {
 
         {tab === 0 && (
           <>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex gap-2 rounded-xl bg-secondary p-1"><button type="button" onClick={()=>{setCustomMode(false);setPaymentMethodId('');}} className={`flex-1 rounded-lg py-2 text-[11px] font-bold ${!customMode?'bg-background text-primary shadow':'text-muted-foreground'}`}>الباقات الجاهزة</button><button type="button" onClick={()=>{setCustomMode(true);setPaymentMethodId('');}} className={`flex-1 rounded-lg py-2 text-[11px] font-bold ${customMode?'bg-background text-primary shadow':'text-muted-foreground'}`}>شحن بمبلغ مخصص</button></div>
+            {!customMode&&<div className="grid grid-cols-3 gap-2">
               {availablePacks.map((p:any, i:number) => (
                 <button key={p.id??p.c} onClick={() => setSel(i)} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
                   {(p.b || Number(p.bonus_coins??0)>0) && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b??`+${Number(p.bonus_coins).toLocaleString("en")} إضافي`}</span>}
@@ -122,12 +132,13 @@ function WalletPage() {
                   <span className="text-[11.5px] font-bold text-muted-foreground">{priceForPack(p)}</span>
                 </button>
               ))}
-            </div>
-            {rechargeData?.methods?.length>0&&<div className="space-y-2"><p className="text-[12px] font-bold text-muted-foreground">طريقة الدفع</p><div className="grid grid-cols-2 gap-2">{rechargeData.methods.map((m:any)=>{const logo=(rechargeData.assets??[]).find((a:any)=>a.id===m.logo_asset_id);return <button type="button" key={m.id} onClick={()=>setPaymentMethodId(m.id)} className={`flex items-center gap-2 rounded-xl border-2 p-2 text-right ${paymentMethodId===m.id?'border-primary bg-primary/5':'border-transparent bg-secondary'}`}><img src={logo?.url||ui.coin} alt="" className="h-8 w-8 rounded-lg object-contain"/><span className="min-w-0"><b className="block truncate text-[11px]">{m.name}</b><small className="text-[9px] text-muted-foreground">{m.fee_percent}% رسوم</small></span></button>;})}</div>{selectedPayment?.description&&<p className="text-[10px] text-muted-foreground">{selectedPayment.description}</p>}{selectedPayment?.payment_url&&<a href={selectedPayment.payment_url} target="_blank" rel="noreferrer" className="inline-block text-[11px] font-bold text-primary underline">فتح صفحة الدفع أو تعليمات التحويل</a>}{paymentMethodId&&<p className="text-[10px] text-muted-foreground">يتم اعتماد الشحن بعد التحقق من العملية.</p>}</div>}
+            </div>            </div>}
+            {customMode&&<div className="surface space-y-2 p-3"><label className="block text-[12px] font-bold text-muted-foreground">عدد العملات المطلوب شحنها<input type="number" min="1" value={customCoins} onChange={e=>setCustomCoins(e.target.value)} className="mt-1 w-full rounded-xl bg-secondary px-3 py-2.5 text-[14px] text-navy outline-none ring-1 ring-border"/></label>{customQuoteQuery.isLoading&&<p className="text-[10px] text-muted-foreground">جارٍ حساب السعر...</p>}{customQuoteQuery.data?.enabled?<div className="flex items-center justify-between rounded-lg bg-primary/5 p-3"><span className="text-[11px]">السعر حسب تسعير الإدارة</span><b className="text-[16px] text-primary">${Number(customQuoteQuery.data.price_usd).toFixed(2)}</b></div>:<p className="text-[10px] text-muted-foreground">{customQuoteQuery.data?.message||'أدخل كمية صحيحة لمعرفة السعر'}</p>}</div>}
+            {availableMethods.length>0&&<div className="space-y-2"><p className="text-[12px] font-bold text-muted-foreground">طريقة الدفع</p><div className="grid grid-cols-2 gap-2">{availableMethods.map((m:any)=>{const logo=(rechargeData.assets??[]).find((a:any)=>a.id===m.logo_asset_id);return <button type="button" key={m.id} onClick={()=>setPaymentMethodId(m.id)} className={`flex items-center gap-2 rounded-xl border-2 p-2 text-right ${paymentMethodId===m.id?'border-primary bg-primary/5':'border-transparent bg-secondary'}`}><img src={logo?.url||ui.coin} alt="" className="h-8 w-8 rounded-lg object-contain"/><span className="min-w-0"><b className="block truncate text-[11px]">{m.name}</b><small className="text-[9px] text-muted-foreground">{m.fee_percent}% رسوم</small></span></button>;})}</div>{selectedPayment?.description&&<p className="text-[10px] text-muted-foreground">{selectedPayment.description}</p>}{selectedPayment?.payment_url&&<a href={selectedPayment.payment_url} target="_blank" rel="noreferrer" className="inline-block text-[11px] font-bold text-primary underline">فتح صفحة الدفع أو تعليمات التحويل</a>}{paymentMethodId&&<p className="text-[10px] text-muted-foreground">يتم اعتماد الشحن بعد التحقق من العملية.</p>}</div>}
             <label className="block text-[12px] font-bold text-muted-foreground">ملاحظة للإدارة (اختياري)
               <textarea value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="مثال: رقم عملية التحويل أو وسيلة الدفع" className="mt-1 w-full resize-none rounded-xl bg-secondary px-3 py-2 text-[13px] text-navy outline-none ring-1 ring-border focus:ring-primary" />
             </label>
-            <button disabled={busy || !me || (rechargeData?.methods?.length>0&&!paymentMethodId)} onClick={() => void request()} className="press w-full rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-md disabled:opacity-60">{busy ? "جارٍ الإرسال…" : `طلب شحن ${packCoins.toLocaleString("en")} · ${packPrice}`}</button>
+            <button disabled={busy || !me || (availableMethods.length>0&&!paymentMethodId) || (customMode&&(!customQuoteQuery.data?.enabled||!Number(customCoins)))} onClick={() => void request()} className="press w-full rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-md disabled:opacity-60">{busy ? "جارٍ الإرسال…" : customMode?`طلب شحن ${Number(customCoins).toLocaleString("en")} عملة · ${Number(customQuoteQuery.data?.price_usd??0).toFixed(2)}`:`طلب شحن ${packCoins.toLocaleString("en")} · ${packPrice}`}</button>
             <p className="text-center text-[11px] text-muted-foreground">يصل طلبك للإدارة، وتصلك رسالة في «رسمي» عند القبول أو الرفض.</p>
           </>
         )}
