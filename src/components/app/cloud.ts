@@ -89,6 +89,9 @@ function bundledStorageUrl(value: string | null | undefined): string {
     return manifest[`${bucket}:${objectPath}`] ?? '';
   } catch { return ''; }
 }
+export function bundledMediaAsset(value: string | null | undefined): string {
+  return bundledStorageUrl(value);
+}
 const mediaStoragePath = (value: string): string | null => {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
@@ -115,7 +118,10 @@ const mediaStoragePath = (value: string): string | null => {
 export async function signMediaMany(values: string[]) {
   const paths = [...new Set(values.map(value => mediaStoragePath(value)).filter((path): path is string => !!path))];
   const now = Date.now();
-  const need = paths.filter(path => (signedMedia.get(path)?.until ?? 0) < now);
+  // APK-bundled media must never be signed or fetched from Supabase. Resolve it
+  // directly from the local manifest and sign only paths absent from the APK.
+  const remotePaths = paths.filter(path => !bundledStorageUrl(`media:${path}`));
+  const need = remotePaths.filter(path => (signedMedia.get(path)?.until ?? 0) < now);
   const batches: string[][] = [];
   for (let offset = 0; offset < need.length; offset += 40) batches.push(need.slice(offset, offset + 40));
   let cursor = 0;
