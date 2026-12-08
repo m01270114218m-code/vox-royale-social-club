@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState, useCloudStateSlice } from "./cloud-state";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { useCloud, cloudAction } from './cloud';
+import { useCloud, cloudAction, fetchCloudProfilesByIds } from './cloud';
 import { ChatText } from './ChatText';
 import { RoomMusic } from './RoomMusic';
 import { useAgoraRoom } from './voice';
@@ -179,6 +179,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const cloudProfile = useCloudStateSlice('profile');
   const cloudProfiles = useCloudStateSlice('profiles');
   const cloudCatalog = useCloudStateSlice('catalog');
+  const hydratedRoomProfilesRef = useRef(new Set<string>());
   const cloudItems = useCloudStateSlice('items');
   const roomGiftDisplayRaw = cloudSettings.find(row => row.key === "gift_display")?.value
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
@@ -1101,6 +1102,32 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, roomMicCount]);
 
+
+  // Fetch full profile records only for people in the active room. The app-wide
+  // snapshot is deliberately small; room participants are hydrated on demand.
+  useEffect(() => {
+    if (!live || !membershipReady) return;
+    const ids = [...new Set([...roomMemberIds, room.ownerId || room.hostId]
+      .filter((value): value is string => !!value && value !== "me"))];
+    const known = new Set(cloudProfiles.map(profile => String(profile.id)));
+    const missing = ids.filter(uid => !known.has(uid) && !hydratedRoomProfilesRef.current.has(uid));
+    if (!missing.length) return;
+    missing.forEach(uid => hydratedRoomProfilesRef.current.add(uid));
+    let cancelled = false;
+    void fetchCloudProfilesByIds(missing).then(rows => {
+      if (cancelled || !rows.length) return;
+      queryClient.setQueryData(["cloud", cloudProfile?.id ?? "public"], (current: any) => {
+        if (!current) return current;
+        const byId = new Map((current.profiles ?? []).map((profile: any) => [String(profile.id), profile]));
+        for (const row of rows) byId.set(String(row.id), row);
+        return { ...current, profiles: [...byId.values()].slice(-500) };
+      });
+    }).catch(error => {
+      missing.forEach(uid => hydratedRoomProfilesRef.current.delete(uid));
+      if (!cancelled) console.warn("[room] participant profiles unavailable:", error);
+    });
+    return () => { cancelled = true; };
+  }, [live, membershipReady, roomMemberIds.join("|"), room.ownerId, room.hostId, cloudProfiles, cloudProfile?.id, queryClient]);
 
   // Typing is ephemeral room activity: broadcast only the user's ID and typing flag,
   // never the text being composed.
