@@ -176,7 +176,7 @@ function AgencyManagerDashboard({snapshot,loading,error,onRetry}:{snapshot:any;l
   const pending=earnings.filter((x:any)=>x.status==='pending').reduce((n:number,x:any)=>n+Number(x.currency_amount??0),0);
   const approved=earnings.filter((x:any)=>x.status==='approved').reduce((n:number,x:any)=>n+Number(x.currency_amount??0),0);
   const progress=Number(snapshot?.target_progress??0),target=Number(snapshot?.target?.target_points??0);
-  const availableWithdrawalMethods=availableWithdrawalMethods.filter((m:any)=>!snapshot?.wallet?.currency_code||m.currency_code===snapshot.wallet.currency_code);
+  const availableWithdrawalMethods=(snapshot?.withdrawal_methods??[]).filter((m:any)=>!snapshot?.wallet?.currency_code||m.currency_code===snapshot.wallet.currency_code);
   const percent=target?Math.min(100,progress*100/target):0;
   return <div className="space-y-3">
     <div className="surface space-y-3 p-3">
