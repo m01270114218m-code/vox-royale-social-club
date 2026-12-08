@@ -2432,6 +2432,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <Media
               src={bigGift.g.img}
               mime={bigGift.g.mime}
+              priority
               introSkipSeconds={0}
               muted={bigGift.phase === "shrinking" || !!bigGift.g.soundUrl}
               onReady={bigGift.onMediaReady}
@@ -2462,6 +2463,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <Media
               src={fly.img}
               mime={fly.mime}
+              priority
               autoPlay
               muted={!!fly.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(fly.img)}
               alt=""
@@ -2721,7 +2723,7 @@ function RoomGiftBar({ item, asset, height }: {
       boxShadow: asset?.url ? "none" : "0 5px 20px rgba(0,0,0,.38)",
     }}
   >
-    {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={() => setAssetReady(true)} /> }
+    {asset?.url && <Media src={asset.url} mime={asset.mime ?? ""} priority alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={() => setAssetReady(true)} /> }
     <div className="relative z-[1] flex min-w-0 flex-1 items-center gap-1.5">
       <Avatar img={item.sender.avatar} frame={item.sender.frame} size={30} />
       <div className="min-w-0 flex-1 leading-tight">
@@ -2734,7 +2736,7 @@ function RoomGiftBar({ item, asset, height }: {
       <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-transparent">
         {mediaKind(item.gift.img, item.gift.mime) === "video"
           ? <video src={item.gift.img} autoPlay muted loop playsInline preload="auto" className="h-full w-full rounded-[10px] bg-transparent object-contain" />
-          : <Media src={item.gift.img} mime={item.gift.mime} alt="" loop className="h-full w-full rounded-[10px] bg-transparent object-contain" /> }
+          : <Media src={item.gift.img} mime={item.gift.mime} priority alt="" loop className="h-full w-full rounded-[10px] bg-transparent object-contain" /> }
       </span>
     </div>
     <div className="relative z-[1] flex min-w-0 flex-1 items-center justify-end gap-1.5">
@@ -3172,6 +3174,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         <Media
           src={cloud.url}
           mime={cloud.mime}
+          priority
           alt=""
           controls={false}
           muted={Boolean(sound)}
@@ -3186,7 +3189,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       {(!vipActive || showEntryStrip) && <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${entryBar ? "bg-transparent" : u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        {entryBar && <Media src={entryBar} mime={entryBarAsset?.mime ?? ''} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
+        {entryBar && <Media src={entryBar} mime={entryBarAsset?.mime ?? ''} priority alt="" className="pointer-events-none absolute inset-0 h-full w-full object-fill" />}
         <div className={`entry-strip-track relative z-10 flex h-full w-max items-center gap-2 px-3 ${entryBar ? "text-white drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]" : ""}`}>
           <Avatar img={u.avatar} frame={u.frame} size={34} />
           <span className="rounded-full bg-black/35 px-3 py-1 text-[15px] font-black leading-tight text-white shadow-sm">
