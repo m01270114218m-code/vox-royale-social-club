@@ -195,7 +195,7 @@ export async function fetchCloud() {
   const [
     catalog, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings,
     items, equippedItems, follows, notifications, ledger, roomControlsResult,
-    userRooms, roomMembers, ownResult,
+    userRooms, roomMembers, ownResult, ownRecharges,
   ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
@@ -214,6 +214,7 @@ export async function fetchCloud() {
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
     id ? supabase.from('profiles').select('*').eq('id', id).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    id ? supabase.from('recharge_requests').select('*').eq('user_id', id).order('created_at', { ascending: false }).limit(100) : none,
   ]);
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
@@ -248,7 +249,7 @@ export async function fetchCloud() {
   // Admin-only audit and recharge queries were started in parallel with asset metadata above.
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
-  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
+  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers, ownRecharges })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
   }
   const now = Date.now();
@@ -378,7 +379,7 @@ export async function fetchCloud() {
     const assetId = String(assignment.asset_id);
     sectionsByAsset.set(assetId, [...(sectionsByAsset.get(assetId) ?? []), String(assignment.section)]);
   }
-  return { profile, roles: ownRoles, catalog: list, giftRewardPolicies: giftRewardPolicies.data ?? [], assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
+  return { profile, roles: ownRoles, catalog: list, giftRewardPolicies: giftRewardPolicies.data ?? [], assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: isAdmin ? (recharges.data ?? []) : (ownRecharges.data ?? []) };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
