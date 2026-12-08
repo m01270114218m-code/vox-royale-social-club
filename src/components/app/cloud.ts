@@ -245,12 +245,12 @@ export async function fetchCloud() {
   // One request wave: the old implementation waited for three sequential
   // Promise.all groups before it even began loading asset metadata.
   const [
-    catalog, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings,
+    catalog, _profilesUnused, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings,
     items, equippedItems, follows, notifications, ledger, roomControlsResult,
     userRooms, _roomMembersUnused, ownResult, ownRecharges, hostCenterSectionsResult,
   ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
-    id ? supabase.from('profiles').select('*').order('uid').limit(200) : none,
+    none, // Profiles are fetched after role lookup so admin access keeps its full user list.
     id ? supabase.from('user_roles').select('*') : none,
     supabase.from('app_settings').select('*'),
     id ? (supabase as any).from('gift_reward_policies').select('*') : none,
@@ -269,13 +269,18 @@ export async function fetchCloud() {
     id ? supabase.from('recharge_requests').select('*').eq('user_id', id).order('created_at', { ascending: false }).limit(100) : none,
     id ? (supabase as any).from('host_center_sections').select('config') : none,
   ]);
-  // Only count memberships for the rooms actually displayed in this snapshot.
-  const visibleRoomIds = [...new Set((userRooms.data ?? []).map((room: any) => String(room.id)).filter(Boolean))];
-  const roomMembers = id && visibleRoomIds.length
-    ? await (supabase as any).from('room_members').select('room_id,user_id').in('room_id', visibleRoomIds).limit(5000)
-    : { data: [], error: null };
   const ownRoles = (roles.data ?? []).filter(r => r.user_id === id).map(r => r.role);
   const isAdmin = ownRoles.includes('admin');
+  // Keep the signed-in user's base snapshot small. Admins retain the complete
+  // existing user-management window; ordinary clients hydrate active-room users
+  // separately when they actually enter a room.
+  const visibleRoomIds = [...new Set((userRooms.data ?? []).map((room: any) => String(room.id)).filter(Boolean))];
+  const [profiles, roomMembers] = await Promise.all([
+    id ? supabase.from('profiles').select('*').order('uid').limit(isAdmin ? 1000 : 200) : none,
+    id && visibleRoomIds.length
+      ? (supabase as any).from('room_members').select('room_id,user_id').in('room_id', visibleRoomIds).limit(5000)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
   // Run the admin-only queues alongside the asset metadata request instead of
   // waiting for storage signing; ordinary users never pay for these queries.
   const [assets, adminData] = await Promise.all([
