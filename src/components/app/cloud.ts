@@ -569,7 +569,7 @@ export function CloudBridge() {
       try {
         const { data: rows, error } = await (supabase as any).rpc('get_room_member_counts', { p_room_ids: roomIds });
         if (!active || error || !Array.isArray(rows)) return;
-        const counts = new Map<string, number>(rows.map((row: any) => [String(row.room_id), Math.max(0, Number(row.online_count ?? 0))]));
+        const counts = new Map<string, number>(rows.map((row: any) => [String(row.room_id), Math.max(0, Number(row.online_count ?? 0))] as [string, number]));
         queryClient.setQueryData<CloudData>(["cloud", auth?.userId ?? "public"], current => {
           if (!current) return current;
           let changed = false;
