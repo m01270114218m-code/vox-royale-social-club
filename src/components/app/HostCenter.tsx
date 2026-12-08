@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { useCloud } from './cloud';
-import { SubHeader, Coin } from './AppShell';
+import { SubHeader } from './AppShell';
 import { icons } from './data';
 import { canHost } from './control-rules';
 import { fmtDur } from './centers';
