@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { IceHeader, PartyTabs, RoomCard } from "@/components/app/AppShell";
 import { ui } from "@/components/app/data";
@@ -22,7 +22,27 @@ function Home() {
   useEffect(() => {
     if (auth === null) void nav({ to: "/login", replace: true });
   }, [auth, nav]);
-  const { data } = useCloud();
+  const { data, refetch, isFetching } = useCloud();
+  const touchStartY = useRef<number | null>(null);
+  const [pullDistance, setPullDistance] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const onPullStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (window.scrollY <= 0 && !isFetching) touchStartY.current = event.touches[0]?.clientY ?? null;
+  };
+  const onPullMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (touchStartY.current === null || window.scrollY > 0 || isFetching) return;
+    const distance = Math.max(0, Math.min(84, (event.touches[0]?.clientY ?? touchStartY.current) - touchStartY.current));
+    if (distance > 6) event.preventDefault();
+    setPullDistance(distance);
+  };
+  const onPullEnd = async () => {
+    const shouldRefresh = pullDistance >= 58 && !isFetching;
+    touchStartY.current = null;
+    setPullDistance(0);
+    if (!shouldRefresh) return;
+    setRefreshing(true);
+    try { await refetch(); } finally { setRefreshing(false); }
+  };
   const liveList = data?.roomList ?? [];
   const [c, setC] = useState("all");
   const allUsers = [meAsUser(profile)];
