@@ -2684,7 +2684,7 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const amount = Math.max(0, Number(event.payout) || 0);
   const resultName = event.outcome === "seven" ? "77" : event.outcome === "melon" ? "البطيخ" : "الزيتون";
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86]" style={{ height: (barSize?.height ?? 48) + 10 }}>
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
       <div className="gift-banner gb gb-gold gb-style-lucky relative isolate mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] max-w-[360px] items-center overflow-hidden rounded-[18px]" style={{ width: `min(94vw, ${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
         {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
@@ -2704,7 +2704,7 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
                 <span>مكسب فعلي +{amount.toLocaleString("en")} عملة</span>
               </p>
             </div>
-            <img src={winnerAvatar} alt={winnerName} loading="eager" decoding="async" onError={e => { e.currentTarget.src = "/avatar.webp"; }} className="relative z-20 h-[34px] w-[34px] shrink-0 rounded-full border-2 border-amber-200 object-cover" />
+            <Avatar img={winnerAvatar} size={34} className="relative z-20 shrink-0" ring="border-2 border-amber-200" />
             <span className="relative z-20 rounded-full bg-black/45 px-1.5 py-0.5 text-[9px] font-black text-amber-100" dir="ltr">{startNumber}</span>
             <span className="gb-gloss" />
           </div>
@@ -2727,13 +2727,15 @@ function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: Fa
   useEffect(() => { if (!config.url) notifyReady(); }, [config.url]);
   const amount = Math.max(0, Number(event.payout) || 0);
   const food = ({ chicken: 'الدجاج', octopus: 'الأخطبوط', fish: 'السمك', meat: 'اللحم', grapes: 'العنب', lettuce: 'الخس', corn: 'الذرة', strawberry: 'الفراولة' } as Record<string,string>)[event.outcome] || 'نتيجة العجلة';
-  return <div className='pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[87] h-[64px]'>
+  return <div className='pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[87]' style={{height:config.height+10}}>
     <style>{`@keyframes farmWheelTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
     <div className='relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl' style={{width:`min(94vw,${config.width}px)`,height:config.height,minHeight:config.height,maxHeight:config.height,animation:`farmWheelTickerIn ${450/Math.max(.25,Math.min(4,config.speed))}ms ease-out both`,background:config.url?'transparent':undefined,borderColor:config.url?'transparent':undefined}}>
-      {config.url && <div className='absolute inset-0 -z-10 overflow-hidden rounded-[18px]'><Media src={config.url} mime={config.mime} alt='' className='h-full w-full object-fill' onReady={notifyReady}/></div>}
-      <img src={avatar} alt={name} onError={e=>{e.currentTarget.src='/avatar.webp'}} className='relative z-10 h-9 w-9 shrink-0 rounded-full border-2 border-amber-200 object-cover'/>
-      <div className='relative z-10 min-w-0 flex-1 text-center leading-tight'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة · {food}</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div>
-      <span className='relative z-10 rounded-full bg-black/50 px-1.5 py-0.5 text-[9px] font-black' dir='ltr'>{startNumber}</span>
+      {config.url && <div className='pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]' aria-hidden='true'><Media src={config.url} mime={config.mime} alt='' className='!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill' onReady={notifyReady}/></div>}
+      <div className='relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden'>
+        <Avatar img={avatar} size={36} className='shrink-0' ring='border-2 border-amber-200 shadow-sm'/>
+        <div className='min-w-0 flex-1 text-center leading-tight'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة · {food}</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div>
+        <span className='shrink-0 rounded-full bg-black/50 px-1.5 py-0.5 text-[9px] font-black' dir='ltr'>{startNumber}</span>
+      </div>
     </div>
   </div>;
 }
@@ -2749,7 +2751,7 @@ function RouletteRoundResultCard({ result }: { result: { roundId: string; outcom
         {result.winners.map((winner, index) => (
           <div key={winner.user_id} className="flex min-w-0 flex-col items-center rounded-xl bg-white/10 px-1.5 py-2">
             <span className="text-[12px] font-black text-amber-200">{["🥇","🥈","🥉"][index]}</span>
-            <img src={winner.avatar_url || "/avatar.webp"} alt="" className="mt-1 h-10 w-10 rounded-full border border-amber-200 object-cover" onError={event => { event.currentTarget.src = "/avatar.webp"; }} />
+            <Avatar img={winner.avatar_url || "/avatar.webp"} size={40} className="mt-1" ring="border border-amber-200" />
             <span className="mt-1 w-full truncate text-center text-[10px] font-bold">{winner.user_name || "لاعب"}</span>
             <span className="mt-0.5 text-[10px] font-black text-emerald-300" dir="ltr">مكسب الجولة +{Number(winner.payout).toLocaleString("en")}</span>
           </div>
