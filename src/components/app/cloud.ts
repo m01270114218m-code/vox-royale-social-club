@@ -394,6 +394,7 @@ export function CloudBridge() {
   const queryClient = useQueryClient();
   const cloudQueryKey = ["cloud", auth?.userId ?? "public"] as const;
   const assetWorkerRegistered = useRef(false);
+  const lastAssetSyncKey = useRef('');
   const publishedAssetsRef = useRef<{ source: CloudData['assets']; value: ReturnType<typeof readCloud>['assets'] } | null>(null);
   useEffect(() => {
     if (!data) return;
@@ -416,7 +417,21 @@ export function CloudBridge() {
       ))];
       const sync = () => {
         const worker = navigator.serviceWorker.controller;
-        if (worker && urls.length) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: false });
+        if (!worker || !urls.length) return;
+        // Realtime profile, wallet and room updates can publish a new CloudData
+        // object without changing the assigned asset set. Do not rescan every
+        // cached image/video on each such update.
+        const syncKey = urls.map(value => {
+          try {
+            const parsed = new URL(value);
+            return parsed.pathname + '|v=' + (parsed.searchParams.get('voxv') || '1');
+          } catch {
+            return value;
+          }
+        }).sort().join('\n');
+        if (syncKey === lastAssetSyncKey.current) return;
+        lastAssetSyncKey.current = syncKey;
+        worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: false });
       };
       if (!assetWorkerRegistered.current) {
         assetWorkerRegistered.current = true;
