@@ -454,7 +454,7 @@ const LIVE_APP_TABLES = [
   // Only low-frequency shared configuration changes invalidate the full
   // snapshot. Gift events, notifications, inventory, and profile balances use
   // incremental realtime patches instead of repeating every startup query.
-  "app_catalog", "user_roles", "app_settings", "gift_reward_policies", "gift_reward_assignments", "app_supervisor_permissions", "follows",
+  "app_catalog", "user_roles", "app_settings", "gift_reward_policies", "gift_reward_assignments", "app_supervisor_permissions",
   "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls", "asset_section_assignments",
   "recharge_requests", "user_vips", "vip_packages", "host_center_sections", "withdrawal_methods",
 ] as const;
@@ -556,6 +556,28 @@ export function CloudBridge() {
           equippedItems = [...equippedItems, row];
         }
         return { ...current, items, equippedItems };
+      });
+    });
+    // Follow/unfollow is a frequent social action. Patch the relationship list
+    // locally instead of invalidating the entire cloud snapshot (profiles, assets,
+    // rooms, inventory and wallet) for every tap.
+    channel = channel.on("postgres_changes", {
+      event: "*", schema: "public", table: "follows",
+    }, (payload: any) => {
+      const row = (payload.new ?? payload.old) as Record<string, any> | undefined;
+      const followerId = String(row?.['follower_id'] ?? "");
+      const followingId = String(row?.['following_id'] ?? "");
+      if (!followerId || !followingId) return;
+      const deleted = payload.eventType === "DELETE";
+      queryClient.setQueryData(cloudQueryKey, (current: any) => {
+        if (!current) return current;
+        const existing = current.follows ?? [];
+        const matches = (item: any) =>
+          String(item.follower_id) === followerId && String(item.following_id) === followingId;
+        const follows = existing.filter((item: any) => !matches(item));
+        if (!deleted && payload.new) follows.push(payload.new);
+        if (follows.length === existing.length && follows.every((item: any, index: number) => item === existing[index])) return current;
+        return { ...current, follows };
       });
     });
     channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "profiles" }, (payload: any) => {
