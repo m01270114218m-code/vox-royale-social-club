@@ -120,6 +120,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // It is intentionally not reset when the user leaves/rejoins a mic.
   const seatsRef = useRef(seats);
   seatsRef.current = seats;
+  // Snapshot each user's lifetime reward total when this room session starts.
+  // The mic heart shows only the increase earned during this visit; the saved
+  // profile total is never modified or reset.
+  const roomGiftPointBaselinesRef = useRef<Map<string, number>>(new Map());
+  const roomProfilesSnapshotRef = useRef(cloud?.profiles ?? []);
+  roomProfilesSnapshotRef.current = cloud?.profiles ?? [];
+  const roomOwnProfileSnapshotRef = useRef(cloud?.profile);
+  roomOwnProfileSnapshotRef.current = cloud?.profile;
   const [weeklyGiftCoins, setWeeklyGiftCoins] = useState(0);
   const [roomActivity, setRoomActivity] = useState(0);
   useEffect(() => {
@@ -986,8 +994,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [live, room.notice]);
   useEffect(() => {
     if (!live || !roomDbId) {
+      roomGiftPointBaselinesRef.current.clear();
       setMembershipReady(false);
       return;
+    }
+    // A fresh baseline is created for every room visit. Leaving, closing, or
+    // switching rooms clears it, so the next visit always starts at zero.
+    roomGiftPointBaselinesRef.current.clear();
+    const seedRoomGiftBaselines = (rows: Array<Record<string, any>>) => {
+      for (const row of rows) {
+        const profileId = String(row?.id ?? "");
+        if (profileId) roomGiftPointBaselinesRef.current.set(profileId, Math.max(0, Number(row?.gift_received_points ?? 0)));
+      }
+    };
+    seedRoomGiftBaselines(roomProfilesSnapshotRef.current as Array<Record<string, any>>);
+    if (roomOwnProfileSnapshotRef.current) {
+      seedRoomGiftBaselines([roomOwnProfileSnapshotRef.current as Record<string, any>]);
     }
     let cancelled = false;
     let acquired = false;
@@ -1014,6 +1036,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             console.warn('[room] membership heartbeat lost:', beatError?.message || 'membership missing');
             setMicOn(false);
             setMembershipReady(false);
+            roomGiftPointBaselinesRef.current.clear();
             setActiveRoom(null);
             toast('انتهى اتصالك بالغرفة، أعد الدخول للمتابعة');
             void nav({ to: '/', replace: true });
@@ -1026,6 +1049,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       cancelled = true;
       if (heartbeat) clearInterval(heartbeat);
       setMembershipReady(false);
+      roomGiftPointBaselinesRef.current.clear();
       if (acquired) void supabase.rpc('leave_room', { p_room_id: roomDbId });
     };
   }, [id, roomDbId, live, nav]);
@@ -2162,7 +2186,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               : undefined;
             const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
-            const receivedGiftPoints = Math.max(0, Number((micVipProfile as any)?.gift_received_points ?? 0));
+            const profileGiftTotal = Math.max(0, Number((micVipProfile as any)?.gift_received_points ?? 0));
+            const roomGiftBaseline = micVipProfile?.id
+              ? roomGiftPointBaselinesRef.current.get(String(micVipProfile.id))
+              : undefined;
+            const receivedGiftPoints = roomGiftBaseline === undefined
+              ? 0
+              : Math.max(0, profileGiftTotal - roomGiftBaseline);
             const heartColor = typeof heartPolicy?.heart_color==='string' ? heartPolicy.heart_color : '#ef476f';
             const heartVisible = heartPolicy?.heart_visible !== false;
             const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
