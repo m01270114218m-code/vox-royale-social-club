@@ -15,7 +15,8 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
-        registerPlugin(NativeGoogleAuth.class);\n        registerPlugin(NativeMedia.class);
+        registerPlugin(NativeGoogleAuth.class);
+        registerPlugin(NativeMedia.class);
         super.onCreate(savedInstanceState);
 
         // Keep existing in-app media playback behavior while the current UI is migrated.
