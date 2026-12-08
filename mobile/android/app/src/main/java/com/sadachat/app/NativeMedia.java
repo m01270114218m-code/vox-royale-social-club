@@ -42,6 +42,7 @@ public class NativeMedia extends Plugin {
     private final Map<String, View> surfaces = new HashMap<>();
     private final Map<String, ExoPlayer> audioPlayers = new HashMap<>();
     private final Map<String, ExoPlayer> videoPlayers = new HashMap<>();
+    private final Map<String, SVGAParser> svgaParsers = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private FrameLayout root() {
@@ -108,6 +109,7 @@ public class NativeMedia extends Plugin {
                 SVGAImageView target=view;
                 place(target,call);
                 SVGAParser parser=new SVGAParser(getActivity());
+                svgaParsers.put(id,parser);
                 parser.decodeFromURL(new URL(url),new SVGAParser.ParseCompletion(){
                     @Override public void onComplete(@NonNull SVGAVideoEntity item){
                         target.setLoops(loop?0:1);
@@ -203,6 +205,7 @@ public class NativeMedia extends Plugin {
             View view=surfaces.remove(id);
             if(view instanceof ImageView)Glide.with(getActivity()).clear((ImageView)view);
             if(view instanceof SVGAImageView)((SVGAImageView)view).stopAnimation();
+            svgaParsers.remove(id);
             if(view!=null&&view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);
             ExoPlayer player=videoPlayers.remove(id);if(player!=null)player.release();
             call.resolve();
