@@ -8,6 +8,7 @@ import { pushBack } from './back';
 import { signedMediaAsset } from './cloud';
 
 type NativeMediaPlugin = {
+  showImage(options: { id: string; url: string; x: number; y: number; width: number; height: number; fit?: string }): Promise<void>;
   showSvga(options: { id: string; url: string; x: number; y: number; width: number; height: number; loop: boolean }): Promise<{ duration?: number }>;
   updatePosition(options: { id: string; x: number; y: number; width: number; height: number }): Promise<void>;
   hide(options: { id: string }): Promise<void>;
@@ -16,6 +17,63 @@ type NativeMediaPlugin = {
   addListener(eventName: string, listener: (event: { id?: string; message?: string }) => void): Promise<{ remove: () => Promise<void> }>;
 };
 const NativeMediaBridge = registerPlugin<NativeMediaPlugin>("NativeMedia");
+
+function nativeImageBounds(element: HTMLElement) {
+  const r=element.getBoundingClientRect();
+  return {x:r.left,y:r.top,width:r.width,height:r.height};
+}
+function nativeImageIsUncovered(element: HTMLElement) {
+  const r=element.getBoundingClientRect();
+  if(r.width<2||r.height<2)return false;
+  const points=[[.15,.15],[.5,.15],[.85,.15],[.15,.5],[.5,.5],[.85,.5],[.15,.85],[.5,.85],[.85,.85]];
+  return points.every(([x,y])=>{
+    const top=document.elementFromPoint(r.left+r.width*x!,r.top+r.height*y!);
+    return !top||top===element||element.contains(top);
+  });
+}
+function useNativeGlideImage(src:string,className:string) {
+  const ref=useRef<HTMLImageElement>(null);
+  useEffect(()=>{
+    if(Capacitor.getPlatform()!=="android"||!/^https?:\\/\\//i.test(src))return;
+    const element=ref.current;if(!element)return;
+    const id="glide-"+Math.random().toString(36).slice(2);
+    const originalVisibility=element.style.visibility;
+    let mounted=true,shown=false,running=false;
+    const update=async()=>{
+      if(!mounted||running)return;
+      running=true;
+      try{
+        if(shown)element.style.visibility=originalVisibility;
+        const bounds=nativeImageBounds(element);
+        if(!nativeImageIsUncovered(element)){
+          if(shown){shown=false;await NativeMediaBridge.hide({id}).catch(()=>undefined);}
+          return;
+        }
+        if(!shown){
+          await NativeMediaBridge.showImage({id,url:src,...bounds,fit:className.includes("object-cover")?"cover":"contain"});
+          if(mounted){shown=true;element.style.visibility="hidden";}
+          else await NativeMediaBridge.hide({id}).catch(()=>undefined);
+        }else{
+          element.style.visibility="hidden";
+          await NativeMediaBridge.updatePosition({id,...bounds});
+        }
+      }catch(error){
+        if(shown){shown=false;element.style.visibility=originalVisibility;await NativeMediaBridge.hide({id}).catch(()=>undefined);}
+        console.warn("[native-media] Glide fallback to WebView image:",error);
+      }finally{running=false;}
+    };
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(()=>{void update();}):null;
+    observer?.observe(element);
+    window.addEventListener("scroll",update,true);window.addEventListener("resize",update);
+    void update();
+    return()=>{
+      mounted=false;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
+      element.style.visibility=originalVisibility;
+      if(shown)void NativeMediaBridge.hide({id}).catch(()=>undefined);
+    };
+  },[src,className]);
+  return ref;
+}
 
 /** Resolve private media:<path> references before rendering any image or uploaded asset. */
 function useResolvedMediaSource(src: string) {
@@ -363,10 +421,10 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
-  // Bundled APK assets are local files: eagerly decode them and never hide them
-  // because of a transient network error. Remote user media stays lazy-loaded.
   const isPackaged = src.startsWith('/bundled-storage/');
+  const nativeRef=useNativeGlideImage(isPackaged?'':src,className);
   return <img
+    ref={nativeRef}
     src={src}
     alt={alt}
     loading={isPackaged ? 'eager' : 'lazy'}
