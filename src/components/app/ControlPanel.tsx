@@ -931,7 +931,7 @@ function DailyGiftSettings(p: P) {
   const days = Array.isArray(cfg["days"]) ? cfg["days"].map((v, i) => ({ ...defaults[i % 7], ...obj(v as Json) })) : defaults;
   const daysRef = useRef(days);
   useEffect(() => { daysRef.current = days; }, [cfg["days"]]);
-  const assets = p.assets.filter(a => a.is_active !== false);
+  const assets = p.assets.filter(a => a.is_active !== false && String(a.mime || a.mime_type || "").startsWith("image/"));
   const frames = p.d.catalog.filter(item => item.kind === "frame" && item.enabled);
   const entries = p.d.catalog.filter(item => item.kind === "entry" && item.enabled);
   const updateDays = (index: number, patch: Record<string, Json>) => {
