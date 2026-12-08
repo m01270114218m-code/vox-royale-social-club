@@ -2023,6 +2023,9 @@ function RouletteSettings(p: P) {
          <Field label="مدة عرض الشريط بالثواني" hint="يبدأ الحساب بعد تحميل أصل Supabase بالكامل.">
            <Input type="number" min="1" max="60" step="1" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_bar_duration_seconds'] ?? 5)} onBlur={e => void update('room_gift_bars',{roulette_win_bar_duration_seconds:Math.max(1,Math.min(60,Number(e.target.value)||5))})}/>
          </Field>
+         <Field label="رقم بداية مرور الشريط" hint="رقم تسلسلي يظهر على أول شريط ثم يزيد تلقائياً مع كل مكسب جديد.">
+           <Input type="number" min="1" max="999999999" step="1" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_bar_start_number'] ?? 1)} onBlur={e => void update('room_gift_bars',{roulette_win_bar_start_number:Math.max(1,Math.min(999999999,Math.floor(Number(e.target.value)||1)))})}/>
+         </Field>
        </div>
        <Field label="أقل مبلغ ربح يظهر في الشريط" hint="أي مكسب أقل من هذا الرقم لن يظهر. الافتراضي 10 آلاف عملة.">
          <Input type="number" min="1" max="1000000000000" step="1000" className={fieldClass} defaultValue={String(winBarCfg['roulette_win_min_coins'] ?? 10000)} onBlur={e => void update('room_gift_bars',{roulette_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||10000)))})}/>
