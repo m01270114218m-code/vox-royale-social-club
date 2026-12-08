@@ -117,14 +117,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: roomMicCount }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
   const seatsRef = useRef(seats);
   seatsRef.current = seats;
-  const [hearts, setHearts] = useState<number[]>(() => Array.from({ length: roomMicCount }, () => 0));
   const [weeklyGiftCoins, setWeeklyGiftCoins] = useState(0);
   const [roomActivity, setRoomActivity] = useState(0);
   useEffect(() => {
     setSeats(current => Array.from({ length: roomMicCount }, (_: unknown, i: number) =>
       current[i] ?? { uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false }
     ));
-    setHearts(current => Array.from({ length: roomMicCount }, (_: unknown, i: number) => current[i] ?? 0));
   }, [roomMicCount, hostHere, room.hostId]);
   const [micOn, setMicOn] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
@@ -1580,7 +1578,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (String(event.room_id) === String(roomDbId)) {
           if (!event.created_at || Date.parse(event.created_at) >= Date.now() - 7 * 86400000) setWeeklyGiftCoins(value => value + Math.max(0, Number(event.total_price) || 0));
           const seatIndex = seatsRef.current.findIndex((seat) => seat.uid === receiverId);
-          if (seatIndex >= 0) setHearts(values => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
           push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
           const root = roomRef.current?.getBoundingClientRect();
           const receiverSeatIndex = seatsRef.current.findIndex((seat) => seat.uid === receiverId);
@@ -2155,6 +2152,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const nameWidth = compact ? (roomMicCount > 16 ? 64 : 72) : 78;
             const u = s.uid ? user(s.uid) : null;
             const micVipProfile = u ? cloud?.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id) : undefined;
+            const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
+            const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
+            const receivedGiftPoints = Number((micVipProfile as any)?.gift_received_points ?? 0);
+            const heartColor = typeof heartPolicy?.heart_color==='string' ? heartPolicy.heart_color : '#ef476f';
+            const heartVisible = heartPolicy?.heart_visible !== false;
             const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
             const micTierCfg = micTierRaw && typeof micTierRaw === 'object' && !Array.isArray(micTierRaw) ? micTierRaw as Record<string, unknown> : {};
             const micVipActive = !!u && Number(u.vip ?? 0) > 0 && (!micVipProfile?.vip_until || Date.parse(micVipProfile.vip_until) > Date.now());
@@ -2209,11 +2211,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     </span>
                   )}
                 </span>
-                <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
+                {u && heartVisible && <span className="relative z-[12] mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1.5 py-[1px] text-[8.5px] leading-3"><span className="grid h-2.5 w-2.5 place-items-center">{heartIconAsset?.url ? <Media src={heartIconAsset.url} mime={heartIconAsset.mime} className="h-2.5 w-2.5 object-contain"/> : <Heart className="h-2.5 w-2.5 fill-current" style={{color:heartColor}}/>}</span><span>{receivedGiftPoints.toLocaleString("en")}</span></span>}
+                <span className="relative z-[1] seat-name mt-1 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
                   {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
                 </span>
-                <span className="mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1 py-[1px] text-[8.5px] leading-3"><Heart className="h-2 w-2 fill-badge text-badge" />{hearts[i]!.toLocaleString("en")}</span>
               </button>
             );
           })}
