@@ -12,11 +12,12 @@ export function BannerCarousel({ slides, variant = "compact" }: { slides: Slide[
   const [i, setI] = useState(0);
   const [hold, setHold] = useState(false);
   const start = useRef<number | null>(null);
-  const n = slides.length;\n  const home = variant === "home";
+  const n = slides.length;
+  const home = variant === "home";
   const cur = n ? Math.min(i, n - 1) : 0;
   useEffect(() => {
     if (n < 2 || hold) return;
-    const t = setInterval(() => setI(v => nextSlide(v, n)), BANNER_ROTATE_MS);
+    const t = setInterval(() => setI(v => nextSlide(v, n)), home ? 5000 : BANNER_ROTATE_MS);
     return () => clearInterval(t);
   }, [n, hold, home]);
   if (!n) return null;
