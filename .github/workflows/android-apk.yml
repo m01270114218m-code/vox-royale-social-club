@@ -3,6 +3,7 @@ name: الوحدة العربية Android APK
 # Build the latest shared-round sync, player-win display, and increased Farm Wheel odds.
 # Always build the branch tip after source fixes.
 # Source validation must run against the latest VIP screen parser fix.
+# Keep unchanged cloud snapshots from remounting media and avatar trees.
 
 on:
   push:
