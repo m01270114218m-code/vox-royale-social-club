@@ -1,7 +1,8 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { Avatar, VipChip } from "./ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronRight, Search, AudioLines, X } from "lucide-react";
+import { ChevronRight, Search, AudioLines, X, RefreshCw } from "lucide-react";
 import { images, roomById, roomExists, ui, appName, type Room } from "./data";
 import { RoomView } from "./RoomView";
 import { setActiveRoom, useActiveRoom, useAuth } from "./session";
@@ -68,6 +69,27 @@ export function AppShell({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const profile = useProfile();
   const {data:cloud}=useCloud();
+  const queryClient = useQueryClient();
+  const [pullRefreshing, setPullRefreshing] = useState(false);
+  const pullStartY = useRef<number | null>(null);
+  const pullTriggered = useRef(false);
+  const onHomeTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (path !== "/" || pullRefreshing || window.scrollY > 0) { pullStartY.current = null; return; }
+    pullStartY.current = event.touches[0]?.clientY ?? null;
+    pullTriggered.current = false;
+  };
+  const onHomeTouchEnd = async (event: React.TouchEvent<HTMLDivElement>) => {
+    const start = pullStartY.current;
+    pullStartY.current = null;
+    const end = event.changedTouches[0]?.clientY;
+    if (path !== "/" || start == null || end == null || end - start < 75 || window.scrollY > 0 || pullTriggered.current) return;
+    pullTriggered.current = true;
+    setPullRefreshing(true);
+    try {
+      await queryClient.refetchQueries({ queryKey: ["cloud", auth?.userId ?? "public"], exact: true, type: "active" });
+    } catch (error) { console.warn("[cloud] pull-to-refresh failed:", error); }
+    finally { setPullRefreshing(false); pullTriggered.current = false; }
+  };
   useEffect(() => {
     const row = cloud?.settings?.find((item: { key?: string }) => item.key === 'app_typography');
     const cfg = row?.value && typeof row.value === 'object' && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
@@ -215,8 +237,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     { to: "/me", label: "أنا", active: path === "/me", img: profileAvatar(profile), badge: 0, round: true },
   ];
   return (
-    <div dir="rtl" onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => event.preventDefault()} className={`relative isolate mx-auto min-h-screen max-w-[440px] bg-background ${showNav ? "pb-[76px]" : ""}`}>
-
+    <div dir="rtl" onTouchStartCapture={onHomeTouchStart} onTouchEndCapture={onHomeTouchEnd} onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => event.preventDefault()} className={`relative isolate mx-auto min-h-screen max-w-[440px] bg-background ${showNav ? "pb-[76px]" : ""}`}>
+      {path === "/" && <div aria-live="polite" className={`pointer-events-none fixed left-1/2 top-[max(8px,env(safe-area-inset-top))] z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/20 bg-background/95 px-3 py-2 text-[11px] font-bold text-navy shadow-lg backdrop-blur transition-all ${pullRefreshing ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"}`}><RefreshCw className={`h-3.5 w-3.5 ${pullRefreshing ? "animate-spin" : ""}`} />جاري تحديث البيانات والمزامنة</div>}
       {children}
       {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom || isUserProfile} />}
       {!routeRoom && session && cloud && roomExists(session) && !isLogin && <MiniRoom id={session} lifted={showNav} />}
