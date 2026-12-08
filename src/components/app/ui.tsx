@@ -561,10 +561,13 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
   const assets=useCloudStateSlice('assets');
   const profiles=useCloudStateSlice('profiles');
   const currentProfile=useCloudStateSlice('profile');
-  const profile = uid === 'me' ? currentProfile : uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : currentProfile;
+  // When a caller supplies only a reward level (e.g. the daily sign-in card),
+  // render that exact level. Resolve a profile only when a uid was explicitly
+  // provided; otherwise the current user's VIP must not overwrite every row.
+  const profile = uid === 'me' ? currentProfile : uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : undefined;
   const level = Math.min(6,Math.max(0,Number(profile ? profile.vip : vip)));
   if (level <= 0) return null;
-  const active = !!profile && (!profile.vip_until || Date.parse(profile.vip_until) > Date.now());
+  const active = profile ? (!profile.vip_until || Date.parse(profile.vip_until) > Date.now()) : true;
   if (!active) return null;
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
   const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
