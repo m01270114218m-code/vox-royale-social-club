@@ -290,10 +290,18 @@ export async function fetchCloud() {
   // existing user-management window; ordinary clients hydrate active-room users
   // separately when they actually enter a room.
   const visibleRoomIds = [...new Set((userRooms.data ?? []).map((room: any) => String(room.id)).filter(Boolean))];
-  const [profiles, roomMembers] = await Promise.all([
+  const roomOwnerIds = [...new Set((userRooms.data ?? [])
+    .map((room: any) => String(room.owner_id ?? ''))
+    .filter((ownerId: string) => !!ownerId && ownerId !== id))];
+  const [profiles, roomMembers, roomOwners] = await Promise.all([
     id ? supabase.from('profiles').select('*').order('uid').limit(isAdmin ? 1000 : 200) : none,
     id && visibleRoomIds.length
-      ? (supabase as any).from('room_members').select('room_id,user_id').in('room_id', visibleRoomIds).limit(5000)
+      ? (supabase as any).rpc('get_room_member_counts', { p_room_ids: visibleRoomIds })
+      : Promise.resolve({ data: [], error: null }),
+    id && roomOwnerIds.length
+      ? (supabase as any).from('profiles')
+          .select('id,uid,name,avatar_url,avatar,country,vip,vip_until')
+          .in('id', roomOwnerIds)
       : Promise.resolve({ data: [], error: null }),
   ]);
   // Run the admin-only queues alongside the asset metadata request instead of
@@ -327,7 +335,7 @@ export async function fetchCloud() {
   // Admin-only audit and recharge queries were started in parallel with asset metadata above.
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
-  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers, ownRecharges, hostCenterSectionsResult })) {
+  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers, roomOwners, ownRecharges, hostCenterSectionsResult })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
   }
   const now = Date.now();
@@ -394,6 +402,7 @@ export async function fetchCloud() {
     : allAssetRows.filter(a => a.id === splashAssetId && a.path.startsWith('library/splash/'));
   const profileMediaPromise = signMediaMany([
     ...(profiles.data ?? []).map(row => row.avatar_url ?? (row as any).avatar ?? ''),
+    ...(roomOwners.data ?? []).map((row: any) => row.avatar_url ?? row.avatar ?? ''),
     ...(ownResult.data ? [ownResult.data.avatar_url ?? (ownResult.data as any).avatar ?? ''] : []),
   ]);
   const bundledManifest = bundledStorageAssets as Record<string, string>;
@@ -460,7 +469,15 @@ export async function fetchCloud() {
     return { ...c, url: asset?.url ?? '', mime: assetMime(asset ?? { path: '' }, c.metadata) };
   });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
-  const people = (profiles.data ?? []).map(p => {
+  const peopleRows = [...(profiles.data ?? [])];
+  const knownPeopleIds = new Set(peopleRows.map(person => String(person.id)));
+  for (const owner of roomOwners.data ?? []) {
+    if (!knownPeopleIds.has(String(owner.id))) {
+      peopleRows.push(owner as (typeof profiles.data)[number]);
+      knownPeopleIds.add(String(owner.id));
+    }
+  }
+  const people = peopleRows.map(p => {
     const live = liveVip(p as typeof p & { country?: string | null });
     const avatar = resolveProfileMedia(live.avatar_url ?? (live as any).avatar);
     return { ...live, ...(avatar ? { avatar_url: avatar, avatar } : {}) };
@@ -472,9 +489,9 @@ export async function fetchCloud() {
     return { ...live, ...(avatar ? { avatar_url: avatar, avatar } : {}) };
   })() : null;
   const memberCounts = new Map<string, number>();
-  for (const member of roomMembers.data ?? []) {
-    const roomId = String(member.room_id ?? '');
-    if (roomId) memberCounts.set(roomId, (memberCounts.get(roomId) ?? 0) + 1);
+  for (const count of roomMembers.data ?? []) {
+    const roomId = String(count.room_id ?? '');
+    if (roomId) memberCounts.set(roomId, Math.max(0, Number(count.online_count ?? 0)));
   }
   const peopleById = new Map(people.map(person => [String(person.id), person]));
   const roomList: Room[] = (userRooms.data ?? []).map(r => {
