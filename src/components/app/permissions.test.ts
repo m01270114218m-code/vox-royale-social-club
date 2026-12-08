@@ -15,12 +15,15 @@ describe("room permissions", () => {
     expect(can("owner", "setAdmin", "member")).toBe(true);
     expect(can("admin", "setAdmin", "member")).toBe(false);
   });
-  it("members cannot lock seats or remove anyone from the mic", () => {
+  it("only the room owner can lock seats or invite another member to a seat", () => {
+    expect(can("owner", "lockSeat")).toBe(true);
+    expect(can("owner", "inviteToMic")).toBe(true);
+    expect(can("admin", "lockSeat")).toBe(false);
+    expect(can("admin", "inviteToMic")).toBe(false);
     expect(can("member", "lockSeat")).toBe(false);
-    expect(can("member", "kickFromMic", "member")).toBe(false);
+    expect(can("member", "inviteToMic")).toBe(false);
   });
-  it("admin can lock seats and clear chat but cannot mute everyone", () => {
-    expect(can("admin", "lockSeat")).toBe(true);
+  it("admin can clear chat but cannot mute everyone", () => {
     expect(can("admin", "clearChat")).toBe(true);
     expect(can("admin", "muteAll")).toBe(false);
   });
