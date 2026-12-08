@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SubHeader, Coin } from "@/components/app/AppShell";
@@ -17,6 +18,8 @@ const ledgerLabel: Record<string, string> = { gift: "هدية", lucky: "ربح �
 const statusLabel: Record<string, string> = { pending: "قيد المراجعة", approved: "تم القبول", rejected: "مرفوض" };
 const when = (s: string) => new Date(s).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 
+function AgentCard({agent}:{agent:any}) { return <div className="flex items-center gap-3 rounded-xl bg-secondary/70 p-3"><img src={agent.avatar_path?.startsWith("http")?agent.avatar_path:ui.coin} alt="" className="h-11 w-11 rounded-full object-cover"/><div className="min-w-0 flex-1"><b className="block truncate text-[12px]">{agent.display_name}</b><p className="text-[10px] text-muted-foreground">رقم الوكيل: {agent.agent_number} · {agent.status==="active"?"نشط":"غير متاح"}</p><p className="text-[10px] text-muted-foreground">{agent.contact_phone}</p></div>{agent.whatsapp_url?<a href={agent.whatsapp_url} target="_blank" rel="noreferrer" className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground">تواصل</a>:agent.contact_phone?<a href={`tel:${agent.contact_phone}`} className="rounded-full bg-primary px-3 py-2 text-[10px] font-bold text-primary-foreground">اتصال</a>:null}{agent.page_url&&<a href={agent.page_url} target="_blank" rel="noreferrer" className="text-[10px] text-primary underline">الصفحة</a>}</div>; }
+
 function WalletPage() {
   const { data } = useCloud();
   const qc = useQueryClient();
@@ -29,13 +32,38 @@ function WalletPage() {
   const [busy, setBusy] = useState(false);
   const [diamondsToOpen, setDiamondsToOpen] = useState(0);
   const [exchangeBusy, setExchangeBusy] = useState(false);
+  const [paymentMethodId, setPaymentMethodId] = useState("");
+  const rechargeCatalog = useQuery({queryKey:["wallet-recharge-catalog",me],enabled:!!me,staleTime:30000,queryFn:async()=>{
+    const [packages,methods,banners,agents,assigned] = await Promise.all([
+      (supabase as any).from("recharge_packages").select("*").eq("is_active",true).order("sort_order"),
+      (supabase as any).from("payment_methods").select("*").eq("is_active",true).order("sort_order"),
+      (supabase as any).from("recharge_banners").select("*").eq("is_active",true).order("sort_order"),
+      (supabase as any).rpc("get_recharge_directory"),
+      (supabase as any).rpc("get_my_recharge_agent"),
+    ]);
+    for(const r of [packages,methods,banners,agents,assigned])if(r.error)throw r.error;
+    return {packages:packages.data??[],methods:methods.data??[],banners:banners.data??[],agents:agents.data??[],assigned:assigned.data??null};
+  }});
+  const rechargeData=rechargeCatalog.data;
+  const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
+  const pack:any=availablePacks[Math.min(sel,availablePacks.length-1)]??packs[0];
+  const packCoins=Number(pack.total_coins??pack.c??0);
+  const packPrice=pack.price_usd!=null?`${Number(pack.price_usd).toFixed(2)}`:pack.p;
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
-  const pack = packs[sel]!;
   const request = async () => {
     setBusy(true);
-    if (await act("recharge_request", { coins: pack.c, price: pack.p, note: note.trim() }, "تم إرسال طلب الشحن للإدارة")) { setNote(""); setTab(1); }
-    setBusy(false);
+    try{
+      if(pack.id){
+        const {error}=await (supabase as any).rpc("request_package_recharge",{p_package_id:pack.id,p_payment_method_id:paymentMethodId||null,p_note:note.trim()});
+        if(error)throw error;
+        toast.success("تم إرسال طلب الشحن للمراجعة");
+        setNote("");setTab(1);await qc.invalidateQueries({queryKey:["cloud"]});
+      }else if(await act("recharge_request",{coins:packCoins,price:packPrice,note:note.trim()},"تم إرسال طلب الشحن للإدارة")){
+        setNote("");setTab(1);
+      }
+    }catch(e){toast(e instanceof Error?e.message:"تعذّر إرسال طلب الشحن");}
+    finally{setBusy(false);}
   };
   return (
     <div>
@@ -47,7 +75,7 @@ function WalletPage() {
           <p className="text-gold-grad mt-0.5 flex items-center gap-1.5 text-[30px] font-black leading-tight"><img src={ui.coin} alt="" className="h-7 w-7" />{coins.toLocaleString("en")}</p>
           <div className="mt-2 flex items-center justify-between text-[12px]"><Coin n={data?.profile?.diamonds ?? 0} gem /></div>
         </div>
-        <div className="flex gap-2">{["شحن العملات", `طلباتي${pending ? ` (${pending})` : ""}`, "سجل المعاملات"].map((l, i) => <button key={l} onClick={() => setTab(i)} className={`chip press ${tab === i ? "chip-active" : ""}`}>{l}</button>)}</div>
+        <div className="flex gap-2">{["شحن العملات", `طلباتي${pending ? ` (${pending})` : ""}`, "سجل المعاملات", "وكلاء الشحن"].map((l, i) => <button key={l} onClick={() => setTab(i)} className={`chip press ${tab === i ? "chip-active" : ""}`}>{l}</button>)}</div>
         <div className="surface overflow-hidden rounded-2xl p-3">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -77,19 +105,26 @@ function WalletPage() {
         {tab === 0 && (
           <>
             <div className="grid grid-cols-3 gap-2">
-              {packs.map((p, i) => (
-                <button key={p.c} onClick={() => setSel(i)} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
-                  {p.b && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b}</span>}
+              {availablePacks.map((p:any, i:number) => (
+                <button key={p.id??p.c} onClick={() => setSel(i)} className={`press relative flex flex-col items-center gap-0.5 rounded-xl border-2 bg-secondary py-2.5 ${sel === i ? "border-primary shadow-md" : "border-transparent"}`}>
+                  {(p.b || Number(p.bonus_coins??0)>0) && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b??`+${Number(p.bonus_coins).toLocaleString("en")} إضافي`}</span>}
                   <img src={ui.coin} alt="" className="h-9 w-9" />
-                  <span className="text-[13px] font-black text-navy">{p.c.toLocaleString("en")}</span>
-                  <span className="text-[11.5px] font-bold text-muted-foreground">{p.p}</span>
+                  <span className="text-[13px] font-black text-navy">{Number(p.total_coins??p.c).toLocaleString("en")}</span>
+                  <span className="text-[11.5px] font-bold text-muted-foreground">{p.price_usd!=null?`${Number(p.price_usd).toFixed(2)}`:p.p}</span>
                 </button>
               ))}
             </div>
+            {rechargeData?.methods?.length>0&&<label className="block text-[12px] font-bold text-muted-foreground">طريقة الدفع
+              <select value={paymentMethodId} onChange={e=>setPaymentMethodId(e.target.value)} className="mt-1 w-full rounded-xl bg-secondary px-3 py-2.5 text-[12px] text-navy outline-none ring-1 ring-border">
+                <option value="">اختر طريقة الدفع</option>
+                {rechargeData.methods.map((m:any)=><option key={m.id} value={m.id}>{m.name} · {m.fee_percent}% رسوم</option>)}
+              </select>
+              {paymentMethodId&&<span className="mt-1 block text-[10px] font-normal">يتم اعتماد الدفع بعد التحقق وفق سياسة الطريقة المختارة.</span>}
+            </label>}
             <label className="block text-[12px] font-bold text-muted-foreground">ملاحظة للإدارة (اختياري)
               <textarea value={note} maxLength={300} rows={2} onChange={(e) => setNote(e.target.value)} placeholder="مثال: رقم عملية التحويل أو وسيلة الدفع" className="mt-1 w-full resize-none rounded-xl bg-secondary px-3 py-2 text-[13px] text-navy outline-none ring-1 ring-border focus:ring-primary" />
             </label>
-            <button disabled={busy || !me} onClick={() => void request()} className="press w-full rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-md disabled:opacity-60">{busy ? "جارٍ الإرسال…" : `طلب شحن ${pack.c.toLocaleString("en")} · ${pack.p}`}</button>
+            <button disabled={busy || !me || (rechargeData?.methods?.length>0&&!paymentMethodId)} onClick={() => void request()} className="press w-full rounded-full gold-bg py-3 text-[15px] font-black text-navy shadow-md disabled:opacity-60">{busy ? "جارٍ الإرسال…" : `طلب شحن ${packCoins.toLocaleString("en")} · ${packPrice}`}</button>
             <p className="text-center text-[11px] text-muted-foreground">يصل طلبك للإدارة، وتصلك رسالة في «رسمي» عند القبول أو الرفض.</p>
           </>
         )}
@@ -109,6 +144,20 @@ function WalletPage() {
           <div className="surface divide-y">
             {data?.ledger.filter((t) => t.sender_id === me || t.recipient_id === me).map((t) => { const out = t.sender_id === me && t.recipient_id !== me; return <div key={t.id} className="flex items-center justify-between px-3 py-2.5 text-[12px]"><span className="text-navy">{ledgerLabel[t.kind] ?? "عملات"}<span className="block text-[10px] text-muted-foreground">{when(t.created_at)}</span></span><span className={`flex items-center gap-0.5 font-bold ${out ? "text-destructive" : "text-primary"}`} dir="ltr">{out ? "−" : "+"}<Coin n={t.amount} /></span></div>; })}
             {!data?.ledger.some((t) => t.sender_id === me || t.recipient_id === me) && <p className="py-10 text-center text-[13px] text-muted-foreground">لا توجد معاملات بعد</p>}
+          </div>
+        )}
+        {tab === 3 && (
+          <div className="space-y-3">
+            {(rechargeData?.banners??[]).map((b:any)=>{
+              const asset=data?.assets.find((a:any)=>a.id===b.image_asset_id);
+              const body=<img src={asset?.url||""} alt="بنر وكيل شحن" className="w-full rounded-xl object-cover"/>;
+              return b.click_url?<a key={b.id} href={b.click_url} target="_blank" rel="noreferrer" className="block">{body}</a>:<div key={b.id}>{body}</div>;
+            })}
+            {rechargeData?.assigned&&<div className="surface space-y-2 p-3"><b className="text-[13px]">وكيل الشحن المخصص لحسابك</b><AgentCard agent={rechargeData.assigned}/></div>}
+            <div className="surface space-y-2 p-3"><b className="text-[13px]">وكلاء الشحن المعتمدون</b>
+              {(rechargeData?.agents??[]).map((agent:any)=><AgentCard key={agent.id} agent={agent}/>)}
+              {!(rechargeData?.agents??[]).length&&<p className="py-5 text-center text-[11px] text-muted-foreground">لا يوجد وكلاء شحن متاحون حالياً</p>}
+            </div>
           </div>
         )}
       </div>
