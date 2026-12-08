@@ -1900,6 +1900,8 @@ function Development(p: P) {
 function FarmWheelSettings(p: P) {
   const { read, update } = useSetting(p);
   const cfg = read('farm_wheel_game');
+  const winBarCfg = read('room_gift_bars');
+  const winBarAssets = p.assets.filter((asset: any) => asset.is_active !== false && !!asset.url && (String(asset.mime || asset.mime_type || '').startsWith('image/') || String(asset.mime || asset.mime_type || '').startsWith('video/') || /svga/i.test(String(asset.mime || asset.mime_type || ''))));
   const [gameName, setGameName] = useState(String(cfg['name'] ?? 'عجلة المزرعة'));
   const [imageId, setImageId] = useState(String(cfg['image_asset_id'] ?? ''));
   const [form, setForm] = useState({ enabled: cfg['enabled'] !== false, bet_seconds: String(cfg['bet_seconds'] ?? 15), spin_seconds: String(cfg['spin_seconds'] ?? 3), mult_chicken: String(cfg['mult_chicken'] ?? 45), mult_octopus: String(cfg['mult_octopus'] ?? 25), mult_fish: String(cfg['mult_fish'] ?? 15), mult_meat: String(cfg['mult_meat'] ?? 10), mult_grapes: String(cfg['mult_grapes'] ?? 5), mult_lettuce: String(cfg['mult_lettuce'] ?? 5), mult_corn: String(cfg['mult_corn'] ?? 5), mult_strawberry: String(cfg['mult_strawberry'] ?? 5) });
