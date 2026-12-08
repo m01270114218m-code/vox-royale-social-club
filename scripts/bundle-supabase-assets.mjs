@@ -10,6 +10,7 @@ const buckets = (process.env.VOX_BUNDLE_BUCKETS || 'app-assets,sada-app-assets')
   .split(',').map(x => x.trim()).filter(Boolean);
 const root = path.resolve('public/bundled-storage');
 const manifestPath = path.resolve('src/generated/bundled-assets.json');
+const indexPath = path.resolve('src/generated/bundled-assets-index.json');
 const manifest = {};
 const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
 
@@ -78,8 +79,47 @@ for (const bucket of buckets) {
     manifest[`${bucket}:${file.key}`] = `/bundled-storage/${bucket}/${file.key.split('/').map(encodeURIComponent).join('/')}`;
   }
 }
+// Build a compact metadata index alongside the file map. The app imports this
+// index at module startup, so packaged assets can be resolved before Supabase
+// catalog/settings queries finish or even when the device is offline.
+const tableResponse = await api(
+  `${supabaseUrl}/rest/v1/app_assets?select=id,asset_key,path,storage_path,mime_type,mime,updated_at,name,title,category,section,is_active,metadata&order=updated_at.desc&limit=1000`
+);
+const rows = await tableResponse.json();
+if (!Array.isArray(rows)) throw new Error('Supabase app_assets metadata response was not an array.');
+const assetIndex = [];
+for (const row of rows) {
+  const candidates = [row.path, row.storage_path].filter(value => typeof value === 'string' && value);
+  let localUrl = '';
+  for (const candidate of candidates) {
+    for (const bucket of buckets) {
+      const found = manifest[`${bucket}:${candidate}`];
+      if (found) { localUrl = found; break; }
+    }
+    if (localUrl) break;
+  }
+  if (!localUrl) continue;
+  assetIndex.push({
+    id: String(row.id),
+    asset_key: String(row.asset_key || ''),
+    path: String(row.path || row.storage_path || ''),
+    storage_path: String(row.storage_path || row.path || ''),
+    url: localUrl,
+    mime_type: row.mime_type || row.mime || null,
+    mime: row.mime || row.mime_type || null,
+    updated_at: row.updated_at || null,
+    name: row.name || row.title || '',
+    title: row.title || row.name || '',
+    category: row.category || '',
+    section: row.section || '',
+    is_active: row.is_active !== false,
+    metadata: row.metadata || {},
+  });
+}
 await fs.mkdir(path.dirname(manifestPath), { recursive: true });
-await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\\n');
+await fs.writeFile(indexPath, JSON.stringify(assetIndex) + '\\n');
 const total = Object.keys(manifest).length;
 if (!total) throw new Error('No Supabase app assets were bundled.');
-console.log(`[bundle] Bundled ${total} app assets into public/bundled-storage`);
+console.log(`[bundle] Bundled ${total} storage objects and indexed ${assetIndex.length} app_assets rows`);
+if (!assetIndex.length) throw new Error('No app_assets rows matched the bundled Storage objects; refusing to build an APK without the offline asset index.');
