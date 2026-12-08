@@ -120,7 +120,10 @@ export function DailyCard() {
               }
             };
             const uniqueRewardItems = [...new Map(rewardItems.map(item => [normalizeImage(item.url), item])).values()];
-            const selectedImageIsCoin = uniqueRewardItems.some(item => normalizeImage(item.url) === normalizeImage(ui.coin));
+            const selectedImageIsCoin = uniqueRewardItems.some(item =>
+              normalizeImage(item.url) === normalizeImage(ui.coin) ||
+              /coin|currency|gold|عملة|عملات|ذهب/i.test(String(item.name ?? ""))
+            );
             return (
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
