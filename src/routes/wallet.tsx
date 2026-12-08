@@ -35,7 +35,7 @@ function WalletPage() {
   const [paymentMethodId, setPaymentMethodId] = useState("");
   const [customMode,setCustomMode]=useState(false);
   const [customCoins,setCustomCoins]=useState('10000');
-  const rechargeCatalog = useQuery({queryKey:["wallet-recharge-catalog",me],enabled:!!me,staleTime:30000,queryFn:async()=>{
+  const rechargeCatalog = useQuery({queryKey:["wallet-recharge-catalog",me],enabled:!!me,staleTime:30000,refetchInterval:60000,queryFn:async()=>{
     const [packages,methods,banners,agents,assigned,packageMethods] = await Promise.all([
       (supabase as any).from("recharge_packages").select("*").eq("is_active",true).order("sort_order"),
       (supabase as any).from("payment_methods").select("*").eq("is_active",true).order("sort_order"),
