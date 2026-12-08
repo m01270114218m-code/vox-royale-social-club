@@ -123,11 +123,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // Snapshot each user's lifetime reward total when this room session starts.
   // The mic heart shows only the increase earned during this visit; the saved
   // profile total is never modified or reset.
-  const roomGiftPointBaselinesRef = useRef<Map<string, number>>(new Map());
-  const roomProfilesSnapshotRef = useRef(cloud?.profiles ?? []);
-  roomProfilesSnapshotRef.current = cloud?.profiles ?? [];
-  const roomOwnProfileSnapshotRef = useRef(cloud?.profile);
-  roomOwnProfileSnapshotRef.current = cloud?.profile;
+  // Charisma shown beneath each mic avatar is accumulated from confirmed
+  // gift-reward ledger rows for this room visit only (never lifetime totals).
+  const [roomSessionGiftPoints, setRoomSessionGiftPoints] = useState<Record<string, number>>({});
+  const seenRoomGiftPointEventsRef = useRef<Set<string>>(new Set());
   const [weeklyGiftCoins, setWeeklyGiftCoins] = useState(0);
   const [roomActivity, setRoomActivity] = useState(0);
   useEffect(() => {
@@ -984,23 +983,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   }, [live, room.notice]);
   useEffect(() => {
     if (!live || !roomDbId) {
-      roomGiftPointBaselinesRef.current.clear();
+      setRoomSessionGiftPoints({});
+      seenRoomGiftPointEventsRef.current.clear();
       setMembershipReady(false);
       return;
     }
-    // A fresh baseline is created for every room visit. Leaving, closing, or
-    // switching rooms clears it, so the next visit always starts at zero.
-    roomGiftPointBaselinesRef.current.clear();
-    const seedRoomGiftBaselines = (rows: Array<Record<string, any>>) => {
-      for (const row of rows) {
-        const profileId = String(row?.id ?? "");
-        if (profileId) roomGiftPointBaselinesRef.current.set(profileId, Math.max(0, Number(row?.gift_received_points ?? 0)));
-      }
-    };
-    seedRoomGiftBaselines(roomProfilesSnapshotRef.current as Array<Record<string, any>>);
-    if (roomOwnProfileSnapshotRef.current) {
-      seedRoomGiftBaselines([roomOwnProfileSnapshotRef.current as Record<string, any>]);
-    }
+    // Every visit starts with an empty room-only charisma counter.
+    setRoomSessionGiftPoints({});
+    seenRoomGiftPointEventsRef.current.clear();
     let cancelled = false;
     let acquired = false;
     let heartbeat: ReturnType<typeof setInterval> | undefined;
@@ -1572,6 +1562,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           gift_name: string; quantity: number; total_price: number;
           lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
         };
+        // Read the authoritative reward points for this exact received gift.
+        // This avoids stale profile snapshots and never displays account lifetime totals.
+        if (event.id && !seenRoomGiftPointEventsRef.current.has(event.id)) {
+          seenRoomGiftPointEventsRef.current.add(event.id);
+          void (async () => {
+            const { data, error } = await (supabase as any).from("gift_reward_ledger")
+              .select("points")
+              .eq("gift_event_id", event.id)
+              .eq("receiver_id", event.receiver_id)
+              .is("reversed_at", null);
+            if (error || !Array.isArray(data)) return;
+            const awarded = data.reduce((sum: number, row: any) => sum + Math.max(0, Number(row?.points ?? 0)), 0);
+            if (awarded > 0) {
+              setRoomSessionGiftPoints(current => ({
+                ...current,
+                [String(event.receiver_id)]: (current[String(event.receiver_id)] ?? 0) + awarded,
+              }));
+            }
+          })();
+        }
         // Realtime reconnects can replay an INSERT; render each persisted event once.
         if (event.id && seenGiftEventIdsRef.current.has(event.id)) return;
         if (event.id) {
@@ -2178,19 +2188,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               : undefined;
             const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
-            const profileGiftTotal = Math.max(0, Number((micVipProfile as any)?.gift_received_points ?? 0));
-            let roomGiftBaseline = micVipProfile?.id
-              ? roomGiftPointBaselinesRef.current.get(String(micVipProfile.id))
-              : undefined;
-            // A profile that was not in the initial roster is baselined the
-            // first time it appears on a seat, rather than showing lifetime points.
-            if (roomGiftBaseline === undefined && micVipProfile?.id) {
-              roomGiftBaseline = profileGiftTotal;
-              roomGiftPointBaselinesRef.current.set(String(micVipProfile.id), roomGiftBaseline);
-            }
-            const receivedGiftPoints = roomGiftBaseline === undefined
-              ? 0
-              : Math.max(0, profileGiftTotal - roomGiftBaseline);
+            const charismaProfileId = String(micVipProfile?.id ?? u?.id ?? "");
+            const receivedGiftPoints = charismaProfileId
+              ? Math.max(0, Number(roomSessionGiftPoints[charismaProfileId] ?? 0))
+              : 0;
             const heartColor = typeof heartPolicy?.heart_color==='string' ? heartPolicy.heart_color : '#ef476f';
             const heartVisible = heartPolicy?.heart_visible !== false;
             const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
