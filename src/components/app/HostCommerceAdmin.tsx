@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Settings } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useCloud, useCloudActions } from './cloud';
@@ -232,7 +233,7 @@ export function HostCommerceAdmin() {
       <Block title="وكالات المضيفين">
         {(data.agencies??[]).map((a:any)=>{
           const owner=profiles.find((p:any)=>p.id===a.owner_id);
-          return <AgencyEditor key={a.id} agency={a} owner={owner} save={save}/>;
+          return <AgencyEditor key={a.id} agency={a} owner={owner} assets={assets} save={save}/>;
         })}
         {!(data.agencies??[]).length&&<Empty text="لا توجد وكالات مسجلة"/>}
       </Block>
@@ -300,14 +301,26 @@ export function HostCommerceAdmin() {
   </div>;
 }
 
-function AgencyEditor({agency,owner,save}:{agency:any;owner:any;save:(fn:()=>Promise<any>,message?:string)=>Promise<void>}) {
+function AgencyEditor({agency,owner,assets,save}:{agency:any;owner:any;assets:any[];save:(fn:()=>Promise<any>,message?:string)=>Promise<void>}) {
   const [target,setTarget]=useState(String(agency.monthly_target_points??0));
   const [commission,setCommission]=useState(String(agency.commission_percent??0));
   const [maxHosts,setMaxHosts]=useState(String(agency.max_hosts??0));
   const [contact,setContact]=useState(agency.contact_phone??'');
   const [code,setCode]=useState(agency.agency_code??'');
+  const [name,setName]=useState(agency.name??'');
+  const [announcement,setAnnouncement]=useState(agency.slogan??'');
+  const [imagePath,setImagePath]=useState(agency.image_path??'');
+  const [settingsOpen,setSettingsOpen]=useState(false);
+  const imageAssets=assets.filter((a:any)=>(a.mime||a.mime_type||'').startsWith('image/')&&a.path);
   return <div className="space-y-2 border-b border-border/60 py-3 last:border-0">
-    <div className="flex items-center justify-between gap-2"><b className="text-[12px]">{agency.name} · {owner?.display_name??owner?.name??'مدير الوكالة'}</b><span className="text-[10px] text-muted-foreground">{agency.status}</span></div>
+    <div className="flex items-center justify-between gap-2"><div className="min-w-0"><b className="block truncate text-[12px]">{agency.name} · {owner?.display_name??owner?.name??'مدير الوكالة'}</b><span className="text-[10px] text-muted-foreground">{agency.status}</span></div><Button size="sm" variant="outline" onClick={()=>setSettingsOpen(v=>!v)}><Settings className="mr-1 h-4 w-4"/>{settingsOpen?'إغلاق':'إعدادات الوكالة'}</Button></div>
+    {settingsOpen&&<div className="space-y-2 rounded-xl bg-muted/50 p-3">
+      <Field label="اسم الوكالة"><Input className={fieldClass} value={name} onChange={e=>setName(e.target.value)}/></Field>
+      <Field label="إعلان الوكالة"><Input className={fieldClass} value={announcement} onChange={e=>setAnnouncement(e.target.value)} placeholder="اكتب الإعلان الذي يظهر مع بيانات الوكالة"/></Field>
+      <Field label="صورة الوكالة"><select className={fieldClass} value={imagePath} onChange={e=>setImagePath(e.target.value)}><option value="">بدون صورة مخصصة</option>{imageAssets.map((a:any)=><option key={a.id} value={a.path}>{a.name}</option>)}</select></Field>
+      <p className="text-[10px] text-muted-foreground">ارفع الصورة أولاً إلى مكتبة الأصول، ثم اخترها هنا.</p>
+      <Button className="w-full" disabled={!name.trim()} onClick={()=>void save(()=> (supabase as any).from('agencies').update({name:name.trim(),slogan:announcement.trim(),image_path:imagePath||null,updated_at:new Date().toISOString()}).eq('id',agency.id),'تم حفظ اسم وصورة وإعلان الوكالة')}>حفظ بيانات الوكالة</Button>
+    </div>}
     <div className="grid grid-cols-2 gap-2"><Field label="رقم الوكالة"><Input className={fieldClass} value={code} onChange={e=>setCode(e.target.value)}/></Field><Field label="رقم التواصل"><Input className={fieldClass} value={contact} onChange={e=>setContact(e.target.value)}/></Field><Field label="التارجت الشهري"><Input className={fieldClass} type="number" value={target} onChange={e=>setTarget(e.target.value)}/></Field><Field label="عمولة الوكالة %"><Input className={fieldClass} type="number" value={commission} onChange={e=>setCommission(e.target.value)}/></Field><Field label="الحد الأقصى للمضيفين"><Input className={fieldClass} type="number" value={maxHosts} onChange={e=>setMaxHosts(e.target.value)}/></Field></div>
     <Button size="sm" className="w-full" onClick={()=>void save(()=> (supabase as any).from('agencies').update({agency_code:code||null,contact_phone:contact,monthly_target_points:num(target),commission_percent:num(commission),max_hosts:num(maxHosts),updated_at:new Date().toISOString()}).eq('id',agency.id),'تم تحديث بيانات الوكالة')}>حفظ إعدادات الوكالة</Button>
   </div>;
