@@ -193,7 +193,7 @@ export async function fetchCloud() {
   // One request wave: the old implementation waited for three sequential
   // Promise.all groups before it even began loading asset metadata.
   const [
-    catalog, profiles, roles, settings, agencies, hosts, agencyRankings,
+    catalog, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings,
     items, equippedItems, follows, notifications, ledger, roomControlsResult,
     userRooms, roomMembers, ownResult,
   ] = await Promise.all([
@@ -201,6 +201,7 @@ export async function fetchCloud() {
     id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
     id ? supabase.from('user_roles').select('*') : none,
     supabase.from('app_settings').select('*'),
+    id ? (supabase as any).from('gift_reward_policies').select('*') : none,
     id ? supabase.from('agencies').select('*') : none,
     id ? supabase.from('agency_hosts').select('*') : none,
     id ? supabase.rpc('agency_leaderboard') : none,
@@ -247,7 +248,7 @@ export async function fetchCloud() {
   // Admin-only audit and recharge queries were started in parallel with asset metadata above.
   // Keep optional backend modules isolated: one missing table/policy must not
   // take down login, the profile, or the room list.
-  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
+  for (const [name, result] of Object.entries({ catalog, assets, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings, items, equippedItems, follows, notifications, ledger, roomControlsResult, assetPresentationResult, assetSectionResult, presentationAudioAssetsResult, audit, userRooms, recharges, roomMembers })) {
     if (result?.error) console.warn(`[cloud] ${name} query failed:`, result.error.message);
   }
   const now = Date.now();
@@ -377,7 +378,7 @@ export async function fetchCloud() {
     const assetId = String(assignment.asset_id);
     sectionsByAsset.set(assetId, [...(sectionsByAsset.get(assetId) ?? []), String(assignment.section)]);
   }
-  return { profile, roles: ownRoles, catalog: list, assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
+  return { profile, roles: ownRoles, catalog: list, giftRewardPolicies: giftRewardPolicies.data ?? [], assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: recharges.data ?? [] };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
@@ -390,7 +391,7 @@ const LIVE_APP_TABLES = [
   // Only low-frequency shared configuration changes invalidate the full
   // snapshot. Gift events, notifications, inventory, and profile balances use
   // incremental realtime patches instead of repeating every startup query.
-  "app_catalog", "user_roles", "app_settings", "app_supervisor_permissions", "follows",
+  "app_catalog", "user_roles", "app_settings", "gift_reward_policies", "gift_reward_assignments", "app_supervisor_permissions", "follows",
   "rooms", "room_controls", "agencies", "agency_hosts", "agency_members", "app_assets", "asset_presentation_controls", "asset_section_assignments",
   "recharge_requests", "user_vips", "vip_packages",
 ] as const;
