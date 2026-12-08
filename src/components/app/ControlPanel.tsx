@@ -1934,7 +1934,26 @@ function FarmWheelSettings(p: P) {
     <div className='grid grid-cols-2 gap-2'><Field label='مدة الرهان بالثواني'><Input type='number' min={5} max={60} className={fieldClass} value={form.bet_seconds} onChange={e=>setForm(v=>({...v,bet_seconds:e.target.value}))}/></Field><Field label='مدة دوران العجلة'><Input type='number' min={3} max={30} className={fieldClass} value={form.spin_seconds} onChange={e=>setForm(v=>({...v,spin_seconds:e.target.value}))}/></Field></div>
   </Block><Block title='مضاعفات عناصر العجلة'><div className='grid grid-cols-2 gap-2'>
     {field('mult_chicken','الدجاج')}{field('mult_octopus','الأخطبوط')}{field('mult_fish','السمك')}{field('mult_meat','اللحم')}{field('mult_grapes','العنب')}{field('mult_lettuce','الخس')}{field('mult_corn','الذرة')}{field('mult_strawberry','الفراولة')}
-  </div><Button className='h-11 w-full font-black' disabled={p.busy} onClick={saveAll}>حفظ إعدادات عجلة المزرعة</Button></Block></>;
+  </div><Button className='h-11 w-full font-black' disabled={p.busy} onClick={saveAll}>حفظ إعدادات عجلة المزرعة</Button></Block>
+  <Block title='شريط مكاسب عجلة المزرعة في جميع الغرف'>
+    <p className='text-[11px] text-muted-foreground'>شريط مستقل عن روليت 77. يظهر عند تسجيل مكسب حقيقي لعجلة المزرعة، في كل الغرف المفتوحة، ويستخدم الأصل الذي تختاره بالكامل كخلفية للشريط.</p>
+    <div className='flex items-center justify-between text-[12px] font-bold text-navy'><span>تفعيل شريط مكاسب عجلة المزرعة</span><Switch checked={winBarCfg['farm_wheel_win_bar_enabled'] !== false} onCheckedChange={v => void update('room_gift_bars',{farm_wheel_win_bar_enabled:v})}/></div>
+    <Field label='أصل الشريط الكامل من مكتبة الأصول'>
+      <select className={fieldClass} value={String(winBarCfg['farm_wheel_win_bar_asset_id'] ?? '')} onChange={e => void update('room_gift_bars',{farm_wheel_win_bar_asset_id:e.target.value || null})}>
+        <option value=''>التصميم الافتراضي</option>
+        {winBarAssets.map((asset: any) => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
+      </select>
+    </Field>
+    {(() => { const selected = winBarAssets.find((asset: any) => asset.id === String(winBarCfg['farm_wheel_win_bar_asset_id'] ?? '')); return selected?.url ? <div className='mx-auto overflow-hidden rounded-xl border border-border' style={{width:'min(100%,360px)',height:Math.max(36,Math.min(160,Number(winBarCfg['farm_wheel_win_bar_height'] ?? 56)))}}><img src={selected.url} alt='معاينة شريط مكاسب عجلة المزرعة' className='h-full w-full object-fill'/></div> : null; })()}
+    <div className='grid grid-cols-2 gap-2'>
+      <Field label='عرض الشريط (px)'><Input type='number' min={180} max={520} className={fieldClass} defaultValue={String(winBarCfg['farm_wheel_win_bar_width'] ?? 360)} onBlur={e=>void update('room_gift_bars',{farm_wheel_win_bar_width:Math.max(180,Math.min(520,Number(e.target.value)||360))})}/></Field>
+      <Field label='ارتفاع الشريط (px)'><Input type='number' min={36} max={160} className={fieldClass} defaultValue={String(winBarCfg['farm_wheel_win_bar_height'] ?? 56)} onBlur={e=>void update('room_gift_bars',{farm_wheel_win_bar_height:Math.max(36,Math.min(160,Number(e.target.value)||56))})}/></Field>
+      <Field label='سرعة مرور الشريط (1 عادي)'><Input type='number' min={0.25} max={4} step={0.25} className={fieldClass} defaultValue={String(winBarCfg['farm_wheel_win_bar_speed'] ?? 1)} onBlur={e=>void update('room_gift_bars',{farm_wheel_win_bar_speed:Math.max(0.25,Math.min(4,Number(e.target.value)||1))})}/></Field>
+      <Field label='مدة عرض الشريط بالثواني'><Input type='number' min={1} max={60} className={fieldClass} defaultValue={String(winBarCfg['farm_wheel_win_bar_duration_seconds'] ?? 5)} onBlur={e=>void update('room_gift_bars',{farm_wheel_win_bar_duration_seconds:Math.max(1,Math.min(60,Number(e.target.value)||5))})}/></Field>
+      <Field label='أقل مبلغ مكسب يظهر'><Input type='number' min={1} max={1000000000000} step={1000} className={fieldClass} defaultValue={String(winBarCfg['farm_wheel_win_min_coins'] ?? 1)} onBlur={e=>void update('room_gift_bars',{farm_wheel_win_min_coins:Math.max(1,Math.min(1000000000000,Math.floor(Number(e.target.value)||1))})}/></Field>
+      <Field label='رقم بداية أول شريط'><Input type='number' min={1} max={999999999} className={fieldClass} defaultValue={String(winBarCfg['farm_wheel_win_bar_start_number'] ?? 1)} onBlur={e=>void update('room_gift_bars',{farm_wheel_win_bar_start_number:Math.max(1,Math.min(999999999,Math.floor(Number(e.target.value)||1))})}/></Field>
+    </div>
+  </Block></>;
 }
 function RouletteSettings(p: P) {
   const { read, update } = useSetting(p);
