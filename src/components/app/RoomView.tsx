@@ -28,6 +28,8 @@ type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift:
 type RoomGiftBarItem = { k: number; comboKey: string; gift: ShopGift; sender: User; receivers: User[]; section: GiftTab; count: number; updatedAt: number };
 type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven"; created_at?: string };
 type RouletteRoundWinner = { user_id: string; user_name: string; avatar_url: string; payout: number };
+type FarmWheelWinEvent = { id: string; round_id: string; user_id: string; user_name: string; avatar_url: string; outcome: string; payout: number; created_at?: string };
+type FarmWheelWinBarConfig = { url: string; mime: string; enabled: boolean; speed: number; width: number; height: number; durationMs: number; startNumber: number; minCoins: number };
 
 const QTYS = [1, 10, 66, 99, 520];
 const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
@@ -212,6 +214,22 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       startNumber: Math.max(1, Math.min(999999999, Math.floor(Number(value["roulette_win_bar_start_number"] ?? 1) || 1))),
     };
   }, [cloud?.settings, cloud?.assets]);
+  const farmWheelWinBarConfig = useMemo<FarmWheelWinBarConfig>(() => {
+    const row = cloud?.settings?.find((item: { key?: string }) => item.key === "room_gift_bars");
+    const value = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
+    const assetId = typeof value["farm_wheel_win_bar_asset_id"] === "string" ? value["farm_wheel_win_bar_asset_id"] : "";
+    const asset = assetId ? cloud?.assets?.find(item => item.id === assetId && item.url) : undefined;
+    return {
+      url: asset?.url || "", mime: asset?.mime || "",
+      enabled: value["farm_wheel_win_bar_enabled"] !== false,
+      speed: Math.max(0.25, Math.min(4, Number(value["farm_wheel_win_bar_speed"] ?? 1))),
+      width: Math.max(180, Math.min(520, Number(value["farm_wheel_win_bar_width"] ?? 360))),
+      height: Math.max(36, Math.min(160, Number(value["farm_wheel_win_bar_height"] ?? 56))),
+      durationMs: Math.max(1000, Math.min(60000, Number(value["farm_wheel_win_bar_duration_seconds"] ?? 5) * 1000)),
+      startNumber: Math.max(1, Math.min(999999999, Math.floor(Number(value["farm_wheel_win_bar_start_number"] ?? 1) || 1))),
+      minCoins: Math.max(1, Math.floor(Number(value["farm_wheel_win_min_coins"] ?? 1) || 1)),
+    };
+  }, [cloud?.settings, cloud?.assets]);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
   const farmWheelRaw = cloudSettings.find(row => row.key === "farm_wheel_game")?.value;
   const farmWheelConfig = farmWheelRaw && typeof farmWheelRaw === "object" && !Array.isArray(farmWheelRaw)
@@ -317,6 +335,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const bannerReadyKeyRef = useRef<number | null>(null);
   const [rouletteWinBanner, setRouletteWinBanner] = useState<RouletteWinEvent | null>(null);
+  const [farmWheelWinBanner, setFarmWheelWinBanner] = useState<FarmWheelWinEvent | null>(null);
+  const farmWheelWinSequenceRef = useRef<number | null>(null);
+  const farmWheelWinTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const farmWheelWinSeenRef = useRef<Set<string>>(new Set());
   const [rouletteRoundResult, setRouletteRoundResult] = useState<{ roundId: string; outcome: RouletteWinEvent["outcome"]; winners: RouletteRoundWinner[] } | null>(null);
   const rouletteRoundResultTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const rouletteRoundResultSeenRef = useRef<Set<string>>(new Set());
@@ -329,8 +351,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteWinActiveRef = useRef<RouletteWinEvent | null>(null);
   useEffect(() => () => {
     if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+    if (farmWheelWinTimerRef.current) clearTimeout(farmWheelWinTimerRef.current);
     if (rouletteRoundResultTimerRef.current) clearTimeout(rouletteRoundResultTimerRef.current);
     rouletteWinTimerRef.current = undefined;
+    farmWheelWinTimerRef.current = undefined;
     rouletteRoundResultTimerRef.current = undefined;
     rouletteWinQueueRef.current = [];
     rouletteWinActiveRef.current = null;
@@ -1869,6 +1893,39 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, [live, id, cloud?.profile?.id, cloud?.settings]);
 
+
+  // Farm Wheel wins are global app events, independent from Roulette 77.
+  // Every room subscribes to the same event stream and uses the admin-controlled bar.
+  useEffect(() => {
+    if (!cloud?.profile?.id || !farmWheelWinBarConfig.enabled) return;
+    let cancelled = false;
+    const show = (event: FarmWheelWinEvent) => {
+      const key = event.round_id || event.id;
+      if (!event.id || !event.user_id || !key || Number(event.payout || 0) < farmWheelWinBarConfig.minCoins || farmWheelWinSeenRef.current.has(key)) return;
+      farmWheelWinSeenRef.current.add(key);
+      if (farmWheelWinSeenRef.current.size > 600) {
+        const oldest = farmWheelWinSeenRef.current.values().next().value;
+        if (oldest) farmWheelWinSeenRef.current.delete(oldest);
+      }
+      farmWheelWinSequenceRef.current ??= farmWheelWinBarConfig.startNumber;
+      setFarmWheelWinBanner(event);
+    };
+    const channel = supabase.channel(`global-farm-wheel-wins:${id}`)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "farm_wheel_win_events" }, payload => show(payload.new as FarmWheelWinEvent))
+      .subscribe(status => {
+        if (status !== "SUBSCRIBED") return;
+        void (async () => {
+          const since = new Date(Date.now() - 90000).toISOString();
+          const { data, error } = await (supabase as any).from("farm_wheel_win_events")
+            .select("id,round_id,user_id,user_name,avatar_url,outcome,payout,created_at")
+            .gte("created_at", since).order("created_at", { ascending: true }).limit(60);
+          if (cancelled || error || !Array.isArray(data)) return;
+          for (const event of data as FarmWheelWinEvent[]) show(event);
+        })();
+      });
+    return () => { cancelled = true; if (farmWheelWinTimerRef.current) clearTimeout(farmWheelWinTimerRef.current); void supabase.removeChannel(channel); };
+  }, [id, cloud?.profile?.id, farmWheelWinBarConfig.enabled, farmWheelWinBarConfig.minCoins, farmWheelWinBarConfig.startNumber]);
+
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
     targetId: string,
@@ -2272,6 +2329,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         }, rouletteWinBarConfig.durationMs);
       }} />}
       {rouletteRoundResult && <RouletteRoundResultCard result={rouletteRoundResult} />}
+      {farmWheelWinBanner && farmWheelWinBarConfig.enabled && <FarmWheelWinTicker key={farmWheelWinBanner.id} event={farmWheelWinBanner} config={farmWheelWinBarConfig} startNumber={farmWheelWinSequenceRef.current ?? farmWheelWinBarConfig.startNumber} onReady={() => {
+        if (farmWheelWinTimerRef.current) clearTimeout(farmWheelWinTimerRef.current);
+        farmWheelWinTimerRef.current = setTimeout(() => {
+          setFarmWheelWinBanner(current => current?.id === farmWheelWinBanner.id ? null : current);
+          farmWheelWinSequenceRef.current = (farmWheelWinSequenceRef.current ?? farmWheelWinBarConfig.startNumber) + 1;
+          farmWheelWinTimerRef.current = undefined;
+        }, farmWheelWinBarConfig.durationMs);
+      }} />}
       {banner && <GiftBanner key={banner.k} b={banner} leaving={bannerLeaving} onReady={() => startBannerDuration(banner)} />}
       {bigGifts.slice(0, 1).map((bigGift) => (
         <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center" style={{ width: "100%", height: "100%" }}>
@@ -2648,6 +2713,28 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
       </div>
     </div>
   );
+}
+
+
+function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: FarmWheelWinEvent; config: FarmWheelWinBarConfig; startNumber: number; onReady: () => void }) {
+  const profiles = useCloudStateSlice('profiles');
+  const ownProfile = useCloudStateSlice('profile');
+  const profile = profiles.find(p => p.id === event.user_id) || (ownProfile?.id === event.user_id ? ownProfile : undefined);
+  const name = String((profile as any)?.display_name || profile?.name || (profile as any)?.username || event.user_name || 'لاعب');
+  const avatar = profile?.avatar_url || (profile as any)?.avatar || event.avatar_url || '/avatar.webp';
+  const ready = useRef(false);
+  const notifyReady = () => { if (ready.current) return; ready.current = true; onReady(); };
+  useEffect(() => { if (!config.url) notifyReady(); }, [config.url]);
+  const amount = Math.max(0, Number(event.payout) || 0);
+  const food = ({ chicken: 'الدجاج', octopus: 'الأخطبوط', fish: 'السمك', meat: 'اللحم', grapes: 'العنب', lettuce: 'الخس', corn: 'الذرة', strawberry: 'الفراولة' } as Record<string,string>)[event.outcome] || 'نتيجة العجلة';
+  return <div className='pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[87] h-[64px]'>
+    <div className='relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl' style={{width:`min(94vw,${config.width}px)`,height:config.height,minHeight:config.height,maxHeight:config.height,animation:`rouletteTickerIn ${450/Math.max(.25,Math.min(4,config.speed))}ms ease-out both`,background:config.url?'transparent':undefined,borderColor:config.url?'transparent':undefined}}>
+      {config.url && <div className='absolute inset-0 -z-10 overflow-hidden rounded-[18px]'><Media src={config.url} mime={config.mime} alt='' className='h-full w-full object-fill' onReady={notifyReady}/></div>}
+      <img src={avatar} alt={name} onError={e=>{e.currentTarget.src='/avatar.webp'}} className='relative z-10 h-9 w-9 shrink-0 rounded-full border-2 border-amber-200 object-cover'/>
+      <div className='relative z-10 min-w-0 flex-1 text-center leading-tight'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة · {food}</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div>
+      <span className='relative z-10 rounded-full bg-black/50 px-1.5 py-0.5 text-[9px] font-black' dir='ltr'>{startNumber}</span>
+    </div>
+  </div>;
 }
 
 function RouletteRoundResultCard({ result }: { result: { roundId: string; outcome: RouletteWinEvent["outcome"]; winners: RouletteRoundWinner[] } }) {
