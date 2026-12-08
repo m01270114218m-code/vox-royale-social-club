@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Copy, Plus, Check, MessageCircle, Gift as GiftIcon, Pencil } from "lucide-react";
 import { toast } from "@/components/app/toast";
 import { SubHeader } from "@/components/app/AppShell";
-import { images, gifts, frames, entries, bubbles } from "@/components/app/data";
+import { images, gifts, frames, entries, bubbles, avatarAt, type User } from "@/components/app/data";
 import { findUser, useProfile } from "@/components/app/profile";
 import { Avatar, GenderChip, LevelChip, SpecialId, VipChip, UserBadges, UserName, Media } from "@/components/app/ui";
 import { useCloud } from '@/components/app/cloud';
@@ -19,8 +20,54 @@ function UserPage() {
   const queryClient=useQueryClient();
   const { id } = Route.useParams();
   const p = useProfile();
-  const u = findUser(id, p);
-  if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">المستخدم غير موجود</p></div>;
+  const cachedUser = findUser(id, p);
+  const [loadedUser, setLoadedUser] = useState<User | null>(null);
+  useEffect(() => {
+    let active = true;
+    setLoadedUser(null);
+    if (cachedUser || id === "me") return () => { active = false; };
+    (async () => {
+      // The profile cache can be incomplete immediately after opening a room.
+      // Resolve the route ID directly from Supabase instead of treating a cache miss
+      // as a missing route (which previously made the app fall back to Home).
+      let result = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
+      if (!result.data && /^\\d+$/.test(id)) {
+        result = await supabase.from("profiles").select("*").eq("uid", id).maybeSingle();
+      }
+      if (!result.data) {
+        result = await supabase.from("profiles").select("*").eq("special_id", id).maybeSingle();
+      }
+      const row = result.data as Record<string, unknown> | null;
+      if (!active || !row) return;
+      const displayName = String(row["display_name"] ?? row["name"] ?? row["username"] ?? `مستخدم ${id}`);
+      const avatar = String(row["avatar_url"] ?? row["avatar"] ?? avatarAt(0));
+      const level = Number(row["level"] ?? 1) || 1;
+      const vip = Number(row["vip"] ?? row["vip_level"] ?? 0) || 0;
+      setLoadedUser({
+        id: String(row["id"] ?? id),
+        uid: String(row["uid"] ?? id),
+        name: displayName,
+        avatar,
+        frame: null,
+        bubble: "none",
+        entry: null,
+        sid: row["special_id"] == null ? null : String(row["special_id"]),
+        level,
+        vip,
+        gender: row["gender"] === "f" ? "f" : "m",
+        flag: String(row["country"] ?? ""),
+        bio: String(row["bio"] ?? ""),
+        fans: 0,
+        following: 0,
+        charm: Number(row["gift_value"] ?? row["charm"] ?? 0) || 0,
+        wealth: Number(row["coins"] ?? 0) || 0,
+        gifts: [],
+      });
+    })().catch((error) => console.error("[UserProfile] profile lookup failed", error));
+    return () => { active = false; };
+  }, [id, cachedUser]);
+  const u = cachedUser ?? loadedUser;
+  if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">جاري تحميل الملف الشخصي…</p></div>;
   const vipSettingsRaw = data?.settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value;
   const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === "object" && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
   const vipTierMap = vipSettings["tiers"] && typeof vipSettings["tiers"] === "object" && !Array.isArray(vipSettings["tiers"]) ? vipSettings["tiers"] as Record<string, unknown> : {};
