@@ -1,107 +1,191 @@
 package com.sadachat.app;
 
-import android.graphics.drawable.Drawable;
+import android.net.Uri;
+import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.FrameLayout.LayoutParams;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
-
 import com.bumptech.glide.Glide;
-import com.bumptech.glide.request.target.CustomTarget;
-import com.bumptech.glide.request.transition.Transition;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
-import com.getcapacitor.JSObject;
 import com.getcapacitor.annotation.CapacitorPlugin;
-
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackParameters;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.ui.AspectRatioFrameLayout;
+import androidx.media3.ui.PlayerView;
+import com.opensource.svgaplayer.SVGAImageView;
+import com.opensource.svgaplayer.SVGAParser;
+import com.opensource.svgaplayer.SVGAVideoEntity;
+import java.net.URL;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Native, bounds-preserving image surface for the existing WebView layout. */
+/** Native media bridge; view bounds are measured from the existing DOM nodes. */
 @CapacitorPlugin(name = "NativeMedia")
 public class NativeMedia extends Plugin {
-    private final Map<String, ImageView> imageViews = new HashMap<>();
+    private final Map<String, View> surfaces = new HashMap<>();
+    private final Map<String, ExoPlayer> audioPlayers = new HashMap<>();
+    private final Map<String, ExoPlayer> videoPlayers = new HashMap<>();
+
+    private FrameLayout root() {
+        return (FrameLayout) getActivity().getWindow().getDecorView();
+    }
+
+    private void place(View view, PluginCall call) {
+        Double x=call.getDouble("x"), y=call.getDouble("y");
+        Double width=call.getDouble("width"), height=call.getDouble("height");
+        if (x==null || y==null || width==null || height==null) throw new IllegalArgumentException("Missing DOM media bounds");
+        FrameLayout root=root();
+        int[] web=new int[2], decor=new int[2];
+        getBridge().getWebView().getLocationOnScreen(web);
+        root.getLocationOnScreen(decor);
+        float density=getActivity().getResources().getDisplayMetrics().density;
+        int left=Math.round(web[0]-decor[0]+x*density);
+        int top=Math.round(web[1]-decor[1]+y*density);
+        int w=Math.max(1,Math.round(width*density)), h=Math.max(1,Math.round(height*density));
+        ViewGroup parent=(ViewGroup)view.getParent();
+        if(parent!=root) {
+            if(parent!=null) parent.removeView(view);
+            root.addView(view,new FrameLayout.LayoutParams(w,h));
+        }
+        FrameLayout.LayoutParams lp=(FrameLayout.LayoutParams)view.getLayoutParams();
+        lp.width=w; lp.height=h; lp.leftMargin=left; lp.topMargin=top;
+        lp.gravity=Gravity.TOP|Gravity.LEFT;
+        view.setLayoutParams(lp);
+        view.setClickable(false); view.setFocusable(false);
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        view.bringToFront();
+    }
 
     @PluginMethod
     public void showImage(PluginCall call) {
-        final String id = call.getString("id");
-        final String url = call.getString("url");
-        final Double x = call.getDouble("x");
-        final Double y = call.getDouble("y");
-        final Double width = call.getDouble("width");
-        final Double height = call.getDouble("height");
-        if (id == null || url == null || x == null || y == null || width == null || height == null) {
-            call.reject("Missing native image parameters");
-            return;
-        }
-        getActivity().runOnUiThread(() -> {
+        String id=call.getString("id"), url=call.getString("url");
+        if(id==null||url==null){call.reject("Missing image id or URL");return;}
+        getActivity().runOnUiThread(()->{
             try {
-                FrameLayout root = (FrameLayout) getActivity().getWindow().getDecorView();
-                int[] web = new int[2];
-                int[] decor = new int[2];
-                getBridge().getWebView().getLocationOnScreen(web);
-                root.getLocationOnScreen(decor);
-                float density = getActivity().getResources().getDisplayMetrics().density;
-                int left = Math.round((web[0] - decor[0]) + x * density);
-                int top = Math.round((web[1] - decor[1]) + y * density);
-                int w = Math.max(1, Math.round(width * density));
-                int h = Math.max(1, Math.round(height * density));
-                ImageView view = imageViews.get(id);
-                if (view == null) {
-                    view = new ImageView(getActivity());
-                    view.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                    view.setAdjustViewBounds(false);
-                    view.setBackgroundColor(android.graphics.Color.TRANSPARENT);
-                    view.setTag(id);
-                    imageViews.put(id, view);
-                    root.addView(view, new LayoutParams(w, h));
-                } else {
-                    View parent = (View) view.getParent();
-                    if (parent != root) {
-                        if (parent instanceof android.view.ViewGroup) ((android.view.ViewGroup) parent).removeView(view);
-                        root.addView(view, new LayoutParams(w, h));
-                    }
-                }
-                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
-                lp.width = w; lp.height = h; lp.leftMargin = left; lp.topMargin = top;
-                lp.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
-                view.setLayoutParams(lp);
-                final ImageView target = view;
-                Glide.with(getActivity()).load(url).dontAnimate().into(new CustomTarget<Drawable>() {
-                    @Override public void onResourceReady(@NonNull Drawable resource, @Nullable Transition<? super Drawable> transition) {
-                        target.setImageDrawable(resource);
-                        JSObject result = new JSObject();
-                        result.put("id", id);
-                        call.resolve(result);
-                    }
-                    @Override public void onLoadCleared(@Nullable Drawable placeholder) { }
-                    @Override public void onLoadFailed(@Nullable Drawable errorDrawable) {
-                        call.reject("Glide could not load native image");
-                    }
-                });
-            } catch (Exception error) {
-                call.reject("Native image view failed", error);
-            }
+                ImageView view=(ImageView)surfaces.get(id);
+                if(view==null){view=new ImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
+                view.setScaleType("cover".equals(call.getString("fit","contain"))?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER);
+                place(view,call);
+                Glide.with(getActivity()).load(url).dontAnimate().into(view);
+                JSObject result=new JSObject();result.put("id",id);call.resolve(result);
+            } catch(Exception error){call.reject("Glide image/GIF view failed",error);}
         });
     }
 
     @PluginMethod
+    public void showSvga(PluginCall call) {
+        String id=call.getString("id"), url=call.getString("url");
+        boolean loop=call.getBoolean("loop",true);
+        if(id==null||url==null){call.reject("Missing SVGA id or URL");return;}
+        getActivity().runOnUiThread(()->{
+            try {
+                SVGAImageView view=(SVGAImageView)surfaces.get(id);
+                if(view==null){view=new SVGAImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
+                SVGAImageView target=view;
+                place(target,call);
+                SVGAParser parser=new SVGAParser(getActivity());
+                parser.decodeFromURL(new URL(url),new SVGAParser.ParseCompletion(){
+                    @Override public void onComplete(@NonNull SVGAVideoEntity item){
+                        target.setLoops(loop?0:1);
+                        target.setVideoItem(item);
+                        target.startAnimation();
+                        JSObject result=new JSObject();result.put("id",id);
+                        result.put("duration",item.getFPS()>0?(double)item.getFrames()/item.getFPS():0);
+                        call.resolve(result);
+                    }
+                    @Override public void onError(){call.reject("SVGA parser could not decode the file");}
+                });
+            } catch(Exception error){call.reject("Native SVGA rendering failed",error);}
+        });
+    }
+
+    @PluginMethod
+    public void showVideo(PluginCall call) {
+        String id=call.getString("id"), url=call.getString("url");
+        if(id==null||url==null){call.reject("Missing video id or URL");return;}
+        getActivity().runOnUiThread(()->{
+            try {
+                ExoPlayer previous=videoPlayers.remove(id);if(previous!=null)previous.release();
+                PlayerView old=(PlayerView)surfaces.remove(id);
+                if(old!=null&&old.getParent() instanceof ViewGroup)((ViewGroup)old.getParent()).removeView(old);
+                ExoPlayer player=new ExoPlayer.Builder(getActivity()).build();
+                PlayerView view=new PlayerView(getActivity());
+                view.setUseController(false);
+                view.setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT);
+                view.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT);
+                view.setPlayer(player);
+                surfaces.put(id,view);videoPlayers.put(id,player);
+                place(view,call);
+                player.setVolume(call.getBoolean("muted",true)?0f:1f);
+                player.setRepeatMode(call.getBoolean("loop",false)?Player.REPEAT_MODE_ONE:Player.REPEAT_MODE_OFF);
+                player.setPlaybackParameters(new PlaybackParameters((float)Math.max(.25,Math.min(3,call.getDouble("playbackRate",1.0)))));
+                player.addListener(new Player.Listener(){
+                    @Override public void onPlaybackStateChanged(int state){
+                        if(state==Player.STATE_READY){JSObject e=new JSObject();e.put("id",id);notifyListeners("videoReady",e);}
+                        if(state==Player.STATE_ENDED){JSObject e=new JSObject();e.put("id",id);notifyListeners("videoEnded",e);}
+                    }
+                    @Override public void onPlayerError(@NonNull PlaybackException error){JSObject e=new JSObject();e.put("id",id);e.put("message",error.getMessage());notifyListeners("videoError",e);}
+                });
+                player.setMediaItem(MediaItem.fromUri(Uri.parse(url)));player.prepare();player.play();
+                call.resolve();
+            } catch(Exception error){call.reject("Media3 video playback failed",error);}
+        });
+    }
+
+    @PluginMethod
+    public void playAudio(PluginCall call) {
+        String id=call.getString("id"), url=call.getString("url");
+        if(id==null||url==null){call.reject("Missing audio id or URL");return;}
+        getActivity().runOnUiThread(()->{
+            try {
+                ExoPlayer old=audioPlayers.remove(id);if(old!=null)old.release();
+                ExoPlayer player=new ExoPlayer.Builder(getActivity()).build();audioPlayers.put(id,player);
+                player.setMediaItem(MediaItem.fromUri(Uri.parse(url)));
+                player.setVolume((float)Math.max(0,Math.min(1,call.getDouble("volume",1.0))));
+                player.setPlaybackParameters(new PlaybackParameters((float)Math.max(.25,Math.min(3,call.getDouble("playbackRate",1.0)))));
+                player.addListener(new Player.Listener(){
+                    private boolean ended=false;
+                    @Override public void onPlaybackStateChanged(int state){
+                        if(state==Player.STATE_READY){JSObject e=new JSObject();e.put("id",id);notifyListeners("audioReady",e);}
+                        if(state==Player.STATE_ENDED&&!ended){ended=true;JSObject e=new JSObject();e.put("id",id);notifyListeners("audioEnded",e);}
+                    }
+                    @Override public void onPlayerError(@NonNull PlaybackException error){JSObject e=new JSObject();e.put("id",id);e.put("message",error.getMessage());notifyListeners("audioError",e);}
+                });
+                player.prepare();player.play();call.resolve();
+            } catch(Exception error){call.reject("Media3 audio playback failed",error);}
+        });
+    }
+
+    @PluginMethod public void pauseAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.pause();call.resolve();}
+    @PluginMethod public void resumeAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.play();call.resolve();}
+    @PluginMethod public void stopAudio(PluginCall call){ExoPlayer p=audioPlayers.remove(call.getString("id"));if(p!=null)p.release();call.resolve();}
+
+    @PluginMethod
     public void hide(PluginCall call) {
-        String id = call.getString("id");
-        if (id == null) { call.resolve(); return; }
-        getActivity().runOnUiThread(() -> {
-            ImageView view = imageViews.remove(id);
-            if (view != null) {
-                Glide.with(getActivity()).clear(view);
-                if (view.getParent() instanceof android.view.ViewGroup) {
-                    ((android.view.ViewGroup) view.getParent()).removeView(view);
-                }
-            }
+        String id=call.getString("id");if(id==null){call.resolve();return;}
+        getActivity().runOnUiThread(()->{
+            View view=surfaces.remove(id);
+            if(view instanceof ImageView)Glide.with(getActivity()).clear((ImageView)view);
+            if(view instanceof SVGAImageView)((SVGAImageView)view).stopAnimation();
+            if(view!=null&&view.getParent() instanceof ViewGroup)((ViewGroup)view.getParent()).removeView(view);
+            ExoPlayer player=videoPlayers.remove(id);if(player!=null)player.release();
             call.resolve();
         });
+    }
+
+    @Override protected void handleOnDestroy(){
+        for(ExoPlayer p:audioPlayers.values())p.release();
+        for(ExoPlayer p:videoPlayers.values())p.release();
+        audioPlayers.clear();videoPlayers.clear();
+        super.handleOnDestroy();
     }
 }
