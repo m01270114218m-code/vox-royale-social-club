@@ -106,7 +106,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
     } catch (error) { toast(error instanceof Error ? error.message : "تعذّر إتمام الشراء"); }
     finally { setBusy(false); }
   };
-  if (home || kind === 'banner') return <BannerCarousel slides={list} />;
+  if (home || kind === 'banner') return <BannerCarousel slides={list} variant={home ? "home" : "compact"} />;
   const wide = kind === 'event';
   return <><div className={wide ? 'space-y-3' : 'grid grid-cols-3 gap-2'}>{list.map(c => {
     const owned = ownedOf(c.id);
