@@ -265,9 +265,24 @@ public class NativeMedia extends Plugin {
     }
 
     @Override protected void handleOnDestroy(){
-        for(ExoPlayer p:audioPlayers.values())p.release();
-        for(ExoPlayer p:videoPlayers.values())p.release();
-        audioPlayers.clear();videoPlayers.clear();
+        for (ExoPlayer player : audioPlayers.values()) player.release();
+        for (ExoPlayer player : videoPlayers.values()) player.release();
+        for (View view : surfaces.values()) {
+            if (view instanceof ImageView) {
+                try { Glide.with(getContext()).clear((ImageView) view); } catch (Exception ignored) {}
+            }
+            if (view instanceof SVGAImageView) {
+                try { ((SVGAImageView) view).stopAnimation(); } catch (Exception ignored) {}
+            }
+            if (view.getParent() instanceof ViewGroup) {
+                try { ((ViewGroup) view.getParent()).removeView(view); } catch (Exception ignored) {}
+            }
+        }
+        audioPlayers.clear();
+        videoPlayers.clear();
+        surfaces.clear();
+        svgaParsers.clear();
+        assetRequests.clear();
         assetExecutor.shutdownNow();
         super.handleOnDestroy();
     }
