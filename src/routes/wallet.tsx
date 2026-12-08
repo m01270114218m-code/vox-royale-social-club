@@ -7,6 +7,7 @@ import { SubHeader, Coin } from "@/components/app/AppShell";
 import { ui } from "@/components/app/data";
 import { useCloud, useCloudActions, signMany } from '@/components/app/cloud';
 import { toast } from "@/components/app/toast";
+import { BannerCarousel } from "@/components/app/BannerCarousel";
 
 export const Route = createFileRoute("/wallet")({
   head: () => ({ meta: [{ title: "المحفظة | الوحدة العربية" }, { name: "description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:title", content: "المحفظة | الوحدة العربية" }, { property: "og:description", content: "رصيد العملات وطلبات الشحن وسجل المعاملات" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -100,7 +101,6 @@ function WalletPage() {
           <p className="text-gold-grad mt-0.5 flex items-center gap-1.5 text-[30px] font-black leading-tight"><img src={ui.coin} alt="" className="h-7 w-7" />{coins.toLocaleString("en")}</p>
           <div className="mt-2 flex items-center justify-between text-[12px]"><Coin n={data?.profile?.diamonds ?? 0} gem /></div>
         </div>
-        {(rechargeData?.banners??[]).map((b:any)=>{const asset=(rechargeData?.assets??[]).find((a:any)=>a.id===b.image_asset_id);const body=<img src={asset?.url||""} alt="بنر وكيل شحن" className="h-auto max-h-24 w-full rounded-xl object-cover"/>;return b.click_url?<a key={b.id} href={b.click_url} target="_blank" rel="noreferrer" className="block">{body}</a>:<div key={b.id}>{body}</div>;})}
         <div className="flex gap-1.5 overflow-x-auto rounded-2xl bg-secondary/80 p-1.5" dir="rtl">{[0,1,2,3,4].sort((a,b)=>tabOrder.indexOf(a)-tabOrder.indexOf(b)).map((i) => {const labels=["شحن العملات", `طلباتي${pending ? ` (${pending})` : ""}`, "سجل المعاملات", "وكلاء الشحن", "فك الألماس"];return <button key={i} draggable onDragStart={()=>setDraggingTab(i)} onDragOver={e=>e.preventDefault()} onDrop={()=>{if(draggingTab===null||draggingTab===i)return;setTabOrder(order=>{const next=[...order];const from=next.indexOf(draggingTab);const to=next.indexOf(i);next.splice(from,1);next.splice(to,0,draggingTab);return next;});setDraggingTab(null);}} onDragEnd={()=>setDraggingTab(null)} onClick={() => setTab(i)} className={`press shrink-0 rounded-xl px-3 py-2 text-[10.5px] font-bold transition ${tab === i ? "bg-background text-primary shadow-sm" : "text-muted-foreground"} ${draggingTab===i?"opacity-40":""}`}>{labels[i]}</button>;})}</div>
         {tab === 4 && (
           <div className="surface overflow-hidden rounded-2xl p-3">
@@ -171,6 +171,7 @@ function WalletPage() {
         )}
         {tab === 3 && (
           <div className="space-y-3">
+            {(() => {const slides=(rechargeData?.banners??[]).map((b:any)=>{const asset=(rechargeData?.assets??[]).find((a:any)=>a.id===b.image_asset_id);return {id:String(b.id),name:String(b.name||'بنر وكيل شحن'),url:String(asset?.url||''),mime:asset?.mime_type||asset?.mime||null,link:b.click_url||null};});const layout=(data?.settings??[]).find((x:any)=>x.key==='wallet_recharge_banner_layout')?.value;const mode=layout&&typeof layout==='object'?(layout as any).mode:'stacked';return slides.length?(mode==='carousel'?<BannerCarousel slides={slides}/>:<div className="space-y-2">{slides.map((slide:any)=><div key={slide.id} className="overflow-hidden rounded-xl">{slide.link?<a href={slide.link} target="_blank" rel="noreferrer" className="block"><img src={slide.url||ui.coin} alt={slide.name} className="max-h-28 w-full object-cover" onError={e=>{e.currentTarget.style.display='none';}}/></a>:<img src={slide.url||ui.coin} alt={slide.name} className="max-h-28 w-full object-cover" onError={e=>{e.currentTarget.style.display='none';}}/>}</div>)}</div>:null;})()}
             {rechargeData?.assigned&&<div className="surface space-y-2 p-3"><b className="text-[13px]">وكيل الشحن المخصص لحسابك</b><AgentCard agent={rechargeData.assigned}/></div>}
             <div className="surface space-y-2 p-3"><b className="text-[13px]">وكلاء الشحن المعتمدون</b>
               {(rechargeData?.agents??[]).map((agent:any)=><AgentCard key={agent.id} agent={agent}/>)}
