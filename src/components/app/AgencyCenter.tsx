@@ -8,6 +8,7 @@ import { SubHeader, Coin } from './AppShell';
 import { icons } from './data';
 import { canRecharge, canHost, canCreateAgency } from './control-rules';
 import { fmtDur } from './centers';
+import { HostCenter } from './HostCenter';
 import { toast } from './toast';
 const input='h-11 rounded-xl bg-secondary text-[13px]';
 const num=(v:unknown)=>Number(v??0);
