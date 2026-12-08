@@ -2187,9 +2187,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
             const profileGiftTotal = Math.max(0, Number((micVipProfile as any)?.gift_received_points ?? 0));
-            const roomGiftBaseline = micVipProfile?.id
+            let roomGiftBaseline = micVipProfile?.id
               ? roomGiftPointBaselinesRef.current.get(String(micVipProfile.id))
               : undefined;
+            // A profile that was not in the initial roster is baselined the
+            // first time it appears on a seat, rather than showing lifetime points.
+            if (roomGiftBaseline === undefined && micVipProfile?.id) {
+              roomGiftBaseline = profileGiftTotal;
+              roomGiftPointBaselinesRef.current.set(String(micVipProfile.id), roomGiftBaseline);
+            }
             const receivedGiftPoints = roomGiftBaseline === undefined
               ? 0
               : Math.max(0, profileGiftTotal - roomGiftBaseline);
