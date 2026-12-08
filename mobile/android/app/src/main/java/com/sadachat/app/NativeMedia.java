@@ -58,9 +58,9 @@ public class NativeMedia extends Plugin {
         getBridge().getWebView().getLocationOnScreen(web);
         root.getLocationOnScreen(decor);
         float density=getActivity().getResources().getDisplayMetrics().density;
-        int left=Math.round(web[0]-decor[0]+x*density);
-        int top=Math.round(web[1]-decor[1]+y*density);
-        int w=Math.max(1,Math.round(width*density)), h=Math.max(1,Math.round(height*density));
+        int left=(int)Math.round((double)web[0]-decor[0]+x*density);
+        int top=(int)Math.round((double)web[1]-decor[1]+y*density);
+        int w=Math.max(1,(int)Math.round(width*density)), h=Math.max(1,(int)Math.round(height*density));
         ViewGroup parent=(ViewGroup)view.getParent();
         if(parent!=root) {
             if(parent!=null) parent.removeView(view);
