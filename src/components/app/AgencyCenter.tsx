@@ -83,12 +83,13 @@ function HostCenter(){
   const [ticketBody,setTicketBody]=useState('');
   const [inviteBusy,setInviteBusy]=useState('');
   const query=useQuery({queryKey:['host-center',cloud?.profile?.id],enabled:!!cloud?.profile?.id,queryFn:async()=>{
-    const [snapshot,progress]=await Promise.all([
+    const [snapshot,progress,violations]=await Promise.all([
       (supabase as any).rpc('get_host_center_snapshot'),
-      (supabase as any).rpc('get_host_target_progress')
+      (supabase as any).rpc('get_host_target_progress'),
+      (supabase as any).from('host_violations').select('*').eq('user_id',cloud!.profile!.id).order('created_at',{ascending:false}).limit(50)
     ]);
-    if(snapshot.error)throw snapshot.error;if(progress.error)throw progress.error;
-    return {...(snapshot.data??{}),target_progress:progress.data??[]};
+    if(snapshot.error)throw snapshot.error;if(progress.error)throw progress.error;if(violations.error)throw violations.error;
+    return {...(snapshot.data??{}),target_progress:progress.data??[],violations:violations.data??[]};
   },staleTime:15000,refetchOnWindowFocus:false});
   useEffect(()=>{
     const id=cloud?.profile?.id;if(!id)return;
@@ -139,7 +140,7 @@ function HostCenter(){
       {tab==='notifications'&&<div className="space-y-2">{(cloud?.notifications??[]).map((n:any)=><div key={n.id} className="surface p-3"><b className="text-[12px]">{n.title}</b><p className="text-[11px] text-muted-foreground">{n.body}</p></div>)}{!(cloud?.notifications??[]).length&&<EmptyHost text="لا توجد إشعارات"/>}</div>}
       {tab==='ranking'&&<div className="space-y-2">{(s.ranking??[]).map((r:any)=><div key={r.id} className="surface flex items-center gap-2 p-3 text-[11px]"><b className="w-8">#{r.rank}</b><span className="flex-1">{r.display_name}</span><b>{fmt(r.gift_received_points)} نقطة</b></div>)}</div>}
       {tab==='events'&&<div className="space-y-2">{(s.events??[]).map((e:any)=><div key={e.id} className="surface space-y-2 p-3"><b className="text-[12px]">{e.title}</b><p className="text-[10px] text-muted-foreground">{e.description}</p><p className="text-[10px]">{new Date(e.starts_at).toLocaleDateString('ar')} — {new Date(e.ends_at).toLocaleDateString('ar')}</p><Button size="sm" disabled={busy} onClick={()=>void doAction('join_event',{event_id:e.id},'تم تسجيل مشاركتك')}>المشاركة</Button></div>)}{!(s.events??[]).length&&<EmptyHost text="لا توجد مسابقات أو فعاليات حالياً"/>}</div>}
-      {tab==='support'&&<div className="space-y-2"><Field label="عنوان الشكوى أو الاستفسار"><Input className={input} value={ticketTitle} onChange={e=>setTicketTitle(e.target.value)}/></Field><Field label="التفاصيل"><Input className={input} value={ticketBody} onChange={e=>setTicketBody(e.target.value)}/></Field><Button className="w-full" disabled={busy||ticketTitle.trim().length<3||ticketBody.trim().length<5} onClick={async()=>{const result=await doAction('submit_support_ticket',{subject:ticketTitle,message:ticketBody},'تم إرسال طلب الدعم');if(result){setTicketTitle('');setTicketBody('');}}}>إرسال للإدارة</Button>{(s.support??[]).map((x:any)=><div key={x.id} className="surface p-3"><b className="text-[12px]">{x.subject}</b><p className="text-[10px] text-muted-foreground">{x.status}</p><p className="text-[11px]">{x.admin_reply||x.message}</p></div>)}</div>}
+      {tab==='support'&&<div className="space-y-3"><div className="surface space-y-2 p-3"><b className="text-[12px]">سجل المخالفات والسياسات</b>{(s.violations??[]).map((v:any)=><div key={v.id} className="border-b border-border/60 py-2 text-[11px] last:border-0"><b>{v.category} · {v.severity}</b><p className="text-muted-foreground">{v.details}</p><p className="text-[10px] text-muted-foreground">{v.status} · {new Date(v.created_at).toLocaleDateString('ar')}</p></div>)}{!(s.violations??[]).length&&<p className="text-[10px] text-muted-foreground">لا توجد مخالفات مسجلة على حسابك</p>}<p className="text-[10px] leading-relaxed text-muted-foreground">نقاط الهدايا تختلف عن رصيد العملات والأرباح المالية. الأرباح النقدية تخضع لسياسة التحويل واعتماد الإدارة.</p></div><div className="space-y-2"><Field label="عنوان الشكوى أو الاستفسار"><Input className={input} value={ticketTitle} onChange={e=>setTicketTitle(e.target.value)}/></Field><Field label="التفاصيل"><Input className={input} value={ticketBody} onChange={e=>setTicketBody(e.target.value)}/></Field><Button className="w-full" disabled={busy||ticketTitle.trim().length<3||ticketBody.trim().length<5} onClick={async()=>{const result=await doAction('submit_support_ticket',{subject:ticketTitle,message:ticketBody},'تم إرسال طلب الدعم');if(result){setTicketTitle('');setTicketBody('');}}}>إرسال للإدارة</Button>{(s.support??[]).map((x:any)=><div key={x.id} className="surface p-3"><b className="text-[12px]">{x.subject}</b><p className="text-[10px] text-muted-foreground">{x.status}</p><p className="text-[11px]">{x.admin_reply||x.message}</p></div>)}</div>}
     </div>
   </div>;
 }
