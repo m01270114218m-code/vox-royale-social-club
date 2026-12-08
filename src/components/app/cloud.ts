@@ -397,9 +397,17 @@ export async function fetchCloud() {
   // their store publication window expires. Other users' avatars must still
   // resolve the exact frame/entry/bubble they already own and wear.
   const equippedCatalogIds = new Set((equippedItems.data ?? []).map((i: { catalog_id?: string | null }) => String(i.catalog_id ?? '')));
+  // Build lookup maps once; repeated Array.find scans made large asset catalogs
+  // quadratic on startup, especially on lower-end Android WebViews.
+  const artById = new Map(art.map(asset => [String(asset.id), asset]));
+  const artByKey = new Map(art.filter(asset => asset.asset_key).map(asset => [String(asset.asset_key), asset]));
+  const presentationByAsset = new Map((assetPresentationResult.data ?? []).map((row: any) => [String(row.asset_id), row]));
   const list: CatalogItem[] = (catalog.data ?? []).filter(c =>
     isAdmin || stillValid(c.publish_until, now) || ownedCatalogIds.has(c.id) || equippedCatalogIds.has(c.id)
-  ).map(c => { const a = art.find(x => x.id === c.asset_id || x.asset_key === c.asset_id); return { ...c, url: a?.url ?? '', mime: assetMime(a ?? { path: '' }, c.metadata) }; });
+  ).map(c => {
+    const asset = artById.get(String(c.asset_id)) ?? artByKey.get(String(c.asset_id));
+    return { ...c, url: asset?.url ?? '', mime: assetMime(asset ?? { path: '' }, c.metadata) };
+  });
   const liveVip = <T extends { vip: number; vip_until: string | null }>(p: T): T => stillValid(p.vip_until, now) ? p : { ...p, vip: 0 };
   const people = (profiles.data ?? []).map(p => {
     const live = liveVip(p as typeof p & { country?: string | null });
@@ -417,9 +425,10 @@ export async function fetchCloud() {
     const roomId = String(member.room_id ?? '');
     if (roomId) memberCounts.set(roomId, (memberCounts.get(roomId) ?? 0) + 1);
   }
+  const peopleById = new Map(people.map(person => [String(person.id), person]));
   const roomList: Room[] = (userRooms.data ?? []).map(r => {
     const roomRow = r as typeof r & { title?: string | null; cover_url?: string | null; background_url?: string | null; country?: string | null };
-    const owner = r.owner_id === id ? profile : people.find(p => p.id === r.owner_id);
+    const owner = r.owner_id === id ? profile : peopleById.get(String(r.owner_id));
     return { id: String(r.room_uid), dbId: r.id, name: roomRow.title?.trim() || r.name?.trim() || 'غرفة صوتية', flag: owner?.country || roomRow.country || '🇪🇬', vip: owner?.vip ?? 0, online: memberCounts.get(String(r.id)) ?? 0, img: roomRow.cover_url || r.cover || owner?.avatar || "", ...(roomRow.background_url ? { bg: roomRow.background_url } : {}), host: owner?.avatar || "", hostId: r.owner_id === id ? 'me' : r.owner_id, badges: [], tag: 'غرفة', notice: r.notice, cloud: true, ownerId: r.owner_id };
   });
   const myRoom = roomList.find(r => r.ownerId === id) ?? null;
@@ -428,9 +437,11 @@ export async function fetchCloud() {
   const sectionsByAsset = new Map<string, string[]>();
   for (const assignment of assetSectionResult.data ?? []) {
     const assetId = String(assignment.asset_id);
-    sectionsByAsset.set(assetId, [...(sectionsByAsset.get(assetId) ?? []), String(assignment.section)]);
+    const sections = sectionsByAsset.get(assetId);
+    if (sections) sections.push(String(assignment.section));
+    else sectionsByAsset.set(assetId, [String(assignment.section)]);
   }
-  return { profile, roles: ownRoles, catalog: list, giftRewardPolicies: giftRewardPolicies.data ?? [], assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: isAdmin ? (recharges.data ?? []) : (ownRecharges.data ?? []) };
+  return { profile, roles: ownRoles, catalog: list, giftRewardPolicies: giftRewardPolicies.data ?? [], assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: presentationByAsset.get(String(a.id)) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: isAdmin ? (recharges.data ?? []) : (ownRecharges.data ?? []) };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
