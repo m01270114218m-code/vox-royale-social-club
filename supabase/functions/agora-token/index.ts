@@ -90,23 +90,31 @@ Deno.serve(async (req: Request) => {
     if (membershipError) throw new Error("تعذّر التحقق من عضوية الغرفة");
     if (!membership) return json({ error: "يجب دخول الغرفة أولاً" }, 403);
 
-    const requestedUid = Number(body?.rtc_uid);
+    // Never accept a client-selected Agora UID: bind the RTC identity to the
+    // authenticated Supabase profile to prevent UID impersonation.
     const profileUid = Number(profile.uid);
-    const uid = Number.isSafeInteger(requestedUid) && requestedUid > 0 && requestedUid <= 2147483647
-      ? requestedUid
-      : profileUid;
+    const uid = profileUid;
     if (!Number.isSafeInteger(uid) || uid <= 0 || uid > 2147483647) {
       throw new Error("معرّف اتصال الصوت غير صالح");
     }
 
     const channel = `sada-room-${room.room_uid}`;
     const expireAt = Math.floor(Date.now() / 1000) + 3600;
+    // A room member may listen, but only a user with an occupied seat may publish.
+    const { data: seat, error: seatError } = await db
+      .from("room_seats")
+      .select("seat_status")
+      .eq("room_id", room.id)
+      .eq("user_id", authData.user.id)
+      .maybeSingle();
+    if (seatError) throw new Error("تعذّر التحقق من صلاحية المايك");
+    const rtcRole = seat?.seat_status === "occupied" ? RtcRole.PUBLISHER : RtcRole.SUBSCRIBER;
     const token = RtcTokenBuilder.buildTokenWithUid(
       appId,
       appCertificate,
       channel,
       uid,
-      RtcRole.PUBLISHER,
+      rtcRole,
       expireAt,
       expireAt,
     );
