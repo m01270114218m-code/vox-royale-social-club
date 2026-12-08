@@ -188,6 +188,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         if(dead){await NativeMediaBridge.hide({id}).catch(()=>undefined);return;}
         shown=true;element.style.visibility="hidden";await NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);ready.current?.();
       }catch(error){
+        if(requested)await NativeMediaBridge.hide({id}).catch(()=>undefined);
         if(!dead){console.warn("[native-media] native SVGA failed; using WebView player:",error);setNativeFailed(true);}
       }
     })();
