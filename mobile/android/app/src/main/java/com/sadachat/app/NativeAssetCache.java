@@ -73,6 +73,25 @@ final class NativeAssetCache {
     private static String canonicalKey(Uri uri) {
         String version = uri.getQueryParameter("voxv");
         if (version == null) version = uri.getQueryParameter("v");
+        java.util.List<String> parts = uri.getPathSegments();
+        int objectIndex = parts.indexOf("object");
+        // Normalize /object/sign|public|authenticated/<bucket>/<path> so the
+        // same Storage object shares one cache entry regardless of URL type,
+        // temporary signature token, or the screen that references it.
+        if (objectIndex >= 0 && parts.size() > objectIndex + 2) {
+            String access = parts.get(objectIndex + 1);
+            if ("sign".equals(access) || "public".equals(access) || "authenticated".equals(access)) {
+                String bucket = parts.get(objectIndex + 2);
+                StringBuilder object = new StringBuilder();
+                for (int i = objectIndex + 3; i < parts.size(); i++) {
+                    if (object.length() > 0) object.append('/');
+                    object.append(parts.get(i));
+                }
+                return uri.getScheme() + "://" + uri.getAuthority()
+                        + "/storage-cache/" + bucket + "/" + object
+                        + (version == null ? "" : "?v=" + version);
+            }
+        }
         return uri.getScheme() + "://" + uri.getAuthority() + uri.getPath()
                 + (version == null ? "" : "?v=" + version);
     }
