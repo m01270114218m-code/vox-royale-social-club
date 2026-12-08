@@ -351,7 +351,9 @@ export async function fetchCloud() {
       bundledManifest[`asset-key:${asset.asset_key ?? ''}`] ||
       bundledManifest[`app-assets:${asset.storage_path || asset.path}`] ||
       bundledManifest[`sada-app-assets:${asset.storage_path || asset.path}`] ||
-      bundledManifest[`media:${asset.storage_path || asset.path}`]);
+      bundledManifest[`imchat-avatars:${asset.storage_path || asset.path}`] ||
+      bundledManifest[`media:${asset.storage_path || asset.path}`] ||
+      bundledManifest[`shadow-live-media:${asset.storage_path || asset.path}`]);
   const remoteAssetRows = signableRows.filter(asset => !isPackagedAssetRow(asset));
   try {
     // Resolve bundled IDs first. Only assets absent from the APK need signing.
@@ -372,7 +374,10 @@ export async function fetchCloud() {
     const packaged = manifest[`id:${a.id}`] ||
       manifest[`asset-key:${a.asset_key ?? ''}`] ||
       manifest[`app-assets:${a.storage_path || a.path}`] ||
-      manifest[`sada-app-assets:${a.storage_path || a.path}`];
+      manifest[`sada-app-assets:${a.storage_path || a.path}`] ||
+      manifest[`imchat-avatars:${a.storage_path || a.path}`] ||
+      manifest[`media:${a.storage_path || a.path}`] ||
+      manifest[`shadow-live-media:${a.storage_path || a.path}`];
     const base = packaged || url(a.path);
     let versionedUrl = base;
     // Version remote cache entries only. APK paths are immutable and should be
