@@ -56,7 +56,9 @@ function WalletPage() {
   const customQuoteQuery=useQuery({queryKey:['custom-recharge-quote',customCoins],enabled:customMode&&!!me&&Number(customCoins)>0,queryFn:async()=>{const {data,error}=await (supabase as any).rpc('get_custom_recharge_quote',{p_coins:Number(customCoins)});if(error)throw error;return data??{};},staleTime:15000});
   const packageMethodIds=(rechargeData?.packageMethods??[]).filter((x:any)=>x.package_id===pack.id).map((x:any)=>x.payment_method_id);
   const packageHasMethodRules=packageMethodIds.length>0;
-  const availableMethods=(rechargeData?.methods??[]).filter((m:any)=>customMode?m.currency_code==='USD':(!packageHasMethodRules||packageMethodIds.includes(m.id)));
+  const selectedLocalPrice=pack.local_prices?.[countryCode]??pack.local_prices?.[countryRaw];
+  const packageCurrency=selectedLocalPrice?.amount!=null?(selectedLocalPrice.currency??'USD'):'USD';
+  const availableMethods=(rechargeData?.methods??[]).filter((m:any)=>m.currency_code===(customMode?'USD':packageCurrency)&& (customMode||!packageHasMethodRules||packageMethodIds.includes(m.id)));
   const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
   const pack:any=availablePacks[Math.min(sel,availablePacks.length-1)]??packs[0];
   const packCoins=Number(pack.total_coins??pack.c??0);
