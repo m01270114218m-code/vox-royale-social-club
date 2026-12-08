@@ -9,7 +9,7 @@ function assetInfo(input) {
     const at = url.pathname.indexOf(marker);
     if (at < 0) return null;
     const tail = url.pathname.slice(at + marker.length);
-    const match = tail.match(/^(?:sign|public|authenticated)\/(app-assets|sada-app-assets|media)\/(.+)$/);
+    const match = tail.match(/^(?:sign|public|authenticated)\/(app-assets|sada-app-assets|media|imchat-avatars)\/(.+)$/);
     if (!match) return null;
     const bucket = match[1];
     const objectPath = decodeURIComponent(match[2]);
