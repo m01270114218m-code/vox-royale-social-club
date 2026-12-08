@@ -142,7 +142,8 @@ export function SplashAd() {
     };
   }, [open, preloadWindowEnded, assetReady]);
 
-  if (!data) return <div className="fixed inset-0 z-[100] h-[100dvh] w-screen bg-night" aria-hidden="true" />;
+  // Do not hold the app behind a blank screen while settings are loading.
+  // Once settings arrive, show the ad only if the admin enabled it.
   // Block login and rooms while the selected opening asset is being prepared.
   if (ad && !shownThisLaunch && !open) return <div className="fixed inset-0 z-[100] h-[100dvh] w-screen bg-night" aria-hidden="true" />;
   if (!open || !ad) return null;
