@@ -18,7 +18,7 @@ type NativeMediaPlugin = {
   addListener(eventName: string, listener: (event: { id?: string; message?: string }) => void): Promise<{ remove: () => Promise<void> }>;
 };
 const NativeMediaBridge = registerPlugin<NativeMediaPlugin>("NativeMedia");
-const isPackagedAsset = (src: string) => src.startsWith('/bundled-storage/') || src.startsWith('/assets/') || src.startsWith('data:');
+const isPackagedAsset = (src: string) => src.startsWith('/') || src.startsWith('data:');
 
 function nativeImageBounds(element: HTMLElement) {
   const r=element.getBoundingClientRect();
