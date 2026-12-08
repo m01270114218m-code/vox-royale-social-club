@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";\nimport { Capacitor, registerPlugin } from "@capacitor/core";\n\nconst NativeMedia = registerPlugin<{ showImage(options: { id: string; url: string; x: number; y: number; width: number; height: number }): Promise<{ id: string }>; hide(options: { id: string }): Promise<void> }>("NativeMedia");\nlet nativeMediaSequence = 0;
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
+const NativeMedia = registerPlugin<{ showImage(options: { id: string; url: string; x: number; y: number; width: number; height: number }): Promise<{ id: string }>; hide(options: { id: string }): Promise<void> }>("NativeMedia");
+let nativeMediaSequence = 0;
 import { X } from "lucide-react";
 import { frames, roleImg, icons, images, avatarAt, sidTone, type FrameKey } from "./data";
 import { useCloudStateSlice } from './cloud-state';
