@@ -19,6 +19,8 @@ export function HostCenter(){
   const cloud=useCloud();
   const qc=useQueryClient();
   const [tab,setTab]=useState('overview');
+  const [tabOrder,setTabOrder]=useState<string[]>([]);
+  const [draggingTab,setDraggingTab]=useState<string|null>(null);
   const [rankPeriod,setRankPeriod]=useState('month');
   const [rankAgencyOnly,setRankAgencyOnly]=useState(false);
   const [withdrawAmount,setWithdrawAmount]=useState('');
@@ -124,8 +126,8 @@ export function HostCenter(){
       <div className="surface p-3"><p className="text-[10px] text-muted-foreground">الرصيد القابل للسحب</p><b className="mt-1 block text-[18px]">{fmt(wallet.withdrawable_balance)} {wallet.currency_code||'USD'}</b></div>
       <div className="surface p-3"><p className="text-[10px] text-muted-foreground">الرصيد المحجوز</p><b className="mt-1 block text-[18px]">{fmt(wallet.reserved_balance)} {wallet.currency_code||'USD'}</b></div>
     </div>
-    <div className="flex gap-1.5 overflow-x-auto px-3 pb-1">
-      {tabs.map((x:any)=>{const iconAsset=cloud.data?.assets?.find((a:any)=>a.id===x.config?.icon_asset_id);return <button key={x.section_key} onClick={()=>setTab(x.section_key)} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-bold ${activeTab===x.section_key?'bg-primary text-primary-foreground':'bg-secondary text-foreground'}`}>{iconAsset?.url&&<img src={iconAsset.url} alt="" className="h-4 w-4 object-contain"/>}{x.title}</button>})}
+    <div className="flex gap-1.5 overflow-x-auto px-3 pb-1" dir="rtl">
+      {[...tabs].sort((a:any,b:any)=>{const ai=tabOrder.indexOf(a.section_key),bi=tabOrder.indexOf(b.section_key);return (ai<0?999:ai)-(bi<0?999:bi);}).map((x:any)=>{const iconAsset=cloud.data?.assets?.find((a:any)=>a.id===x.config?.icon_asset_id);return <button key={x.section_key} draggable onDragStart={()=>setDraggingTab(x.section_key)} onDragOver={e=>e.preventDefault()} onDrop={()=>{if(!draggingTab||draggingTab===x.section_key)return;setTabOrder(order=>{const current=order.length?tabs.map((t:any)=>t.section_key).sort((a:string,b:string)=>{const ai=order.indexOf(a),bi=order.indexOf(b);return (ai<0?999:ai)-(bi<0?999:bi);}):tabs.map((t:any)=>t.section_key);const from=current.indexOf(draggingTab),to=current.indexOf(x.section_key);current.splice(from,1);current.splice(to,0,draggingTab);return current;});setDraggingTab(null);}} onDragEnd={()=>setDraggingTab(null)} onClick={()=>setTab(x.section_key)} className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-[10px] font-bold transition ${activeTab===x.section_key?'bg-primary text-primary-foreground':'bg-secondary text-foreground'} ${draggingTab===x.section_key?'opacity-40':''}`}>{iconAsset?.url&&<img src={iconAsset.url} alt="" className="h-4 w-4 object-contain"/>}{x.title}</button>})}
     </div>
     {heroAsset&&<img src={heroAsset} alt="" className="mx-3 max-h-32 w-[calc(100%-1.5rem)] rounded-xl object-cover"/>}
     <div className="mx-3 space-y-2">
