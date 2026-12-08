@@ -283,21 +283,19 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
-  // APK-bundled assets are served from Capacitor's local www directory.
-  // Keep them on the WebView's local file path: do not download them again
-  // through a second native network request or hide the already-rendered image.
+  // Bundled APK assets are local files: eagerly decode them and never hide them
+  // because of a transient network error. Remote user media stays lazy-loaded.
   const isPackaged = src.startsWith('/bundled-storage/');
   return <img
     src={src}
     alt={alt}
-    loading={isPackaged ? 'lazy' : 'lazy'}
-    fetchPriority="auto"
+    loading={isPackaged ? 'eager' : 'lazy'}
+    fetchPriority={isPackaged ? 'high' : 'auto'}
     decoding="async"
     className={`object-contain ${className}`}
     onLoad={onReady}
-    onError={event => {
-      event.currentTarget.style.visibility = 'hidden';
-      console.warn('[assets] image unavailable:', src);
+    onError={() => {
+      console.warn(isPackaged ? '[assets] packaged image path missing from APK:' : '[assets] remote image unavailable:', src);
     }}
   />;
 }
