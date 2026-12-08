@@ -33,8 +33,12 @@ import com.opensource.svgaplayer.SVGAImageView;
 import com.opensource.svgaplayer.SVGAParser;
 import com.opensource.svgaplayer.SVGAVideoEntity;
 import java.net.URL;
+import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /** Native media bridge; view bounds are measured from the existing DOM nodes. */
 @CapacitorPlugin(name = "NativeMedia")
@@ -44,6 +48,29 @@ public class NativeMedia extends Plugin {
     private final Map<String, ExoPlayer> videoPlayers = new HashMap<>();
     private final Map<String, SVGAParser> svgaParsers = new HashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
+    // Storage downloads never run on Android's UI thread. Two workers cap
+    // concurrent large downloads on lower-memory devices.
+    private final ExecutorService assetExecutor = Executors.newFixedThreadPool(2);
+
+    private void withCachedAsset(String source, Consumer<String> success, Consumer<Exception> failure) {
+        if (source == null || source.trim().isEmpty()) {
+            handler.post(() -> failure.accept(new IllegalArgumentException("Missing asset URL")));
+            return;
+        }
+        if (source.startsWith("file://")) {
+            handler.post(() -> success.accept(source));
+            return;
+        }
+        assetExecutor.execute(() -> {
+            try {
+                File cached = NativeAssetCache.resolve(getContext(), source);
+                String localUri = Uri.fromFile(cached).toString();
+                handler.post(() -> success.accept(localUri));
+            } catch (Exception error) {
+                handler.post(() -> failure.accept(error));
+            }
+        });
+    }
 
     private FrameLayout root() {
         return (FrameLayout) getActivity().getWindow().getDecorView();
@@ -79,30 +106,30 @@ public class NativeMedia extends Plugin {
     public void showImage(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
         if(id==null||url==null){call.reject("Missing image id or URL");return;}
-        getActivity().runOnUiThread(()->{
+        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ImageView view=(ImageView)surfaces.get(id);
                 if(view==null){view=new ImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
                 view.setScaleType("cover".equals(call.getString("fit","contain"))?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER);
                 place(view,call);
-                Glide.with(getActivity()).load(url).dontAnimate().listener(new RequestListener<Drawable>() {
+                Glide.with(getActivity()).load(Uri.parse(cachedUrl)).dontAnimate().listener(new RequestListener<Drawable>() {
                     @Override public boolean onLoadFailed(@Nullable GlideException error,Object model,Target<Drawable> target,boolean first) {
-                        call.reject("Glide could not decode image",error); return false;
+                        call.reject("Glide could not decode cached image",error); return false;
                     }
                     @Override public boolean onResourceReady(Drawable resource,Object model,Target<Drawable> target,DataSource source,boolean first) {
                         JSObject result=new JSObject(); result.put("id",id); call.resolve(result); return false;
                     }
                 }).into(view);
             } catch(Exception error){call.reject("Glide image/GIF view failed",error);}
-        });
+        }), error -> call.reject("Could not cache image asset",error));
     }
 
-    @PluginMethod
+        @PluginMethod
     public void showSvga(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
         boolean loop=call.getBoolean("loop",true);
         if(id==null||url==null){call.reject("Missing SVGA id or URL");return;}
-        getActivity().runOnUiThread(()->{
+        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 SVGAImageView view=(SVGAImageView)surfaces.get(id);
                 if(view==null){view=new SVGAImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
@@ -110,7 +137,7 @@ public class NativeMedia extends Plugin {
                 place(target,call);
                 SVGAParser parser=new SVGAParser(getActivity());
                 svgaParsers.put(id,parser);
-                parser.decodeFromURL(new URL(url),new SVGAParser.ParseCompletion(){
+                parser.decodeFromURL(new URL(cachedUrl),new SVGAParser.ParseCompletion(){
                     @Override public void onComplete(@NonNull SVGAVideoEntity item){
                         target.setLoops(loop?0:1);
                         target.setClearsAfterStop(false);
@@ -124,17 +151,17 @@ public class NativeMedia extends Plugin {
                             handler.postDelayed(()->{JSObject ended=new JSObject();ended.put("id",id);notifyListeners("svgaEnded",ended);},Math.max(1L,Math.round(duration*1000.0)));
                         }
                     }
-                    @Override public void onError(){call.reject("SVGA parser could not decode the file");}
+                    @Override public void onError(){call.reject("SVGA parser could not decode the cached file");}
                 }, null);
             } catch(Exception error){call.reject("Native SVGA rendering failed",error);}
-        });
+        }), error -> call.reject("Could not cache SVGA asset",error));
     }
 
-    @PluginMethod
+        @PluginMethod
     public void showVideo(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
         if(id==null||url==null){call.reject("Missing video id or URL");return;}
-        getActivity().runOnUiThread(()->{
+        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ExoPlayer previous=videoPlayers.remove(id);if(previous!=null)previous.release();
                 PlayerView old=(PlayerView)surfaces.remove(id);
@@ -157,21 +184,21 @@ public class NativeMedia extends Plugin {
                     }
                     @Override public void onPlayerError(@NonNull PlaybackException error){JSObject e=new JSObject();e.put("id",id);e.put("message",error.getMessage());notifyListeners("videoError",e);}
                 });
-                player.setMediaItem(MediaItem.fromUri(Uri.parse(url)));player.prepare();player.play();
+                player.setMediaItem(MediaItem.fromUri(Uri.parse(cachedUrl)));player.prepare();player.play();
                 call.resolve();
             } catch(Exception error){call.reject("Media3 video playback failed",error);}
-        });
+        }), error -> call.reject("Could not cache video asset",error));
     }
 
-    @PluginMethod
+        @PluginMethod
     public void playAudio(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
         if(id==null||url==null){call.reject("Missing audio id or URL");return;}
-        getActivity().runOnUiThread(()->{
+        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ExoPlayer old=audioPlayers.remove(id);if(old!=null)old.release();
                 ExoPlayer player=new ExoPlayer.Builder(getActivity()).build();audioPlayers.put(id,player);
-                player.setMediaItem(MediaItem.fromUri(Uri.parse(url)));
+                player.setMediaItem(MediaItem.fromUri(Uri.parse(cachedUrl)));
                 player.setVolume((float)Math.max(0,Math.min(1,call.getDouble("volume",1.0))));
                 player.setPlaybackParameters(new PlaybackParameters((float)Math.max(.25,Math.min(3,call.getDouble("playbackRate",1.0)))));
                 player.addListener(new Player.Listener(){
@@ -184,10 +211,10 @@ public class NativeMedia extends Plugin {
                 });
                 player.prepare();player.play();call.resolve();
             } catch(Exception error){call.reject("Media3 audio playback failed",error);}
-        });
+        }), error -> call.reject("Could not cache audio asset",error));
     }
 
-    @PluginMethod public void pauseAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.pause();call.resolve();}
+        @PluginMethod public void pauseAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.pause();call.resolve();}
     @PluginMethod public void resumeAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.play();call.resolve();}
     @PluginMethod public void stopAudio(PluginCall call){ExoPlayer p=audioPlayers.remove(call.getString("id"));if(p!=null)p.release();call.resolve();}
 
@@ -217,6 +244,7 @@ public class NativeMedia extends Plugin {
         for(ExoPlayer p:audioPlayers.values())p.release();
         for(ExoPlayer p:videoPlayers.values())p.release();
         audioPlayers.clear();videoPlayers.clear();
+        assetExecutor.shutdownNow();
         super.handleOnDestroy();
     }
 }
