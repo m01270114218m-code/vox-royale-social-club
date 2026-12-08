@@ -406,14 +406,31 @@ export function CloudBridge() {
       : sourceAssets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime, presentation: a.presentation ?? null }));
     if (cachedAssets?.source !== sourceAssets) publishedAssetsRef.current = { source: sourceAssets, value: publishedAssets };
     publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: publishedAssets, profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
-    // Register the on-demand cache only. Never pre-download the entire asset
-    // library in the background: that saturated mobile bandwidth, memory and CPU.
-    if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !assetWorkerRegistered.current) {
-      assetWorkerRegistered.current = true;
-      void navigator.serviceWorker.register('/asset-cache-sw.js').catch(error => {
-        assetWorkerRegistered.current = false;
-        console.warn('[assets] on-demand cache registration unavailable:', error);
-      });
+    // The APK manifest is checked first by signMany(). Any cloud-only assets
+    // currently assigned to the app are downloaded once into the device's
+    // persistent WebView cache; subsequent displays read the local copy.
+    if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const urls = [...new Set(data.assets.map(asset => asset.url).filter(url =>
+        typeof url === 'string' && url.includes('/storage/v1/object/') &&
+        /\\/(?:sign|public|authenticated)\\/(?:app-assets|sada-app-assets)\\//.test(url)
+      ))];
+      const sync = () => {
+        const worker = navigator.serviceWorker.controller;
+        if (worker && urls.length) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: false });
+      };
+      if (!assetWorkerRegistered.current) {
+        assetWorkerRegistered.current = true;
+        void navigator.serviceWorker.register('/asset-cache-sw.js').then(async () => {
+          await navigator.serviceWorker.ready;
+          sync();
+        }).catch(error => {
+          assetWorkerRegistered.current = false;
+          console.warn('[assets] local cache registration unavailable:', error);
+        });
+      } else {
+        if (navigator.serviceWorker.controller) sync();
+        else void navigator.serviceWorker.ready.then(sync).catch(() => undefined);
+      }
     }
   }, [data]);
   // Keep a real server timestamp for app-wide online status, including users
