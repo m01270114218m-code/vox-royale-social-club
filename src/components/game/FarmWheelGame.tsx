@@ -20,7 +20,6 @@ import {
   formatCoins,
   isItem,
   payout,
-  pickOutcome,
   spinDelays,
   spinPath,
   totalStaked,
