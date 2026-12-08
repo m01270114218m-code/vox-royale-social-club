@@ -53,7 +53,10 @@ function WalletPage() {
   const availablePacks:any[]=rechargeData?.packages?.length?rechargeData.packages:packs;
   const pack:any=availablePacks[Math.min(sel,availablePacks.length-1)]??packs[0];
   const packCoins=Number(pack.total_coins??pack.c??0);
-  const packPrice=pack.price_usd!=null?`$${Number(pack.price_usd).toFixed(2)}`:pack.p;
+  const countryRaw=String(data?.profile?.country??'').trim();
+  const countryCode=({EGYPT:'EG','مصر':'EG',YEMEN:'YE','اليمن':'YE','SAUDI ARABIA':'SA','السعودية':'SA','UNITED ARAB EMIRATES':'AE','الإمارات':'AE'} as Record<string,string>)[countryRaw.toUpperCase()]??countryRaw.toUpperCase();
+  const priceForPack=(p:any)=>{const local=p.local_prices?.[countryCode]??p.local_prices?.[countryRaw];return local?.amount!=null?`${Number(local.amount).toLocaleString('en')} ${local.currency??'EGP'}`:p.price_usd!=null?`${Number(p.price_usd).toFixed(2)}`:p.p;};
+  const packPrice=priceForPack(pack);
   const selectedPayment=rechargeData?.methods?.find((m:any)=>m.id===paymentMethodId);
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
@@ -116,7 +119,7 @@ function WalletPage() {
                   {(p.b || Number(p.bonus_coins??0)>0) && <span className="absolute -top-1.5 left-1 rounded-full bg-badge px-1.5 text-[9px] font-bold text-primary-foreground">{p.b??`+${Number(p.bonus_coins).toLocaleString("en")} إضافي`}</span>}
                   <img src={(rechargeData?.assets??[]).find((a:any)=>a.id===p.image_asset_id)?.url||ui.coin} alt="" className="h-9 w-9 object-contain" />
                   <span className="text-[13px] font-black text-navy">{Number(p.total_coins??p.c).toLocaleString("en")}</span>
-                  <span className="text-[11.5px] font-bold text-muted-foreground">{p.price_usd!=null?`${Number(p.price_usd).toFixed(2)}`:p.p}</span>
+                  <span className="text-[11.5px] font-bold text-muted-foreground">{priceForPack(p)}</span>
                 </button>
               ))}
             </div>
