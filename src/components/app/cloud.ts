@@ -156,6 +156,26 @@ export async function signedMediaAsset(value: string | null | undefined) {
   if (!value) return '';
   return (await signMediaMany([value]))(value);
 }
+
+export async function fetchCloudProfilesByIds(ids: string[]) {
+  const uniqueIds = [...new Set(ids.map(id => String(id ?? '').trim()).filter(Boolean))];
+  if (!uniqueIds.length) return [];
+  // Keep PostgREST URL/query sizes bounded even when a large room is opened.
+  const batches: string[][] = [];
+  for (let offset = 0; offset < uniqueIds.length; offset += 100) batches.push(uniqueIds.slice(offset, offset + 100));
+  const results = await Promise.all(batches.map(batch =>
+    (supabase as any).from('profiles').select('*').in('id', batch)
+  ));
+  const rows = results.flatMap((result: any) => {
+    if (result.error) throw new Error(result.error.message);
+    return result.data ?? [];
+  });
+  const resolve = await signMediaMany(rows.map((row: any) => row.avatar_url ?? row.avatar ?? ''));
+  return rows.map((row: any) => {
+    const avatar = resolve(row.avatar_url ?? row.avatar);
+    return { ...row, ...(avatar ? { avatar_url: avatar, avatar } : {}) };
+  });
+}
 function assetMime(row: { mime_type?: string | null; mime?: string | null; path?: string | null }, metadata?: unknown): string {
   const meta = metadata && typeof metadata === 'object' && !Array.isArray(metadata) ? metadata as Record<string, unknown> : {};
   let path = String(row.path ?? '').split(/[?#]/, 1)[0] ?? '';
@@ -230,7 +250,7 @@ export async function fetchCloud() {
     userRooms, roomMembers, ownResult, ownRecharges, hostCenterSectionsResult,
   ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
-    id ? supabase.from('profiles').select('*').order('uid').limit(1000) : none,
+    id ? supabase.from('profiles').select('*').order('uid').limit(200) : none,
     id ? supabase.from('user_roles').select('*') : none,
     supabase.from('app_settings').select('*'),
     id ? (supabase as any).from('gift_reward_policies').select('*') : none,
@@ -603,7 +623,7 @@ export function CloudBridge() {
         const normalized = row['vip_until'] && Date.parse(row['vip_until']) <= Date.now() ? { ...row, vip: 0 } : row;
         const profiles = existing
           ? (current.profiles ?? []).map((profile: any) => profile.id === id ? { ...profile, ...normalized } : profile)
-          : [...(current.profiles ?? []), normalized];
+          : [...(current.profiles ?? []), normalized].slice(-500);
         return {
           ...current,
           profiles,
