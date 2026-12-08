@@ -5,7 +5,7 @@ import { useCloud, useCloudActions } from './cloud';
 import { Button, Block, Empty, Field, Input, fieldClass } from './admin-kit';
 import { toast } from './toast';
 
-type Tab = 'gifts' | 'finance' | 'packages' | 'payments' | 'agents' | 'agencies' | 'targets' | 'withdrawals' | 'sections';
+type Tab = 'gifts' | 'finance' | 'packages' | 'payments' | 'agents' | 'agencies' | 'targets' | 'withdrawals' | 'sections' | 'governance';
 const tabs: {k:Tab;n:string}[] = [
   {k:'gifts',n:'نسب الهدايا'}, {k:'finance',n:'الأرباح والعمولات'}, {k:'packages',n:'باقات الشحن'},
   {k:'payments',n:'طرق الدفع'}, {k:'agents',n:'وكلاء الشحن'}, {k:'agencies',n:'وكالات المضيفين'},
@@ -226,7 +226,7 @@ export function HostCommerceAdmin() {
         <Field label="صورة الفعالية"><select className={fieldClass} value={eventForm.cover_asset_id} onChange={e=>setEventForm((p:any)=>({...p,cover_asset_id:e.target.value}))}><option value="">بدون صورة</option>{assets.filter((a:any)=>(a.mime||a.mime_type||'').startsWith('image/')).map((a:any)=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field>
         <Field label="قواعد المسابقة (JSON)"><Input className={fieldClass} value={eventForm.rules} onChange={e=>setEventForm((p:any)=>({...p,rules:e.target.value}))}/></Field>
         <Field label="الجوائز (JSON)"><Input className={fieldClass} value={eventForm.rewards} onChange={e=>setEventForm((p:any)=>({...p,rewards:e.target.value}))}/></Field>
-        <Button className="w-full" disabled={busy||!eventForm.title.trim()} onClick={()=>void save(()=> (supabase as any).from('host_events').insert({title:eventForm.title,description:eventForm.description,starts_at:new Date(eventForm.starts_at).toISOString(),ends_at:new Date(eventForm.ends_at).toISOString(),cover_asset_id:eventForm.cover_asset_id||null,rules:JSON.parse(eventForm.rules||'{}'),rewards:JSON.parse(eventForm.rewards||'[]'),created_by:cloud?.profile?.id,is_active:true}),'تم نشر الفعالية')}>نشر الفعالية</Button>
+        <Button className="w-full" disabled={busy||!eventForm.title.trim()||!eventForm.starts_at||!eventForm.ends_at} onClick={()=>void save(()=> (supabase as any).from('host_events').insert({title:eventForm.title,description:eventForm.description,starts_at:new Date(eventForm.starts_at).toISOString(),ends_at:new Date(eventForm.ends_at).toISOString(),cover_asset_id:eventForm.cover_asset_id||null,rules:JSON.parse(eventForm.rules||'{}'),rewards:JSON.parse(eventForm.rewards||'[]'),created_by:cloud?.profile?.id,is_active:true}),'تم نشر الفعالية')}>نشر الفعالية</Button>
       </Block>
       <Block title="الفعاليات المنشورة">{(data.host_events??[]).map((e:any)=><div key={e.id} className="flex items-center gap-2 border-b border-border/60 py-2 last:border-0"><span className="min-w-0 flex-1"><b className="block text-[12px]">{e.title}</b><small className="text-muted-foreground">{new Date(e.starts_at).toLocaleDateString('ar')} · {e.is_active?'نشطة':'متوقفة'}</small></span><Button size="sm" variant="outline" onClick={()=>void save(()=> (supabase as any).from('host_events').update({is_active:!e.is_active}).eq('id',e.id),'تم تحديث الفعالية')}>{e.is_active?'إيقاف':'تفعيل'}</Button></div>)}{!(data.host_events??[]).length&&<Empty text="لا توجد فعاليات"/>}</Block>
       <Block title="تسجيل مخالفة لمضيف">
