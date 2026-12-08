@@ -638,12 +638,18 @@ export function CloudBridge() {
       queryClient.setQueryData(cloudQueryKey, (current: any) => {
         if (!current) return current;
         const existing = (current.profiles ?? []).find((profile: any) => profile.id === id);
-        const changed = !existing || meaningful.some(key => existing[key] !== row[key]);
-        if (!changed && current.profile?.id !== id) return current;
+        const isOwnProfile = current.profile?.id === id;
+        // This Realtime channel observes profile changes globally. Do not append
+        // unrelated users to every client's cache: room participants are loaded
+        // on demand by RoomView, and the base snapshot already contains the
+        // profiles needed for the room directory.
+        if (!existing && !isOwnProfile) return current;
+        const changed = meaningful.some(key => (existing ?? current.profile)[key] !== row[key]);
+        if (!changed) return current;
         const normalized = row['vip_until'] && Date.parse(row['vip_until']) <= Date.now() ? { ...row, vip: 0 } : row;
         const profiles = existing
           ? (current.profiles ?? []).map((profile: any) => profile.id === id ? { ...profile, ...normalized } : profile)
-          : [...(current.profiles ?? []), normalized].slice(-500);
+          : (current.profiles ?? []);
         return {
           ...current,
           profiles,
