@@ -55,7 +55,7 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
   const agencyDashboardQuery=useQuery({queryKey:['agency-manager-dashboard',ag?.id],enabled:mode==='agent'&&!!ag?.id&&allowed,queryFn:async()=>{
     const {data,error}=await (supabase as any).rpc('get_agency_manager_snapshot');
     if(error)throw error;return data??{};
-  },staleTime:20000});
+  },staleTime:20000,refetchInterval:60000});
   const target=data?.profiles.find(p=>String(p.uid)===uid||p.special_id===uid);
   return <div className="pb-6"><SubHeader title={title}/><div className="space-y-4 px-3.5">
     <div className="vip-card flex items-center gap-3 rounded-xl p-4 text-primary-foreground"><img src={modeHeaderAsset||(mode==='recharge'?icons.recharge:mode==='bd'?icons.bd:icons.hostAgent)} alt="" className="h-16 w-16 object-contain"/><div><h2 className="text-[19px] font-black">{mode==='agent'&&ag?.name?ag.name:title}</h2><p className="mt-1 text-[11px]">{allowed?'مفعّل':'غير مفعّل'}</p></div></div>
