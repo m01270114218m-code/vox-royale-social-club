@@ -25,7 +25,7 @@ const groups: { n: string; items: Sec[] }[] = [
   { n: 'شرائط الهدايا', items: [{ k: 'gift_bars', n: 'إدارة شرائط الهدايا', i: Gift }] },
   { n: 'الصوت وموجات الحركة', items: [{ k: 'voice_wave', n: 'موجات الصوت', i: Volume2 }, { k: 'music', n: 'أغاني الغرف', i: Music2 }, { k: 'asset_sounds', n: 'أصوات الأصول', i: Volume2 }] },
   { n: 'واجهة التطبيق ومكتبة الأصول', items: [{ k: 'assets', n: 'مكتبة الأصول', i: FolderUp }, { k: 'room_assets', n: 'أصول الغرفة', i: DoorOpen }, { k: 'profile_card', n: 'بطاقة ملف تعريف المستخدم', i: ImageIcon }, { k: 'banner', n: 'البنرات', i: ImageIcon }, { k: 'event', n: 'الفعاليات', i: CalendarDays }, { k: 'welcome', n: 'الترحيب', i: PartyPopper }, { k: 'room_frame', n: 'إطارات الغرف', i: SquareDashed }, { k: 'asset_display', n: 'مظهر الأصول والحركة', i: SlidersHorizontal }, { k: 'typography', n: 'زخرفة الكتابة', i: Palette }, { k: 'rooms', n: 'الغرف', i: DoorOpen }] },
-  { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة الألعاب', i: CircleDashed }, { k: 'roulette', n: 'إعدادات روليت 77', i: CircleDashed }, { k: 'farm_wheel', n: 'إعدادات عجلة المزرعة', i: CircleDashed }] },
+  { n: 'الألعاب', items: [{ k: 'room_games', n: 'بطاقة زر الألعاب وخلفيتها', i: CircleDashed }, { k: 'roulette', n: 'إعدادات روليت 77', i: CircleDashed }, { k: 'farm_wheel', n: 'إعدادات عجلة المزرعة', i: CircleDashed }] },
   { n: 'النظام', items: [{ k: 'policy', n: 'سياسة التطبيق', i: ShieldCheck }, { k: 'updates', n: 'الصيانة والتحديث', i: Wrench }, { k: 'development', n: 'تشغيل الميزات', i: FlaskConical }, { k: 'audit', n: 'سجل الإدارة', i: ScrollText }] },
 ];
 const allSections = groups.flatMap(g => g.items);
@@ -263,11 +263,11 @@ function RoomGamesSettings({ d, busy, save, refresh }: P) {
     key: 'room_games', setting_key: 'room_games',
     value: { name: name.trim() || 'روليت 77', enabled, image_asset_id: imageId || null, background_asset_id: backgroundId || null },
   } as any), 'تم تحديث بطاقة الألعاب');
-  return <Block title="إعداد بطاقة الألعاب في الغرفة">
-    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">اختر اسم اللعبة وصورتها وخلفية البطاقة من مكتبة أصول Supabase. التغييرات تظهر داخل نافذة الألعاب في الغرف دون تحديث التطبيق.</p>
+  return <Block title="تغيير أصل بطاقة زر الألعاب وخلفيتها">
+    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">غيّر اسم اللعبة وصورة اللعبة والخلفية التي تظهر خلف صورة بطاقة زر الألعاب داخل الغرفة. اختر الأصول من مكتبة Supabase، وتظهر التغييرات تلقائيًا دون تحديث التطبيق.</p>
     <Field label="اسم اللعبة"><Input value={name} onChange={e => setName(e.target.value)} placeholder="روليت 77" /></Field>
     <Field label="صورة اللعبة"><select className={fieldClass} value={imageId} onChange={e => setImageId(e.target.value)}><option value="">أيقونة افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
-    <Field label="خلفية بطاقة اللعبة"><select className={fieldClass} value={backgroundId} onChange={e => setBackgroundId(e.target.value)}><option value="">خلفية افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
+    <Field label="الخلفية خلف بطاقة زر الألعاب"><select className={fieldClass} value={backgroundId} onChange={e => setBackgroundId(e.target.value)}><option value="">خلفية افتراضية</option>{imagesOnly.map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}</select></Field>
     <label className="flex items-center justify-between rounded-xl bg-secondary px-3 py-2 text-[12px] font-bold"><span>إظهار اللعبة داخل الغرف</span><Switch checked={enabled} onCheckedChange={setEnabled} /></label>
     <div className="flex items-center justify-center gap-3 rounded-xl bg-slate-950 p-3">
       <div className="w-36 rounded-xl border border-primary/40 bg-slate-900 p-2 text-center">
