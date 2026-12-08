@@ -57,7 +57,7 @@ dependencies {
 
     // Google Play / Credential Manager support for real Google account sign-in.
     // Credential Manager is the supported Android path; legacy Google Sign-In APIs were removed from Play services in 2026.
-    implementation "androidx.credentials:credentials:1.6.0"
+    // Native media rendering with Android image/video engines.\n    implementation "com.github.bumptech.glide:glide:4.16.0"\n    implementation "androidx.media3:media3-exoplayer:1.5.1"\n    implementation "androidx.media3:media3-ui:1.5.1"\n    implementation "androidx.credentials:credentials:1.6.0"
     implementation "androidx.credentials:credentials-play-services-auth:1.6.0"
     implementation "com.google.android.libraries.identity.googleid:googleid:1.1.1"
 }
