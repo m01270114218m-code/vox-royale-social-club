@@ -33,6 +33,7 @@ export function HostCenter(){
     queryKey:['host-center',userId],
     enabled:!!userId&&allowed,
     staleTime:15000,
+    refetchInterval:60000,
     queryFn:async()=>{
       const [snapshot,progress,activity,earnings,membership,claims,violations,notifications]=await Promise.all([
         (supabase as any).rpc('get_host_center_snapshot'),
