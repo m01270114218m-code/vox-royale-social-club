@@ -99,22 +99,8 @@ jobs:
             echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
 
-      - name: Bundle Supabase app assets into the APK
-        shell: bash
-        working-directory: source
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://pkqcxcfuelubonlkjgoq.supabase.co' }}
-          VOX_BUNDLE_BUCKETS: app-assets,sada-app-assets,imchat-avatars,media,shadow-live-media
-        run: |
-          set -euo pipefail
-          node scripts/bundle-supabase-assets.mjs
-          test -s src/generated/bundled-assets.json
-          test -s src/generated/bundled-assets-index.json
-          test -d public/bundled-storage/app-assets
-          test -d public/bundled-storage/imchat-avatars
-          test -d public/bundled-storage/media
-          node -e "const m=require('./src/generated/bundled-assets.json'); const a=require('./src/generated/bundled-assets-index.json'); if(!Array.isArray(a)||a.length<1||!Object.keys(m).some(k=>k.startsWith('id:'))) process.exit(1); console.log('Verified bundled asset IDs:',a.length)"
+      # Supabase Storage assets are intentionally excluded from the APK.
+      # Only original assets committed in the project source are packaged.
 
       - name: Build Android APK
         shell: bash
