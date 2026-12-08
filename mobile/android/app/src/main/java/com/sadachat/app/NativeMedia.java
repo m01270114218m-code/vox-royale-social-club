@@ -36,8 +36,10 @@ import java.net.URL;
 import java.io.File;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /** Native media bridge; view bounds are measured from the existing DOM nodes. */
@@ -51,21 +53,39 @@ public class NativeMedia extends Plugin {
     // Storage downloads never run on Android's UI thread. Two workers cap
     // concurrent large downloads on lower-memory devices.
     private final ExecutorService assetExecutor = Executors.newFixedThreadPool(2);
+    // A navigation/unmount can happen while a large asset is downloading.
+    // Generation tokens prevent a late completion from resurrecting a hidden view.
+    private final ConcurrentHashMap<String, AtomicLong> assetRequests = new ConcurrentHashMap<>();
 
-    private void withCachedAsset(String source, Consumer<String> success, Consumer<Exception> failure) {
+    private long beginAssetRequest(String id) {
+        return assetRequests.computeIfAbsent(id, ignored -> new AtomicLong()).incrementAndGet();
+    }
+
+    private boolean isCurrentAssetRequest(String id, long generation) {
+        AtomicLong current = assetRequests.get(id);
+        return current != null && current.get() == generation;
+    }
+
+    private void withCachedAsset(String id, long generation, String source, Consumer<String> success, Consumer<Exception> failure) {
         if (source == null || source.trim().isEmpty()) {
             handler.post(() -> failure.accept(new IllegalArgumentException("Missing asset URL")));
             return;
         }
         if (source.startsWith("file://")) {
-            handler.post(() -> success.accept(source));
+            handler.post(() -> {
+                if (isCurrentAssetRequest(id, generation)) success.accept(source);
+                else failure.accept(new java.util.concurrent.CancellationException("Asset request superseded"));
+            });
             return;
         }
         assetExecutor.execute(() -> {
             try {
                 File cached = NativeAssetCache.resolve(getContext(), source);
                 String localUri = Uri.fromFile(cached).toString();
-                handler.post(() -> success.accept(localUri));
+                handler.post(() -> {
+                    if (isCurrentAssetRequest(id, generation)) success.accept(localUri);
+                    else failure.accept(new java.util.concurrent.CancellationException("Asset request superseded"));
+                });
             } catch (Exception error) {
                 handler.post(() -> failure.accept(error));
             }
@@ -105,8 +125,9 @@ public class NativeMedia extends Plugin {
     @PluginMethod
     public void showImage(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
+        long generation=beginAssetRequest(id);
         if(id==null||url==null){call.reject("Missing image id or URL");return;}
-        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
+        withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ImageView view=(ImageView)surfaces.get(id);
                 if(view==null){view=new ImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
@@ -127,9 +148,10 @@ public class NativeMedia extends Plugin {
         @PluginMethod
     public void showSvga(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
+        long generation=beginAssetRequest(id);
         boolean loop=call.getBoolean("loop",true);
         if(id==null||url==null){call.reject("Missing SVGA id or URL");return;}
-        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
+        withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 SVGAImageView view=(SVGAImageView)surfaces.get(id);
                 if(view==null){view=new SVGAImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
@@ -160,8 +182,9 @@ public class NativeMedia extends Plugin {
         @PluginMethod
     public void showVideo(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
+        long generation=beginAssetRequest(id);
         if(id==null||url==null){call.reject("Missing video id or URL");return;}
-        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
+        withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ExoPlayer previous=videoPlayers.remove(id);if(previous!=null)previous.release();
                 PlayerView old=(PlayerView)surfaces.remove(id);
@@ -193,8 +216,9 @@ public class NativeMedia extends Plugin {
         @PluginMethod
     public void playAudio(PluginCall call) {
         String id=call.getString("id"), url=call.getString("url");
+        long generation=beginAssetRequest(id);
         if(id==null||url==null){call.reject("Missing audio id or URL");return;}
-        withCachedAsset(url, cachedUrl -> getActivity().runOnUiThread(()->{
+        withCachedAsset(id, generation, url, cachedUrl -> getActivity().runOnUiThread(()->{
             try {
                 ExoPlayer old=audioPlayers.remove(id);if(old!=null)old.release();
                 ExoPlayer player=new ExoPlayer.Builder(getActivity()).build();audioPlayers.put(id,player);
@@ -216,7 +240,7 @@ public class NativeMedia extends Plugin {
 
         @PluginMethod public void pauseAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.pause();call.resolve();}
     @PluginMethod public void resumeAudio(PluginCall call){ExoPlayer p=audioPlayers.get(call.getString("id"));if(p!=null)p.play();call.resolve();}
-    @PluginMethod public void stopAudio(PluginCall call){ExoPlayer p=audioPlayers.remove(call.getString("id"));if(p!=null)p.release();call.resolve();}
+    @PluginMethod public void stopAudio(PluginCall call){String id=call.getString("id");if(id!=null)beginAssetRequest(id);ExoPlayer p=audioPlayers.remove(id);if(p!=null)p.release();call.resolve();}
 
     @PluginMethod
     public void updatePosition(PluginCall call) {
@@ -229,6 +253,7 @@ public class NativeMedia extends Plugin {
     @PluginMethod
     public void hide(PluginCall call) {
         String id=call.getString("id");if(id==null){call.resolve();return;}
+        beginAssetRequest(id);
         getActivity().runOnUiThread(()->{
             View view=surfaces.remove(id);
             if(view instanceof ImageView)Glide.with(getActivity()).clear((ImageView)view);
