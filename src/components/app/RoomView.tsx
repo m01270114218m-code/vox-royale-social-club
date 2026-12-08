@@ -1099,7 +1099,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // dropped channel and avoids a room-member RPC every 15 seconds per viewer.
     const timer = window.setInterval(() => { void loadMembers(); }, 60000);
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel); };
-  }, [live, roomDbId, membershipReady, roomMicCount]);
+  }, [live, roomDbId, membershipReady]);
 
 
   // Fetch full profile records only for people in the active room. The app-wide
