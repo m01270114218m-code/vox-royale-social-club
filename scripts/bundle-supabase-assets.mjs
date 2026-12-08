@@ -14,9 +14,35 @@ const manifest = {};
 const headers = { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` };
 
 async function api(url, options = {}) {
-  const response = await fetch(url, { ...options, headers: { ...headers, ...(options.headers || {}) } });
-  if (!response.ok) throw new Error(`Supabase Storage request failed (${response.status}): ${url}`);
-  return response;
+  let lastError;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 90_000);
+      let response;
+      try {
+        response = await fetch(url, {
+          ...options,
+          signal: options.signal || controller.signal,
+          headers: { ...headers, ...(options.headers || {}) },
+        });
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (response.ok) return response;
+      const retryable = [408, 425, 429, 500, 502, 503, 504].includes(response.status);
+      const error = new Error(`Supabase Storage request failed (${response.status}): ${url}`);
+      if (!retryable || attempt === 4) throw error;
+      lastError = error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
+    } catch (error) {
+      lastError = error;
+      if (attempt === 4) break;
+      // Abort/network failures and transient Storage gateway failures are retried.
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
+    }
+  }
+  throw lastError || new Error(`Supabase Storage request failed: ${url}`);
 }
 async function walk(bucket, prefix = '') {
   const entries = [];
