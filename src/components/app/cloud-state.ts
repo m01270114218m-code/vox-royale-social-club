@@ -12,7 +12,31 @@ const empty: CloudState = { settings: [], profile: null, roles: [], catalog: [],
 let state = empty;
 const listeners = new Set<() => void>();
 export const readCloud = () => state;
-export function publishCloud(next: CloudState) { state = next; listeners.forEach(fn => fn()); }
+
+// Supabase returns fresh object instances even when nothing changed. Publishing
+// those instances used to invalidate every avatar/frame/gift subscriber on each
+// refresh, causing visible disappear/reappear cycles and expensive WebView work.
+// Retain the previous immutable slice when its actual data is unchanged.
+function sameValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+  try { return JSON.stringify(a) === JSON.stringify(b); }
+  catch { return false; }
+}
+export function publishCloud(next: CloudState) {
+  let changed = false;
+  const stable = { ...next } as CloudState;
+  for (const key of Object.keys(next) as (keyof CloudState)[]) {
+    if (sameValue(state[key], next[key])) {
+      (stable as any)[key] = state[key];
+    } else {
+      changed = true;
+    }
+  }
+  if (!changed) return;
+  state = stable;
+  listeners.forEach(fn => fn());
+}
 const subscribeCloud = (fn: () => void) => {
   listeners.add(fn);
   return () => listeners.delete(fn);
