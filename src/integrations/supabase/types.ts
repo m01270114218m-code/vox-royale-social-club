@@ -689,6 +689,14 @@ export type Database = {
         Args: { p_display_name: string; p_email: string }
         Returns: Json
       }
+      farm_wheel_play_round: {
+        Args: { p_bets: Json; p_idempotency_key: string }
+        Returns: Json
+      }
+      farm_wheel_top_players_today: {
+        Args: { p_limit?: number }
+        Returns: { name: string; total: number; is_me: boolean }[]
+      }
     }
     Enums: {
       [_ in never]: never
