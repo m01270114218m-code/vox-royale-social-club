@@ -8,15 +8,12 @@ function assetInfo(input) {
     const at = url.pathname.indexOf(marker);
     if (at < 0) return null;
     const tail = url.pathname.slice(at + marker.length);
-    const match = tail.match(/^(?:sign|public|authenticated)\/app-assets\/(.+)$/);
+    const match = tail.match(/^(?:sign|public|authenticated)\/(app-assets|sada-app-assets)\/(.+)$/);
     if (!match) return null;
-    const objectPath = decodeURIComponent(match[1]);
-    // Native video playback relies on byte-range requests. Let Android WebView
-    // stream MP4/MOV/WebM directly from Storage instead of reconstructing ranges
-    // from CacheStorage blobs (which can truncate or restart clips on WebView).
-    if (/\.(?:mp4|m4v|mov|webm|ogv|mkv|avi|3gp|mpeg|mpg|flv|ts)$/i.test(objectPath)) return null;
+    const bucket = match[1];
+    const objectPath = decodeURIComponent(match[2]);
     const version = url.searchParams.get("voxv") || "1";
-    return { key: new URL(STORAGE_PREFIX + encodeURIComponent(decodeURIComponent(match[1])) + "?v=" + encodeURIComponent(version), self.location.origin).href };
+    return { key: new URL(STORAGE_PREFIX + encodeURIComponent(bucket + '/' + objectPath) + "?v=" + encodeURIComponent(version), self.location.origin).href };
   } catch (_) {
     return null;
   }
@@ -55,10 +52,22 @@ self.addEventListener("fetch", event => {
     const cache = await caches.open(CACHE_NAME);
     const hit = await cachedResponse(event.request, cache);
     if (hit) return hit;
-    const response = await fetch(event.request);
+
+    // Cache the complete object even when a native media decoder asks for a byte
+    // range. Future range requests are served from the same local cached file.
+    const networkRequest = new Request(event.request);
+    const requestedRange = networkRequest.headers.get("range");
+    if (requestedRange) networkRequest.headers.delete("range");
+    const response = await fetch(networkRequest);
     if (response.status === 200 && response.type !== "opaque") {
       const info = assetInfo(event.request);
-      if (info) await cache.put(info.key, response.clone());
+      if (info) {
+        await cache.put(info.key, response.clone());
+        if (requestedRange) {
+          const local = await cachedResponse(event.request, cache);
+          if (local) return local;
+        }
+      }
     }
     return response;
   })());
