@@ -2798,7 +2798,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
       <div className={`mt-2 grid grid-cols-3 rounded-xl py-2 text-center ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}>
         {[["المتابعون", u.fans], ["المتابَعون", u.following], ["الكاريزما", u.charm]].map(([l, n]) => <div key={l as string}><p className="text-[14px] font-black text-navy">{(n as number).toLocaleString("en")}</p><p className="text-[10.5px] text-muted-foreground">{l}</p></div>)}
       </div>
-      {u.entry && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><img src={entries[u.entry].img} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry].n}</b></span></div>}
+      {u.entry && entries[u.entry]?.img && <div className={`mt-2 flex items-center gap-2 rounded-xl px-2 py-1 ${profileCardAsset?.url ? "bg-transparent" : "bg-secondary"}`}><img src={entries[u.entry]?.img ?? ""} alt="" className="h-8 w-12 object-contain" /><span className="text-[11.5px] text-navy">مركبة الدخول: <b>{entries[u.entry]?.n ?? ""}</b></span></div>}
       <div className="mt-3 grid grid-cols-4 gap-2 text-[11px] font-bold">
         {!self && <button onClick={onFollow} className={`press flex flex-col items-center gap-1 rounded-xl py-2 ${following ? "bg-secondary text-muted-foreground" : "bg-primary text-primary-foreground"}`}>{following ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}{following ? "متابَع" : "متابعة"}</button>}
         {!self && <button onClick={onGift} className="press flex flex-col items-center gap-1 rounded-xl gold-bg py-2 text-navy"><GiftIcon className="h-4 w-4" />هدية</button>}
