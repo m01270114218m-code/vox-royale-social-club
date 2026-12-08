@@ -41,6 +41,8 @@ type RoundRecord = { round: number; outcome: OutcomeId; staked: number; won: num
 type GameState = {
   phase: Phase;
   seconds: number;
+  phaseStartedAt: number;
+  settlementKey: string | null;
   round: number;
   bets: Bets;
   lastBets: Bets;
@@ -57,18 +59,19 @@ type GameState = {
 
 type Saved = Pick<
   GameState,
-  "round" | "lastBets" | "balance" | "todayWin" | "day" | "bestWin" | "history" | "records"
+  | "phase" | "seconds" | "phaseStartedAt" | "settlementKey" | "round" | "bets" | "lastBets"
+  | "balance" | "todayWin" | "day" | "bestWin" | "history" | "records" | "outcome" | "lastWon" | "lastStaked"
 >;
 
 type Action =
   | { type: "hydrate"; saved: Saved; today: string; walletBalance: number }
-  | { type: "tick" }
+  | { type: "tick"; now: number; settlementKey: string }
   | { type: "place"; target: BetTarget; chip: number }
   | { type: "repeat" }
-  | { type: "settle"; outcome: OutcomeId; balance: number }
-  | { type: "failed" }
+  | { type: "settle"; outcome: OutcomeId; balance: number; now: number }
+  | { type: "failed"; now: number }
   | { type: "wallet"; walletBalance: number }
-  | { type: "next" };
+  | { type: "next"; now: number };
 
 const STORAGE_KEY = "food-wheel-save-v1";
 const storageKeyForUser = (userId: string) => `${STORAGE_KEY}:${userId}`;
@@ -78,6 +81,8 @@ type TopPlayer = { name: string; total: number; isMe: boolean };
 const initialState: GameState = {
   phase: "preparing",
   seconds: PREPARE_SECONDS,
+  phaseStartedAt: Date.now(),
+  settlementKey: null,
   round: 1,
   bets: {},
   lastBets: {},
@@ -99,7 +104,7 @@ function reducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         ...action.saved,
-        balance: action.walletBalance,
+        balance: action.saved.phase === "spinning" ? action.saved.balance : Math.max(0, action.walletBalance - totalStaked(action.saved.bets)),
         // Older saves may hold results the wheel no longer has.
         history: action.saved.history.filter(isItem),
         records: action.saved.records.filter((record) => isItem(record.outcome)),
@@ -109,11 +114,31 @@ function reducer(state: GameState, action: Action): GameState {
     }
     case "tick": {
       if (state.phase !== "preparing" && state.phase !== "betting") return state;
-      const seconds = state.seconds - 1;
-      if (seconds > 0) return { ...state, seconds };
-      return state.phase === "preparing"
-        ? { ...state, seconds: BET_SECONDS, phase: "betting" }
-        : { ...state, seconds: 0, phase: "spinning" };
+      let phase = state.phase;
+      let phaseStartedAt = state.phaseStartedAt;
+      let settlementKey = state.settlementKey;
+      while (phase === "preparing" || phase === "betting") {
+        const duration = (phase === "preparing" ? PREPARE_SECONDS : BET_SECONDS) * 1000;
+        const deadline = phaseStartedAt + duration;
+        if (action.now < deadline) {
+          return { ...state, phase, phaseStartedAt, settlementKey, seconds: Math.max(0, Math.ceil((deadline - action.now) / 1000)) };
+        }
+        if (phase === "preparing") {
+          phase = "betting";
+          phaseStartedAt = deadline;
+          continue;
+        }
+        phase = "spinning";
+        phaseStartedAt = deadline;
+        settlementKey = totalStaked(state.bets) > 0 ? action.settlementKey : null;
+      }
+      return {
+        ...state,
+        phase,
+        phaseStartedAt,
+        settlementKey,
+        seconds: Math.max(0, Math.ceil((phaseStartedAt + SPIN_SECONDS * 1000 - action.now) / 1000)),
+      };
     }
     case "place": {
       if (state.phase !== "betting") return state;
@@ -134,7 +159,7 @@ function reducer(state: GameState, action: Action): GameState {
       return { ...state, balance: state.balance - cost, bets: { ...state.lastBets } };
     }
     case "failed":
-      return { ...state, phase: "preparing", seconds: PREPARE_SECONDS, balance: state.balance + totalStaked(state.bets), bets: {}, outcome: null };
+      return { ...state, phase: "preparing", seconds: PREPARE_SECONDS, phaseStartedAt: action.now, settlementKey: null, balance: state.balance + totalStaked(state.bets), bets: {}, outcome: null };
     case "wallet": {
       if (state.phase !== "preparing" && state.phase !== "betting") return state;
       return { ...state, balance: Math.max(0, action.walletBalance - totalStaked(state.bets)) };
@@ -146,6 +171,9 @@ function reducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         phase: "result",
+        seconds: RESULT_SECONDS,
+        phaseStartedAt: action.now,
+        settlementKey: null,
         outcome: action.outcome,
         lastWon: won,
         lastStaked: staked,
@@ -168,6 +196,8 @@ function reducer(state: GameState, action: Action): GameState {
         ...state,
         phase: "preparing",
         seconds: PREPARE_SECONDS,
+        phaseStartedAt: action.now,
+        settlementKey: null,
         round: state.round + 1,
         bets: {},
         outcome: null,
@@ -267,12 +297,46 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       const current: Player = { id: data.user.id, name: String(profile.display_name || profile.name || profile.username || "لاعب") };
       setPlayer(current);
       const today = new Date().toDateString();
-      const emptySaved: Saved = { round: 1, lastBets: {}, balance: 0, todayWin: 0, day: today, bestWin: 0, history: [], records: [] };
+      const emptySaved: Saved = {
+        phase: "preparing", seconds: PREPARE_SECONDS, phaseStartedAt: Date.now(), settlementKey: null,
+        round: 1, bets: {}, lastBets: {}, balance: 0, todayWin: 0, day: today, bestWin: 0,
+        history: [], records: [], outcome: null, lastWon: 0, lastStaked: 0,
+      };
       let saved = emptySaved;
       try {
         const raw = window.localStorage.getItem(storageKeyForUser(profile.id));
-        if (raw) saved = JSON.parse(raw) as Saved;
+        if (raw) saved = { ...emptySaved, ...(JSON.parse(raw) as Partial<Saved>) };
       } catch { /* use an empty local history */ }
+      // Re-open on the same point in the round. If betting ended while the app
+      // was closed, continue into settlement with the same idempotency key.
+      const now = Date.now();
+      let phase = saved.phase;
+      let phaseStartedAt = Number(saved.phaseStartedAt) || now;
+      let settlementKey = saved.settlementKey || null;
+      let round = Number(saved.round) || 1;
+      let bets = saved.bets && typeof saved.bets === "object" ? saved.bets : {};
+      if (phase === "result" && now >= phaseStartedAt + RESULT_SECONDS * 1000) {
+        phase = "preparing";
+        phaseStartedAt += RESULT_SECONDS * 1000;
+        round += 1;
+        bets = {};
+        settlementKey = null;
+      }
+      if (phase === "preparing" && now >= phaseStartedAt + PREPARE_SECONDS * 1000) {
+        phase = "betting";
+        phaseStartedAt += PREPARE_SECONDS * 1000;
+      }
+      if (phase === "betting" && now >= phaseStartedAt + BET_SECONDS * 1000) {
+        phase = "spinning";
+        phaseStartedAt += BET_SECONDS * 1000;
+        if (totalStaked(bets) > 0) settlementKey = settlementKey || crypto.randomUUID();
+      }
+      if (phase === "spinning" && totalStaked(bets) > 0 && !settlementKey) settlementKey = crypto.randomUUID();
+      const phaseDuration = phase === "preparing" ? PREPARE_SECONDS : phase === "betting" ? BET_SECONDS : phase === "spinning" ? SPIN_SECONDS : RESULT_SECONDS;
+      saved = {
+        ...saved, phase, phaseStartedAt, settlementKey, round, bets,
+        seconds: Math.max(0, Math.ceil((phaseStartedAt + phaseDuration * 1000 - now) / 1000)),
+      };
       dispatch({ type: "hydrate", saved, today, walletBalance: Number(profile.coins ?? 0) });
       setHydrated(true);
       loadTop().then((result) => { if (active) setTop(result.top); }).catch(() => undefined);
@@ -282,11 +346,15 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    const refund = state.phase === "result" ? 0 : totalStaked(state.bets);
     const saved: Saved = {
+      phase: state.phase,
+      seconds: state.seconds,
+      phaseStartedAt: state.phaseStartedAt,
+      settlementKey: state.settlementKey,
       round: state.round,
+      bets: state.bets,
       lastBets: state.lastBets,
-      balance: state.balance + refund,
+      balance: state.balance,
       todayWin: state.todayWin,
       day: state.day || new Date().toDateString(),
       bestWin: state.bestWin,
@@ -312,7 +380,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
   // Countdown while bets are open.
   useEffect(() => {
     if (!hydrated || !player || (state.phase !== "preparing" && state.phase !== "betting")) return;
-    const timer = window.setInterval(() => dispatch({ type: "tick" }), 1000);
+    const timer = window.setInterval(() => dispatch({ type: "tick", now: Date.now(), settlementKey: crypto.randomUUID() }), 1000);
     return () => window.clearInterval(timer);
   }, [hydrated, player, state.phase, state.round]);
 
@@ -332,7 +400,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     };
     const run = (outcome: OutcomeId, ranking: TopPlayer[] | null, walletBalance: number) => {
       if (cancelled) return;
-      const total = Math.max(SPIN_SECONDS * 1000 - (Date.now() - started), 2500);
+      const total = Math.max(250, SPIN_SECONDS * 1000 - (Date.now() - state.phaseStartedAt));
       const path = spinPath(outcome, spinStart.current);
       const delays = spinDelays(path.length, total - 400);
       path.forEach((index, step) => timers.push(window.setTimeout(() => {
@@ -342,7 +410,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       timers.push(window.setTimeout(() => {
         spinStart.current = path[path.length - 1] ?? 0;
         if (ranking) setTop(ranking);
-        dispatch({ type: "settle", outcome, balance: walletBalance });
+        dispatch({ type: "settle", outcome, balance: walletBalance, now: Date.now() });
       }, total));
     };
     const staked = totalStaked(betsRef.current);
@@ -359,7 +427,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       }, 110);
       const p_bets = ITEM_IDS.filter((id) => (betsRef.current[id] ?? 0) > 0)
         .map((selection) => ({ selection, amount: betsRef.current[selection]! }));
-      const idempotencyKey = crypto.randomUUID();
+      const idempotencyKey = state.settlementKey || crypto.randomUUID();
       const settleOnServer = async () => {
         let response = await supabase.rpc("farm_wheel_play_round", { p_bets, p_idempotency_key: idempotencyKey });
         // Retry with the same key after a transient failure: the server returns the first settlement if it already committed.
@@ -384,7 +452,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           if (cancelled) return;
           console.error("[farm-wheel] settlement failed", error);
           setNotice(String(error?.message ?? "").includes("INSUFFICIENT_FUNDS") ? "رصيدك غير كافٍ لإتمام الجولة" : "تعذر إتمام الجولة، لم يتم خصم أي عملات");
-          dispatch({ type: "failed" });
+          dispatch({ type: "failed", now: Date.now() });
         });
     }
     return () => { cancelled = true; stopPendingSpin(); timers.forEach((timer) => window.clearTimeout(timer)); };
@@ -397,10 +465,11 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       if (state.lastWon > 0) sound.win();
       else if (state.lastStaked > 0) sound.lose();
     }
+    const remaining = Math.max(0, RESULT_SECONDS * 1000 - (Date.now() - state.phaseStartedAt));
     const timer = window.setTimeout(() => {
       setHighlight(null);
-      dispatch({ type: "next" });
-    }, RESULT_SECONDS * 1000);
+      dispatch({ type: "next", now: Date.now() });
+    }, remaining);
     return () => window.clearTimeout(timer);
   }, [state.phase, state.lastWon, state.lastStaked]);
 
