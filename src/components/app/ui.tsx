@@ -460,6 +460,8 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   useEffect(() => {
     setStarted(false);
     setEndedFrame(null);
+    setNativeVideoActive(false);
+    setNativeVideoFailed(false);
     seekReady.current = false;
     dataReady.current = false;
     startedRef.current = false;
