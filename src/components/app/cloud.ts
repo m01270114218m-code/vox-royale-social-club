@@ -264,12 +264,21 @@ export async function fetchCloud() {
   const collectAssetRefs = (value: unknown): void => {
     if (typeof value === 'string') {
       if (knownIds.has(value) || knownKeys.has(value)) referenced.add(value);
+      // Profile/VIP fields commonly store direct uploads with an "asset-" prefix.
+      // Strip the prefix so the exact referenced object is signed for every user.
+      for (const prefix of ['asset-', 'frame-', 'entry-']) {
+        if (value.startsWith(prefix)) {
+          const key = value.slice(prefix.length);
+          if (knownIds.has(key) || knownKeys.has(key)) referenced.add(key);
+        }
+      }
       return;
     }
     if (Array.isArray(value)) { for (const item of value) collectAssetRefs(item); return; }
     if (value && typeof value === 'object') for (const item of Object.values(value as Record<string, unknown>)) collectAssetRefs(item);
   };
   collectAssetRefs(settings.data ?? []);
+  collectAssetRefs(profiles.data ?? []);
   collectAssetRefs(roomControlsResult.data ?? []);
   collectAssetRefs(assetPresentationResult.data ?? []);
   collectAssetRefs(catalog.data ?? []);
