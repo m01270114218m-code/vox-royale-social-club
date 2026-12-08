@@ -15,6 +15,7 @@ import { SplashAd } from './SplashAd';
 import { backStep, hasBack, popBack } from './back';
 import { unreadByKind, useInboxRead } from './inbox';
 import { toast } from './toast';
+import { formatCompactNumber } from '@/lib/utils';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 
@@ -49,7 +50,7 @@ export function Badge({ n, className = "" }: { n: number; className?: string }) 
 }
 
 export function Coin({ n, gem = false, className = "" }: { n: number | string; gem?: boolean; className?: string }) {
-  return <span className={`inline-flex items-center gap-1 font-bold ${className}`}><img src={gem ? ui.gem : ui.coin} alt="" className="h-4 w-4" />{typeof n === "number" ? n.toLocaleString("en") : n}</span>;
+  return <span className={`inline-flex items-center gap-1 font-bold ${className}`}><img src={gem ? ui.gem : ui.coin} alt="" className="h-4 w-4" />{typeof n === "number" ? formatCompactNumber(n) : n}</span>;
 }
 
 const MAIN = ["/", "/mine", "/events", "/messages", "/me"];
