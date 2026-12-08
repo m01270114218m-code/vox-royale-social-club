@@ -412,7 +412,7 @@ export function CloudBridge() {
     if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const urls = [...new Set(data.assets.map(asset => asset.url).filter(url =>
         typeof url === 'string' && url.includes('/storage/v1/object/') &&
-        /\\/(?:sign|public|authenticated)\\/(?:app-assets|sada-app-assets)\\//.test(url)
+        /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets)\//.test(url)
       ))];
       const sync = () => {
         const worker = navigator.serviceWorker.controller;
