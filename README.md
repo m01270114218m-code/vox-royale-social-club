@@ -39,3 +39,5 @@ The web app is deployed from the `room-assets-performance-fixes-2026-12-07` bran
 <!-- Cloudflare Pages rebuild trigger: Farm Wheel settlement, live profile sync, Lucky 77 ticker art, and on-demand full-motion asset previews using current display names without player controls or play overlays -->
 
 <!-- Pages rebuild trigger: global route recovery update -->
+
+<!-- Production Supabase environment variables configured and all source paths watched -->
