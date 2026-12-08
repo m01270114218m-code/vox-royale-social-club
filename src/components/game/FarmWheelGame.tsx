@@ -360,6 +360,9 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       bestWin: state.bestWin,
       history: state.history,
       records: state.records,
+      outcome: state.outcome,
+      lastWon: state.lastWon,
+      lastStaked: state.lastStaked,
     };
     try {
       window.localStorage.setItem(storageKeyForUser(profile?.id || player?.id || "guest"), JSON.stringify(saved));
@@ -389,7 +392,6 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     if (state.phase !== "spinning") return;
     let cancelled = false;
     const timers: number[] = [];
-    const started = Date.now();
     let pendingSpinTimer: number | undefined;
     let pendingIndex = spinStart.current;
     const stopPendingSpin = () => {
