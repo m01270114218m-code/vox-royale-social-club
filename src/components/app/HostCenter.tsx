@@ -59,7 +59,9 @@ export function HostCenter(){
   const wallet:any=s.wallet??{};
   const agency:any=s.agency??null;
   const membership:any=s.membership_snapshot??{};
-  const methods:any[]=(s.withdrawal_methods??[]).filter((m:any)=>!wallet.currency_code||m.currency_code===wallet.currency_code);
+  const countryRaw=String(profile?.country??'').trim();
+  const countryCode=({EGYPT:'EG','مصر':'EG',YEMEN:'YE','اليمن':'YE','SAUDI ARABIA':'SA','السعودية':'SA','UNITED ARAB EMIRATES':'AE','الإمارات':'AE'} as Record<string,string>)[countryRaw.toUpperCase()]??countryRaw.toUpperCase();
+  const methods:any[]=(s.withdrawal_methods??[]).filter((m:any)=>(!wallet.currency_code||m.currency_code===wallet.currency_code)&&(!(m.countries??[]).length||m.countries.includes(countryCode)));
   const selectedMethod=methods.find((m:any)=>m.code===withdrawMethod)??methods[0];
   const tabs=(s.sections?.length?s.sections:[{section_key:'overview',title:'الرئيسية',sort_order:1},{section_key:'earnings',title:'أرباحي',sort_order:2},{section_key:'gifts',title:'الهدايا المستلمة',sort_order:3},{section_key:'targets',title:'التارجت والمهام',sort_order:4},{section_key:'activity',title:'سجل النشاط',sort_order:5},{section_key:'agency',title:'وكالتي',sort_order:6},{section_key:'withdrawals',title:'طلبات السحب',sort_order:7},{section_key:'notifications',title:'الإشعارات',sort_order:8},{section_key:'ranking',title:'ترتيب المضيفين',sort_order:9},{section_key:'events',title:'المسابقات والفعاليات',sort_order:10},{section_key:'support',title:'الدعم والسياسات',sort_order:11}])
     .filter((x:any)=>x.enabled!==false)
