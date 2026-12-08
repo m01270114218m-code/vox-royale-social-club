@@ -362,6 +362,7 @@ function Assets({ d, busy, save, refresh }: P) {
     queryFn: async () => {
       const rows: any[] = [];
       const presentations: any[] = [];
+      const assignments: any[] = [];
       const pageSize = 500;
       for (let offset = 0; ; offset += pageSize) {
         const { data, error } = await supabase.from('app_assets').select('*')
@@ -377,17 +378,26 @@ function Assets({ d, busy, save, refresh }: P) {
         presentations.push(...(data ?? []));
         if ((data ?? []).length < pageSize) break;
       }
-      return { rows, presentations };
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await (supabase as any).from('asset_section_assignments').select('asset_id,section')
+          .order('section').range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        assignments.push(...(data ?? []));
+        if ((data ?? []).length < pageSize) break;
+      }
+      return { rows, presentations, assignments };
     },
   });
   const libraryAssets = useMemo(() => {
     const live = new Map(d.assets.map(asset => [asset.id, asset]));
     const source = libraryQuery.data?.rows ?? d.assets;
     const presentations = new Map((libraryQuery.data?.presentations ?? d.assetPresentation).map((row: any) => [row.asset_id, row]));
+    const assignments = new Map<string, string[]>();
+    for (const row of libraryQuery.data?.assignments ?? []) assignments.set(row.asset_id, [...(assignments.get(row.asset_id) ?? []), row.section]);
     return source.map((asset: any) => {
       const current = live.get(asset.id);
       const presentation = current?.presentation ?? presentations.get(asset.id);
-      return { ...asset, url: current?.url ?? '', mime: current?.mime ?? asset.mime ?? asset.mime_type ?? '', presentation };
+      return { ...asset, sections: assignments.get(asset.id) ?? current?.sections ?? [asset.section || 'general'], url: current?.url ?? '', mime: current?.mime ?? asset.mime ?? asset.mime_type ?? '', presentation };
     });
   }, [libraryQuery.data, d.assets, d.assetPresentation]);
   const saveLibrary: Save = async (fn, ok) => {
@@ -451,11 +461,11 @@ function Assets({ d, busy, save, refresh }: P) {
     await save(() => supabase.from('asset_presentation_controls').upsert({ asset_id: assetId, ...clean, updated_by: d.profile?.id ?? null }), 'تم حفظ إعدادات العرض');
     void qc.invalidateQueries({ queryKey: ['admin-assets', d.profile?.id] });
   };
-  const shown = useMemo(() => libraryAssets.filter(a => (filter === 'all' || a.section === filter)
+  const shown = useMemo(() => libraryAssets.filter(a => (filter === 'all' || (a.sections ?? [a.section]).includes(filter))
     && (type === 'all' || assetType(a.mime || a.mime_type || '') === type)
     && (!assetSearch.trim() || a.name.toLocaleLowerCase().includes(assetSearch.trim().toLocaleLowerCase()))), [libraryAssets, filter, type, assetSearch]);
   const sectionCounts = useMemo(() => libraryAssets.reduce<Record<string, number>>((counts, asset) => {
-    counts[asset.section] = (counts[asset.section] ?? 0) + 1;
+    for (const section of asset.sections ?? [asset.section]) counts[section] = (counts[section] ?? 0) + 1;
     return counts;
   }, {}), [libraryAssets]);
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string | null>>({});
@@ -500,9 +510,14 @@ function Assets({ d, busy, save, refresh }: P) {
       </button>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
       <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
-      <div className="grid grid-cols-[1fr_auto] gap-1.5">
-        <select aria-label={`قسم ${a.name}`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value={a.section} onChange={e => void saveLibrary(() => supabase.from('app_assets').update({ section: e.target.value }).eq('id', a.id), 'تم نقل الأصل')}>{ASSET_SECTIONS.map(s => <option key={s.k} value={s.k}>{s.n}</option>)}</select>
-        <Button variant="ghost" size="icon" aria-label={`حذف ${a.name}`} title={used ? 'سيُحذف الأصل من المكتبة ويُزال ربطه بالعناصر المنشورة' : 'حذف'} className="h-8 w-8 shrink-0 text-destructive" disabled={busy} onClick={() => { if (window.confirm('حذف هذا الأصل نهائيًا؟')) void saveLibrary(async () => { const result = await supabase.from('app_assets').delete().eq('id', a.id); if (!result.error && !a.path.startsWith('bundled/')) { const removed = await supabase.storage.from('app-assets').remove([a.path]); if (removed.error) return removed; } return result; }, 'تم الحذف'); }}><Trash2 className="h-4 w-4" /></Button>
+      <div className="space-y-1.5">
+        <div className="flex flex-wrap gap-1">
+          {(a.sections ?? [a.section]).map((assigned: string) => <button key={assigned} type="button" disabled={busy} title={`إزالة من ${sectionName(assigned)} فقط`} onClick={() => { if (window.confirm(`إزالة هذا الأصل من قسم ${sectionName(assigned)} فقط؟ سيظل في بقية الأقسام.`)) void saveLibrary(() => (supabase as any).from('asset_section_assignments').delete().eq('asset_id', a.id).eq('section', assigned), `تمت الإزالة من ${sectionName(assigned)}`); }} className="rounded-md bg-primary/10 px-1.5 py-1 text-[9px] font-bold text-primary">{sectionName(assigned)} ×</button>)}
+        </div>
+        <select aria-label={`إضافة ${a.name} إلى قسم آخر`} disabled={busy} className={`${fieldClass} h-8 min-w-0 px-1.5 text-[11px]`} value="" onChange={e => { const next = e.target.value; if (next) void saveLibrary(() => (supabase as any).from('asset_section_assignments').insert({ asset_id: a.id, section: next, created_by: d.profile?.id ?? null }), `تمت الإضافة إلى ${sectionName(next)}`); }}>
+          <option value="">+ إضافة إلى قسم آخر</option>
+          {ASSET_SECTIONS.filter(option => !(a.sections ?? [a.section]).includes(option.k)).map(option => <option key={option.k} value={option.k}>{option.n}</option>)}
+        </select>
       </div>
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {shown.length > visibleAssets && <button type="button" className="w-full rounded-xl bg-secondary py-2 text-xs font-bold text-navy" onClick={() => setVisibleAssets(n => n + 12)}>عرض 12 أصلًا إضافيًا ({shown.length - visibleAssets} متبقية)</button>}
