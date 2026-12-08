@@ -11,7 +11,6 @@ import { useCloud, cloudAction } from './cloud';
 import { requiresUpdate } from './control-rules';
 import { Button } from '@/components/ui/button';
 import { DailyCard } from './DailyCard';
-import { SplashAd } from './SplashAd';
 import { backStep, hasBack, popBack } from './back';
 import { unreadByKind, useInboxRead } from './inbox';
 import { toast } from './toast';
@@ -241,7 +240,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom || isUserProfile} />}
       {!routeRoom && session && cloud && roomExists(session) && !isLogin && <MiniRoom id={session} lifted={showNav} />}
       {auth && !isLogin && !routeRoom && <DailyCard />}
-      {auth && <SplashAd />}
       {showNav && (
         <nav className="nav-ice nav-shadow fixed bottom-0 left-1/2 z-40 flex h-[62px] w-full max-w-[440px] -translate-x-1/2 items-end justify-around rounded-t-[22px] pb-1.5 text-primary-foreground">
           {tabs.map((t) => (
