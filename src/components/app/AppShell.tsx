@@ -11,6 +11,7 @@ import { useCloud, cloudAction } from './cloud';
 import { requiresUpdate } from './control-rules';
 import { Button } from '@/components/ui/button';
 import { DailyCard } from './DailyCard';
+import { SplashAd } from './SplashAd';
 import { backStep, hasBack, popBack } from './back';
 import { unreadByKind, useInboxRead } from './inbox';
 import { toast } from './toast';
@@ -236,6 +237,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div dir="rtl" onTouchStartCapture={onHomeTouchStart} onTouchEndCapture={onHomeTouchEnd} onContextMenu={(event: React.MouseEvent<HTMLDivElement>) => event.preventDefault()} className={`relative isolate mx-auto min-h-screen max-w-[440px] bg-background ${showNav ? "pb-[76px]" : ""}`}>
       {path === "/" && <div aria-live="polite" className={`pointer-events-none fixed left-1/2 top-[max(8px,env(safe-area-inset-top))] z-[100] flex -translate-x-1/2 items-center gap-2 rounded-full border border-primary/20 bg-background/95 px-3 py-2 text-[11px] font-bold text-navy shadow-lg backdrop-blur transition-all ${pullRefreshing ? "translate-y-0 opacity-100" : "-translate-y-3 opacity-0"}`}><RefreshCw className={`h-3.5 w-3.5 ${pullRefreshing ? "animate-spin" : ""}`} />جاري تحديث البيانات والمزامنة</div>}
+      {auth && <SplashAd />}
       {children}
       {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom || isUserProfile} />}
       {!routeRoom && session && cloud && roomExists(session) && !isLogin && <MiniRoom id={session} lifted={showNav} />}
