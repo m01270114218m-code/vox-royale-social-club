@@ -6,9 +6,11 @@ export const roleLabel: Record<Role, string> = { owner: "مالك الغرفة",
 /** Room permission rules: owner > admin > member; nobody can act on the owner, admins only act on members. */
 export function can(actor: Role, action: Action, target?: Role): boolean {
   switch (action) {
+    // These actions are owner-only in the current set_room_seat backend contract.
     case "lockSeat":
-    case "clearChat":
     case "inviteToMic":
+      return actor === "owner";
+    case "clearChat":
       return actor !== "member";
     case "muteAll":
     case "editRoom":
