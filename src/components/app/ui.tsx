@@ -150,7 +150,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
         <img src={avatarSrc || avatarAt(0)} alt="" loading="lazy" fetchPriority="auto" decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
-        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
+        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} priority />
       </span>}
     </span>
   );
@@ -436,16 +436,16 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
   return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} preload="metadata" className={className} onCanPlay={() => ready.current?.()} onEnded={() => ended.current?.()} />;
 }
 
-function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
+function LoadedAssetImage({ src, alt, className, onReady, priority = false }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined; priority?: boolean }) {
   const isPackaged = isPackagedAsset(src);
   const nativeRef=useNativeGlideImage(isPackaged?'':src,className);
   return <img
     ref={nativeRef}
     src={src}
     alt={alt}
-    loading="lazy"
-    fetchPriority="auto"
-    decoding="async"
+    loading={priority ? "eager" : "lazy"}
+    fetchPriority={priority ? "high" : "auto"}
+    decoding={priority ? "sync" : "async"}
     className={`object-contain ${className}`}
     onLoad={onReady}
     onError={() => {
@@ -669,7 +669,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,priority=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;priority?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   const resolvedSrc = useResolvedMediaSource(src);
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
@@ -683,7 +683,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
   if(chroma) return <ChromaImage src={resolvedSrc} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
   if ((ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) && (onEnded || playbackRate !== 1 || !loop)) return <GifMedia src={resolvedSrc} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
-  return <LoadedAssetImage src={resolvedSrc} alt={alt} className={className} onReady={onReady} />;
+  return <LoadedAssetImage src={resolvedSrc} alt={alt} className={className} onReady={onReady} priority={priority} />;
 }
 
 /** Color the admin set for a user's ID / name. */
