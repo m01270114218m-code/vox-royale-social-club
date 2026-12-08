@@ -493,15 +493,6 @@ export function CloudBridge() {
       console.warn('[assets] local cache registration unavailable:', error);
     });
   }, []);
-  // Keep a real server timestamp for app-wide online status, including users
-  // who are not currently inside a voice room.
-  useEffect(() => {
-    if (!data?.profile?.id) return;
-    const heartbeat = () => { void cloudAction("activity", { kind: "app" }).catch(error => console.warn("[cloud] app heartbeat failed:", error)); };
-    heartbeat();
-    const timer = window.setInterval(heartbeat, 30000);
-    return () => window.clearInterval(timer);
-  }, [data?.profile?.id]);
   useEffect(() => {
     let refreshTimer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
