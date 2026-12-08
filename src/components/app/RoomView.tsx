@@ -116,21 +116,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [roles, setRoles] = useState<Record<string, Role>>({});
   const [present, setPresent] = useState<string[]>([]);
   const [seats, setSeats] = useState<SeatS[]>(() => Array.from({ length: roomMicCount }, (_: unknown, i: number) => ({ uid: i === 0 && hostHere ? room.hostId : null, locked: false, muted: false, micEnabled: false })));
-  // Track gift points earned during each user's current mic session only.
-  const micGiftBaselinesRef = useRef<Record<string, number>>({});
-  useEffect(() => {
-    const seatedIds = new Set(seats.map(seat => seat.uid).filter((uid): uid is string => !!uid).map(uid => uid === "me" ? String(cloud?.profile?.id ?? "") : uid).filter(Boolean));
-    for (const uid of Object.keys(micGiftBaselinesRef.current)) if (!seatedIds.has(uid)) delete micGiftBaselinesRef.current[uid];
-    for (const uid of seatedIds) {
-      if (Object.prototype.hasOwnProperty.call(micGiftBaselinesRef.current, uid)) continue;
-      const profile = cloud?.profiles.find(item => item.id === uid);
-      // Capture the starting value once when the user first takes a mic.
-      // If the profile snapshot is not ready yet, use zero rather than
-      // silently treating the first incoming gift as the session baseline.
-      const startingPoints = Number((profile as any)?.gift_received_points ?? 0);
-      micGiftBaselinesRef.current[uid] = Number.isFinite(startingPoints) ? startingPoints : 0;
-    }
-  }, [seats, cloud?.profiles, cloud?.profile?.id]);
+  // The heart is the user's real accumulated charisma points from the reward ledger.
+  // It is intentionally not reset when the user leaves/rejoins a mic.
   const seatsRef = useRef(seats);
   seatsRef.current = seats;
   const [weeklyGiftCoins, setWeeklyGiftCoins] = useState(0);
@@ -2166,12 +2153,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const artSize = compact ? (roomMicCount > 16 ? 38 : 42) : 48;
             const nameWidth = compact ? (roomMicCount > 16 ? 64 : 72) : 78;
             const u = s.uid ? user(s.uid) : null;
-            const micVipProfile = u ? cloud?.profiles.find(profile => String(profile.uid) === String(u.uid) || profile.id === u.id) : undefined;
+            const micVipProfile = u
+              ? cloud?.profiles.find(profile =>
+                  String(profile.uid) === String(u.uid) ||
+                  profile.id === u.id ||
+                  profile.special_id === u.sid
+                ) ?? (u.id === cloud?.profile?.id || s.uid === "me" ? cloud?.profile : undefined)
+              : undefined;
             const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
-            const lifetimeGiftPoints = Number((micVipProfile as any)?.gift_received_points ?? 0);
-            const profileId = micVipProfile?.id || (s.uid === "me" ? cloud?.profile?.id : s.uid) || "";
-            const receivedGiftPoints = Math.max(0, lifetimeGiftPoints - (micGiftBaselinesRef.current[profileId] ?? 0));
+            const receivedGiftPoints = Math.max(0, Number((micVipProfile as any)?.gift_received_points ?? 0));
             const heartColor = typeof heartPolicy?.heart_color==='string' ? heartPolicy.heart_color : '#ef476f';
             const heartVisible = heartPolicy?.heart_visible !== false;
             const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
