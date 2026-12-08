@@ -18,7 +18,7 @@ import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Emp
 
 type Sec = { k: string; n: string; i: LucideIcon };
 const groups: { n: string; items: Sec[] }[] = [
-  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'coin_reset', n: 'تصفير كوينز التطبيق', i: Coins }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
+  { n: 'المالية', items: [{ k: 'recharge_requests', n: 'طلبات الشحن', i: Wallet }, { k: 'coins', n: 'العملات', i: Coins }, { k: 'coin_reset', n: 'تصفير كوينز التطبيق', i: Coins }, { k: 'reset_data', n: 'إعادة ضبط بيانات المستخدمين', i: Trash2 }, { k: 'daily_gifts', n: 'هدايا الدخول', i: Gift }, { k: 'recharge', n: 'وكلاء الشحن', i: BadgeDollarSign }] },
   { n: 'المستخدمون والإدارة', items: [{ k: 'users', n: 'المستخدمون', i: Users }, { k: 'user_revoke', n: 'سحب عناصر وامتيازات', i: ShieldCheck }, { k: 'account_requests', n: 'طلبات الحسابات', i: ShieldCheck }, { k: 'grants', n: 'إرسال مباشر', i: Send }, { k: 'roles', n: 'الصلاحيات', i: ShieldCheck }, { k: 'agencies', n: 'الوكالات', i: Building2 }, { k: 'notifications', n: 'الرسائل', i: Bell }, { k: 'style', n: 'ألوان الاسم', i: Palette }] },
   { n: 'المعرفات والشارات', items: [{ k: 'sid', n: 'أرقام مميزة', i: Hash }, { k: 'badge', n: 'الشارات', i: Award }, { k: 'level', n: 'المستويات', i: TrendingUp }] },
   { n: 'VIP والمقتنيات', items: [{ k: 'vip', n: 'VIP', i: Crown }, { k: 'frame', n: 'الإطارات', i: CircleDashed }, { k: 'entry', n: 'الدخوليات', i: Rocket }, { k: 'bubble', n: 'الفقاعات', i: MessageCircle }, { k: 'seat', n: 'المايكات', i: Armchair }, { k: 'gift', n: 'الهدايا', i: Gift }, { k: 'emoji', n: 'الإيموجي المتحرك', i: Smile }] },
@@ -140,6 +140,7 @@ export function ControlPanel() {
       {section === 'grants' && <><DirectSend {...p} /><SpecialIdSend {...p} /><Levels {...p} /></>}
       {section === 'coins' && <CoinsSec {...p} />}
       {section === 'coin_reset' && <ResetAllCoins />}
+      {section === 'reset_data' && <ResetUserProgress {...p} />}
       {section === 'user_revoke' && <RevokeUserValue {...p} />}
       {section === 'daily_gifts' && <DailyGiftSettings {...p} />}
       {section === 'recharge_requests' && <Recharge {...p} />}
@@ -1317,6 +1318,44 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
       </div>
     </div>; })}
     {!list.length && <Empty text="لا يوجد مستخدمون" />}
+  </>;
+}
+
+function ResetUserProgress({ d, uid, setUid, refresh }: P) {
+  const [working, setWorking] = useState(false);
+  const user = findProfile(d.profiles, uid);
+  const reset = async (all: boolean) => {
+    if (!all && !user) { toast('اختر المستخدم أولاً'); return; }
+    const label = all ? 'جميع المستخدمين' : `${user?.name} · ID ${user?.special_id ?? user?.uid}`;
+    const warning = all
+      ? 'سيتم تصفير العملات والألماس وVIP والمستوى والخبرة والإحصائيات، وسحب الإطارات والدخوليات والهدايا وجميع عناصر الحقيبة من كل المستخدمين. حسابات الدخول والصلاحيات وسجل الإدارة ستبقى كما هي.'
+      : 'سيتم تصفير العملات والألماس وVIP والمستوى والخبرة والإحصائيات، وسحب الإطارات والدخوليات والهدايا وجميع عناصر الحقيبة لهذا المستخدم فقط. حساب تسجيل الدخول سيبقى كما هو.';
+    if (!window.confirm(`تأكيد إعادة ضبط ${label}؟\n\n${warning}\n\nلا يمكن التراجع عن العملية.`)) return;
+    if (all && !window.confirm('تأكيد أخير: هل تريد تطبيق إعادة الضبط على كل المستخدمين؟')) return;
+    setWorking(true);
+    try {
+      const { data, error } = await (supabase as any).rpc('admin_reset_user_progress', {
+        p_target_uid: all ? null : uid,
+      });
+      if (error) throw new Error(error.message);
+      toast.success(`تمت إعادة الضبط بنجاح · ${Number(data?.affected_users ?? 0).toLocaleString('en')} مستخدم`);
+      if (!all) setUid('');
+      await refresh();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'تعذرت إعادة ضبط البيانات');
+    } finally { setWorking(false); }
+  };
+  return <>
+    <Block title="إعادة ضبط بيانات مستخدم محدد">
+      <UserPick uid={uid} setUid={setUid} profiles={d.profiles} label="ابحث بالاسم أو ID المستخدم" />
+      {user && <div className="rounded-xl bg-muted px-3 py-2 text-[11px] text-navy"><b>{user.name}</b> · ID {user.special_id ?? user.uid} · Lv {user.level} · VIP {user.vip} · كوينز {Number(user.coins).toLocaleString('en')}</div>}
+      <p className="text-[11px] leading-relaxed text-muted-foreground">يعيد المستوى إلى 1 ويصفر العملات والألماس وVIP والخبرة والشهرة وإحصائيات النشاط، ويسحب الإطارات والدخوليات والهدايا والمقتنيات من الحقيبة. لا يحذف حساب الدخول أو بيانات الملف الأساسية.</p>
+      <Button variant="destructive" className="w-full" disabled={!user || working} onClick={() => void reset(false)}>{working ? 'جارٍ التنفيذ…' : 'إعادة ضبط هذا المستخدم'}</Button>
+    </Block>
+    <Block title="إعادة ضبط جميع المستخدمين">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">تطبيق نفس إعادة الضبط على جميع الحسابات دفعة واحدة. لا يتم حذف حسابات تسجيل الدخول أو صلاحيات الإدارة أو إعدادات التطبيق أو سجل الإدارة. هذه العملية لا يمكن التراجع عنها.</p>
+      <Button variant="destructive" className="w-full" disabled={working} onClick={() => void reset(true)}>{working ? 'جارٍ التنفيذ…' : 'إعادة ضبط بيانات الجميع'}</Button>
+    </Block>
   </>;
 }
 
