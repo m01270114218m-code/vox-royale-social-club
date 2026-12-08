@@ -118,6 +118,16 @@ export async function uploadAsset(file: File, section: string, userId: string, n
     await supabase.storage.from('app-assets').remove([path]);
     throw new Error(dbError.message);
   }
+  const { error: assignmentError } = await (supabase as any).from('asset_section_assignments').insert({
+    asset_id: data.id,
+    section: safeSection,
+    created_by: userId,
+  });
+  if (assignmentError) {
+    await supabase.from('app_assets').delete().eq('id', data.id);
+    await supabase.storage.from('app-assets').remove([path]);
+    throw new Error(assignmentError.message);
+  }
   return data.id;
 }
 
@@ -192,7 +202,7 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
   const [previewAsset, setPreviewAsset] = useState<AssetRow | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = assets.filter(a => a.is_active !== false
-    && (all || a.section === section || a.id === value)
+    && (all || (a.sections?.includes(section) ?? a.section === section) || a.id === value)
     && (!search.trim() || a.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())));
   useEffect(() => {
     const pending = list.slice(0, visibleCount).filter(a => !a.url && !(a.id in previewUrls) && !!a.path);
