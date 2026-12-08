@@ -435,6 +435,7 @@ export function CloudBridge() {
         typeof url === 'string' && url.includes('/storage/v1/object/') &&
         /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets|media|imchat-avatars)\//.test(url)
       ))];
+      let active = true;
       const sync = () => {
         const worker = navigator.serviceWorker.controller;
         if (!worker || !urls.length) return;
@@ -453,6 +454,15 @@ export function CloudBridge() {
         lastAssetSyncKey.current = syncKey;
         worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: false });
       };
+      const handleAssetSyncMessage = (event: MessageEvent) => {
+        if (event.data?.type !== 'VOX_ASSETS_SYNCED' || !event.data.failed) return;
+        // A failed first download must be retried even when the asset list did
+        // not change; never mark an incomplete cache sync as permanently done.
+        lastAssetSyncKey.current = '';
+        window.setTimeout(() => { if (active) sync(); }, 2000);
+      };
+      navigator.serviceWorker.addEventListener('message', handleAssetSyncMessage);
+      navigator.serviceWorker.addEventListener('controllerchange', sync);
       if (!assetWorkerRegistered.current) {
         assetWorkerRegistered.current = true;
         void navigator.serviceWorker.register('/asset-cache-sw.js').then(async () => {
@@ -466,6 +476,11 @@ export function CloudBridge() {
         if (navigator.serviceWorker.controller) sync();
         else void navigator.serviceWorker.ready.then(sync).catch(() => undefined);
       }
+      return () => {
+        active = false;
+        navigator.serviceWorker.removeEventListener('message', handleAssetSyncMessage);
+        navigator.serviceWorker.removeEventListener('controllerchange', sync);
+      };
     }
   }, [data]);
   // Keep a real server timestamp for app-wide online status, including users
