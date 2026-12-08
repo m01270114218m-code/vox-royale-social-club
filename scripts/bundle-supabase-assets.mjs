@@ -45,7 +45,7 @@ function encodedPath(value) {
 }
 function safeObjectPath(value) {
   if (typeof value !== 'string' || !value || value.startsWith('/') ||
-      value.split('/').some(part => !part || part === '.' || part === '..' || part.includes('\\0'))) {
+      value.split('/').some(part => !part || part === '.' || part === '..' || part.includes(String.fromCharCode(0)))) {
     throw new Error(`Unsafe Supabase Storage object path: ${String(value)}`);
   }
   return value;
@@ -171,8 +171,8 @@ for (const row of rows) {
 }
 
 await fs.mkdir(path.dirname(manifestPath), { recursive: true });
-await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\\n');
-await fs.writeFile(indexPath, JSON.stringify(assetIndex) + '\\n');
+await fs.writeFile(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+await fs.writeFile(indexPath, JSON.stringify(assetIndex) + '\n');
 
 for (const object of objects) {
   const localFile = path.resolve(root, object.bucket_id, ...object.path.split('/'));
