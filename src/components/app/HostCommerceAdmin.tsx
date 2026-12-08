@@ -1,0 +1,239 @@
+import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useCloud, useCloudActions } from './cloud';
+import { Button, Block, Empty, Field, Input, Pills, fieldClass } from './admin-kit';
+import { toast } from './toast';
+
+type Tab = 'gifts' | 'finance' | 'packages' | 'payments' | 'agents' | 'agencies' | 'targets' | 'withdrawals' | 'sections';
+const tabs: {k:Tab;n:string}[] = [
+  {k:'gifts',n:'نسب الهدايا'}, {k:'finance',n:'الأرباح والعمولات'}, {k:'packages',n:'باقات الشحن'},
+  {k:'payments',n:'طرق الدفع'}, {k:'agents',n:'وكلاء الشحن'}, {k:'agencies',n:'وكالات المضيفين'},
+  {k:'targets',n:'التارجت والمهام'}, {k:'withdrawals',n:'الأرباح والسحب'}, {k:'sections',n:'إعدادات مركز المضيف'},
+];
+const num = (v: unknown) => Number(v ?? 0);
+const fmt = (v: unknown) => num(v).toLocaleString('en');
+const today = () => new Date().toISOString().slice(0,10);
+const monthEnd = () => { const d=new Date(); return new Date(d.getFullYear(),d.getMonth()+1,0).toISOString().slice(0,10); };
+
+export function HostCommerceAdmin() {
+  const {data:cloud} = useCloud();
+  const action = useCloudActions();
+  const qc = useQueryClient();
+  const [tab,setTab] = useState<Tab>('gifts');
+  const [busy,setBusy] = useState(false);
+  const [packageForm,setPackageForm] = useState<any>({name:'',price_usd:'1',base_coins:'1000',bonus_coins:'0',sort_order:'0',is_active:true});
+  const [paymentForm,setPaymentForm] = useState<any>({name:'',description:'',payment_url:'',fee_percent:'0',minimum_amount:'0',maximum_amount:'0',countries:'EG',verification_mode:'admin',is_active:true});
+  const [agentForm,setAgentForm] = useState<any>({uid:'',agent_number:'',display_name:'',contact_phone:'',whatsapp_url:'',page_url:'',available_coins:'0',daily_limit_coins:'0',monthly_limit_coins:'0',commission_percent:'0',status:'active',visible_in_wallet:true});
+  const [targetForm,setTargetForm] = useState<any>({scope_type:'host',scope_id:'',period_start:today(),period_end:monthEnd(),target_points:'1000000'});
+  const [taskForm,setTaskForm] = useState<any>({title:'',description:'',task_type:'mic_minutes',reward_points:'0',starts_at:new Date().toISOString().slice(0,16),ends_at:''});
+  const [policyForm,setPolicyForm] = useState<any>(null);
+  const query = useQuery({
+    queryKey:['host-commerce-admin'],
+    queryFn:async()=>{
+      const names=['gift_reward_policies','gift_reward_assignments','finance_policy_versions','recharge_packages','payment_methods','recharge_agents','recharge_banners','agencies','host_targets','host_tasks','finance_withdrawal_requests','finance_earnings_ledger','host_center_sections','host_violations','host_events','host_support_tickets'];
+      const rows:any={};
+      const results=await Promise.all(names.map(name=>(supabase as any).from(name).select('*').order('created_at',{ascending:false}).limit(500)));
+      results.forEach((r,i)=>{if(r.error)throw new Error(r.error.message);rows[names[i]]=r.data??[];});
+      return rows;
+    },
+    staleTime:15000,
+    refetchOnWindowFocus:false,
+  });
+  const data=query.data??{};
+  const profiles=cloud?.profiles??[];
+  const catalogGifts=(cloud?.catalog??[]).filter((x:any)=>x.kind==='gift');
+  const assets=cloud?.assets??[];
+  const currentPolicy=useMemo(()=>[...(data.finance_policy_versions??[])].sort((a:any,b:any)=>Date.parse(b.effective_at)-Date.parse(a.effective_at))[0]??null,[data.finance_policy_versions]);
+  const save = async (fn:()=>Promise<any>,message='تم الحفظ')=>{
+    setBusy(true);
+    try{const result=await fn();if(result?.error)throw new Error(result.error.message);toast.success(message);await qc.invalidateQueries({queryKey:['host-commerce-admin']});await qc.invalidateQueries({queryKey:['cloud']});}
+    catch(e){toast(e instanceof Error?e.message:'تعذر حفظ التعديل');}
+    finally{setBusy(false);}
+  };
+  const findProfile=(uid:string)=>profiles.find((p:any)=>String(p.uid)===uid||p.special_id===uid||p.public_id===uid);
+  const editPackage=(p:any)=>setPackageForm({id:p.id,name:p.name,price_usd:String(p.price_usd),base_coins:String(p.base_coins),bonus_coins:String(p.bonus_coins),sort_order:String(p.sort_order),is_active:p.is_active});
+  const editPayment=(p:any)=>setPaymentForm({id:p.id,name:p.name,description:p.description,payment_url:p.payment_url,fee_percent:String(p.fee_percent),minimum_amount:String(p.minimum_amount),maximum_amount:String(p.maximum_amount),countries:(p.countries??[]).join(','),verification_mode:p.verification_mode,is_active:p.is_active});
+  const editAgent=(a:any)=>{const p=profiles.find((x:any)=>x.id===a.user_id);setAgentForm({id:a.id,uid:String(p?.special_id??p?.uid??''),agent_number:a.agent_number,display_name:a.display_name,contact_phone:a.contact_phone,whatsapp_url:a.whatsapp_url,page_url:a.page_url,available_coins:String(a.available_coins),daily_limit_coins:String(a.daily_limit_coins),monthly_limit_coins:String(a.monthly_limit_coins),commission_percent:String(a.commission_percent),status:a.status,visible_in_wallet:a.visible_in_wallet});};
+  if(query.isLoading)return <Block title="نظام الوكالات والشحن والأرباح"><p className="text-center text-[12px] text-muted-foreground">جارٍ تحميل البيانات...</p></Block>;
+  if(query.isError)return <Block title="نظام الوكالات والشحن والأرباح"><p className="text-[12px] text-destructive">{String(query.error)}</p><Button onClick={()=>void query.refetch()}>إعادة المحاولة</Button></Block>;
+  return <div className="space-y-3">
+    <Block title="نظام الوكالات والشحن والأرباح">
+      <p className="text-[11px] leading-relaxed text-muted-foreground">كل تغيير هنا يُحفظ على قاعدة البيانات الحالية. أسعار التحويل المالي تبدأ بصفر حتى تحددها الإدارة؛ نقاط الهدايا ليست أموالاً قابلة للسحب تلقائياً.</p>
+      <div className="flex flex-wrap gap-1.5">{tabs.map(t=><button key={t.k} type="button" onClick={()=>setTab(t.k)} className={`rounded-full px-3 py-2 text-[11px] font-bold ${tab===t.k?'bg-primary text-primary-foreground':'bg-muted text-foreground'}`}>{t.n}</button>)}</div>
+    </Block>
+
+    {tab==='gifts'&&<>
+      <Block title="سياسة استلام الهدايا">
+        {(data.gift_reward_policies??[]).map((p:any)=><div key={p.category} className="space-y-2 border-b border-border/60 py-3 last:border-0">
+          <div className="flex items-center justify-between gap-2"><b className="text-[13px]">{p.title}</b><span className="text-[10px] text-muted-foreground" dir="ltr">{p.category}</span></div>
+          <div className="grid grid-cols-2 gap-2"><Field label="نسبة نقاط الاستلام %"><Input className={fieldClass} type="number" min="0" max="100" step=".01" defaultValue={String(p.reward_percent)} onBlur={e=>void save(()=> (supabase as any).from('gift_reward_policies').update({reward_percent:Math.max(0,Math.min(100,Number(e.target.value)||0)),updated_by:cloud?.profile?.id}).eq('category',p.category))}/></Field>
+          <Field label="لون القلب"><Input className={fieldClass} type="color" defaultValue={p.heart_color||'#ef476f'} onBlur={e=>void save(()=> (supabase as any).from('gift_reward_policies').update({heart_color:e.target.value,updated_by:cloud?.profile?.id}).eq('category',p.category))}/></Field></div>
+          <label className="flex items-center gap-2 text-[11px]"><input type="checkbox" defaultChecked={p.heart_visible} onChange={e=>void save(()=> (supabase as any).from('gift_reward_policies').update({heart_visible:e.target.checked,updated_by:cloud?.profile?.id}).eq('category',p.category))}/> إظهار القلب أسفل الميكروفون</label>
+        </div>)}
+      </Block>
+      <Block title="تحديد فئة كل هدية">
+        {catalogGifts.map((g:any)=>{
+          const assigned=(data.gift_reward_assignments??[]).find((x:any)=>x.catalog_id===g.id);
+          const defaultCategory=g.metadata?.type==='lucky'?'lucky':g.metadata?.type==='animated'?'luxury':'ordinary';
+          return <div key={g.id} className="flex items-center gap-2 border-b border-border/60 py-2 last:border-0">
+            <span className="min-w-0 flex-1 truncate text-[11px] font-bold">{g.name}</span>
+            <select className="h-9 max-w-[145px] rounded-lg bg-muted px-2 text-[11px]" value={assigned?.category??defaultCategory} onChange={e=>void save(()=> (supabase as any).from('gift_reward_assignments').upsert({catalog_id:g.id,category:e.target.value,updated_by:cloud?.profile?.id}))}>
+              <option value="ordinary">عادية 100%</option><option value="luxury">فاخرة 100%</option><option value="lucky">حظ 10%</option>
+            </select>
+          </div>;
+        })}
+        {!catalogGifts.length&&<Empty text="لا توجد هدايا منشورة حالياً"/>}
+      </Block>
+      <Block title="تنبيه المحاسبة"><p className="text-[11px] leading-relaxed text-muted-foreground">النقاط المعروضة في القلب مستقلة تماماً عن العملات والماس والأرباح المالية. الهدايا المرتجعة يمكن عكسها من سجل الهدية الإداري؛ لا يُسمح بتعديل رصيد النقاط مباشرة.</p></Block>
+    </>}
+
+    {tab==='finance'&&<>
+      <Block title="سياسة الأرباح الجديدة">
+        <p className="text-[10.5px] text-muted-foreground">كل حفظ ينشئ نسخة سياسة بتاريخ سريان جديد، ولا يغيّر نسب العمليات السابقة.</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            ['host_share_percent','حصة المضيف %'],['agency_share_percent','عمولة الوكالة %'],['platform_share_percent','حصة التطبيق %'],
+            ['currency_per_1000_points','قيمة كل 1000 نقطة بالعملة'],['withdrawal_fee_percent','رسوم السحب %'],['minimum_withdrawal','الحد الأدنى للسحب'],
+            ['settlement_days','أيام التسوية'],
+          ].map(([k,label])=><Field key={k} label={label}><Input className={fieldClass} type="number" min="0" step=".01" value={policyForm?.[k]??String(currentPolicy?.[k]??0)} onChange={e=>setPolicyForm((p:any)=>({...p,[k]:e.target.value}))}/></Field>)}
+          <Field label="رمز العملة"><Input className={fieldClass} value={policyForm?.currency_code??currentPolicy?.currency_code??'USD'} onChange={e=>setPolicyForm((p:any)=>({...p,currency_code:e.target.value.toUpperCase()}))}/></Field>
+          <Field label="تاريخ السريان"><Input className={fieldClass} type="datetime-local" value={policyForm?.effective_at??new Date().toISOString().slice(0,16)} onChange={e=>setPolicyForm((p:any)=>({...p,effective_at:e.target.value}))}/></Field>
+        </div>
+        <Button className="w-full" disabled={busy} onClick={()=>void save(()=> (supabase as any).from('finance_policy_versions').insert({
+          host_share_percent:Number(policyForm?.host_share_percent??currentPolicy?.host_share_percent??0),
+          agency_share_percent:Number(policyForm?.agency_share_percent??currentPolicy?.agency_share_percent??0),
+          platform_share_percent:Number(policyForm?.platform_share_percent??currentPolicy?.platform_share_percent??100),
+          currency_per_1000_points:Number(policyForm?.currency_per_1000_points??currentPolicy?.currency_per_1000_points??0),
+          currency_code:String(policyForm?.currency_code??currentPolicy?.currency_code??'USD'),
+          withdrawal_fee_percent:Number(policyForm?.withdrawal_fee_percent??currentPolicy?.withdrawal_fee_percent??0),
+          minimum_withdrawal:Number(policyForm?.minimum_withdrawal??currentPolicy?.minimum_withdrawal??0),
+          settlement_days:Number(policyForm?.settlement_days??currentPolicy?.settlement_days??0),
+          effective_at:new Date(policyForm?.effective_at??new Date()).toISOString(),created_by:cloud?.profile?.id
+        }), 'تم نشر نسخة سياسة مالية جديدة')}>حفظ ونشر السياسة</Button>
+        <p className="text-[10px] text-muted-foreground">الحالية: المضيف {currentPolicy?.host_share_percent??0}% · الوكالة {currentPolicy?.agency_share_percent??0}% · التطبيق {currentPolicy?.platform_share_percent??100}% · {currentPolicy?.currency_per_1000_points??0} لكل 1000 نقطة.</p>
+      </Block>
+    </>}
+
+    {tab==='packages'&&<>
+      <Block title={packageForm.id?'تعديل باقة الشحن':'إضافة باقة شحن'}>
+        <Field label="اسم الباقة"><Input className={fieldClass} value={packageForm.name} onChange={e=>setPackageForm((p:any)=>({...p,name:e.target.value}))}/></Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="السعر بالدولار"><Input className={fieldClass} type="number" min="0" step=".01" value={packageForm.price_usd} onChange={e=>setPackageForm((p:any)=>({...p,price_usd:e.target.value}))}/></Field>
+          <Field label="العملات الأساسية"><Input className={fieldClass} type="number" min="1" value={packageForm.base_coins} onChange={e=>setPackageForm((p:any)=>({...p,base_coins:e.target.value}))}/></Field>
+          <Field label="العملات الإضافية"><Input className={fieldClass} type="number" min="0" value={packageForm.bonus_coins} onChange={e=>setPackageForm((p:any)=>({...p,bonus_coins:e.target.value}))}/></Field>
+          <Field label="ترتيب الظهور"><Input className={fieldClass} type="number" value={packageForm.sort_order} onChange={e=>setPackageForm((p:any)=>({...p,sort_order:e.target.value}))}/></Field>
+        </div>
+        <label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={!!packageForm.is_active} onChange={e=>setPackageForm((p:any)=>({...p,is_active:e.target.checked}))}/> الباقة مفعّلة</label>
+        <div className="flex gap-2"><Button className="flex-1" disabled={busy||!packageForm.name.trim()||num(packageForm.base_coins)<=0} onClick={()=>void save(()=> (supabase as any).from('recharge_packages').upsert({...(packageForm.id?{id:packageForm.id}:{}),name:packageForm.name.trim(),price_usd:num(packageForm.price_usd),base_coins:num(packageForm.base_coins),bonus_coins:num(packageForm.bonus_coins),sort_order:num(packageForm.sort_order),is_active:packageForm.is_active,updated_at:new Date().toISOString()}),'تم حفظ الباقة')}>حفظ الباقة</Button><Button variant="outline" onClick={()=>setPackageForm({name:'',price_usd:'1',base_coins:'1000',bonus_coins:'0',sort_order:'0',is_active:true})}>جديد</Button></div>
+      </Block>
+      <Block title="الباقات المنشورة">{(data.recharge_packages??[]).map((p:any)=><div key={p.id} className="flex items-center gap-2 border-b border-border/60 py-2 last:border-0"><div className="min-w-0 flex-1"><b className="block text-[12px]">{p.name}</b><span className="text-[10px] text-muted-foreground">{p.price_usd} USD · {fmt(p.total_coins)} Coin</span></div><Button size="sm" variant="outline" onClick={()=>editPackage(p)}>تعديل</Button><Button size="sm" variant="outline" onClick={()=>void save(()=> (supabase as any).from('recharge_packages').update({is_active:!p.is_active}).eq('id',p.id),p.is_active?'تم إيقاف الباقة':'تم تفعيل الباقة')}>{p.is_active?'إيقاف':'تفعيل'}</Button></div>)}{!(data.recharge_packages??[]).length&&<Empty text="لم تتم إضافة باقات بعد"/>}</Block>
+    </>}
+
+    {tab==='payments'&&<>
+      <Block title={paymentForm.id?'تعديل طريقة دفع':'إضافة طريقة دفع'}>
+        <Field label="اسم الطريقة"><Input className={fieldClass} value={paymentForm.name} onChange={e=>setPaymentForm((p:any)=>({...p,name:e.target.value}))}/></Field>
+        <Field label="الوصف"><Input className={fieldClass} value={paymentForm.description} onChange={e=>setPaymentForm((p:any)=>({...p,description:e.target.value}))}/></Field>
+        <Field label="رابط الدفع أو صفحة التعليمات"><Input className={fieldClass} dir="ltr" value={paymentForm.payment_url} onChange={e=>setPaymentForm((p:any)=>({...p,payment_url:e.target.value}))}/></Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="رسوم الخدمة %"><Input className={fieldClass} type="number" value={paymentForm.fee_percent} onChange={e=>setPaymentForm((p:any)=>({...p,fee_percent:e.target.value}))}/></Field>
+          <Field label="الدول (رموز مفصولة بفاصلة)"><Input className={fieldClass} value={paymentForm.countries} onChange={e=>setPaymentForm((p:any)=>({...p,countries:e.target.value}))}/></Field>
+          <Field label="أقل مبلغ"><Input className={fieldClass} type="number" value={paymentForm.minimum_amount} onChange={e=>setPaymentForm((p:any)=>({...p,minimum_amount:e.target.value}))}/></Field>
+          <Field label="أكبر مبلغ"><Input className={fieldClass} type="number" value={paymentForm.maximum_amount} onChange={e=>setPaymentForm((p:any)=>({...p,maximum_amount:e.target.value}))}/></Field>
+        </div>
+        <Field label="طريقة التحقق"><select className={fieldClass} value={paymentForm.verification_mode} onChange={e=>setPaymentForm((p:any)=>({...p,verification_mode:e.target.value}))}><option value="admin">اعتماد الإدارة</option><option value="provider">مزود الدفع</option><option value="agent">وكيل معتمد</option></select></Field>
+        <label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={!!paymentForm.is_active} onChange={e=>setPaymentForm((p:any)=>({...p,is_active:e.target.checked}))}/> مفعّلة</label>
+        <div className="flex gap-2"><Button className="flex-1" disabled={busy||!paymentForm.name.trim()} onClick={()=>void save(()=> (supabase as any).from('payment_methods').upsert({...(paymentForm.id?{id:paymentForm.id}:{}),name:paymentForm.name.trim(),description:paymentForm.description,payment_url:paymentForm.payment_url,fee_percent:num(paymentForm.fee_percent),minimum_amount:num(paymentForm.minimum_amount),maximum_amount:num(paymentForm.maximum_amount),countries:paymentForm.countries.split(',').map((x:string)=>x.trim().toUpperCase()).filter(Boolean),verification_mode:paymentForm.verification_mode,is_active:paymentForm.is_active,updated_at:new Date().toISOString()}),'تم حفظ طريقة الدفع')}>حفظ الطريقة</Button><Button variant="outline" onClick={()=>setPaymentForm({name:'',description:'',payment_url:'',fee_percent:'0',minimum_amount:'0',maximum_amount:'0',countries:'EG',verification_mode:'admin',is_active:true})}>جديد</Button></div>
+      </Block>
+      <Block title="طرق الدفع">{(data.payment_methods??[]).map((p:any)=><div key={p.id} className="flex items-center gap-2 border-b border-border/60 py-2 last:border-0"><span className="min-w-0 flex-1 text-[12px] font-bold">{p.name}<small className="block text-[10px] text-muted-foreground">{p.verification_mode} · {p.countries?.join(', ')||'كل الدول'}</small></span><Button size="sm" variant="outline" onClick={()=>editPayment(p)}>تعديل</Button></div>)}{!(data.payment_methods??[]).length&&<Empty text="لا توجد طرق دفع بعد"/>}</Block>
+    </>}
+
+    {tab==='agents'&&<>
+      <Block title={agentForm.id?'تعديل وكيل شحن':'إضافة وكيل شحن'}>
+        <Field label="ID المستخدم الموجود بالتطبيق"><Input className={fieldClass} value={agentForm.uid} onChange={e=>setAgentForm((p:any)=>({...p,uid:e.target.value}))}/></Field>
+        <div className="rounded-lg bg-muted p-2 text-[11px]">{findProfile(agentForm.uid)?`الحساب: ${findProfile(agentForm.uid).name} · ID ${findProfile(agentForm.uid).special_id??findProfile(agentForm.uid).uid}`:'اكتب ID مستخدم موجود حتى يتم ربط الوكالة بحسابه'}</div>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            ['agent_number','رقم الوكيل'],['display_name','اسم الوكيل'],['contact_phone','رقم التواصل'],['whatsapp_url','رابط واتساب'],['page_url','رابط صفحة الوكيل'],
+            ['available_coins','رصيد الشحن المخصص'],['daily_limit_coins','الحد اليومي للعملات'],['monthly_limit_coins','الحد الشهري للعملات'],['commission_percent','العمولة %']
+          ].map(([k,label])=><Field key={k} label={label}><Input className={fieldClass} value={agentForm[k]} onChange={e=>setAgentForm((p:any)=>({...p,[k]:e.target.value}))}/></Field>)}
+        </div>
+        <div className="grid grid-cols-2 gap-2"><Field label="الحالة"><select className={fieldClass} value={agentForm.status} onChange={e=>setAgentForm((p:any)=>({...p,status:e.target.value}))}><option value="active">نشط</option><option value="suspended">موقوف</option><option value="pending">معلق</option></select></Field><label className="flex items-center gap-2 text-[11px]"><input type="checkbox" checked={!!agentForm.visible_in_wallet} onChange={e=>setAgentForm((p:any)=>({...p,visible_in_wallet:e.target.checked}))}/> إظهاره في المحفظة</label></div>
+        <div className="flex gap-2"><Button className="flex-1" disabled={busy||!findProfile(agentForm.uid)||!agentForm.agent_number.trim()||!agentForm.display_name.trim()} onClick={async()=>{const user=findProfile(agentForm.uid);if(!user)return;await save(async()=>{const r=await (supabase as any).from('recharge_agents').upsert({...(agentForm.id?{id:agentForm.id}:{}),user_id:user.id,agent_number:agentForm.agent_number,display_name:agentForm.display_name,contact_phone:agentForm.contact_phone,whatsapp_url:agentForm.whatsapp_url,page_url:agentForm.page_url,available_coins:num(agentForm.available_coins),daily_limit_coins:num(agentForm.daily_limit_coins),monthly_limit_coins:num(agentForm.monthly_limit_coins),commission_percent:num(agentForm.commission_percent),status:agentForm.status,visible_in_wallet:agentForm.visible_in_wallet,created_by:cloud?.profile?.id,updated_at:new Date().toISOString()});if(r.error)throw r.error;await action('role',{uid:agentForm.uid,role:'recharge_agent',enabled:true},'');return r;},'تم حفظ وكيل الشحن وربط صلاحياته');}}>حفظ الوكيل</Button><Button variant="outline" onClick={()=>setAgentForm({uid:'',agent_number:'',display_name:'',contact_phone:'',whatsapp_url:'',page_url:'',available_coins:'0',daily_limit_coins:'0',monthly_limit_coins:'0',commission_percent:'0',status:'active',visible_in_wallet:true})}>جديد</Button></div>
+      </Block>
+      <Block title="وكلاء الشحن">{(data.recharge_agents??[]).map((a:any)=><div key={a.id} className="flex items-center gap-2 border-b border-border/60 py-2 last:border-0"><span className="min-w-0 flex-1"><b className="block text-[12px]">{a.display_name} · {a.agent_number}</b><small className="text-[10px] text-muted-foreground">رصيد {fmt(a.available_coins)} · {a.status}</small></span><Button size="sm" variant="outline" onClick={()=>editAgent(a)}>تعديل</Button></div>)}{!(data.recharge_agents??[]).length&&<Empty text="لا يوجد وكلاء شحن بعد"/>}</Block>
+      <Block title="تعيين وكيل لمستخدم"><AssignRechargeAgent profiles={profiles} agents={data.recharge_agents??[]} save={save}/></Block>
+      <Block title="بنرات المحفظة">
+        <RechargeBannerForm agents={data.recharge_agents??[]} assets={assets} rows={data.recharge_banners??[]} save={save} adminId={cloud?.profile?.id}/>
+      </Block>
+    </>}
+
+    {tab==='agencies'&&<>
+      <Block title="وكالات المضيفين">
+        {(data.agencies??[]).map((a:any)=>{
+          const owner=profiles.find((p:any)=>p.id===a.owner_id);
+          return <AgencyEditor key={a.id} agency={a} owner={owner} save={save}/>;
+        })}
+        {!(data.agencies??[]).length&&<Empty text="لا توجد وكالات مسجلة"/>}
+      </Block>
+    </>}
+
+    {tab==='targets'&&<>
+      <Block title="تحديد تارجت مضيف أو وكالة">
+        <Field label="نوع الهدف"><select className={fieldClass} value={targetForm.scope_type} onChange={e=>setTargetForm((p:any)=>({...p,scope_type:e.target.value}))}><option value="host">مضيف</option><option value="agency">وكالة</option></select></Field>
+        <Field label={targetForm.scope_type==='host'?'ID المضيف':'اختيار الوكالة'}>{targetForm.scope_type==='host'?<Input className={fieldClass} value={targetForm.scope_id} onChange={e=>setTargetForm((p:any)=>({...p,scope_id:e.target.value}))}/>:<select className={fieldClass} value={targetForm.scope_id} onChange={e=>setTargetForm((p:any)=>({...p,scope_id:e.target.value}))}><option value="">اختر وكالة</option>{(data.agencies??[]).map((a:any)=><option key={a.id} value={a.id}>{a.name}</option>)}</select>}</Field>
+        <div className="grid grid-cols-2 gap-2"><Field label="بداية الفترة"><Input className={fieldClass} type="date" value={targetForm.period_start} onChange={e=>setTargetForm((p:any)=>({...p,period_start:e.target.value}))}/></Field><Field label="نهاية الفترة"><Input className={fieldClass} type="date" value={targetForm.period_end} onChange={e=>setTargetForm((p:any)=>({...p,period_end:e.target.value}))}/></Field></div>
+        <Field label="التارجت بالنقاط المؤهلة"><Input className={fieldClass} type="number" min="0" value={targetForm.target_points} onChange={e=>setTargetForm((p:any)=>({...p,target_points:e.target.value}))}/></Field>
+        <Button className="w-full" disabled={busy||!targetForm.scope_id||num(targetForm.target_points)<=0} onClick={()=>void save(()=> (supabase as any).from('host_targets').insert({scope_type:targetForm.scope_type,scope_id:targetForm.scope_type==='host'?(findProfile(targetForm.scope_id)?.id??targetForm.scope_id):targetForm.scope_id,period_start:targetForm.period_start,period_end:targetForm.period_end,target_points:num(targetForm.target_points),created_by:cloud?.profile?.id,active:true}),'تم حفظ التارجت')}>حفظ التارجت</Button>
+      </Block>
+      <Block title="إنشاء مهمة للمضيفين">
+        <Field label="اسم المهمة"><Input className={fieldClass} value={taskForm.title} onChange={e=>setTaskForm((p:any)=>({...p,title:e.target.value}))}/></Field>
+        <Field label="الوصف"><Input className={fieldClass} value={taskForm.description} onChange={e=>setTaskForm((p:any)=>({...p,description:e.target.value}))}/></Field>
+        <div className="grid grid-cols-2 gap-2"><Field label="نوع المهمة"><select className={fieldClass} value={taskForm.task_type} onChange={e=>setTaskForm((p:any)=>({...p,task_type:e.target.value}))}><option value="room_minutes">دقائق داخل الغرفة</option><option value="mic_minutes">دقائق المايك</option><option value="gift_points">نقاط هدايا</option><option value="gift_count">عدد الهدايا</option><option value="active_days">أيام النشاط</option><option value="event_join">المشاركة بفعالية</option></select></Field><Field label="مكافأة النقاط"><Input className={fieldClass} type="number" min="0" value={taskForm.reward_points} onChange={e=>setTaskForm((p:any)=>({...p,reward_points:e.target.value}))}/></Field></div>
+        <Button className="w-full" disabled={busy||!taskForm.title.trim()} onClick={()=>void save(()=> (supabase as any).from('host_tasks').insert({title:taskForm.title,description:taskForm.description,task_type:taskForm.task_type,reward_points:num(taskForm.reward_points),starts_at:new Date(taskForm.starts_at).toISOString(),ends_at:taskForm.ends_at?new Date(taskForm.ends_at).toISOString():null,created_by:cloud?.profile?.id,active:true}),'تم إنشاء المهمة')}>إنشاء المهمة</Button>
+      </Block>
+      <Block title="الأهداف والمهام الحالية">{(data.host_targets??[]).map((t:any)=><div key={t.id} className="border-b border-border/60 py-2 text-[11px] last:border-0"><b>{t.scope_type==='host'?'مضيف':'وكالة'} · {fmt(t.target_points)} نقطة</b><p className="text-muted-foreground">{t.period_start} — {t.period_end}</p></div>)}{(data.host_tasks??[]).map((t:any)=><div key={t.id} className="border-b border-border/60 py-2 text-[11px] last:border-0"><b>{t.title}</b><p className="text-muted-foreground">{t.task_type} · مكافأة {fmt(t.reward_points)}</p></div>)}</Block>
+    </>}
+
+    {tab==='withdrawals'&&<>
+      <Block title="الأرباح المعلقة للمراجعة">
+        {Object.values(Object.groupBy?Object.groupBy(data.finance_earnings_ledger??[],(x:any)=>x.owner_type+':'+x.owner_id):{}).length===0&&(data.finance_earnings_ledger??[]).filter((x:any)=>x.status==='pending').length===0&&<Empty text="لا توجد أرباح معلقة"/>}
+        {(data.finance_earnings_ledger??[]).filter((x:any)=>x.status==='pending').map((x:any)=><div key={x.id} className="flex items-center gap-2 border-b border-border/60 py-2 text-[11px] last:border-0"><span className="min-w-0 flex-1"><b>{x.owner_type==='host'?'مضيف':'وكالة'} · {x.owner_id.slice(0,8)}</b><small className="block text-muted-foreground">{fmt(x.points)} نقطة · {x.currency_amount} {x.currency_code}</small></span><Button size="sm" disabled={busy} onClick={()=>void save(()=>supabase.rpc('admin_approve_finance_earnings',{p_owner_type:x.owner_type,p_owner_id:x.owner_id}) as any,'تم اعتماد أرباح الحساب')}>اعتماد الحساب</Button></div>)}
+      </Block>
+      <Block title="طلبات السحب">
+        {(data.finance_withdrawal_requests??[]).map((w:any)=><div key={w.id} className="space-y-2 border-b border-border/60 py-2 last:border-0"><div className="flex justify-between text-[11px]"><b>{w.owner_type==='host'?'مضيف':'وكالة'} · {w.owner_id.slice(0,8)}</b><span>{w.status}</span></div><p className="text-[11px]">{w.requested_amount} {w.currency_code} · صافي {w.net_amount} · {w.payout_method}</p>{w.status!=='paid'&&w.status!=='rejected'&&<div className="grid grid-cols-3 gap-1"><Button size="sm" disabled={busy} onClick={()=>void save(()=>supabase.rpc('admin_decide_finance_withdrawal',{p_id:w.id,p_status:'approved',p_note:''}) as any,'تم قبول الطلب')}>قبول</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>void save(()=>supabase.rpc('admin_decide_finance_withdrawal',{p_id:w.id,p_status:'processing',p_note:''}) as any,'قيد التحويل')}>قيد التحويل</Button><Button size="sm" variant="destructive" disabled={busy} onClick={()=>{const note=window.prompt('سبب الرفض');if(note!==null)void save(()=>supabase.rpc('admin_decide_finance_withdrawal',{p_id:w.id,p_status:'rejected',p_note:note}) as any,'تم رفض الطلب وإرجاع المبلغ المحجوز');}}>رفض</Button><Button size="sm" className="col-span-3" disabled={busy||w.status==='paid'} onClick={()=>void save(()=>supabase.rpc('admin_decide_finance_withdrawal',{p_id:w.id,p_status:'paid',p_note:'تم تأكيد الدفع'}) as any,'تم تسجيل الدفع')}>تأكيد تم الدفع</Button></div>}</div>)}
+        {!(data.finance_withdrawal_requests??[]).length&&<Empty text="لا توجد طلبات سحب"/>}
+      </Block>
+    </>}
+
+    {tab==='sections'&&<>
+      <Block title="التحكم في أقسام مركز المضيف">
+        {(data.host_center_sections??[]).sort((a:any,b:any)=>a.sort_order-b.sort_order).map((s:any)=><div key={s.section_key} className="flex items-center gap-2 border-b border-border/60 py-2 last:border-0"><span className="min-w-0 flex-1 text-[12px] font-bold">{s.title}</span><Input aria-label="ترتيب القسم" className="h-8 w-16" type="number" defaultValue={String(s.sort_order)} onBlur={e=>void save(()=> (supabase as any).from('host_center_sections').update({sort_order:num(e.target.value),updated_by:cloud?.profile?.id}).eq('section_key',s.section_key))}/><label className="flex items-center gap-1 text-[10px]"><input type="checkbox" defaultChecked={s.enabled} onChange={e=>void save(()=> (supabase as any).from('host_center_sections').update({enabled:e.target.checked,updated_by:cloud?.profile?.id}).eq('section_key',s.section_key))}/> ظاهر</label></div>)}
+      </Block>
+    </>}
+  </div>;
+}
+
+function AgencyEditor({agency,owner,save}:{agency:any;owner:any;save:(fn:()=>Promise<any>,message?:string)=>Promise<void>}) {
+  const [target,setTarget]=useState(String(agency.monthly_target_points??0));
+  const [commission,setCommission]=useState(String(agency.commission_percent??0));
+  const [maxHosts,setMaxHosts]=useState(String(agency.max_hosts??0));
+  const [contact,setContact]=useState(agency.contact_phone??'');
+  const [code,setCode]=useState(agency.agency_code??'');
+  return <div className="space-y-2 border-b border-border/60 py-3 last:border-0">
+    <div className="flex items-center justify-between gap-2"><b className="text-[12px]">{agency.name} · {owner?.display_name??owner?.name??'مدير الوكالة'}</b><span className="text-[10px] text-muted-foreground">{agency.status}</span></div>
+    <div className="grid grid-cols-2 gap-2"><Field label="رقم الوكالة"><Input className={fieldClass} value={code} onChange={e=>setCode(e.target.value)}/></Field><Field label="رقم التواصل"><Input className={fieldClass} value={contact} onChange={e=>setContact(e.target.value)}/></Field><Field label="التارجت الشهري"><Input className={fieldClass} type="number" value={target} onChange={e=>setTarget(e.target.value)}/></Field><Field label="عمولة الوكالة %"><Input className={fieldClass} type="number" value={commission} onChange={e=>setCommission(e.target.value)}/></Field><Field label="الحد الأقصى للمضيفين"><Input className={fieldClass} type="number" value={maxHosts} onChange={e=>setMaxHosts(e.target.value)}/></Field></div>
+    <Button size="sm" className="w-full" onClick={()=>void save(()=> (supabase as any).from('agencies').update({agency_code:code||null,contact_phone:contact,monthly_target_points:num(target),commission_percent:num(commission),max_hosts:num(maxHosts),updated_at:new Date().toISOString()}).eq('id',agency.id),'تم تحديث بيانات الوكالة')}>حفظ إعدادات الوكالة</Button>
+  </div>;
+}
+
+function AssignRechargeAgent({profiles,agents,save}:{profiles:any[];agents:any[];save:(fn:()=>Promise<any>,message?:string)=>Promise<void>}) {
+  const [uid,setUid]=useState(''); const [agentId,setAgentId]=useState('');
+  const user=profiles.find(p=>String(p.uid)===uid||p.special_id===uid||p.public_id===uid);
+  return <div className="space-y-2"><Field label="ID المستخدم"><Input className={fieldClass} value={uid} onChange={e=>setUid(e.target.value)}/></Field><Field label="الوكيل المعتمد"><select className={fieldClass} value={agentId} onChange={e=>setAgentId(e.target.value)}><option value="">إلغاء التعيين</option>{agents.map(a=><option key={a.id} value={a.id}>{a.display_name} · {a.agent_number}</option>)}</select></Field><Button className="w-full" disabled={!user} onClick={()=>void save(()=>agentId?(supabase as any).from('user_recharge_assignments').upsert({user_id:user.id,agent_id:agentId}):(supabase as any).from('user_recharge_assignments').delete().eq('user_id',user.id),'تم تحديث وكيل المستخدم')}>حفظ التعيين</Button></div>;
+}
+
+function RechargeBannerForm({agents,assets,rows,save,adminId}:{agents:any[];assets:any[];rows:any[];save:(fn:()=>Promise<any>,message?:string)=>Promise<void>;adminId?:string}) {
+  const [agentId,setAgentId]=useState('');const [assetId,setAssetId]=useState('');const [url,setUrl]=useState('');const [start,setStart]=useState('');const [end,setEnd]=useState('');
+  return <div className="space-y-2"><Field label="الوكيل"><select className={fieldClass} value={agentId} onChange={e=>setAgentId(e.target.value)}><option value="">كل الوكلاء</option>{agents.map(a=><option key={a.id} value={a.id}>{a.display_name}</option>)}</select></Field><Field label="صورة البنر من مكتبة الأصول"><select className={fieldClass} value={assetId} onChange={e=>setAssetId(e.target.value)}><option value="">اختر صورة</option>{assets.filter(a=>(a.mime||a.mime_type||'').startsWith('image/')).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></Field><Field label="رابط عند الضغط"><Input className={fieldClass} dir="ltr" value={url} onChange={e=>setUrl(e.target.value)}/></Field><div className="grid grid-cols-2 gap-2"><Field label="بداية العرض"><Input className={fieldClass} type="datetime-local" value={start} onChange={e=>setStart(e.target.value)}/></Field><Field label="نهاية العرض"><Input className={fieldClass} type="datetime-local" value={end} onChange={e=>setEnd(e.target.value)}/></Field></div><Button className="w-full" disabled={!assetId} onClick={()=>void save(()=> (supabase as any).from('recharge_banners').insert({agent_id:agentId||null,image_asset_id:assetId,click_url:url,starts_at:start?new Date(start).toISOString():null,ends_at:end?new Date(end).toISOString():null,created_by:adminId}), 'تم نشر بنر المحفظة')}>إضافة البنر</Button>{rows.map(r=><div key={r.id} className="flex items-center justify-between border-b border-border/60 py-1 text-[10px]"><span>{agents.find(a=>a.id===r.agent_id)?.display_name??'عام'} · {r.is_active?'نشط':'متوقف'}</span><Button size="sm" variant="outline" onClick={()=>void save(()=> (supabase as any).from('recharge_banners').update({is_active:!r.is_active}).eq('id',r.id),'تم تحديث البنر')}>{r.is_active?'إيقاف':'تفعيل'}</Button></div>)}</div>;
+}
