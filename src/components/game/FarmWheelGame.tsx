@@ -72,7 +72,8 @@ type Action =
   | { type: "settle"; outcome: OutcomeId; balance: number; now: number }
   | { type: "failed"; now: number }
   | { type: "wallet"; walletBalance: number }
-  | { type: "next"; now: number };
+  | { type: "next"; now: number }
+  | { type: "shared"; phase: Phase; seconds: number; phaseStartedAt: number; round: number; outcome: OutcomeId | null; history: OutcomeId[]; settlementKey: string };
 
 const STORAGE_KEY = "food-wheel-save-v1";
 const storageKeyForUser = (userId: string) => `${STORAGE_KEY}:${userId}`;
@@ -202,6 +203,20 @@ function reducer(state: GameState, action: Action): GameState {
             : state.records,
       };
     }
+    case "shared": {
+      const sameRound = state.round === action.round;
+      return {
+        ...state,
+        phase: action.phase,
+        seconds: action.seconds,
+        phaseStartedAt: action.phaseStartedAt,
+        round: action.round,
+        settlementKey: sameRound ? state.settlementKey : (action.phase === "spinning" ? action.settlementKey : null),
+        bets: sameRound ? state.bets : {},
+        outcome: action.phase === "spinning" || action.phase === "result" ? action.outcome : null,
+        history: action.history.filter(isItem),
+      };
+    }
     case "next":
       return {
         ...state,
@@ -280,6 +295,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [panel, setPanel] = useState<"help" | "history" | "table" | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  const [sharedReady, setSharedReady] = useState(false);
   const [player, setPlayer] = useState<Player | null>(null);
   const [top, setTop] = useState<TopPlayer[]>([]);
   const soundRef = useRef(true);
@@ -392,6 +408,34 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     }
   }, [hydrated, profile?.coins, state.phase]);
 
+  // The server owns the single global round clock and winning result.
+  useEffect(() => {
+    if (!hydrated || !player) return;
+    let active = true;
+    const syncSharedRound = async () => {
+      const { data, error } = await supabase.rpc("farm_wheel_shared_state");
+      if (error || !active || !data) return;
+      const shared = data as { phase: Phase; seconds: number; phase_started_at: string; round: number | string; outcome: string | null; history: string[] };
+      const phaseStartedAt = new Date(shared.phase_started_at).getTime();
+      if (!Number.isFinite(phaseStartedAt)) return;
+      dispatch({
+        type: "shared",
+        phase: shared.phase,
+        seconds: Number(shared.seconds) || 0,
+        phaseStartedAt,
+        round: Number(shared.round),
+        outcome: isItem(shared.outcome) ? shared.outcome : null,
+        history: Array.isArray(shared.history) ? shared.history.filter(isItem) : [],
+        settlementKey: crypto.randomUUID(),
+      });
+      setSharedReady(true);
+    };
+    setSharedReady(false);
+    void syncSharedRound();
+    const timer = window.setInterval(() => { void syncSharedRound(); }, 1000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [hydrated, player]);
+
   // Countdown while bets are open.
   useEffect(() => {
     if (!hydrated || !player || (state.phase !== "preparing" && state.phase !== "betting")) return;
@@ -401,7 +445,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
   // Original animation retained; round outcome and any wallet settlement are server-authoritative.
   useEffect(() => {
-    if (state.phase !== "spinning") return;
+    if (!sharedReady || state.phase !== "spinning") return;
     let cancelled = false;
     const timers: number[] = [];
     let pendingSpinTimer: number | undefined;
@@ -429,7 +473,17 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     };
     const staked = totalStaked(betsRef.current);
     if (staked === 0) {
-      run(pickOutcome(Math.random(), state.history[0] ?? null), top, Number(profile?.coins ?? state.balance));
+      void supabase.rpc("farm_wheel_shared_state").then(({ data, error }) => {
+        if (cancelled) return;
+        const shared = data as { outcome?: string } | null;
+        if (error || !isItem(shared?.outcome)) {
+          setNotice("تعذر تحميل نتيجة الجولة المشتركة، جارٍ إعادة المحاولة");
+          return;
+        }
+        run(shared.outcome, top, Number(profile?.coins ?? state.balance));
+      }).catch(() => {
+        if (!cancelled) setNotice("تعذر تحميل نتيجة الجولة المشتركة");
+      });
     } else {
       // Start the wheel motion as soon as betting closes. The wheel keeps moving
       // while the server securely chooses and settles the result; only the server
@@ -441,7 +495,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       }, 110);
       const p_bets = ITEM_IDS.filter((id) => (betsRef.current[id] ?? 0) > 0)
         .map((selection) => ({ selection, amount: betsRef.current[selection]! }));
-      const idempotencyKey = state.settlementKey || crypto.randomUUID();
+      const idempotencyKey = `${state.round}:${state.settlementKey || crypto.randomUUID()}`;
       const settleOnServer = async () => {
         let response = await supabase.rpc("farm_wheel_play_round", { p_bets, p_idempotency_key: idempotencyKey });
         // Retry with the same key after a transient failure: the server returns the first settlement if it already committed.
@@ -470,11 +524,11 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         });
     }
     return () => { cancelled = true; stopPendingSpin(); timers.forEach((timer) => window.clearTimeout(timer)); };
-  }, [state.phase]);
+  }, [state.phase, sharedReady]);
 
   // Show the result, then open the next round.
   useEffect(() => {
-    if (state.phase !== "result") return;
+    if (!sharedReady || state.phase !== "result") return;
     if (soundRef.current) {
       if (state.lastWon > 0) sound.win();
       else if (state.lastStaked > 0) sound.lose();
@@ -485,7 +539,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       dispatch({ type: "next", now: Date.now() });
     }, remaining);
     return () => window.clearTimeout(timer);
-  }, [state.phase, state.lastWon, state.lastStaked]);
+  }, [state.phase, state.lastWon, state.lastStaked, sharedReady]);
 
   useEffect(() => {
     if (!notice) return;
