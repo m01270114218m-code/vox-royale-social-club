@@ -322,6 +322,14 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     let cancelled = false;
     const timers: number[] = [];
     const started = Date.now();
+    let pendingSpinTimer: number | undefined;
+    let pendingIndex = spinStart.current;
+    const stopPendingSpin = () => {
+      if (pendingSpinTimer !== undefined) {
+        window.clearInterval(pendingSpinTimer);
+        pendingSpinTimer = undefined;
+      }
+    };
     const run = (outcome: OutcomeId, ranking: TopPlayer[] | null, walletBalance: number) => {
       if (cancelled) return;
       const total = Math.max(SPIN_SECONDS * 1000 - (Date.now() - started), 2500);
@@ -341,6 +349,14 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
     if (staked === 0) {
       run(pickOutcome(Math.random(), state.history[0] ?? null), top, Number(profile?.coins ?? state.balance));
     } else {
+      // Start the wheel motion as soon as betting closes. The wheel keeps moving
+      // while the server securely chooses and settles the result; only the server
+      // response is allowed to determine the final stopping item.
+      pendingSpinTimer = window.setInterval(() => {
+        pendingIndex = (pendingIndex + 1) % ITEM_IDS.length;
+        setHighlight(pendingIndex);
+        if (soundRef.current) sound.hop();
+      }, 110);
       const p_bets = ITEM_IDS.filter((id) => (betsRef.current[id] ?? 0) > 0)
         .map((selection) => ({ selection, amount: betsRef.current[selection]! }));
       const idempotencyKey = crypto.randomUUID();
@@ -354,7 +370,9 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
       settleOnServer()
         .then((result) => {
           if (!isItem(result?.outcome) || !Number.isFinite(Number(result.balance))) throw new Error("INVALID_ROUND_RESULT");
-          // Start the server-confirmed wheel result immediately. A leaderboard
+          stopPendingSpin();
+          spinStart.current = pendingIndex;
+          // Decelerate into the exact server-confirmed outcome. A leaderboard
           // request must not delay the animation or make the game feel stuck.
           run(result.outcome, null, Number(result.balance));
           void loadTop().then(({ top: ranking }) => {
@@ -362,13 +380,14 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           }).catch(() => undefined);
         })
         .catch((error) => {
+          stopPendingSpin();
           if (cancelled) return;
           console.error("[farm-wheel] settlement failed", error);
           setNotice(String(error?.message ?? "").includes("INSUFFICIENT_FUNDS") ? "رصيدك غير كافٍ لإتمام الجولة" : "تعذر إتمام الجولة، لم يتم خصم أي عملات");
           dispatch({ type: "failed" });
         });
     }
-    return () => { cancelled = true; timers.forEach((timer) => window.clearTimeout(timer)); };
+    return () => { cancelled = true; stopPendingSpin(); timers.forEach((timer) => window.clearTimeout(timer)); };
   }, [state.phase]);
 
   // Show the result, then open the next round.
@@ -393,6 +412,8 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
   const betting = state.phase === "betting";
   const preparing = state.phase === "preparing";
+  // Always render the signed-in player's real profile photo in every player slot.
+  const playerAvatar = String(profile?.avatar_url || profile?.avatar || "/avatar.webp");
   const winners: ItemId[] = state.phase === "result" && state.outcome ? [state.outcome] : [];
   const chosenCount = betItems(state.bets).length;
   const group = activeGroup(state.bets);
@@ -444,7 +465,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           {/* Top bar */}
           <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-[2.5cqw] pt-[2.5cqw]">
             <div className="flex min-w-0 items-center gap-[1.4cqw] rounded-full bg-fw-ink/35 px-[2cqw] py-[0.6cqw]">
-              <img src={String(profile?.avatar_url || profile?.avatar || "/avatar.webp")} onError={(event) => { event.currentTarget.src = "/avatar.webp"; }} alt="" className="size-[7cqw] shrink-0 rounded-full border border-fw-gold object-cover" />
+              <img src={playerAvatar} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/avatar.webp"; }} alt="" className="size-[7cqw] shrink-0 rounded-full border border-fw-gold object-cover" />
               <span className="max-w-[18cqw] truncate font-fw-display text-[2.7cqw] text-fw-cream">{String(profile?.display_name || profile?.name || profile?.username || "لاعب")}</span>
               <span className="whitespace-nowrap font-fw-display text-[3.2cqw] text-fw-cream">الجولة: <span data-testid="round">{state.round}</span></span>
             </div>
@@ -766,7 +787,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
           <div className="relative z-10 mx-[5cqw] grid grid-cols-2 gap-[2.5cqw] rounded-t-[2.5cqw] border-x-[0.7cqw] border-t-[0.7cqw] border-fw-gold-deep bg-linear-to-b from-fw-gold to-fw-cream-deep px-[2cqw] pt-[1.8cqw] pb-[1.5cqw]">
             <div className="flex items-center gap-[1.6cqw] rounded-[1.8cqw] border-[0.4cqw] border-fw-cream-deep bg-fw-cream p-[1.1cqw]">
               <img
-                src={ART.avatar}
+                src={playerAvatar} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/avatar.webp"; }}
                 alt=""
                 className="size-[7.5cqw] rounded-[1.2cqw] border-[0.5cqw] border-fw-gold-deep"
               />
@@ -868,7 +889,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
 
             <div className="mt-auto grid grid-cols-[auto_minmax(0,1.3fr)_minmax(0,0.9fr)_auto] items-end gap-[1.8cqw]">
               <img
-                src={ART.avatar}
+                src={playerAvatar} onError={(event) => { event.currentTarget.onerror = null; event.currentTarget.src = "/avatar.webp"; }}
                 alt=""
                 className="size-[9cqw] rounded-[1.8cqw] border-[0.6cqw] border-fw-gold"
               />
