@@ -2674,10 +2674,10 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const winnerProfile = profiles.find(profile => profile.id === event.user_id)
     || (ownProfile?.id === event.user_id ? ownProfile : undefined);
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || (winnerProfile as any)?.username || event.user_name || "لاعب");
-  const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
-  const gameArt = gameImageUrl || "/avatar.webp";
+  const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "";
+  const gameArt = gameImageUrl || "";
   const prizeArt = event.outcome === "seven"
-    ? (sevenWinImageUrl || "/avatar.webp")
+    ? (sevenWinImageUrl || "")
     : event.outcome === "grape" ? FARM_WHEEL_FOOD_ART.grapes : FARM_WHEEL_FOOD_ART.melon;
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
@@ -2688,13 +2688,13 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
     <div className="relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl" style={{ width: `min(94vw,${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, borderColor: barAsset?.url ? "transparent" : undefined }}>
       {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
       <div className="relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        <Avatar img={winnerAvatar} size={36} className="shrink-0" ring="border-2 border-amber-200 shadow-sm" />
+        {winnerAvatar && <img src={winnerAvatar} alt={winnerName} loading="eager" decoding="async" className="h-9 w-9 shrink-0 rounded-full border-2 border-amber-200 object-cover shadow-sm" onError={event => event.currentTarget.remove()} />}
         <div className="min-w-0 flex-1 text-center leading-tight">
           <p className="truncate text-[11px] font-black"><UserName uid={event.user_id} name={winnerName} /> · {gameName || "روليت 77"}</p>
           <p className="truncate text-[10px] font-bold text-amber-100">مكسب فعلي +{amount.toLocaleString("en")} عملة</p>
         </div>
-        <img src={gameArt} alt="صورة اللعبة" loading="eager" decoding="async" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" onError={event => event.currentTarget.remove()} />
-        <img src={prizeArt} alt="صورة المكسب" loading="eager" decoding="async" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" onError={event => event.currentTarget.remove()} />
+        {gameArt && <img src={gameArt} alt="صورة اللعبة" loading="eager" decoding="async" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" onError={event => event.currentTarget.remove()} />}
+        {prizeArt && <img src={prizeArt} alt="صورة المكسب" loading="eager" decoding="async" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" onError={event => event.currentTarget.remove()} />}
       </div>
     </div>
   </div>;
