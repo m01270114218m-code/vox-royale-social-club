@@ -13,15 +13,15 @@ export const Route = createFileRoute("/store")({
 
 function Store() {
   const {data}=useCloud();
-  const [k, setK] = useState<StoreKind | "all">("all");
+  const [k, setK] = useState<StoreKind>("frame");
   return (
     <div>
       <SubHeader title="المتجر" right={<span className="ms-auto pe-2 text-[12px] text-navy"><Coin n={data?.profile?.coins ?? 0} /></span>} />
       <div className="no-scrollbar flex gap-2 overflow-x-auto px-3.5">
-        {storeCats.map((x) => <Button variant="ghost" key={x.k} onClick={() => setK(x.k)} className={`chip press shrink-0 ${k === x.k ? "chip-active" : ""}`}>{x.n}</Button>)}
+        {storeCats.filter((x) => x.k !== "all").map((x) => <Button variant="ghost" key={x.k} onClick={() => setK(x.k as StoreKind)} className={`chip press shrink-0 ${k === x.k ? "chip-active" : ""}`}>{x.n}</Button>)}
       </div>
       <div className="px-3.5 pb-6 pt-3">
-        {k==='all'?<LiveCatalog/>:<LiveCatalog kind={k}/>}
+        <LiveCatalog kind={k} />
       </div>
     </div>
   );
