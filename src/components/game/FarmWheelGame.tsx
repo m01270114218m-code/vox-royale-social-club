@@ -217,6 +217,7 @@ const BLOCK_NOTICE: Record<BetBlock, string> = {
   max: `الحد الأقصى ${MAX_BET_ITEMS} خانات في الجولة الواحدة`,
   group: "مع تفعيل مجموعة كاملة يُسمح بخانتين فقط من المجموعة الأخرى",
   balance: "الرصيد غير كافٍ، اضغط الزر الأخضر للحصول على عملات",
+  round_limit: "وصلت إلى الحد الأقصى لرهان الجولة (20 مليون عملة)",
 };
 
 // Podium order on screen, left to right: second, first, third.
