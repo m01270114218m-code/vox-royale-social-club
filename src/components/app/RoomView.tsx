@@ -1838,7 +1838,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   else totals.set(row.user_id, { ...row, payout: Math.max(0, Number(row.payout) || 0) });
                 }
                 const winners = [...totals.values()].sort((a, b) => b.payout - a.payout || a.user_name.localeCompare(b.user_name)).slice(0, 3);
-                if (winners.length) setRouletteRoundResult({ roundId: latest.round_id, outcome: latest.outcome, winners });
+                if (winners.length) {
+                  if (rouletteRoundResultTimerRef.current) clearTimeout(rouletteRoundResultTimerRef.current);
+                  setRouletteRoundResult({ roundId: latest.round_id, outcome: latest.outcome, winners });
+                  rouletteRoundResultTimerRef.current = setTimeout(() => {
+                    setRouletteRoundResult(current => current?.roundId === latest.round_id ? null : current);
+                    rouletteRoundResultTimerRef.current = undefined;
+                  }, 7000);
+                }
                 rouletteRoundResultSeenRef.current.add(latest.round_id);
               }
             }
