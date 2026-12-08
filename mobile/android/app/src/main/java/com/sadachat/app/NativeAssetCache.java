@@ -15,6 +15,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Persistent, atomic cache for remotely uploaded media used by native Android renderers. */
 final class NativeAssetCache {
     private static final ConcurrentHashMap<String, Object> KEY_LOCKS = new ConcurrentHashMap<>();
+    // Bound the private native-media cache so long sessions cannot grow app storage forever.
+    private static final long MAX_CACHE_BYTES = 512L * 1024L * 1024L;
     private NativeAssetCache() {}
 
     static File resolve(Context context, String source) throws IOException {
@@ -29,11 +31,32 @@ final class NativeAssetCache {
         File directory = new File(context.getFilesDir(), "vox-asset-cache");
         if (!directory.exists() && !directory.mkdirs()) throw new IOException("Cannot create private asset cache");
         File target = new File(directory, sha256(canonical) + extension);
-        if (target.isFile() && target.length() > 0) return target;
+        if (target.isFile() && target.length() > 0) { target.setLastModified(System.currentTimeMillis()); return target; }
         Object keyLock = KEY_LOCKS.computeIfAbsent(target.getAbsolutePath(), ignored -> new Object());
         synchronized (keyLock) {
-            if (target.isFile() && target.length() > 0) return target;
-            return downloadAtomically(source, directory, target);
+            if (target.isFile() && target.length() > 0) { target.setLastModified(System.currentTimeMillis()); return target; }
+            File downloaded = downloadAtomically(source, directory, target);
+            trimCache(directory, target);
+            return downloaded;
+        }
+    }
+
+    private static void trimCache(File directory, File keep) {
+        File[] files = directory.listFiles();
+        if (files == null) return;
+        long total = 0;
+        java.util.ArrayList<File> candidates = new java.util.ArrayList<>();
+        for (File file : files) {
+            if (!file.isFile() || file.getName().endsWith(".part")) continue;
+            total += file.length();
+            if (!file.equals(keep)) candidates.add(file);
+        }
+        if (total <= MAX_CACHE_BYTES) return;
+        candidates.sort((a, b) -> Long.compare(a.lastModified(), b.lastModified()));
+        for (File file : candidates) {
+            if (total <= MAX_CACHE_BYTES) break;
+            long size = file.length();
+            if (file.delete()) total -= size;
         }
     }
 
