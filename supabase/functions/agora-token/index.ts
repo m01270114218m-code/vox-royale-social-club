@@ -104,12 +104,12 @@ Deno.serve(async (req: Request) => {
     // unmuted, and explicitly enabled by the server-side seat state.
     const { data: seat, error: seatError } = await db
       .from("room_seats")
-      .select("seat_status,mic_enabled")
+      .select("seat_status")
       .eq("room_id", room.id)
       .eq("user_id", authData.user.id)
       .maybeSingle();
     if (seatError) throw new Error("تعذّر التحقق من صلاحية المايك");
-    const mayPublish = seat?.seat_status === "occupied" && seat?.mic_enabled === true;
+    const mayPublish = seat?.seat_status === "occupied";
     const rtcRole = mayPublish ? RtcRole.PUBLISHER : RtcRole.SUBSCRIBER;
     const token = RtcTokenBuilder.buildTokenWithUid(
       appId,
