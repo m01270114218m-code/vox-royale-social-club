@@ -69,7 +69,7 @@ export function HostCenter(){
     .filter((x:any)=>['overview','earnings','gifts','targets','activity','agency','withdrawals','notifications','ranking','events','support'].includes(x.section_key));
   const activeTab=tabs.some((x:any)=>x.section_key===tab)?tab:(tabs[0]?.section_key??'overview');
   const activeSection=tabs.find((x:any)=>x.section_key===activeTab);
-  const heroAsset=cloud.data?.assets?.find((a:any)=>a.id===activeSection?.config?.hero_asset_id)?.url;
+  const heroAsset=cloud.data?.assets?.find((a:any)=>a.id===activeSection?.config?.hero_asset_id)?.url||cloud.data?.assets?.find((a:any)=>a.asset_key==='host_center_header')?.url;
   const actionLabel=(key:string,fallback:string)=>tabs.find((x:any)=>x.section_key===key)?.config?.primary_action_label||fallback;
   const agencyImage=agency?.image_path?.startsWith('http')?agency.image_path:cloud.data?.assets?.find((a:any)=>a.path===agency?.image_path||a.id===agency?.logo_asset_id)?.url;
   const membershipDays=membership.membership?.joined_at?Math.max(0,Math.floor((Date.now()-Date.parse(membership.membership.joined_at))/86400000)):0;
