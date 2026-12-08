@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { X } from "lucide-react";
 import { frames, roleImg, icons, images, avatarAt, sidTone, type FrameKey } from "./data";
 import { useCloudStateSlice } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
 import { signedMediaAsset } from './cloud';
+
+type NativeMediaPlugin = {
+  playAudio(options: { id: string; url: string; volume?: number; playbackRate?: number }): Promise<void>;
+  stopAudio(options: { id: string }): Promise<void>;
+  addListener(eventName: string, listener: (event: { id?: string; message?: string }) => void): Promise<{ remove: () => Promise<void> }>;
+};
+const NativeMediaBridge = registerPlugin<NativeMediaPlugin>("NativeMedia");
 
 /** Resolve private media:<path> references before rendering any image or uploaded asset. */
 function useResolvedMediaSource(src: string) {
@@ -277,9 +285,44 @@ function GifMedia({ src, alt, className, onEnded, playbackRate = 1, loop = false
 
 /** Renders any uploaded asset (image, GIF, WebP, SVG, SVGA, video, song, sound). */
 function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }: { src: string; className: string; onEnded?: (() => void) | undefined; autoPlay?: boolean; onReady?: (() => void) | undefined }) {
-  // Let the browser stream the original audio directly. Downloading the full
-  // file before mounting an audio element caused a second download and delayed playback.
-  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} preload="auto" className={className} onCanPlay={() => onReady?.()} onEnded={onEnded} />;
+  const id = useRef("audio-" + Math.random().toString(36).slice(2));
+  const [nativeFallback, setNativeFallback] = useState(false);
+  const ended = useRef(onEnded); ended.current = onEnded;
+  const ready = useRef(onReady); ready.current = onReady;
+  const useNative = autoPlay && Capacitor.getPlatform() === "android";
+  useEffect(() => {
+    if (!useNative) return;
+    let active = true;
+    let readyHandle: { remove: () => Promise<void> } | undefined;
+    let endedHandle: { remove: () => Promise<void> } | undefined;
+    let errorHandle: { remove: () => Promise<void> } | undefined;
+    setNativeFallback(false);
+    void (async () => {
+      try {
+        readyHandle = await NativeMediaBridge.addListener("audioReady", event => { if (event.id === id.current) ready.current?.(); });
+        endedHandle = await NativeMediaBridge.addListener("audioEnded", event => { if (event.id === id.current) ended.current?.(); });
+        errorHandle = await NativeMediaBridge.addListener("audioError", event => {
+          if (event.id === id.current && active) {
+            console.warn("[native-media] Media3 audio failed; falling back to WebView audio:", event.message);
+            setNativeFallback(true);
+          }
+        });
+        await NativeMediaBridge.playAudio({ id: id.current, url: src });
+      } catch (error) {
+        if (active) {
+          console.warn("[native-media] Media3 unavailable; falling back to WebView audio:", error);
+          setNativeFallback(true);
+        }
+      }
+    })();
+    return () => {
+      active = false;
+      void NativeMediaBridge.stopAudio({ id: id.current }).catch(() => undefined);
+      void readyHandle?.remove(); void endedHandle?.remove(); void errorHandle?.remove();
+    };
+  }, [src, useNative]);
+  if (useNative && !nativeFallback) return <span className={className} aria-hidden="true" />;
+  return <audio src={src} controls={!autoPlay} autoPlay={autoPlay} preload="auto" className={className} onCanPlay={() => ready.current?.()} onEnded={() => ended.current?.()} />;
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
