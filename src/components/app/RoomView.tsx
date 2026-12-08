@@ -26,7 +26,7 @@ type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: 
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
 type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean; durationMs?: number };
 type RoomGiftBarItem = { k: number; comboKey: string; gift: ShopGift; sender: User; receivers: User[]; section: GiftTab; count: number; updatedAt: number };
-type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven" };
+type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven"; created_at?: string };
 type RouletteRoundWinner = { user_id: string; user_name: string; avatar_url: string; payout: number };
 
 const QTYS = [1, 10, 66, 99, 520];
@@ -1670,7 +1670,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // Subscribe as soon as a live room is mounted, not after join_room finishes.
   // This prevents users from missing global wins during room-entry hydration.
   useEffect(() => {
-    if (!live || !cloud?.profile?.id) return;
+    // Win announcements are global app events, not room-scoped; subscribe in every room type.
+    if (!cloud?.profile?.id) return;
     const cfgRow = cloud?.settings?.find((row: { key?: string }) => row.key === "room_gift_bars");
     const cfg = cfgRow?.value && typeof cfgRow.value === "object" && !Array.isArray(cfgRow.value)
       ? cfgRow.value as Record<string, unknown> : {};
@@ -1800,7 +1801,58 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           rouletteWinTimerRef.current = setTimeout(() => { rouletteWinTimerRef.current = undefined; void showNextWinner(); }, 650);
         }
       })
-      .subscribe();
+      .subscribe((status, channelError) => {
+        if (status === "SUBSCRIBED") {
+          // Catch wins committed just before this room connected. Realtime alone
+          // cannot replay INSERTs that happened before the channel subscribed.
+          void (async () => {
+            const since = new Date(Date.now() - 90000).toISOString();
+            const { data: recent, error: recentError } = await (supabase as any)
+              .from("roulette_win_events")
+              .select("id,user_id,user_name,avatar_url,payout,round_id,outcome,created_at")
+              .gte("created_at", since)
+              .order("created_at", { ascending: true })
+              .limit(60);
+            if (cancelled || recentError || !Array.isArray(recent) || !recent.length) {
+              if (recentError) console.warn("[room ticker] catch-up query failed:", recentError.message);
+              return;
+            }
+            const latest = recent[recent.length - 1] as RouletteWinEvent;
+            const winnerKey = `${latest.round_id || latest.id}:${latest.user_id}`;
+            const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
+            if (!latest.id || !latest.user_id || !["melon", "grape", "seven"].includes(latest.outcome) ||
+                Number(latest.payout || 0) < minimumPayout || rouletteWinSeenRef.current.has(winnerKey) ||
+                rouletteWinActiveRef.current || rouletteWinQueueRef.current.length) return;
+            rouletteWinSeenRef.current.add(winnerKey);
+            rouletteWinActiveRef.current = latest;
+            setRouletteWinBanner(latest);
+            if (latest.round_id && !rouletteRoundResultSeenRef.current.has(latest.round_id)) {
+              const { data: roundRows, error: roundError } = await (supabase as any).from("roulette_win_events")
+                .select("user_id,user_name,avatar_url,payout")
+                .eq("round_id", latest.round_id).eq("outcome", latest.outcome);
+              if (!cancelled && !roundError && Array.isArray(roundRows)) {
+                const totals = new Map<string, RouletteRoundWinner>();
+                for (const row of roundRows as RouletteRoundWinner[]) {
+                  const current = totals.get(row.user_id);
+                  if (current) current.payout += Math.max(0, Number(row.payout) || 0);
+                  else totals.set(row.user_id, { ...row, payout: Math.max(0, Number(row.payout) || 0) });
+                }
+                const winners = [...totals.values()].sort((a, b) => b.payout - a.payout || a.user_name.localeCompare(b.user_name)).slice(0, 3);
+                if (winners.length) setRouletteRoundResult({ roundId: latest.round_id, outcome: latest.outcome, winners });
+                rouletteRoundResultSeenRef.current.add(latest.round_id);
+              }
+            }
+            if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
+            rouletteWinTimerRef.current = setTimeout(() => {
+              setRouletteWinBanner(null);
+              rouletteWinActiveRef.current = null;
+              rouletteWinTimerRef.current = undefined;
+            }, rouletteWinBarConfig.durationMs);
+          })();
+        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+          console.warn("[room ticker] realtime subscription status:", status, channelError);
+        }
+      });
     return () => {
       cancelled = true;
       if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
