@@ -63,8 +63,12 @@ const signedMedia = new Map<string, { url: string; until: number }>();
 const mediaStoragePath = (value: string): string | null => {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
-  if (raw.startsWith('media:')) return raw.slice(6).replace(/^\\/+/, '') || null;
-  if (!/^https?:\\/\\//i.test(raw)) return null;
+  if (raw.startsWith('media:')) {
+    let path = raw.slice(6);
+    while (path.startsWith('/')) path = path.slice(1);
+    return path || null;
+  }
+  if (!raw.startsWith('https://') && !raw.startsWith('http://')) return null;
   try {
     const parsed = new URL(raw);
     const marker = '/storage/v1/object/';
@@ -74,7 +78,9 @@ const mediaStoragePath = (value: string): string | null => {
     const access = parts.shift();
     const bucket = parts.shift();
     if (bucket !== 'media' || access === 'public') return null;
-    return decodeURIComponent(parts.join('/').replace(/^\\/+/, '')) || null;
+    let path = parts.join('/');
+    while (path.startsWith('/')) path = path.slice(1);
+    return decodeURIComponent(path) || null;
   } catch { return null; }
 };
 export async function signMediaMany(values: string[]) {
