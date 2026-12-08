@@ -134,10 +134,15 @@ export async function signMediaMany(values: string[]) {
       }
       const missing = batch.filter(path => !signedMedia.get(path)?.url || (signedMedia.get(path)?.until ?? 0) < now);
       if (error || missing.length) {
-        for (const path of missing) {
-          const { data: one, error: oneError } = await supabase.storage.from('media').createSignedUrl(path, SIGN_SECONDS);
-          if (!oneError && one?.signedUrl) signedMedia.set(path, { url: one.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
-          else console.warn('[cloud] profile media signing failed:', path, oneError?.message ?? error?.message ?? 'signed URL missing');
+        // Retry a few missing media URLs together instead of serial requests;
+        // keep the retry fan-out small for constrained mobile connections.
+        for (let retryOffset = 0; retryOffset < missing.length; retryOffset += 8) {
+          const retryBatch = missing.slice(retryOffset, retryOffset + 8);
+          await Promise.all(retryBatch.map(async path => {
+            const { data: one, error: oneError } = await supabase.storage.from('media').createSignedUrl(path, SIGN_SECONDS);
+            if (!oneError && one?.signedUrl) signedMedia.set(path, { url: one.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
+            else console.warn('[cloud] profile media signing failed:', path, oneError?.message ?? error?.message ?? 'signed URL missing');
+          }));
         }
       }
     }
