@@ -2283,7 +2283,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             }}
             onMention={() => { setText((t) => `@${user(sheet.uid).name} ${t}`); setSheet(null); }}
             onMessage={() => { const target = sheet.uid; setSheet(null); setExitMenu(false); void nav({ to: "/messages", search: { chat: target }, replace: true }); }}
-            onMod={(a) => { mod[a](sheet.uid); setSheet(null); }} onProfile={() => { setExitMenu(false); }} />
+            onMod={(a) => { mod[a](sheet.uid); setSheet(null); }} onProfile={() => { setExitMenu(false); setTimeout(() => setSheet(null), 0); }} />
         )}
       </Sheet>
 
