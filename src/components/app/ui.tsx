@@ -46,7 +46,7 @@ function useNativeGlideImage(src:string,className:string) {
     const element=ref.current;if(!element)return;
     const id="glide-"+Math.random().toString(36).slice(2);
     const originalVisibility=element.style.visibility;
-    let mounted=true,shown=false,running=false;
+    let mounted=true,shown=false,requested=false,running=false;
     const update=async()=>{
       if(!mounted||running)return;
       running=true;
@@ -58,6 +58,7 @@ function useNativeGlideImage(src:string,className:string) {
           return;
         }
         if(!shown){
+          requested=true;
           await NativeMediaBridge.showImage({id,url:src,...bounds,fit:className.includes("object-cover")?"cover":"contain"});
           if(mounted){shown=true;element.style.visibility="hidden";await NativeMediaBridge.updatePosition({id,...nativeImageBounds(element)}).catch(()=>undefined);}
           else await NativeMediaBridge.hide({id}).catch(()=>undefined);
@@ -77,7 +78,7 @@ function useNativeGlideImage(src:string,className:string) {
     return()=>{
       mounted=false;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
       element.style.visibility=originalVisibility;
-      if(shown)void NativeMediaBridge.hide({id}).catch(()=>undefined);
+      if(shown||requested)void NativeMediaBridge.hide({id}).catch(()=>undefined);
     };
   },[src,className]);
   return ref;
@@ -174,7 +175,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     const element=ref.current;
     if(!element)return;
     const id="svga-"+Math.random().toString(36).slice(2);
-    let dead=false,shown=false;
+    let dead=false,shown=false,requested=false;
     let endedHandle:{remove:()=>Promise<void>}|undefined;
     if(!nativeImageIsUncovered(element)){setNativeFailed(true);return;}
     const bounds=()=>{const r=element.getBoundingClientRect();return{x:r.left,y:r.top,width:r.width,height:r.height};};
@@ -182,9 +183,10 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     void (async()=>{
       try{
         endedHandle=await NativeMediaBridge.addListener("svgaEnded",event=>{if(event.id===id)ended.current?.();});
+        requested=true;
         await NativeMediaBridge.showSvga({id,url:src,...bounds(),loop});
         if(dead){await NativeMediaBridge.hide({id}).catch(()=>undefined);return;}
-        shown=true;element.style.visibility="hidden";ready.current?.();
+        shown=true;element.style.visibility="hidden";await NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);ready.current?.();
       }catch(error){
         if(!dead){console.warn("[native-media] native SVGA failed; using WebView player:",error);setNativeFailed(true);}
       }
@@ -195,7 +197,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     return()=>{
       dead=true;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
       element.style.visibility="";
-      if(shown)void NativeMediaBridge.hide({id}).catch(()=>undefined);
+      if(shown||requested)void NativeMediaBridge.hide({id}).catch(()=>undefined);
       void endedHandle?.remove();
     };
   },[src,loop,android,nativeFailed]);
@@ -507,7 +509,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     const element = nativeVideoRef.current;
     if (!element) return;
     const id = nativeVideoId.current;
-    let active = true, shown = false;
+    let active = true, shown = false, requested = false;
     let readyHandle: { remove: () => Promise<void> } | undefined;
     let endedHandle: { remove: () => Promise<void> } | undefined;
     let errorHandle: { remove: () => Promise<void> } | undefined;
@@ -543,6 +545,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
             if (seekReady.current && dataReady.current) finishStart(element);
           }
         });
+        requested = true;
         await NativeMediaBridge.showVideo({
           id, url: src, ...bounds(),
           muted: muted ?? true, loop,
@@ -565,7 +568,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
       window.removeEventListener("scroll", update, true);
       window.removeEventListener("resize", update);
       element.style.visibility = originalVisibility;
-      if (shown) void NativeMediaBridge.hide({ id }).catch(() => undefined);
+      if (shown || requested) void NativeMediaBridge.hide({ id }).catch(() => undefined);
       void readyHandle?.remove(); void endedHandle?.remove(); void errorHandle?.remove();
     };
   }, [src, nativeVideoEligible, nativeVideoFailed, loop, muted, playbackRate]);
