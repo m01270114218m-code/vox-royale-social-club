@@ -473,7 +473,7 @@ export async function fetchCloud() {
   const knownPeopleIds = new Set(peopleRows.map(person => String(person.id)));
   for (const owner of roomOwners.data ?? []) {
     if (!knownPeopleIds.has(String(owner.id))) {
-      peopleRows.push(owner as (typeof profiles.data)[number]);
+      peopleRows.push(owner);
       knownPeopleIds.add(String(owner.id));
     }
   }
