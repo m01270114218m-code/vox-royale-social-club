@@ -108,6 +108,11 @@ if (!objectRows.length) throw new Error('No Storage objects found in the configu
 
 await fs.rm(root, { recursive: true, force: true });
 await fs.mkdir(root, { recursive: true });
+// Keep empty configured buckets explicit too; CI can verify that every
+// requested storage family was considered even when it currently has no files.
+await Promise.all([...buckets].map(bucket =>
+  fs.mkdir(path.join(root, bucket), { recursive: true })
+));
 const objectByKey = new Map();
 for (const object of objectRows) {
   const objectPath = safeObjectPath(object.name);
