@@ -9,6 +9,7 @@ import { signedMediaAsset } from './cloud';
 
 type NativeMediaPlugin = {
   showImage(options: { id: string; url: string; x: number; y: number; width: number; height: number; fit?: string }): Promise<void>;
+  showVideo(options: { id: string; url: string; x: number; y: number; width: number; height: number; muted?: boolean; loop?: boolean; playbackRate?: number }): Promise<void>;
   showSvga(options: { id: string; url: string; x: number; y: number; width: number; height: number; loop: boolean }): Promise<{ duration?: number }>;
   updatePosition(options: { id: string; x: number; y: number; width: number; height: number }): Promise<void>;
   hide(options: { id: string }): Promise<void>;
@@ -440,6 +441,11 @@ function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: 
 function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
   const [started, setStarted] = useState(false);
   const [endedFrame, setEndedFrame] = useState<string | null>(null);
+  const [nativeVideoActive, setNativeVideoActive] = useState(false);
+  const [nativeVideoFailed, setNativeVideoFailed] = useState(false);
+  const nativeVideoRef = useRef<HTMLVideoElement>(null);
+  const nativeVideoId = useRef("media3-video-" + Math.random().toString(36).slice(2));
+  const nativeVideoEligible = Capacitor.getPlatform() === "android" && !controls && !onReady && introSkipSeconds <= 0 && repeatCount <= 1;
   const ready = useRef(onReady);
   const endedCallback = useRef(onEnded);
   const seekReady = useRef(false);
@@ -461,6 +467,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     repeatsRemaining.current = Math.max(0, Math.floor(Number(repeatCount) || 1) - 1);
   }, [src, repeatCount]);
   const finishStart = (el: HTMLVideoElement) => {
+    if (nativeVideoEligible && !nativeVideoFailed) return;
     if (!seekReady.current || !dataReady.current || startedRef.current) return;
     startedRef.current = true;
     setStarted(true);
@@ -488,6 +495,79 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     endedRef.current = true;
     endedCallback.current?.();
   };
+  useEffect(() => {
+    if (!nativeVideoEligible || nativeVideoFailed) return;
+    const element = nativeVideoRef.current;
+    if (!element) return;
+    const id = nativeVideoId.current;
+    let active = true, shown = false;
+    let readyHandle: { remove: () => Promise<void> } | undefined;
+    let endedHandle: { remove: () => Promise<void> } | undefined;
+    let errorHandle: { remove: () => Promise<void> } | undefined;
+    const bounds = () => {
+      const r = element.getBoundingClientRect();
+      return { x: r.left, y: r.top, width: r.width, height: r.height };
+    };
+    const originalVisibility = element.style.visibility;
+    element.style.visibility = "visible";
+    const r = element.getBoundingClientRect();
+    const points = [[.15,.15],[.5,.15],[.85,.15],[.15,.5],[.5,.5],[.85,.5],[.15,.85],[.5,.85],[.85,.85]];
+    const clear = r.width > 2 && r.height > 2 && points.every(([px,py]) => {
+      const top = document.elementFromPoint(r.left + r.width * px!, r.top + r.height * py!);
+      return !top || top === element || element.contains(top);
+    });
+    element.style.visibility = originalVisibility;
+    if (!clear) { setNativeVideoFailed(true); return; }
+    const update = () => {
+      if (shown && active) void NativeMediaBridge.updatePosition({ id, ...bounds() }).catch(() => undefined);
+    };
+    void (async () => {
+      try {
+        readyHandle = await NativeMediaBridge.addListener("videoReady", event => {
+          if (event.id === id && active) {
+            shown = true;
+            setNativeVideoActive(true);
+            setStarted(true);
+          }
+        });
+        endedHandle = await NativeMediaBridge.addListener("videoEnded", event => {
+          if (event.id === id && active) notifyEndedOnce();
+        });
+        errorHandle = await NativeMediaBridge.addListener("videoError", event => {
+          if (event.id === id && active) {
+            console.warn("[native-media] Media3 video failed; falling back to WebView:", event.message);
+            setNativeVideoFailed(true);
+            setNativeVideoActive(false);
+            if (seekReady.current && dataReady.current) finishStart(element);
+          }
+        });
+        await NativeMediaBridge.showVideo({
+          id, url: src, ...bounds(),
+          muted: muted ?? true, loop,
+          playbackRate: Math.max(.25, Math.min(3, playbackRate))
+        });
+      } catch (error) {
+        if (active) {
+          console.warn("[native-media] Media3 video unavailable; falling back to WebView:", error);
+          setNativeVideoFailed(true);
+        }
+      }
+    })();
+    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    observer?.observe(element);
+    window.addEventListener("scroll", update, true);
+    window.addEventListener("resize", update);
+    return () => {
+      active = false;
+      observer?.disconnect();
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
+      element.style.visibility = originalVisibility;
+      if (shown) void NativeMediaBridge.hide({ id }).catch(() => undefined);
+      void readyHandle?.remove(); void endedHandle?.remove(); void errorHandle?.remove();
+    };
+  }, [src, nativeVideoEligible, nativeVideoFailed, loop, muted, playbackRate]);
+
   // Some Android WebViews dispatch "ended" with a stale currentTime before the
   // final segment has played. Treat that as an interrupted playback and resume;
   // never let an early native event release the room gift.
@@ -545,6 +625,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     notifyEndedOnce();
   };
   const startAfterIntro = (el: HTMLVideoElement) => {
+    if (nativeVideoEligible && !nativeVideoFailed) return;
     if (seekReady.current || startedRef.current) return;
     const duration = Number.isFinite(el.duration) ? el.duration : 0;
     const skipTo = duration > Math.max(0, introSkipSeconds) + 1 ? Math.max(0, introSkipSeconds) : 0;
@@ -571,7 +652,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
       // at full size and wait for a real ended event or a successful retry;
       // never start the shrink timer from an error callback.
       setStarted(true);
-    }} style={{ visibility: started && !endedFrame ? 'visible' : 'hidden' }} ref={el => { if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
+    }} style={{ visibility: nativeVideoActive ? 'hidden' : started && !endedFrame ? 'visible' : 'hidden' }} preload={nativeVideoEligible && !nativeVideoFailed ? "none" : "auto"} ref={el => { nativeVideoRef.current = el; if (el) el.playbackRate = Math.max(0.25, Math.min(3, playbackRate)); }} />
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
