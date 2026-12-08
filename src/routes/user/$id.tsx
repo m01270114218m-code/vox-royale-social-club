@@ -154,11 +154,11 @@ function UserPage() {
             <p className="text-[13px] font-extrabold text-navy">جدار الهدايا</p>
             <span className="text-[10px] font-semibold text-muted-foreground">{u.gifts.length} هدية</span>
           </div>
-          {u.gifts.length ? (
+          {u.gifts.some(([gi]) => !!gifts[gi]) ? (
             <div className="grid grid-cols-4 gap-2">
-              {u.gifts.map(([gi, c]) => <div key={gi} className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-border/60 bg-secondary/70 px-1 py-2">
-                <img src={gifts[gi]!.img} alt="" loading="lazy" decoding="async" className="h-11 w-11 object-contain" />
-                <span className="w-full truncate text-center text-[10px] font-bold text-navy">{gifts[gi]!.n}</span>
+              {u.gifts.filter(([gi]) => !!gifts[gi]).map(([gi, c]) => <div key={gi} className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl border border-border/60 bg-secondary/70 px-1 py-2">
+                <img src={gifts[gi]?.img ?? ""} alt="" loading="lazy" decoding="async" className="h-11 w-11 object-contain" />
+                <span className="w-full truncate text-center text-[10px] font-bold text-navy">{gifts[gi]?.n ?? "هدية"}</span>
                 <span className="rounded-full bg-background px-2 py-0.5 text-[10px] font-black tabular-nums text-muted-foreground">×{c}</span>
               </div>)}
             </div>
