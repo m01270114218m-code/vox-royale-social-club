@@ -225,6 +225,20 @@ export type Database = {
           },
         ]
       }
+      asset_section_assignments: {
+        Row: { asset_id: string; section: string; created_at: string; created_by: string | null }
+        Insert: { asset_id: string; section: string; created_at?: string; created_by?: string | null }
+        Update: { asset_id?: string; section?: string; created_at?: string; created_by?: string | null }
+        Relationships: [
+          {
+            foreignKeyName: "asset_section_assignments_asset_id_fkey"
+            columns: ["asset_id"]
+            isOneToOne: false
+            referencedRelation: "app_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       app_catalog: {
         Row: {
           asset_id: string | null
