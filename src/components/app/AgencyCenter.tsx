@@ -25,6 +25,7 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
   const [busy,setBusy]=useState(false);
   const [agencyImageUrl,setAgencyImageUrl]=useState('');
   const title=mode==='agent'?'وكيل المضيفين':mode==='bd'?'مركز BD':mode==='host'?'مركز المضيف':'وكيل الشحن';
+  const modeHeaderAsset=data?.assets?.find((a:any)=>a.asset_key===(mode==='agent'?'host_agency_center_header':mode==='bd'?'bd_center_header':mode==='recharge'?'recharge_agent_center_header':'host_center_header'))?.url;
   const ag=data?.agencies.find(a=>a.owner_id===data.profile?.id);
   const agencyHosts=data?.hosts.filter(h=>h.agency_id===ag?.id) ?? [];
   const hostProfiles=agencyHosts.map(h=>data?.profiles.find(p=>p.id===h.user_id)).filter((p):p is NonNullable<typeof p>=>!!p);
@@ -57,7 +58,7 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
   },staleTime:20000});
   const target=data?.profiles.find(p=>String(p.uid)===uid||p.special_id===uid);
   return <div className="pb-6"><SubHeader title={title}/><div className="space-y-4 px-3.5">
-    <div className="vip-card flex items-center gap-3 rounded-xl p-4 text-primary-foreground"><img src={mode==='recharge'?icons.recharge:mode==='bd'?icons.bd:icons.hostAgent} alt="" className="h-16 w-16 object-contain"/><div><h2 className="text-[19px] font-black">{mode==='agent'&&ag?.name?ag.name:title}</h2><p className="mt-1 text-[11px]">{allowed?'مفعّل':'غير مفعّل'}</p></div></div>
+    <div className="vip-card flex items-center gap-3 rounded-xl p-4 text-primary-foreground"><img src={modeHeaderAsset||(mode==='recharge'?icons.recharge:mode==='bd'?icons.bd:icons.hostAgent)} alt="" className="h-16 w-16 object-contain"/><div><h2 className="text-[19px] font-black">{mode==='agent'&&ag?.name?ag.name:title}</h2><p className="mt-1 text-[11px]">{allowed?'مفعّل':'غير مفعّل'}</p></div></div>
     {allowed&&mode==='agent'&&<AgencyManagerDashboard snapshot={agencyDashboardQuery.data} loading={agencyDashboardQuery.isLoading} error={agencyDashboardQuery.error} onRetry={()=>void agencyDashboardQuery.refetch()}/>}
 
     {isPending&&<p className="text-center text-[12px]">جارٍ التحميل</p>}
