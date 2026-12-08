@@ -34,7 +34,7 @@ export function HostCommerceAdmin() {
   const query = useQuery({
     queryKey:['host-commerce-admin'],
     queryFn:async()=>{
-      const names=['gift_reward_policies','gift_reward_assignments','finance_policy_versions','recharge_packages','payment_methods','recharge_agents','recharge_banners','agencies','host_targets','host_tasks','finance_withdrawal_requests','finance_earnings_ledger','host_center_sections','host_violations','host_events','host_support_tickets'];
+      const names=['gift_reward_policies','gift_reward_assignments','finance_policy_versions','recharge_packages','payment_methods','recharge_agents','recharge_banners','agencies','host_targets','host_tasks','finance_withdrawal_requests','finance_earnings_ledger','host_center_sections','host_violations','host_events','host_support_tickets','host_reward_claims'];
       const rows:any={};
       const orderBy:Record<string,string>={gift_reward_policies:'updated_at',gift_reward_assignments:'updated_at',host_center_sections:'sort_order'};
       const results=await Promise.all(names.map(name=>(supabase as any).from(name).select('*').order(orderBy[name]??'created_at',{ascending:name==='host_center_sections'}).limit(500)));
@@ -208,6 +208,10 @@ export function HostCommerceAdmin() {
     </>}
 
     {tab==='withdrawals'&&<>
+      <Block title="المكافآت المستحقة من التارجت والمهام">
+        {(data.host_reward_claims??[]).filter((x:any)=>x.status==='pending').map((x:any)=><div key={x.id} className="flex items-center gap-2 border-b border-border/60 py-2 text-[11px] last:border-0"><span className="min-w-0 flex-1"><b>{profiles.find((p:any)=>p.id===x.user_id)?.display_name??profiles.find((p:any)=>p.id===x.user_id)?.name??'مستخدم'}</b><small className="block text-muted-foreground">{x.claim_type} · {fmt(x.reward_points)} نقطة · {fmt(x.reward_coins)} عملة · {x.reward_cash} {x.currency_code}</small></span><Button size="sm" disabled={busy} onClick={()=>void save(()=>supabase.rpc('admin_decide_host_reward_claim',{p_id:x.id,p_status:'approved',p_note:''}) as any,'تم اعتماد المكافأة')}>اعتماد</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>{const note=window.prompt('سبب الرفض');if(note!==null)void save(()=>supabase.rpc('admin_decide_host_reward_claim',{p_id:x.id,p_status:'rejected',p_note:note}) as any,'تم رفض المكافأة');}}>رفض</Button></div>)}
+        {!(data.host_reward_claims??[]).some((x:any)=>x.status==='pending')&&<Empty text="لا توجد مكافآت معلقة"/>}
+      </Block>
       <Block title="الأرباح المعلقة للمراجعة">
         {(data.finance_earnings_ledger??[]).filter((x:any)=>x.status==='pending').length===0&&<Empty text="لا توجد أرباح معلقة"/>}
         {(data.finance_earnings_ledger??[]).filter((x:any)=>x.status==='pending').map((x:any)=><div key={x.id} className="flex items-center gap-2 border-b border-border/60 py-2 text-[11px] last:border-0"><span className="min-w-0 flex-1"><b>{x.owner_type==='host'?'مضيف':'وكالة'} · {x.owner_id.slice(0,8)}</b><small className="block text-muted-foreground">{fmt(x.points)} نقطة · {x.currency_amount} {x.currency_code}</small></span><Button size="sm" disabled={busy} onClick={()=>void save(()=>supabase.rpc('admin_approve_finance_earnings',{p_owner_type:x.owner_type,p_owner_id:x.owner_id}) as any,'تم اعتماد أرباح الحساب')}>اعتماد الحساب</Button></div>)}
