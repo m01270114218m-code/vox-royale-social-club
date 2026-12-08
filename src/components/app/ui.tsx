@@ -18,6 +18,7 @@ type NativeMediaPlugin = {
   addListener(eventName: string, listener: (event: { id?: string; message?: string }) => void): Promise<{ remove: () => Promise<void> }>;
 };
 const NativeMediaBridge = registerPlugin<NativeMediaPlugin>("NativeMedia");
+const isPackagedAsset = (src: string) => src.startsWith('/bundled-storage/') || src.startsWith('/assets/') || src.startsWith('data:');
 
 function nativeImageBounds(element: HTMLElement) {
   const r=element.getBoundingClientRect();
@@ -137,11 +138,11 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const actualSize = size * avatarScale;
   const fs = Math.round(actualSize * 1.42 * frameScale * frameAssetScale);
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
-  const avatarIsPackaged = avatarSrc.startsWith('/bundled-storage/');
+  const avatarIsPackaged = isPackagedAsset(avatarSrc);
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
-        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
+        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
         <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
@@ -431,7 +432,7 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
-  const isPackaged = src.startsWith('/bundled-storage/');
+  const isPackaged = isPackagedAsset(src);
   const nativeRef=useNativeGlideImage(isPackaged?'':src,className);
   return <img
     ref={nativeRef}
@@ -766,7 +767,7 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
 
 export function RoleBadge({ role, className = "h-4 w-4" }: { role: Role; className?: string }) {
   if (role === "member") return null;
-  return <img src={roleImg[role]} loading="lazy" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
+  return <img src={roleImg[role]} loading="eager" fetchPriority="high" decoding="sync" alt={role === "owner" ? "مالك" : "مشرف"} className={className} onError={(e)=>{const el=e.currentTarget;if(el.dataset['fallback']!=="1"){el.dataset['fallback']="1";el.src=icons.badge;}else{el.style.visibility="hidden";}}} />;
 }
 
 /** Level badge — restore the original individual artwork for every level number. */
@@ -783,7 +784,7 @@ export function LevelChip({ level }: { level: number }) {
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={selected?.url || custom?.url || original || icons.level} loading="lazy" decoding="async" alt={`المستوى ${lv}`} className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
+    <img src={selected?.url || custom?.url || original || icons.level} loading="eager" fetchPriority="high" decoding="sync" alt={`المستوى ${lv}`} className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
