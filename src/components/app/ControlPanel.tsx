@@ -929,11 +929,14 @@ function DailyGiftSettings(p: P) {
     { coins: 20000, vip: 5, vip_days: 1, frame_id: null, entry_id: null },
   ];
   const days = Array.isArray(cfg["days"]) ? cfg["days"].map((v, i) => ({ ...defaults[i % 7], ...obj(v as Json) })) : defaults;
+  const daysRef = useRef(days);
+  useEffect(() => { daysRef.current = days; }, [cfg["days"]]);
   const assets = p.assets.filter(a => a.is_active !== false);
   const frames = p.d.catalog.filter(item => item.kind === "frame" && item.enabled);
   const entries = p.d.catalog.filter(item => item.kind === "entry" && item.enabled);
   const updateDays = (index: number, patch: Record<string, Json>) => {
-    const next = days.map((day, i) => i === index ? { ...day, ...patch } : day);
+    const next = daysRef.current.map((day, i) => i === index ? { ...day, ...patch } : day);
+    daysRef.current = next;
     void update("daily_rewards", { days: next as unknown as Json });
   };
   const selectAsset = (label: string, key: "card_background_asset_id" | "card_header_asset_id") => (
@@ -949,10 +952,6 @@ function DailyGiftSettings(p: P) {
   return <>
     <Block title="مكافآت تسجيل الدخول كل 24 ساعة" right={<Switch checked={cfg["enabled"] !== false} onCheckedChange={enabled => void update("daily_rewards", { enabled })} />}>
       <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">حدد مكافأة مستقلة لكل يوم من الأيام السبعة. بعد اليوم السابع تبدأ الدورة من اليوم الأول. لا يمكن للمستخدم الاستلام إلا بعد مرور 24 ساعة كاملة من آخر استلام.</p>
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="عملات لكل يوم"><span className="text-[10px] text-muted-foreground">تُضاف إلى محفظة المستخدم</span></Field>
-        <Field label="مدة VIP بالأيام"><span className="text-[10px] text-muted-foreground">تُحسب عند منح VIP</span></Field>
-      </div>
       <div className="space-y-3">
         {days.map((day, index) => <div key={index} className="rounded-xl border border-border/70 bg-secondary/40 p-3">
           <div className="mb-2 flex items-center justify-between"><b className="text-[12px] text-navy">مكافأة اليوم {index + 1}</b><span className="text-[10px] text-muted-foreground">بعد 24 ساعة</span></div>
