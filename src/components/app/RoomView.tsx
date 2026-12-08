@@ -2684,8 +2684,9 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
   useEffect(() => { if (!barAsset?.url) notifyReady(); }, [barAsset?.url]);
   const amount = Math.max(0, Number(event.payout) || 0);
+  const resultName = event.outcome === "seven" ? "77" : event.outcome === "melon" ? "البطيخ" : "الزيتون";
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86]" style={{ height: (barSize?.height ?? 48) + 10 }}>
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86] h-[58px]">
       <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
       <div className="gift-banner gb gb-gold gb-style-lucky relative isolate mx-auto mt-1 flex h-[48px] w-[min(94vw,360px)] max-w-[360px] items-center overflow-hidden rounded-[18px]" style={{ width: `min(94vw, ${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
         {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 h-full w-full overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !block !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
@@ -2697,7 +2698,7 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
               <p className="flex min-w-0 items-center justify-center gap-1 truncate text-[11px] font-black">
                 <UserName uid={event.user_id} name={winnerName} />
                 <VipChip vip={Number(winnerProfile?.vip ?? 0)} uid={event.user_id} />
-                <span className="text-amber-100/90">· {gameName || "روليت 77"}</span>
+                <span className="text-amber-100/90">· {gameName || "روليت 77"} · {resultName}</span>
               </p>
               <p className="flex min-w-0 items-center justify-center gap-1 truncate text-[10px] font-bold text-amber-100">
                 <LevelChip level={Number(winnerProfile?.level ?? 1)} />
