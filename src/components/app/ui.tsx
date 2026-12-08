@@ -26,6 +26,13 @@ function nativeImageBounds(element: HTMLElement) {
 function nativeImageIsUncovered(element: HTMLElement) {
   const r=element.getBoundingClientRect();
   if(r.width<2||r.height<2)return false;
+  const style=getComputedStyle(element);
+  if(style.opacity!=="1"||style.transform!=="none"||style.filter!=="none"||style.clipPath!=="none"||style.borderRadius!=="0px")return false;
+  for(let parent=element.parentElement;parent&&parent!==document.body;parent=parent.parentElement){
+    const p=getComputedStyle(parent);
+    if(p.transform!=="none"||p.perspective!=="none"||p.filter!=="none")return false;
+    if(["hidden","clip","auto","scroll"].includes(p.overflowX)||["hidden","clip","auto","scroll"].includes(p.overflowY))return false;
+  }
   const points=[[.15,.15],[.5,.15],[.85,.15],[.15,.5],[.5,.5],[.85,.5],[.15,.85],[.5,.85],[.85,.85]];
   return points.every(([x,y])=>{
     const top=document.elementFromPoint(r.left+r.width*x!,r.top+r.height*y!);
@@ -35,7 +42,7 @@ function nativeImageIsUncovered(element: HTMLElement) {
 function useNativeGlideImage(src:string,className:string) {
   const ref=useRef<HTMLImageElement>(null);
   useEffect(()=>{
-    if(Capacitor.getPlatform()!=="android"||!/^https?:\\/\\//i.test(src))return;
+    if(Capacitor.getPlatform()!=="android"||!/^https?:\\/\\//i.test(src)||! /\\.(?:png|jpe?g|webp|gif|bmp|avif)(?:[?#]|$)/i.test(src))return;
     const element=ref.current;if(!element)return;
     const id="glide-"+Math.random().toString(36).slice(2);
     const originalVisibility=element.style.visibility;
@@ -52,7 +59,7 @@ function useNativeGlideImage(src:string,className:string) {
         }
         if(!shown){
           await NativeMediaBridge.showImage({id,url:src,...bounds,fit:className.includes("object-cover")?"cover":"contain"});
-          if(mounted){shown=true;element.style.visibility="hidden";}
+          if(mounted){shown=true;element.style.visibility="hidden";await NativeMediaBridge.updatePosition({id,...nativeImageBounds(element)}).catch(()=>undefined);}
           else await NativeMediaBridge.hide({id}).catch(()=>undefined);
         }else{
           element.style.visibility="hidden";
