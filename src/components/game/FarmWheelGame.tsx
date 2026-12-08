@@ -73,7 +73,7 @@ type Action =
   | { type: "failed"; now: number }
   | { type: "wallet"; walletBalance: number }
   | { type: "next"; now: number }
-  | { type: "shared"; phase: Phase; seconds: number; phaseStartedAt: number; round: number; outcome: OutcomeId | null; history: OutcomeId[]; settlementKey: string };
+  | { type: "shared"; phase: Phase; seconds: number; phaseStartedAt: number; round: number; outcome: OutcomeId | null; history: OutcomeId[]; settlementKey: string; walletBalance: number };
 
 const STORAGE_KEY = "food-wheel-save-v1";
 const storageKeyForUser = (userId: string) => `${STORAGE_KEY}:${userId}`;
@@ -213,6 +213,7 @@ function reducer(state: GameState, action: Action): GameState {
         round: action.round,
         settlementKey: sameRound ? state.settlementKey : (action.phase === "spinning" ? action.settlementKey : null),
         bets: sameRound ? state.bets : {},
+        balance: sameRound ? state.balance : Math.max(0, action.walletBalance),
         outcome: action.phase === "spinning" || action.phase === "result" ? action.outcome : null,
         history: action.history.filter(isItem),
       };
@@ -427,6 +428,7 @@ export function FarmWheelGame({ embedded = false }: { embedded?: boolean }) {
         outcome: isItem(shared.outcome) ? shared.outcome : null,
         history: Array.isArray(shared.history) ? shared.history.filter(isItem) : [],
         settlementKey: crypto.randomUUID(),
+        walletBalance: Number(profile?.coins ?? state.balance) || 0,
       });
       setSharedReady(true);
     };
