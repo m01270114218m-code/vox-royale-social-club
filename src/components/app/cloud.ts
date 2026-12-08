@@ -430,8 +430,6 @@ export function CloudBridge() {
   const auth = useAuth();
   const queryClient = useQueryClient();
   const cloudQueryKey = ["cloud", auth?.userId ?? "public"] as const;
-  const assetWorkerRegistered = useRef(false);
-  const lastAssetSyncKey = useRef('');
   const publishedAssetsRef = useRef<{ source: CloudData['assets']; value: ReturnType<typeof readCloud>['assets'] } | null>(null);
   useEffect(() => {
     if (!data) return;
@@ -444,71 +442,16 @@ export function CloudBridge() {
       : sourceAssets.map(a => ({ id: a.id, asset_key: a.asset_key, url: a.url, mime: a.mime, presentation: a.presentation ?? null }));
     if (cachedAssets?.source !== sourceAssets) publishedAssetsRef.current = { source: sourceAssets, value: publishedAssets };
     publishCloud({ settings: data.settings, profile: data.profile, roles: data.roles, catalog: data.catalog, assets: publishedAssets, profiles: data.profiles, items: data.items, equippedItems: data.equippedItems, follows: data.follows });
-    // The APK manifest is checked first by signMany(). Any cloud-only assets
-    // currently assigned to the app are downloaded once into the device's
-    // persistent WebView cache; subsequent displays read the local copy.
-    if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      // Prime every media family used by the signed-in app, not just the
-      // admin asset catalog: avatars/profile uploads and room covers/backgrounds
-      // share the same persistent cache when the same Storage object is reused.
-      const candidateUrls = [
-        ...data.assets.map(asset => asset.url),
-        data.profile?.avatar_url,
-        ...data.profiles.map(profile => profile.avatar_url ?? (profile as any).avatar),
-        ...data.roomList.flatMap(room => [room.img, room.bg, room.host]),
-      ];
-      const urls = [...new Set(candidateUrls.filter((url): url is string =>
-        typeof url === 'string' && url.includes('/storage/v1/object/') &&
-        /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets|media|imchat-avatars)\//.test(url)
-      ))];
-      let active = true;
-      const sync = () => {
-        const worker = navigator.serviceWorker.controller;
-        if (!worker || !urls.length) return;
-        // Realtime profile, wallet and room updates can publish a new CloudData
-        // object without changing the assigned asset set. Do not rescan every
-        // cached image/video on each such update.
-        const syncKey = urls.map(value => {
-          try {
-            const parsed = new URL(value);
-            return parsed.pathname + '|v=' + (parsed.searchParams.get('voxv') || '1');
-          } catch {
-            return value;
-          }
-        }).sort().join('\n');
-        if (syncKey === lastAssetSyncKey.current) return;
-        lastAssetSyncKey.current = syncKey;
-        worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: false });
-      };
-      const handleAssetSyncMessage = (event: MessageEvent) => {
-        if (event.data?.type !== 'VOX_ASSETS_SYNCED' || !event.data.failed) return;
-        // A failed first download must be retried even when the asset list did
-        // not change; never mark an incomplete cache sync as permanently done.
-        lastAssetSyncKey.current = '';
-        window.setTimeout(() => { if (active) sync(); }, 2000);
-      };
-      navigator.serviceWorker.addEventListener('message', handleAssetSyncMessage);
-      navigator.serviceWorker.addEventListener('controllerchange', sync);
-      if (!assetWorkerRegistered.current) {
-        assetWorkerRegistered.current = true;
-        void navigator.serviceWorker.register('/asset-cache-sw.js').then(async () => {
-          await navigator.serviceWorker.ready;
-          sync();
-        }).catch(error => {
-          assetWorkerRegistered.current = false;
-          console.warn('[assets] local cache registration unavailable:', error);
-        });
-      } else {
-        if (navigator.serviceWorker.controller) sync();
-        else void navigator.serviceWorker.ready.then(sync).catch(() => undefined);
-      }
-      return () => {
-        active = false;
-        navigator.serviceWorker.removeEventListener('message', handleAssetSyncMessage);
-        navigator.serviceWorker.removeEventListener('controllerchange', sync);
-      };
-    }
-  }, [data]);
+  // Cache new cloud assets only when the app actually requests them. The
+  // service worker's fetch handler commits complete responses atomically;
+  // bulk-prefetching the whole catalog at login delayed first paint and flooded
+  // low-memory phones with downloads.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+    void navigator.serviceWorker.register('/asset-cache-sw.js').catch(error => {
+      console.warn('[assets] local cache registration unavailable:', error);
+    });
+  }, []);
   // Keep a real server timestamp for app-wide online status, including users
   // who are not currently inside a voice room.
   useEffect(() => {
