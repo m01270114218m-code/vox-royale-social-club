@@ -29,6 +29,9 @@ export function DailyCard() {
     const row = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
     return { coins: Number(row["coins"] ?? 0), vip: Number(row["vip"] ?? 0), vip_days: Number(row["vip_days"] ?? 1), frame_id: String(row["frame_id"] ?? ""), entry_id: String(row["entry_id"] ?? "") };
   }) : DAILY_REWARDS.map(row => ({ ...row, vip_days: 1, frame_id: "", entry_id: "" }));
+  const giftSetting = data?.settings?.find(setting => setting.key === "daily_reward_gift")?.value;
+  const giftCfg = giftSetting && typeof giftSetting === "object" && !Array.isArray(giftSetting) ? giftSetting as Record<string, unknown> : {};
+  const dailyGiftId = giftCfg["enabled"] === true ? String(giftCfg["catalog_id"] ?? "") : "";
   const backgroundAsset = data?.assets?.find(asset => asset.id === String(dailyCfg["card_background_asset_id"] ?? ""));
   const headerAsset = data?.assets?.find(asset => asset.id === String(dailyCfg["card_header_asset_id"] ?? ""));
   const id = p?.id;
@@ -79,7 +82,7 @@ export function DailyCard() {
         <div className="mt-3.5 grid grid-cols-3 gap-2">
           {rewards.map((r, i) => {
             const day = i + 1; const isToday = due && day === today; const got = done(day);
-            const rewardItems = data?.catalog.filter(item => item.id === r.entry_id || item.id === r.frame_id) ?? [];
+            const rewardItems = data?.catalog.filter(item => item.id === r.entry_id || item.id === r.frame_id || (dailyGiftId && item.id === dailyGiftId)) ?? [];
             return (
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
