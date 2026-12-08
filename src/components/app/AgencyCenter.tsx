@@ -54,9 +54,15 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
     if(agent.error)throw agent.error;if(transactions.error)throw transactions.error;
     return {agent:agent.data,transactions:transactions.data??[]};
   }});
+  const agencyDashboardQuery=useQuery({queryKey:['agency-manager-dashboard',ag?.id],enabled:mode==='agent'&&!!ag?.id&&allowed,queryFn:async()=>{
+    const {data,error}=await (supabase as any).rpc('get_agency_manager_snapshot');
+    if(error)throw error;return data??{};
+  },staleTime:20000});
   const target=data?.profiles.find(p=>String(p.uid)===uid||p.special_id===uid);
   return <div className="pb-6"><SubHeader title={title}/><div className="space-y-4 px-3.5">
     <div className="vip-card flex items-center gap-3 rounded-xl p-4 text-primary-foreground"><img src={mode==='recharge'?icons.recharge:mode==='bd'?icons.bd:icons.hostAgent} alt="" className="h-16 w-16 object-contain"/><div><h2 className="text-[19px] font-black">{mode==='agent'&&ag?.name?ag.name:title}</h2><p className="mt-1 text-[11px]">{allowed?'مفعّل':'غير مفعّل'}</p></div></div>
+    {allowed&&mode==='agent'&&<AgencyManagerDashboard snapshot={agencyDashboardQuery.data} loading={agencyDashboardQuery.isLoading} error={agencyDashboardQuery.error} onRetry={()=>void agencyDashboardQuery.refetch()}/>}
+
     {isPending&&<p className="text-center text-[12px]">جارٍ التحميل</p>}
     {isError&&<Button variant="outline" onClick={()=>void refetch()}>إعادة المحاولة</Button>}
     {!allowed&&!isPending&&<div className="space-y-3 text-center"><p className="text-[13px] text-muted-foreground">{mode==='agent'?'طلب فتح وكالة مضيفين من الإدارة':'هذا المركز يحتاج تفعيلًا من المسؤول'}</p>{mode==='agent'&&<Button className="w-full" disabled={busy||ag?.status==='pending'} onClick={async()=>{setBusy(true);try{const {error}=await supabase.rpc('request_host_agency');if(error)throw error;await qc.invalidateQueries({queryKey:['cloud']});toast.success('تم إرسال طلب الوكالة للإدارة');}catch(e){toast(e instanceof Error?e.message:'تعذّر إرسال طلب الوكالة');}finally{setBusy(false);}}}>{ag?.status==='pending'?'طلبك بانتظار موافقة الإدارة':'طلب فتح وكالة'}</Button>}</div>}
@@ -154,3 +160,31 @@ function HostCenter(){
   </div>;
 }
 function EmptyHost({text}:{text:string}){return <div className="surface p-4 text-center text-[11px] text-muted-foreground">{text}</div>}
+
+
+function AgencyManagerDashboard({snapshot,loading,error,onRetry}:{snapshot:any;loading:boolean;error:any;onRetry:()=>void}){
+  const [view,setView]=useState('overview');
+  if(loading)return <div className="surface p-3 text-center text-[11px] text-muted-foreground">جارٍ تحميل تقارير الوكالة...</div>;
+  if(error)return <div className="surface space-y-2 p-3 text-center text-[11px]"><p className="text-destructive">{error instanceof Error?error.message:'تعذّر تحميل لوحة الوكالة'}</p><Button size="sm" variant="outline" onClick={onRetry}>إعادة المحاولة</Button></div>;
+  const invitations=snapshot?.invitations??[];
+  const earnings=snapshot?.earnings??[];
+  const pending=earnings.filter((x:any)=>x.status==='pending').reduce((n:number,x:any)=>n+Number(x.currency_amount??0),0);
+  const approved=earnings.filter((x:any)=>x.status==='approved').reduce((n:number,x:any)=>n+Number(x.currency_amount??0),0);
+  const progress=Number(snapshot?.target_progress??0),target=Number(snapshot?.target?.target_points??0);
+  const percent=target?Math.min(100,progress*100/target):0;
+  return <div className="space-y-3">
+    <div className="surface space-y-3 p-3">
+      <div className="flex items-center justify-between"><b className="text-[13px]">لوحة إدارة الوكالة</b><span className="text-[10px] text-muted-foreground">{snapshot?.agency?.agency_code||''}</span></div>
+      <div className="grid grid-cols-3 gap-2">{[{n:'المضيفون',v:snapshot?.host_count},{n:'نشطون',v:snapshot?.active_hosts},{n:'غير نشطين',v:snapshot?.inactive_hosts}].map(x=><div key={x.n} className="rounded-xl bg-secondary p-2 text-center"><b className="block text-[16px]">{fmt(x.v)}</b><span className="text-[9px] text-muted-foreground">{x.n}</span></div>)}</div>
+      <div className="grid grid-cols-2 gap-2">{[{n:'نقاط الهدايا للوكالة',v:fmt(snapshot?.gift_points)},{n:'الرصيد النقدي المتاح',v:`${fmt(snapshot?.wallet?.withdrawable_balance)} ${snapshot?.wallet?.currency_code??'USD'}`},{n:'أرباح معلقة',v:pending.toLocaleString('en')},{n:'أرباح معتمدة',v:approved.toLocaleString('en')}].map(x=><div key={x.n} className="rounded-xl border border-border p-2 text-center"><b className="block text-[13px]">{x.v}</b><span className="text-[9px] text-muted-foreground">{x.n}</span></div>)}</div>
+      <div><div className="mb-1 flex justify-between text-[10px]"><b>التارجت الحالي</b><span>{percent.toFixed(1)}%</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary" style={{width:`${percent}%`}}/></div><p className="mt-1 text-[9px] text-muted-foreground">{fmt(progress)} / {fmt(target)} نقطة</p></div>
+      <div className="grid grid-cols-3 gap-1 text-center text-[9px]"><span className="rounded-lg bg-secondary p-2">دعوات معلقة {invitations.filter((x:any)=>x.status==='pending').length}</span><span className="rounded-lg bg-secondary p-2">مقبولة {invitations.filter((x:any)=>x.status==='accepted').length}</span><span className="rounded-lg bg-secondary p-2">مرفوضة {invitations.filter((x:any)=>x.status==='rejected').length}</span></div>
+    </div>
+    <div className="flex gap-1.5 overflow-x-auto">{[['overview','المضيفون'],['earnings','الأرباح'],['reports','التقارير'],['ranking','الترتيب'],['invitations','الدعوات']].map(([v,l])=><button key={v} onClick={()=>setView(v)} className={`shrink-0 rounded-full px-3 py-2 text-[10px] font-bold ${view===v?'bg-primary text-primary-foreground':'bg-secondary'}`}>{l}</button>)}</div>
+    {view==='overview'&&<div className="surface divide-y">{(snapshot?.hosts??[]).map((h:any)=><div key={h.id} className="flex items-center gap-2 p-2.5"><img src={h.avatar_url||icons.host} className="h-9 w-9 rounded-full object-cover"/><div className="min-w-0 flex-1"><b className="block truncate text-[11px]">{h.name}</b><span className="text-[9px] text-muted-foreground">ID {h.special_id||h.uid} · انضم {h.joined_at?new Date(h.joined_at).toLocaleDateString('ar'):'—'}</span></div><div className="text-left"><b className="block text-[10px]">{fmt(h.gift_received_points)} نقطة</b><span className={`text-[9px] ${h.is_online?'text-emerald-500':'text-muted-foreground'}`}>{h.is_online?'نشط':'غير متصل'}</span></div></div>)}{!(snapshot?.hosts??[]).length&&<p className="p-4 text-center text-[11px] text-muted-foreground">لا يوجد مضيفون في الوكالة بعد</p>}</div>}
+    {view==='earnings'&&<div className="surface divide-y">{earnings.map((e:any)=><div key={e.id} className="flex items-center justify-between p-2.5 text-[10px]"><span>{fmt(e.points)} نقطة · {new Date(e.created_at).toLocaleDateString('ar')}</span><b>{Number(e.currency_amount??0).toLocaleString('en')} {e.currency_code} · {e.status}</b></div>)}{!earnings.length&&<p className="p-4 text-center text-[11px] text-muted-foreground">لا توجد أرباح بعد</p>}{(snapshot?.withdrawals??[]).map((w:any)=><div key={w.id} className="flex justify-between border-t p-2.5 text-[10px]"><span>سحب {w.requested_amount} {w.currency_code}</span><b>{w.status}</b></div>)}</div>}
+    {view==='reports'&&<div className="surface space-y-3 p-3"><div><b className="text-[11px]">تقرير يومي — آخر 30 يوم</b>{(snapshot?.daily_reports??[]).slice(0,10).map((r:any)=><div key={r.day} className="flex justify-between py-1 text-[10px]"><span>{new Date(r.day).toLocaleDateString('ar')}</span><b>{fmt(r.points)} نقطة</b></div>)}</div><div className="border-t pt-2"><b className="text-[11px]">تقرير شهري — آخر 12 شهر</b>{(snapshot?.monthly_reports??[]).slice(0,6).map((r:any)=><div key={r.month} className="flex justify-between py-1 text-[10px]"><span>{new Date(r.month).toLocaleDateString('ar',{year:'numeric',month:'long'})}</span><b>{fmt(r.points)} نقطة</b></div>)}</div></div>}
+    {view==='ranking'&&<div className="surface divide-y">{(snapshot?.ranking??[]).map((r:any)=><div key={r.id} className="flex justify-between p-2.5 text-[10px]"><span>#{r.rank} · {r.name} · ID {r.special_id}</span><b>{fmt(r.gift_received_points)}</b></div>)}</div>}
+    {view==='invitations'&&<div className="surface divide-y">{invitations.map((i:any)=><div key={i.id} className="flex items-center justify-between p-2.5 text-[10px]"><span>{i.user_name} · ID {i.user_uid}</span><b>{i.status}</b></div>)}{!invitations.length&&<p className="p-4 text-center text-[11px] text-muted-foreground">لا توجد دعوات</p>}</div>}
+  </div>;
+}
