@@ -22,6 +22,7 @@ export function DailyCard() {
   const asked = useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb); }, () => manual, () => false);
   const [auto, setAuto] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [backgroundReady, setBackgroundReady] = useState(false);
   const p = data?.profile;
   const dailySetting = data?.settings?.find(setting => setting.key === "daily_rewards")?.value;
   const dailyCfg = dailySetting && typeof dailySetting === "object" && !Array.isArray(dailySetting) ? dailySetting as Record<string, unknown> : {};
@@ -34,6 +35,17 @@ export function DailyCard() {
   const dailyGiftId = giftCfg["enabled"] === true ? String(giftCfg["catalog_id"] ?? "") : "";
   const backgroundAsset = data?.assets?.find(asset => asset.id === String(dailyCfg["card_background_asset_id"] ?? ""));
   const headerAsset = data?.assets?.find(asset => asset.id === String(dailyCfg["card_header_asset_id"] ?? ""));
+  useEffect(() => {
+    let active = true;
+    const source = backgroundAsset?.url || "";
+    setBackgroundReady(false);
+    if (!source) return () => { active = false; };
+    const image = new Image();
+    image.onload = () => { if (active) setBackgroundReady(true); };
+    image.onerror = () => { if (active) setBackgroundReady(false); };
+    image.src = source;
+    return () => { active = false; image.onload = null; image.onerror = null; };
+  }, [backgroundAsset?.url]);
   const id = p?.id;
   const lastAt = p?.daily_at ?? null;
   useEffect(() => {
@@ -72,10 +84,10 @@ export function DailyCard() {
   };
   return (
     <div className="sheet-backdrop fixed inset-0 z-[70] mx-auto grid max-w-[440px] place-items-center px-5" role="dialog" aria-modal="true" aria-label="هدية الدخول اليومي">
-      <div className="daily-card pop-in relative w-full overflow-hidden rounded-[26px] bg-cover bg-center p-4 text-night-foreground shadow-2xl" style={backgroundAsset?.url ? { backgroundImage: `linear-gradient(rgba(8,14,30,.38),rgba(8,14,30,.7)),url("${backgroundAsset.url}")` } : undefined}>
+      <div className="daily-card pop-in relative w-full overflow-hidden rounded-[26px] bg-cover bg-center p-4 text-night-foreground shadow-2xl" style={backgroundReady && backgroundAsset?.url ? { backgroundImage: `linear-gradient(rgba(8,14,30,.38),rgba(8,14,30,.7)),url("${backgroundAsset.url}")` } : undefined}>
         <button type="button" onClick={close} aria-label="إغلاق" className="press absolute left-3 top-3 z-10 grid h-8 w-8 place-items-center rounded-full night-glass"><X className="h-4 w-4" /></button>
         <div className="text-center">
-          {headerAsset?.url ? <img src={headerAsset.url} alt="" className="mx-auto max-h-24 max-w-full object-contain drop-shadow-lg" /> : <img src={ui.castle} alt="" className="mx-auto h-14 w-14 object-contain drop-shadow-lg" />}
+          {headerAsset?.url ? <img src={headerAsset.url} alt="" loading="eager" decoding="async" className="mx-auto max-h-24 max-w-full object-contain drop-shadow-lg" onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = ui.castle; event.currentTarget.className = "mx-auto h-14 w-14 object-contain drop-shadow-lg"; }} /> : <img src={ui.castle} alt="" className="mx-auto h-14 w-14 object-contain drop-shadow-lg" />}
           <h2 className="text-gold-grad mt-1 text-[21px] font-black leading-tight">هدية الدخول اليومي</h2>
           <p className="mt-0.5 text-[11.5px] opacity-80">ادخل كل يوم واستلم مكافأة أكبر</p>
         </div>
@@ -87,7 +99,7 @@ export function DailyCard() {
               <div key={day} className={`daily-day relative flex flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2 text-center ${day === 7 ? "col-span-3 flex-row gap-3 py-3" : "min-h-[92px]"} ${isToday ? "daily-day-on" : ""} ${got ? "opacity-55" : ""}`}>
                 <span className={`text-[10.5px] font-black ${isToday ? "text-navy" : "opacity-80"}`}>اليوم {day}</span>
                 <span className="flex items-center gap-1.5">
-                  {rewardItems.length > 0 ? rewardItems.map(item => item.url ? <img key={item.id} src={item.url} alt={item.name} title={item.name} className="h-10 w-10 rounded-lg object-contain drop-shadow" /> : null) : <>{r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}{r.coins > 0 && <img src={ui.coin} alt="" className="h-7 w-7 drop-shadow" />}</>}
+                  {rewardItems.some(item => item.url) ? rewardItems.filter(item => item.url).map(item => <img key={item.id} src={item.url} alt={item.name} title={item.name} loading="eager" decoding="async" className="h-10 w-10 rounded-lg object-contain drop-shadow" onError={event => { event.currentTarget.onerror = null; event.currentTarget.src = ui.castle; }} />) : <>{r.vip > 0 && <span className="scale-125"><VipChip vip={r.vip} /></span>}{r.coins > 0 && <img src={ui.coin} alt="" className="h-7 w-7 drop-shadow" />}{!r.vip && !r.coins && <img src={ui.castle} alt="" className="h-8 w-8 object-contain" />}</>}
                   {r.vip > 0 && rewardItems.length > 0 && <span className="scale-90"><VipChip vip={r.vip} /></span>}
                   {r.coins > 0 && rewardItems.length > 0 && <img src={ui.coin} alt="" className="h-6 w-6 drop-shadow" />}
                 </span>
