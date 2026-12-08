@@ -557,28 +557,19 @@ export function LevelChip({ level }: { level: number }) {
 /** VIP badge — restore the original numbered VIP artwork and color tiers. */
 /** Active VIP membership badge using the newly isolated VIP artwork and admin-selected tier asset. */
 export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
-  const settings=useCloudStateSlice('settings');
-  const assets=useCloudStateSlice('assets');
   const profiles=useCloudStateSlice('profiles');
   const currentProfile=useCloudStateSlice('profile');
-  // When a caller supplies only a reward level (e.g. the daily sign-in card),
-  // render that exact level. Resolve a profile only when a uid was explicitly
-  // provided; otherwise the current user's VIP must not overwrite every row.
+  // Daily rewards pass an explicit tier; never substitute the signed-in user's VIP.
   const profile = uid === 'me' ? currentProfile : uid ? profiles.find(row => String(row.uid) === uid || row.id === uid || row.special_id === uid) : undefined;
   const level = Math.min(6,Math.max(0,Number(profile ? profile.vip : vip)));
   if (level <= 0) return null;
   const active = profile ? (!profile.vip_until || Date.parse(profile.vip_until) > Date.now()) : true;
   if (!active) return null;
-  const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
-  const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
-  const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
-  const tierCfg = tiers[String(level)] && typeof tiers[String(level)] === 'object' && !Array.isArray(tiers[String(level)]) ? tiers[String(level)] as Record<string, unknown> : {};
-  // The explicit VIP badge override takes precedence over the legacy title slot.
-  const titleAssetId = [tierCfg['vip_badge_asset_id'], tierCfg['badge_asset_id'], tierCfg['vip_title_asset_id'], tierCfg['title_asset_id']].map(value => String(value ?? '')).find(Boolean) ?? '';
-  const titleAsset = titleAssetId ? assets.find(asset => (asset.id === titleAssetId || asset.asset_key === titleAssetId) && asset.url) : undefined;
-  const titleUrl = titleAsset?.url || `/vip-new/vip${level}/title.webp`;
+  // Use the numbered artwork for this exact tier. Admin tier overrides were
+  // pointing multiple tiers at the VIP6 image, so do not reuse that shared asset.
+  const titleUrl = `/vip-new/vip${level}/title.webp`;
   return <span title={`VIP ${level}`} aria-label={`VIP ${level}`} dir="ltr" className="inline-flex h-[20px] max-w-[76px] shrink-0 items-center">
-    <Media src={titleUrl} mime={titleAsset?.mime} alt={`لقب VIP ${level}`} className="h-[20px] max-w-[76px] object-contain" />
+    <Media src={titleUrl} alt={`لقب VIP ${level}`} className="h-[20px] max-w-[76px] object-contain" />
   </span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
