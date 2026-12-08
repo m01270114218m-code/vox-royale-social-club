@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";\nimport { Capacitor, registerPlugin } from "@capacitor/core";\n\nconst NativeMedia = registerPlugin<{ showImage(options: { id: string; url: string; x: number; y: number; width: number; height: number }): Promise<{ id: string }>; hide(options: { id: string }): Promise<void> }>("NativeMedia");\nlet nativeMediaSequence = 0;
 import { X } from "lucide-react";
 import { frames, roleImg, icons, images, avatarAt, sidTone, type FrameKey } from "./data";
 import { useCloudStateSlice } from './cloud-state';
@@ -283,10 +283,62 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
-  // Defer off-screen art so large rooms and profile lists do not compete for
-  // bandwidth/decoding at once. The service worker keeps the first successful
-  // Storage response locally for later views.
-  return <img src={src} alt={alt} loading="lazy" fetchPriority="auto" decoding="async" className={`object-contain ${className}`} onLoad={onReady} onError={event => {
+  const imageRef = useRef<HTMLImageElement>(null);
+  const nativeId = useRef(`vox-native-image-${++nativeMediaSequence}`);
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image || Capacitor.getPlatform() !== 'android') return;
+    let disposed = false;
+    let nativeVisible = false;
+    const syncNativeBounds = () => {
+      if (disposed || !image.complete || image.naturalWidth === 0) return;
+      const rect = image.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      void NativeMedia.showImage({
+        id: nativeId.current,
+        url: src,
+        x: rect.left,
+        y: rect.top,
+        width: rect.width,
+        height: rect.height,
+      }).then(() => {
+        if (disposed) return;
+        nativeVisible = true;
+        image.style.visibility = 'hidden';
+      }).catch(error => {
+        if (!disposed) image.style.visibility = 'visible';
+        console.warn('[assets] native Glide renderer unavailable; WebView fallback retained:', error);
+      });
+    };
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(syncNativeBounds) : null;
+    observer?.observe(image);
+    window.addEventListener('resize', syncNativeBounds);
+    window.addEventListener('scroll', syncNativeBounds, true);
+    window.visualViewport?.addEventListener('resize', syncNativeBounds);
+    window.visualViewport?.addEventListener('scroll', syncNativeBounds);
+    if (image.complete) syncNativeBounds();
+    return () => {
+      disposed = true;
+      observer?.disconnect();
+      window.removeEventListener('resize', syncNativeBounds);
+      window.removeEventListener('scroll', syncNativeBounds, true);
+      window.visualViewport?.removeEventListener('resize', syncNativeBounds);
+      window.visualViewport?.removeEventListener('scroll', syncNativeBounds);
+      if (nativeVisible) void NativeMedia.hide({ id: nativeId.current }).catch(() => undefined);
+    };
+  }, [src]);
+  return <img ref={imageRef} src={src} alt={alt} loading="lazy" fetchPriority="auto" decoding="async" className={`object-contain ${className}`} onLoad={() => {
+    onReady?.();
+    if (Capacitor.getPlatform() === 'android') {
+      const image = imageRef.current;
+      if (image) {
+        const rect = image.getBoundingClientRect();
+        void NativeMedia.showImage({ id: nativeId.current, url: src, x: rect.left, y: rect.top, width: rect.width, height: rect.height })
+          .then(() => { image.style.visibility = 'hidden'; })
+          .catch(error => console.warn('[assets] Glide image fallback:', error));
+      }
+    }
+  }} onError={event => {
     event.currentTarget.style.visibility = 'hidden';
     console.warn('[assets] image unavailable:', src);
   }} />;
