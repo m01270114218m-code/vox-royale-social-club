@@ -15,6 +15,7 @@ import { remainingLabel } from './daily';
 import { SupervisorPanel } from './SupervisorPanel';
 import { HostCommerceAdmin } from './HostCommerceAdmin';
 import { SPLASH_SECONDS } from './splash';
+import { formatCompactNumber } from '@/lib/utils';
 import { ACCEPT, ASSET_SECTIONS, AssetPicker, Block, Button, DurationPicker, Empty, Field, Input, MAX_UPLOAD_MB, Pills, UserPick, assetType, fieldClass, findProfile, isOwnable, sectionName, uploadAsset, prepareUploadFile } from './admin-kit';
 
 type Sec = { k: string; n: string; i: LucideIcon };
@@ -34,7 +35,7 @@ const catalogKinds = ['gift', 'entry', 'frame', 'sid', 'bubble', 'seat', 'badge'
 const roleNames: Record<string, string> = { admin: 'مسؤول التطبيق', supervisor: 'مشرف لوحة التحكم', moderator: 'مشرف غرفة', bd: 'BD', recharge_agent: 'وكيل شحن', host_agent: 'وكيل مضيفين', host: 'مضيف' };
 const giftTypes = [{ k: 'static', n: 'عادية' }, { k: 'animated', n: 'فاخرة' }, { k: 'lucky', n: 'حظ' }] as const;
 const kindNames = [{ k: 'notification', n: 'إشعار' }, { k: 'official', n: 'رسمي' }, { k: 'reward', n: 'مكافأة' }] as const;
-const when = (s: string) => new Date(s).toLocaleString('ar', { dateStyle: 'short', timeStyle: 'short' });
+const when = (s: string) => new Date(s).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' });
 const obj = (v: Json | undefined): Record<string, Json> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, Json>) : {});
 
 type Save = (fn: () => PromiseLike<{ error: { message: string } | null }>, ok?: string) => Promise<boolean>;
@@ -234,7 +235,7 @@ function Overview({ d, go }: P) {
         <img src={d.profile?.avatar || avatarAt(0)} alt="" className="h-12 w-12 rounded-full border-2 border-gold object-cover" />
         <div className="min-w-0 flex-1"><p className="text-[10.5px] font-bold opacity-80">الوحدة العربية · لوحة التحكم</p><h2 className="truncate text-[18px] font-black leading-tight">{d.profile?.name}</h2><p className="text-[10.5px] opacity-80" dir="ltr">ID {d.profile?.special_id ?? d.profile?.uid} · مسؤول التطبيق</p></div>
       </div>
-      <div className="relative mt-3 grid grid-cols-3 gap-2">{stats.map(x => <div key={x.n} className="night-glass rounded-xl px-1 py-2 text-center"><b className="block text-[16px] font-black leading-tight">{x.v.toLocaleString('en')}</b><span className="text-[9.5px] opacity-85">{x.n}</span></div>)}</div>
+      <div className="relative mt-3 grid grid-cols-3 gap-2">{stats.map(x => <div key={x.n} className="night-glass rounded-xl px-1 py-2 text-center"><b className="block text-[16px] font-black leading-tight">{formatCompactNumber(x.v)}</b><span className="text-[9.5px] opacity-85">{x.n}</span></div>)}</div>
     </div>
     {(pendingRecharge > 0 || pendingAgencies > 0) && <Block title="بانتظار قرارك">
       {pendingRecharge > 0 && <button onClick={() => go('recharge_requests')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Wallet className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات شحن جديدة</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingRecharge}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
@@ -1413,7 +1414,7 @@ function ResetUserProgress({ d, uid, setUid, refresh }: P) {
         p_target_uid: all ? null : uid,
       });
       if (error) throw new Error(error.message);
-      toast.success(`تمت إعادة الضبط بنجاح · ${Number(data?.affected_users ?? 0).toLocaleString('en')} مستخدم`);
+      toast.success(`تمت إعادة الضبط بنجاح · ${formatCompactNumber(data?.affected_users ?? 0)} مستخدم`);
       if (!all) setUid('');
       await refresh();
     } catch (error) {
@@ -1423,7 +1424,7 @@ function ResetUserProgress({ d, uid, setUid, refresh }: P) {
   return <>
     <Block title="إعادة ضبط بيانات مستخدم محدد">
       <UserPick uid={uid} setUid={setUid} profiles={d.profiles} label="ابحث بالاسم أو ID المستخدم" />
-      {user && <div className="rounded-xl bg-muted px-3 py-2 text-[11px] text-navy"><b>{user.name}</b> · ID {user.special_id ?? user.uid} · Lv {user.level} · VIP {user.vip} · كوينز {Number(user.coins).toLocaleString('en')}</div>}
+      {user && <div className="rounded-xl bg-muted px-3 py-2 text-[11px] text-navy"><b>{user.name}</b> · ID {user.special_id ?? user.uid} · Lv {user.level} · VIP {user.vip} · كوينز {formatCompactNumber(user.coins)}</div>}
       <p className="text-[11px] leading-relaxed text-muted-foreground">يعيد المستوى إلى 1 ويصفر العملات والألماس وVIP والخبرة والشهرة وإحصائيات النشاط، ويسحب الإطارات والدخوليات والهدايا والمقتنيات من الحقيبة. لا يحذف حساب الدخول أو بيانات الملف الأساسية.</p>
       <Button variant="destructive" className="w-full" disabled={!user || working} onClick={() => void reset(false)}>{working ? 'جارٍ التنفيذ…' : 'إعادة ضبط هذا المستخدم'}</Button>
     </Block>
@@ -1442,7 +1443,7 @@ function ResetAllCoins() {
     try {
       const { data, error } = await (supabase as any).rpc('admin_reset_all_app_coins');
       if (error) throw new Error(error.message);
-      toast.success(`تم تصفير الكوينز بنجاح · ${Number(data?.affected_users ?? 0).toLocaleString('en')} مستخدم`);
+      toast.success(`تم تصفير الكوينز بنجاح · ${formatCompactNumber(data?.affected_users ?? 0)} مستخدم`);
     } catch (error) {
       toast(error instanceof Error ? error.message : 'تعذر تصفير الكوينز');
     } finally { setWorking(false); }
@@ -1496,7 +1497,7 @@ function RevokeUserValue({ d, uid, setUid, refresh }: P) {
   return <>
     <Block title="سحب عنصر أو امتياز من مستخدم بالـ ID">
       <UserPick uid={uid} setUid={value => { setUid(value); setCatalogId(''); }} profiles={d.profiles} />
-      {user && <div className="rounded-xl bg-muted px-3 py-2 text-[11px] text-navy">المستخدم: <b>{user.name}</b> · VIP {user.vip} · الكوينز {Number(user.coins).toLocaleString('en')}</div>}
+      {user && <div className="rounded-xl bg-muted px-3 py-2 text-[11px] text-navy">المستخدم: <b>{user.name}</b> · VIP {user.vip} · الكوينز {formatCompactNumber(user.coins)}</div>}
       <Field label="نوع السحب">
         <select className={fieldClass} value={operation} onChange={e => { setOperation(e.target.value); setCatalogId(''); }}>
           {Object.entries(labels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -1525,7 +1526,7 @@ function CoinsSec({ d, action, uid, setUid }: P) {
     <Block title="شحن حساب مباشرة"><UserPick uid={uid} setUid={setUid} profiles={d.profiles} />
       <Field label="عدد العملات"><Input type="number" min="1" inputMode="numeric" className={fieldClass} value={amount} onChange={e => setAmount(e.target.value)} /></Field>
       <div className="grid grid-cols-4 gap-1.5">{[10000, 50000, 100000, 1000000].map(n => <button type="button" key={n} onClick={() => setAmount(String(n))} className={`chip press justify-center ${Number(amount) === n ? 'chip-active' : ''}`}>{n >= 1000000 ? `${n / 1000000}M` : `${n / 1000}K`}</button>)}</div>
-      <Button disabled={!user || Number(amount) <= 0} className="h-11 w-full font-black" onClick={() => { if (window.confirm(`شحن ${Number(amount).toLocaleString('en')} عملة إلى ${user?.name}؟`)) void action('credit', { uid, amount: Number(amount) }); }}>إضافة العملات</Button></Block>
+      <Button disabled={!user || Number(amount) <= 0} className="h-11 w-full font-black" onClick={() => { if (window.confirm(`شحن ${formatCompactNumber(amount)} عملة إلى ${user?.name}؟`)) void action('credit', { uid, amount: Number(amount) }); }}>إضافة العملات</Button></Block>
     <Block title="آخر حركات العملات">{d.ledger.map(t => <div key={t.id} className="flex items-center justify-between border-b border-border/60 py-2 text-[11.5px] last:border-0"><span className="min-w-0"><b className="block truncate text-navy">{d.profiles.find(x => x.id === t.recipient_id)?.name ?? 'مستخدم'}</b><span className="text-muted-foreground">{label[t.kind] ?? t.kind} · {when(t.created_at)}</span></span><Coin n={t.amount} className="text-navy" /></div>)}{!d.ledger.length && <Empty text="لا توجد حركات" />}</Block>
   </>;
 }
