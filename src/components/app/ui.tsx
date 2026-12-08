@@ -94,10 +94,11 @@ function useResolvedMediaSource(src: string) {
     const needsSigning = src.startsWith('media:') || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
     if (!needsSigning) { setResolved(src); return () => { active = false; }; }
     void signedMediaAsset(src).then(url => {
-      if (active) setResolved(url || '');
+      // Keep the currently displayed version until a valid replacement URL
+      // is ready. A temporary signing failure must not blank an existing asset.
+      if (active && url) setResolved(url);
     }).catch(error => {
-      console.warn('[assets] media reference could not be signed:', error);
-      if (active) setResolved('');
+      console.warn('[assets] media reference could not be signed; retaining the last displayed asset:', error);
     });
     return () => { active = false; };
   }, [src]);
