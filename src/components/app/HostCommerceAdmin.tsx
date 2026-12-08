@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { formatCompactNumber } from '@/lib/utils';
 import { Settings } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
@@ -13,7 +14,7 @@ const tabs: {k:Tab;n:string}[] = [
   {k:'targets',n:'التارجت والمهام'}, {k:'withdrawals',n:'الأرباح والسحب'}, {k:'sections',n:'إعدادات مركز المضيف'}, {k:'governance',n:'المسابقات والمخالفات والدعم'},
 ];
 const num = (v: unknown) => Number(v ?? 0);
-const fmt = (v: unknown) => num(v).toLocaleString('en');
+const fmt = (v: unknown) => formatCompactNumber(num(v));
 const today = () => new Date().toISOString().slice(0,10);
 const monthEnd = () => { const d=new Date(); return new Date(d.getFullYear(),d.getMonth()+1,0).toISOString().slice(0,10); };
 
