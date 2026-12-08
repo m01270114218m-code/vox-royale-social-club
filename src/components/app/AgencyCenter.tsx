@@ -30,8 +30,16 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
   const [useUserStorage,setUseUserStorage]=useState(false);
   const [userStorageImages,setUserStorageImages]=useState<Array<{path:string;url:string;name:string}>>([]);
   const [loadingUserImages,setLoadingUserImages]=useState(false);
+  const [rechargeBannerEditorOpen,setRechargeBannerEditorOpen]=useState(false);
+  const [rechargeBannerAssetId,setRechargeBannerAssetId]=useState('');
+  const [rechargeWhatsApp,setRechargeWhatsApp]=useState('');
+  const [rechargeBannerAssets,setRechargeBannerAssets]=useState<Array<{id:string;name:string;url:string}>>([]);
+  const [loadingRechargeAssets,setLoadingRechargeAssets]=useState(false);
+  const [savingRechargeBanner,setSavingRechargeBanner]=useState(false);
   const title=mode==='agent'?'وكيل المضيفين':mode==='bd'?'مركز BD':mode==='host'?'مركز المضيف':'وكيل الشحن';
   const modeHeaderAsset=data?.assets?.find((a:any)=>a.asset_key===(mode==='agent'?'host_agency_center_header':mode==='bd'?'bd_center_header':mode==='recharge'?'recharge_agent_center_header':'host_center_header'))?.url;
+  const rechargeBannerConfig=(()=>{const v=data?.settings?.find((x:any)=>x.key==='recharge_agent_banner')?.value;return v&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:{}})();
+  const rechargeBannerAsset=data?.assets?.find((a:any)=>a.id===String(rechargeBannerConfig['asset_id']??''));
   const ag=data?.agencies.find(a=>a.owner_id===data.profile?.id);
   const agencyHosts=data?.hosts.filter(h=>h.agency_id===ag?.id) ?? [];
   const hostProfiles=agencyHosts.map(h=>data?.profiles.find(p=>p.id===h.user_id)).filter((p):p is NonNullable<typeof p>=>!!p);
@@ -44,6 +52,38 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
   const allowed=mode==='agent'?data?.roles.includes('host_agent'):mode==='bd'?canCreateAgency(data?.roles??[]):mode==='host'?canHost(data?.roles??[]):canRecharge(data?.roles??[]);
   const perform=async(action:string,payload:Record<string,string|number>)=>{setBusy(true);await act(action,payload);setBusy(false);};
   useEffect(()=>{let live=true;if(!ag?.image_path){setAgencyImageUrl('');return;}void supabase.storage.from('app-assets').createSignedUrl(ag.image_path,3600).then(({data,error})=>{if(live)setAgencyImageUrl(error?'':data?.signedUrl??'');});return()=>{live=false;};},[ag?.image_path]);
+  useEffect(()=>{if(mode!=='recharge')return;setRechargeBannerAssetId(String(rechargeBannerConfig['asset_id']??''));setRechargeWhatsApp(String(rechargeBannerConfig['whatsapp_url']??''));},[mode,rechargeBannerConfig['asset_id'],rechargeBannerConfig['whatsapp_url']]);
+  const loadRechargeBannerAssets=async()=>{
+    setLoadingRechargeAssets(true);
+    try{
+      const {data:rows,error}=await (supabase as any).from('app_assets').select('id,asset_key,path,mime_type,name,category').eq('is_active',true).order('created_at',{ascending:false}).limit(300);
+      if(error)throw error;
+      const images=(rows??[]).filter((row:any)=>String(row.mime_type??'').startsWith('image/')||/\.(png|jpe?g|webp|gif|avif)$/i.test(String(row.path??'')));
+      const {data:signed,error:signedError}=images.length?await supabase.storage.from('app-assets').createSignedUrls(images.map((row:any)=>row.path),3600):{data:[],error:null};
+      if(signedError)throw signedError;
+      const urls=new Map((signed??[]).filter((x:any)=>x.path&&x.signedUrl).map((x:any)=>[x.path,x.signedUrl]));
+      setRechargeBannerAssets(images.filter((row:any)=>urls.has(row.path)).map((row:any)=>({id:row.id,name:String(row.name||row.asset_key||row.path.split('/').pop()),url:String(urls.get(row.path))})));
+    }catch(e){toast(e instanceof Error?e.message:'تعذّر تحميل أصول البنرات');}
+    finally{setLoadingRechargeAssets(false);}
+  };
+  const saveRechargeBanner=async()=>{
+    if(!data?.roles.includes('admin'))return;
+    const asset=rechargeBannerAssets.find(x=>x.id===rechargeBannerAssetId);
+    if(!asset){toast('اختر أصل صورة للبنر أولاً');return;}
+    const raw=rechargeWhatsApp.trim();
+    const digits=raw.replace(/[^0-9]/g,'');
+    const whatsappUrl=raw.startsWith('https://')?raw:(digits?'https://wa.me/'+digits:'');
+    if(!whatsappUrl){toast('أدخل رقم واتساب مع مفتاح الدولة أو رابط واتساب كامل');return;}
+    setSavingRechargeBanner(true);
+    try{
+      const {error}=await (supabase as any).from('app_settings').upsert({key:'recharge_agent_banner',value:{enabled:true,asset_id:rechargeBannerAssetId,whatsapp_url:whatsappUrl}});
+      if(error)throw error;
+      await qc.invalidateQueries({queryKey:['cloud']});
+      setRechargeBannerEditorOpen(false);
+      toast.success('تم حفظ بنر وكالة الشحن ورابط واتساب');
+    }catch(e){toast(e instanceof Error?e.message:'تعذّر حفظ إعدادات البنر');}
+    finally{setSavingRechargeBanner(false);}
+  };
   const loadUserStorageImages=async()=>{
     if(!data?.profile?.id)return;
     setLoadingUserImages(true);
@@ -108,6 +148,20 @@ export function AgencyCenter({mode}:{mode:'agent'|'bd'|'host'|'recharge'}) {
   return <div className="pb-6"><SubHeader title={title} right={mode==='agent'&&allowed?<Button type="button" size="sm" variant="ghost" aria-label="إعدادات الوكالة" onClick={()=>setAgencySettingsOpen(v=>!v)}><Settings className="h-5 w-5"/></Button>:undefined}/><div className="space-y-3 px-3.5">
     <div className="vip-card relative flex items-center gap-2.5 overflow-hidden rounded-2xl p-3 pr-3 text-primary-foreground shadow-lg"><div className="grid h-[58px] w-[58px] shrink-0 place-items-center overflow-hidden rounded-full border-2 border-white/70 bg-white/15 shadow-md">{mode==='agent'&&agencyImageUrl?<img src={agencyImageUrl||undefined} alt="شعار الوكالة" className="h-full w-full rounded-full object-cover"/>:<img src={modeHeaderAsset||(mode==='recharge'?icons.recharge:mode==='bd'?icons.bd:icons.hostAgent)} alt="" className="h-12 w-12 object-contain"/>}</div><div className="min-w-0 flex-1"><p className="text-[9px] font-semibold tracking-wide text-white/75">{mode==='agent'?'وكالة المضيفين':title}</p><h2 className="mt-0.5 truncate text-[16px] font-black">{mode==='agent'&&ag?.name?ag.name:title}</h2><p className="mt-0.5 text-[9px] text-white/80">{mode==='agent'&&ag?.slogan?ag.slogan:(allowed?'مفعّل':'غير مفعّل')}</p></div></div>
     {allowed&&mode==='agent'&&<AgencyManagerDashboard snapshot={agencyDashboardQuery.data} loading={agencyDashboardQuery.isLoading} error={agencyDashboardQuery.error} onRetry={()=>void agencyDashboardQuery.refetch()}/>}
+    {mode==='recharge'&&rechargeBannerConfig['enabled']===true&&rechargeBannerAsset?.url&&String(rechargeBannerConfig['whatsapp_url']??'').startsWith('https://')&&<a href={String(rechargeBannerConfig['whatsapp_url'])} target="_blank" rel="noopener noreferrer" aria-label="التواصل مع وكيل الشحن عبر واتساب" className="block overflow-hidden rounded-2xl shadow-sm"><img src={rechargeBannerAsset.url} alt="تواصل مع وكيل الشحن عبر واتساب" className="aspect-[3/1] w-full object-cover"/></a>}
+    {mode==='recharge'&&data?.roles.includes('admin')&&<section className="surface space-y-2 rounded-xl p-3">
+      <div className="flex items-center justify-between gap-2"><b className="text-[12px]">بنر وكالة الشحن</b><Button type="button" size="sm" variant="outline" onClick={()=>{setRechargeBannerEditorOpen(v=>!v);if(!rechargeBannerAssets.length)void loadRechargeBannerAssets();}}>{rechargeBannerEditorOpen?'إغلاق':'إعدادات البنر'}</Button></div>
+      {rechargeBannerEditorOpen&&<>
+        <p className="text-[10px] text-muted-foreground">اختر أصل صورة مستقل من مكتبة الأصول؛ سيظهر بعرض الصفحة وبنفس مساحة بنر الرئيسية.</p>
+        <select className="h-10 w-full rounded-xl bg-secondary px-3 text-[11px]" value={rechargeBannerAssetId} disabled={loadingRechargeAssets} onChange={e=>setRechargeBannerAssetId(e.target.value)}>
+          <option value="">{loadingRechargeAssets?'جارٍ تحميل الأصول...':'اختر أصل البنر'}</option>
+          {rechargeBannerAssets.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+        <Button type="button" size="sm" variant="outline" disabled={loadingRechargeAssets} onClick={()=>void loadRechargeBannerAssets()}>تحديث الأصول</Button>
+        <Input className={input} dir="ltr" placeholder="رقم واتساب بمفتاح الدولة أو رابط wa.me" value={rechargeWhatsApp} onChange={e=>setRechargeWhatsApp(e.target.value)}/>
+        <Button className="w-full" disabled={savingRechargeBanner||!rechargeBannerAssetId||!rechargeWhatsApp.trim()} onClick={()=>void saveRechargeBanner()}>{savingRechargeBanner?'جارٍ الحفظ...':'حفظ البنر ورابط واتساب'}</Button>
+      </>}
+    </section>}
 
     {isPending&&<p className="text-center text-[12px]">جارٍ التحميل</p>}
     {isError&&<Button variant="outline" onClick={()=>void refetch()}>إعادة المحاولة</Button>}
