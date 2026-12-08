@@ -73,7 +73,7 @@ function bundledStorageUrl(value: string | null | undefined): string {
   if (!value) return '';
   const manifest = bundledStorageAssets as Record<string, string>;
   if (value.startsWith('media:')) {
-    const objectPath = value.slice(6).replace(/^\\/+/, '');
+    const objectPath = value.slice(6).replace(/^\/+/, '');
     return manifest[`media:${objectPath}`] ?? '';
   }
   try {
