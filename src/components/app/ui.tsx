@@ -176,9 +176,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     const id="svga-"+Math.random().toString(36).slice(2);
     let dead=false,shown=false;
     let endedHandle:{remove:()=>Promise<void>}|undefined;
-    const rect=element.getBoundingClientRect();
-    const top=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);
-    if(rect.width<2||rect.height<2||(top&&top!==element&&!element.contains(top))){setNativeFailed(true);return;}
+    if(!nativeImageIsUncovered(element)){setNativeFailed(true);return;}
     const bounds=()=>{const r=element.getBoundingClientRect();return{x:r.left,y:r.top,width:r.width,height:r.height};};
     const update=()=>{if(shown&&!dead)void NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);};
     void (async()=>{
