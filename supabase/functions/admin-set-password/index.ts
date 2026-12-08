@@ -16,7 +16,7 @@ Deno.serve(async (req: Request) => {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY");
     const authorization = req.headers.get("Authorization") ?? "";
-    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const token = authorization.replace(/^Bearer\s+/i, "");
     if (!url || !anonKey || !serviceKey || !token) return json({ error: "خدمة تغيير كلمة المرور غير مهيأة" }, 500);
 
     const callerClient = createClient(url, anonKey, { auth: { autoRefreshToken: false, persistSession: false } });
