@@ -51,6 +51,8 @@ export const WEIGHTS: Record<ItemId, number> = {
 
 /** A player may bet on at most this many of the eight foods in one round. */
 export const MAX_BET_ITEMS = 6;
+/** Server-side hard cap; the UI must stop a round before this amount. */
+export const MAX_ROUND_STAKE = 20_000_000;
 
 export const CHIPS = [1_000, 5_000, 20_000, 100_000] as const;
 export const PREPARE_SECONDS = 4;
@@ -86,7 +88,7 @@ export function activeGroup(bets: Bets): GroupId | null {
   return null;
 }
 
-export type BetBlock = "group" | "max" | "balance";
+export type BetBlock = "group" | "max" | "balance" | "round_limit";
 
 /** Why a tap cannot be added to the round's bets, or null when it can. */
 export function betBlock(
@@ -107,6 +109,7 @@ export function betBlock(
     }
   }
   if (chosen.length + added.length > MAX_BET_ITEMS) return "max";
+  if (totalStaked(bets) + chip * items.length > MAX_ROUND_STAKE) return "round_limit";
   if (balance < chip * items.length) return "balance";
   return null;
 }
