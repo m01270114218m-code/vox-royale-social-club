@@ -220,13 +220,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   // let outdated installs bypass the gate by staying on /login.
   const mustUpdate = updateRequired && !isAdmin;
   if(mustUpdate || (blocked&&!isPublic&&!isAdmin))return <div dir="rtl" className="mx-auto flex min-h-screen max-w-[440px] flex-col items-center justify-center gap-4 bg-background px-6 text-center"><img src={ui.castle} alt={appName} className="h-24 w-24 object-contain"/><h1 className="text-xl font-black text-navy">{cloud?.profile?.banned?'الحساب محظور':m['enabled']===true?'التطبيق تحت الصيانة':'تحديث مطلوب'}</h1><p className="text-sm text-muted-foreground">{m['enabled']===true?String(m['message']??'نعود إليك قريبًا'):''}</p>{typeof u['url']==='string'&&/^https:\/\//.test(u['url'])&&m['enabled']!==true&&<Button asChild><a href={u['url']} rel="noopener noreferrer">تحديث التطبيق</a></Button>}</div>;
-  if ((auth === null || auth === undefined) && !isPublic) return (
-    <div dir="rtl" className="mx-auto flex min-h-screen max-w-[440px] flex-col items-center justify-center gap-3 bg-night px-6 text-center text-white">
-      <img src={ui.castle} alt={appName} className="h-20 w-20 animate-pulse object-contain" />
-      <p className="text-sm font-bold">جاري تجهيز التطبيق...</p>
-      <p className="text-xs text-white/60">يتم استعادة اتصال الحساب</p>
-    </div>
-  );
+  // Keep startup visually silent while Supabase restores the local session.
+  // Once resolved, unauthenticated users see only Login; authenticated users
+  // land directly on the rooms page without an interstitial/loading screen.
+  if (auth === undefined) return null;
+  if (auth === null && !isPublic) return null;
   const showNav = MAIN.includes(path);
   const party = path === "/" || path === "/mine" || path === "/events";
   const counts = unreadByKind(cloud?.notifications ?? [], cloud?.profile?.id, seen);
@@ -243,7 +241,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {activeRoom && cloud && roomExists(activeRoom) && !isLogin && !(activeRoomDbId && cloud?.roomControls.some(r=>r.room_id===activeRoomDbId&&r.banned)) && <RoomView key={activeRoom} id={activeRoom} minimized={!routeRoom || isUserProfile} />}
       {!routeRoom && session && cloud && roomExists(session) && !isLogin && <MiniRoom id={session} lifted={showNav} />}
       {auth && !isLogin && !routeRoom && <DailyCard />}
-      <SplashAd />
+      {auth && <SplashAd />}
       {showNav && (
         <nav className="nav-ice nav-shadow fixed bottom-0 left-1/2 z-40 flex h-[62px] w-full max-w-[440px] -translate-x-1/2 items-end justify-around rounded-t-[22px] pb-1.5 text-primary-foreground">
           {tabs.map((t) => (
