@@ -112,7 +112,7 @@ public class NativeMedia extends Plugin {
                 if(view==null){view=new ImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
                 view.setScaleType("cover".equals(call.getString("fit","contain"))?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER);
                 place(view,call);
-                Glide.with(getActivity()).load(Uri.parse(cachedUrl)).dontAnimate().listener(new RequestListener<Drawable>() {
+                Glide.with(getActivity()).load(Uri.parse(cachedUrl)).listener(new RequestListener<Drawable>() {
                     @Override public boolean onLoadFailed(@Nullable GlideException error,Object model,Target<Drawable> target,boolean first) {
                         call.reject("Glide could not decode cached image",error); return false;
                     }
