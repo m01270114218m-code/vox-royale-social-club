@@ -103,7 +103,7 @@ function Home() {
         </div>
 
         <div className="space-y-2.5 pb-3">
-          {list.map((r) => <RoomCard key={r.id} r={r} meta={r.dbId ? roomCardMeta.get(r.dbId) : undefined} />)}
+          {list.map((r) => <RoomCard key={r.id} r={r} meta={r.dbId ? roomCardMeta.get(r.dbId) : undefined} roomMedia={profile.roomMedia} />)}
           {!list.length && <p className="py-10 text-center text-muted-foreground">لا توجد غرف في هذه الدولة الآن</p>}
         </div>
       </div>
