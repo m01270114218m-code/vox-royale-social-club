@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { VipChip } from "./ui";
+import { Avatar, VipChip } from "./ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search, AudioLines, X } from "lucide-react";
 import { images, roomById, roomExists, ui, appName, type Room } from "./data";
@@ -227,7 +227,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {tabs.map((t) => (
             <Link key={t.to} to={t.to} replace className="relative flex w-20 flex-col items-center">
               <span className={`relative grid place-items-center rounded-full transition-all duration-200 ${t.active ? "-mt-5 h-[50px] w-[50px] gold-bg shadow-lg ring-2 ring-secondary" : "h-9 w-9 opacity-75 grayscale-[35%]"}`}>
-                <img src={t.img} alt="" className={t.round ? `rounded-full object-cover ${t.active ? "h-[42px] w-[42px]" : "h-8 w-8 border border-secondary"}` : t.active ? "h-9 w-9" : "h-8 w-8"} />
+                {t.round ? <Avatar img={t.img} size={t.active ? 42 : 32} ring={t.active ? "border-2 border-secondary" : "border border-secondary"} /> : <img src={t.img} alt="" className={t.active ? "h-9 w-9" : "h-8 w-8"} />}
                 {t.badge > 0 && <Badge n={Math.min(99, t.badge)} />}
               </span>
               <span className={`mt-0.5 text-[11px] font-bold ${t.active ? "" : "opacity-75"}`}>{t.label}</span>
