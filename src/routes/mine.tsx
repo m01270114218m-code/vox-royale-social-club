@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Plus, Settings2, DoorOpen } from "lucide-react";
-import { IceHeader, PartyTabs, RoomCard } from "@/components/app/AppShell";
+import { buildRoomCardMeta, IceHeader, PartyTabs, RoomCard } from "@/components/app/AppShell";
 import { images } from "@/components/app/data";
 import { useCloud } from "@/components/app/cloud";
 import { RoomForm } from "@/components/app/RoomForm";
@@ -17,6 +17,7 @@ function Mine() {
   const [t, setT] = useState(0);
   const [form, setForm] = useState(false);
   const my = data?.myRoom ?? null;
+  const roomCardMeta = useMemo(() => buildRoomCardMeta(data?.roomControls ?? [], data?.assets ?? []), [data?.roomControls, data?.assets]);
   const uid = String(data?.profile?.uid ?? "");
   const others = (data?.roomList ?? []).filter((r) => r.id !== my?.id);
   const lists = [[], [], others];
@@ -60,7 +61,7 @@ function Mine() {
           ))}
         </div>
         <div className="space-y-2.5 pb-3">
-          {lists[t]!.map((r) => <RoomCard key={r.id + t} r={r} />)}
+          {lists[t]!.map((r) => <RoomCard key={r.id + t} r={r} meta={r.dbId ? roomCardMeta.get(r.dbId) : undefined} />)}
           {!lists[t]!.length && <p className="py-10 text-center text-[13px] text-muted-foreground">{empty[t]}</p>}
         </div>
       </div>
