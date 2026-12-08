@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useCloud, useCloudActions } from './cloud';
-import { Button, Block, Empty, Field, Input, Pills, fieldClass } from './admin-kit';
+import { Button, Block, Empty, Field, Input, fieldClass } from './admin-kit';
 import { toast } from './toast';
 
 type Tab = 'gifts' | 'finance' | 'packages' | 'payments' | 'agents' | 'agencies' | 'targets' | 'withdrawals' | 'sections';
