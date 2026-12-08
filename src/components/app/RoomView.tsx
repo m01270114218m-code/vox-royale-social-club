@@ -90,7 +90,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const myRole: Role = room.ownerId === cloud?.profile?.id || room.hostId === "me" ? "owner" : cloud?.roles.includes("admin") ? "admin" : "member";
   // rooms owned by real users have no simulated guests
   const hostHere = room.hostId === "me";
-  const cloudMembers=cloud?.profiles.filter(p=>p.id!==cloud.profile?.id&&!p.banned).map(p=>p.id) ?? [];
   // Mic/seat artwork is room-authoritative. The room owner's active VIP tier can override the equipped seat.
   const roomOwnerId = room.ownerId || room.hostId;
   const roomOwnerProfile = cloud?.profiles.find(p => p.id === roomOwnerId) || (cloud?.profile?.id === roomOwnerId ? cloud.profile : null);
@@ -1115,9 +1114,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     missing.forEach(uid => hydratedRoomProfilesRef.current.add(uid));
     let cancelled = false;
     void fetchCloudProfilesByIds(missing).then(rows => {
-      if (cancelled || !rows.length) return;
+      if (cancelled || !rows.length) {
+        // A room switch may cancel this request. Do not leave IDs marked as
+        // hydrated when their records were never merged into the cloud cache.
+        missing.forEach(uid => hydratedRoomProfilesRef.current.delete(uid));
+        return;
+      }
       queryClient.setQueryData(["cloud", cloudProfile?.id ?? "public"], (current: any) => {
-        if (!current) return current;
+        if (!current) {
+          missing.forEach(uid => hydratedRoomProfilesRef.current.delete(uid));
+          return current;
+        }
         const byId = new Map((current.profiles ?? []).map((profile: any) => [String(profile.id), profile]));
         for (const row of rows) byId.set(String(row.id), row);
         return { ...current, profiles: [...byId.values()].slice(-500) };
@@ -1597,6 +1604,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         // This avoids stale profile snapshots and never displays account lifetime totals.
         if (event.id && !seenRoomGiftPointEventsRef.current.has(event.id)) {
           seenRoomGiftPointEventsRef.current.add(event.id);
+          if (seenRoomGiftPointEventsRef.current.size > 500) {
+            const oldest = seenRoomGiftPointEventsRef.current.values().next().value;
+            if (oldest) seenRoomGiftPointEventsRef.current.delete(oldest);
+          }
           void (async () => {
             // The ledger is protected by RLS; use the narrow security-definer
             // RPC so the client can read only the confirmed points for this event.
