@@ -696,6 +696,10 @@ export type Database = {
       farm_wheel_top_players_today: {
         Args: { p_limit?: number }
         Returns: { name: string; total: number; is_me: boolean }[]
+      },
+      farm_wheel_shared_state: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
     }
     Enums: {
