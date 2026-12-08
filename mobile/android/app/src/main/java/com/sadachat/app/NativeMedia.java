@@ -1,6 +1,7 @@
 package com.sadachat.app;
 
 import android.net.Uri;
+import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -11,6 +12,10 @@ import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import com.bumptech.glide.Glide;
+import com.bumptech.glide.load.DataSource;
+import com.bumptech.glide.load.engine.GlideException;
+import com.bumptech.glide.request.RequestListener;
+import com.bumptech.glide.request.target.Target;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -78,8 +83,14 @@ public class NativeMedia extends Plugin {
                 if(view==null){view=new ImageView(getActivity());view.setBackgroundColor(android.graphics.Color.TRANSPARENT);surfaces.put(id,view);}
                 view.setScaleType("cover".equals(call.getString("fit","contain"))?ImageView.ScaleType.CENTER_CROP:ImageView.ScaleType.FIT_CENTER);
                 place(view,call);
-                Glide.with(getActivity()).load(url).dontAnimate().into(view);
-                JSObject result=new JSObject();result.put("id",id);call.resolve(result);
+                Glide.with(getActivity()).load(url).dontAnimate().listener(new RequestListener<Drawable>() {
+                    @Override public boolean onLoadFailed(@Nullable GlideException error,Object model,Target<Drawable> target,boolean first) {
+                        call.reject("Glide could not decode image",error); return false;
+                    }
+                    @Override public boolean onResourceReady(Drawable resource,Object model,Target<Drawable> target,DataSource source,boolean first) {
+                        JSObject result=new JSObject(); result.put("id",id); call.resolve(result); return false;
+                    }
+                }).into(view);
             } catch(Exception error){call.reject("Glide image/GIF view failed",error);}
         });
     }
