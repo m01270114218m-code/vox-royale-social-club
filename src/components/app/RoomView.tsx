@@ -2154,6 +2154,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const heartPolicy = (cloud as any)?.giftRewardPolicies?.find((policy:any)=>policy.category==='ordinary');
             const heartIconAsset = heartPolicy?.heart_icon_asset_id ? cloud?.assets.find(asset=>asset.id===heartPolicy.heart_icon_asset_id) : undefined;
             const receivedGiftPoints = Number((micVipProfile as any)?.gift_received_points ?? 0);
+            const compactGiftPoints = Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1}).format(receivedGiftPoints);
             const heartColor = typeof heartPolicy?.heart_color==='string' ? heartPolicy.heart_color : '#ef476f';
             const heartVisible = heartPolicy?.heart_visible !== false;
             const micTierRaw = u ? vipTierMap[String(Math.max(0, Number(u.vip ?? 0)))] : undefined;
@@ -2203,6 +2204,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && s.uid && <span className="absolute -bottom-0.5 right-0"><RoleBadge role={roleOf(s.uid)} className="h-3.5 w-3.5" /></span>}
+                  {u && heartVisible && <span title={`إجمالي نقاط الهدايا المستلمة: ${receivedGiftPoints.toLocaleString('en')}`} className="relative z-[15] -mt-1 flex items-center gap-0.5 rounded-full bg-night/80 px-1.5 py-[2px] text-[8px] font-black leading-none text-white shadow" style={{color:heartColor}}>{heartIconAsset?.url?<img src={heartIconAsset.url} alt="" className="h-2.5 w-2.5 object-contain"/>:<span aria-hidden="true">♥</span>}<span>{compactGiftPoints}</span></span>}
                   {e && <span className="emoji-pop pointer-events-none absolute z-20" style={{ width: 48 * e.scale, height: 48 * e.scale }}><Media key={e.k} src={e.img} mime={e.mime} alt="" className="h-full w-full object-contain" /></span>}
                   {isTyping && !e && (
                     <span className="typing-bubble pop-in absolute -top-5 left-1/2 z-10 flex h-4 -translate-x-1/2 items-center gap-[2px] rounded-full px-1.5">
