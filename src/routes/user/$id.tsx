@@ -17,6 +17,11 @@ export const Route = createFileRoute("/user/$id")({
 
 function UserPage() {
   const {data}=useCloud();
+  const settings = data?.settings ?? [];
+  const profiles = data?.profiles ?? [];
+  const assets = data?.assets ?? [];
+  const catalog = data?.catalog ?? [];
+  const follows = data?.follows ?? [];
   const queryClient=useQueryClient();
   const { id } = Route.useParams();
   const p = useProfile();
@@ -68,24 +73,24 @@ function UserPage() {
   }, [id, cachedUser]);
   const u = cachedUser ?? loadedUser;
   if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">جاري تحميل الملف الشخصي…</p></div>;
-  const vipSettingsRaw = data?.settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value;
+  const vipSettingsRaw = settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value;
   const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === "object" && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
   const vipTierMap = vipSettings["tiers"] && typeof vipSettings["tiers"] === "object" && !Array.isArray(vipSettings["tiers"]) ? vipSettings["tiers"] as Record<string, unknown> : {};
   const vipTierRaw = vipTierMap[String(u.vip)];
   const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
-  const vipProfile = data?.profiles.find((profile) => profile.id === u.id || String(profile.uid) === String(u.uid));
+  const vipProfile = profiles.find((profile) => profile.id === u.id || String(profile.uid) === String(u.uid));
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
   const userCardSettingRaw = data?.settings.find((setting: { key?: string }) => setting.key === "user_profile_cards")?.value;
   const userCardSetting = userCardSettingRaw && typeof userCardSettingRaw === "object" && !Array.isArray(userCardSettingRaw) ? userCardSettingRaw as Record<string, unknown> : {};
   const userCardMap = userCardSetting["by_user"] && typeof userCardSetting["by_user"] === "object" && !Array.isArray(userCardSetting["by_user"]) ? userCardSetting["by_user"] as Record<string, unknown> : {};
   const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : undefined) ?? userCardMap[u.id] ?? "");
-  const assignedProfileCard = assignedProfileCardId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === assignedProfileCardId && asset.url) : undefined;
+  const assignedProfileCard = assignedProfileCardId ? assets.find((asset: { id: string; url?: string }) => asset.id === assignedProfileCardId && asset.url) : undefined;
   const vipProfileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
   const vipProfileCard = vipProfileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === vipProfileCardAssetId && asset.url) : undefined;
   const profileCardAsset = assignedProfileCard || vipProfileCard;
   const self = id === "me";
-  const following = (data?.follows ?? []).some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
-  const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? data?.catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
+  const following = follows.some((f: { follower_id: string; following_id: string }) => f.follower_id === data?.profile?.id && f.following_id === u.id);
+  const cloudItem = (value: string | null, kind: string) => value?.startsWith("cloud-") ? catalog.find(item => item.id === value.slice(6) && item.kind === kind && item.enabled) : undefined;
   const cloudFrame = cloudItem(u.frame, "frame"), cloudEntry = cloudItem(u.entry, "entry"), cloudBubble = cloudItem(u.bubble, "bubble");
   const items = [
     cloudFrame?.url ? { l: "إطار", img: cloudFrame.url, n: cloudFrame.name } : u.frame && frames[u.frame] && { l: "إطار", img: frames[u.frame]?.img ?? '', n: frames[u.frame]?.n ?? '' },
