@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
-import { IceHeader, PartyTabs, RoomCard } from "@/components/app/AppShell";
+import { buildRoomCardMeta, IceHeader, PartyTabs, RoomCard } from "@/components/app/AppShell";
 import { ui } from "@/components/app/data";
 import { LiveCatalog } from "@/components/app/LiveCatalog";
 import { useCloud } from "@/components/app/cloud";
@@ -44,6 +44,7 @@ function Home() {
     try { await refetch(); } finally { setRefreshing(false); }
   };
   const liveList = data?.roomList ?? [];
+  const roomCardMeta = useMemo(() => buildRoomCardMeta(data?.roomControls ?? [], data?.assets ?? []), [data?.roomControls, data?.assets]);
   const [c, setC] = useState("all");
   const allUsers = [meAsUser(profile)];
   const topWealth = [...allUsers].sort((a, b) => b.wealth - a.wealth).slice(0, 2).map((u) => u.avatar);
@@ -102,7 +103,7 @@ function Home() {
         </div>
 
         <div className="space-y-2.5 pb-3">
-          {list.map((r) => <RoomCard key={r.id} r={r} />)}
+          {list.map((r) => <RoomCard key={r.id} r={r} meta={r.dbId ? roomCardMeta.get(r.dbId) : undefined} />)}
           {!list.length && <p className="py-10 text-center text-muted-foreground">لا توجد غرف في هذه الدولة الآن</p>}
         </div>
       </div>
