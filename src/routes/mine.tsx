@@ -5,6 +5,7 @@ import { buildRoomCardMeta, IceHeader, PartyTabs, RoomCard } from "@/components/
 import { images } from "@/components/app/data";
 import { useCloud } from "@/components/app/cloud";
 import { RoomForm } from "@/components/app/RoomForm";
+import { useProfile } from "@/components/app/profile";
 
 export const Route = createFileRoute("/mine")({
   head: () => ({ meta: [{ title: "غرفتي | الوحدة العربية" }, { name: "description", content: "أنشئ غرفتك الخاصة برقم حسابك وتابع الغرف التي زرتها" }, { property: "og:title", content: "غرفتي | الوحدة العربية" }, { property: "og:description", content: "أنشئ غرفتك الخاصة برقم حسابك وتابع الغرف التي زرتها" }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
@@ -13,6 +14,7 @@ export const Route = createFileRoute("/mine")({
 
 function Mine() {
   const { data } = useCloud();
+  const profile = useProfile();
   const nav = useNavigate();
   const [t, setT] = useState(0);
   const [form, setForm] = useState(false);
@@ -61,7 +63,7 @@ function Mine() {
           ))}
         </div>
         <div className="space-y-2.5 pb-3">
-          {lists[t]!.map((r) => <RoomCard key={r.id + t} r={r} meta={r.dbId ? roomCardMeta.get(r.dbId) : undefined} />)}
+          {lists[t]!.map((r) => <RoomCard key={r.id + t} r={r} meta={r.dbId ? roomCardMeta.get(r.dbId) : undefined} roomMedia={profile.roomMedia} />)}
           {!lists[t]!.length && <p className="py-10 text-center text-[13px] text-muted-foreground">{empty[t]}</p>}
         </div>
       </div>
