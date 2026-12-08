@@ -1577,7 +1577,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
         if (String(event.room_id) === String(roomDbId)) {
           if (!event.created_at || Date.parse(event.created_at) >= Date.now() - 7 * 86400000) setWeeklyGiftCoins(value => value + Math.max(0, Number(event.total_price) || 0));
-          const seatIndex = seatsRef.current.findIndex((seat) => seat.uid === receiverId);
           push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
           const root = roomRef.current?.getBoundingClientRect();
           const receiverSeatIndex = seatsRef.current.findIndex((seat) => seat.uid === receiverId);
