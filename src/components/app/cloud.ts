@@ -66,6 +66,27 @@ export async function signedAsset(path: string) {
 
 /** Resolve profile uploads stored as media:<path> references in the private media bucket. */
 const signedMedia = new Map<string, { url: string; until: number }>();
+/** Return the APK copy for any Storage object whose bucket/path is bundled. */
+function bundledStorageUrl(value: string | null | undefined): string {
+  if (!value) return '';
+  const manifest = bundledStorageAssets as Record<string, string>;
+  if (value.startsWith('media:')) {
+    const objectPath = value.slice(6).replace(/^\\/+/, '');
+    return manifest[`media:${objectPath}`] ?? '';
+  }
+  try {
+    const parsed = new URL(value);
+    const marker = '/storage/v1/object/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index < 0) return '';
+    const parts = parsed.pathname.slice(index + marker.length).split('/');
+    if (['sign', 'public', 'authenticated'].includes(parts[0] ?? '')) parts.shift();
+    const bucket = parts.shift();
+    if (!bucket) return '';
+    const objectPath = decodeURIComponent(parts.join('/'));
+    return manifest[`${bucket}:${objectPath}`] ?? '';
+  } catch { return ''; }
+}
 const mediaStoragePath = (value: string): string | null => {
   const raw = String(value ?? '').trim();
   if (!raw) return null;
@@ -116,6 +137,8 @@ export async function signMediaMany(values: string[]) {
   await Promise.all(workers);
   return (value: string | null | undefined) => {
     if (!value) return '';
+    const packaged = bundledStorageUrl(value);
+    if (packaged) return packaged;
     const path = mediaStoragePath(value);
     if (!path) return value;
     return signedMedia.get(path)?.url ?? '';
@@ -331,7 +354,10 @@ export async function fetchCloud() {
     ? [...new Map([...activeAssetRows, ...referencedRows].map(a => [String(a.id), a])).values()]
     : signableRows;
   const art = displayAssetRows.map(a => {
-    const base = url(a.path);
+    // Prefer the immutable APK mapping by Supabase UUID, then asset_key/path.
+    // A packaged asset never waits for URL signing or a Storage round trip.
+    const manifest = bundledStorageAssets as Record<string, string>;
+    const base = manifest[`id:${a.id}`] || manifest[`asset-key:${a.asset_key ?? ''}`] || url(a.path);
     let versionedUrl = base;
     if (base) {
       try {
