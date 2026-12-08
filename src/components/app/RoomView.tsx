@@ -137,6 +137,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [micOn, setMicOn] = useState(false);
   const [membershipReady, setMembershipReady] = useState(false);
   const [roomMemberIds, setRoomMemberIds] = useState<string[]>([]);
+  // Keep the latest roster available to realtime handlers without rebuilding
+  // the typing/stealth channel every time someone joins or leaves.
+  const roomMemberIdsRef = useRef(roomMemberIds);
+  roomMemberIdsRef.current = roomMemberIds;
   const [stealthMemberIds, setStealthMemberIds] = useState<string[]>([]);
   const canInspectStealth = !!cloud?.roles.some(role => role === "admin" || role === "super_admin");
   const [bannedMembers, setBannedMembers] = useState<{ user_id: string; created_at: string }[]>([]);
@@ -1093,7 +1097,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     void loadMembers();
     // Realtime updates are immediate; this slower fallback is only for a
     // dropped channel and avoids a room-member RPC every 15 seconds per viewer.
-    const timer = window.setInterval(() => { void loadMembers(); }, 30000);
+    const timer = window.setInterval(() => { void loadMembers(); }, 60000);
     return () => { cancelled = true; window.clearInterval(timer); void supabase.removeChannel(channel); };
   }, [live, roomDbId, membershipReady, roomMicCount]);
 
@@ -1122,7 +1126,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     channel.on("broadcast", { event: "typing" }, ({ payload }) => {
       const userId = String((payload as { user_id?: unknown })?.user_id ?? "");
       const active = (payload as { typing?: unknown })?.typing === true;
-      if (!userId || userId === cloud.profile?.id || !roomMemberIds.includes(userId)) return;
+      if (!userId || userId === cloud.profile?.id || !roomMemberIdsRef.current.includes(userId)) return;
       const existing = typingTimers.current.get(userId);
       if (existing) window.clearTimeout(existing);
       if (active) {
@@ -1202,7 +1206,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setTypingUids(new Set());
       void supabase.removeChannel(channel);
     };
-  }, [live, roomDbId, membershipReady, cloud?.profile?.id, roomMemberIds.join("|")]);
+  }, [live, roomDbId, membershipReady, cloud?.profile?.id, canInspectStealth]);
 
   // Restore chat history and receive every new room message through Supabase Realtime.
   useEffect(() => {
