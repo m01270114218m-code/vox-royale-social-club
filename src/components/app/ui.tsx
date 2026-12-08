@@ -517,12 +517,7 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     };
     const originalVisibility = element.style.visibility;
     element.style.visibility = "visible";
-    const r = element.getBoundingClientRect();
-    const points = [[.15,.15],[.5,.15],[.85,.15],[.15,.5],[.5,.5],[.85,.5],[.15,.85],[.5,.85],[.85,.85]];
-    const clear = r.width > 2 && r.height > 2 && points.every(([px,py]) => {
-      const top = document.elementFromPoint(r.left + r.width * px!, r.top + r.height * py!);
-      return !top || top === element || element.contains(top);
-    });
+    const clear = nativeImageIsUncovered(element);
     element.style.visibility = originalVisibility;
     if (!clear) { setNativeVideoFailed(true); return; }
     const update = () => {
