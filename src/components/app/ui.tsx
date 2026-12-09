@@ -355,8 +355,9 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** SVGA animation with the full Web player so embedded SVGA audio is supported.
- * The lightweight renderer remains a fallback for files the classic parser cannot decode.
+/** SVGA animation using the full audio-capable SVGAPlayer-Web engine.
+ * The lightweight "svga" package is intentionally not used because it cannot
+ * decode/play embedded SVGA audio tracks.
  */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
@@ -366,53 +367,53 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     const element=ref.current;
     if(!element)return;
     let dead=false;
-    let stop:(()=>void)|undefined;
-    const startLite=async()=>{
-      const {Parser,Player}=await import('svga');
-      const parser=new Parser();
-      const video=await parser.load(src);
-      if(dead||!ref.current){parser.destroy();return;}
-      const player=new Player({container:ref.current,loop:loop?0:1,isCacheFrames:true,isOpenNoExecutionDelay:true});
-      await player.mount(video);
-      player.onEnd=()=>ended.current?.();
-      player.start();
-      ready.current?.();
-      stop=()=>{player.stop();player.clear();player.destroy();parser.destroy();};
-      if(dead)stop();
-    };
-    const startFullPlayer=async()=>{
-      // SVGAPlayer-Web reads embedded audio tracks through Howler globals.
-      // Load Howler first, then the classic player, matching the official SDK order.
-      const {Howl,Howler}=await import('howler');
-      const browserWindow=window as any;
-      browserWindow.Howl=Howl;
-      browserWindow.Howler=Howler;
-      const legacyModule=await import('svgaplayerweb');
-      const legacy=browserWindow.SVGA??(legacyModule as any).default??legacyModule;
-      if(!legacy?.Parser||!legacy?.Player)throw new Error('Full SVGA player did not expose Parser/Player');
-      const parser=new legacy.Parser(element);
-      const player=new legacy.Player(element);
-      player.loops=loop?0:1;
-      player.clearsAfterStop=true;
-      player.onFinished(()=>{if(!loop)ended.current?.();});
-      stop=()=>{try{player.stopAnimation(true);player.clear();}catch{/* player may not have mounted yet */}};
-      parser.load(src,(videoItem:any)=>{
-        if(dead){stop?.();return;}
-        player.setVideoItem(videoItem);
-        player.startAnimation();
-        ready.current?.();
-      },(error:any)=>{
+    let parser:any;
+    let player:any;
+    let readySent=false;
+    const notifyReady=()=>{if(!readySent){readySent=true;ready.current?.();}};
+    void (async()=>{
+      try{
+        // SVGAPlayer-Web 2.3.2 requires Howler globals for embedded audio.
+        const {Howl,Howler}=await import('howler');
+        const browserWindow=window as any;
+        browserWindow.Howl=Howl;
+        browserWindow.Howler=Howler;
+        const module=await import('svgaplayerweb');
+        const SVGA=browserWindow.SVGA??(module as any).default??module;
+        if(!SVGA?.Parser||!SVGA?.Player)throw new Error('SVGAPlayer-Web audio engine is unavailable');
+        parser=new SVGA.Parser(element);
+        player=new SVGA.Player(element);
+        player.loops=loop?0:1;
+        player.clearsAfterStop=true;
+        player.onFinished(()=>{if(!loop)ended.current?.();});
+        parser.load(src,(videoItem:any)=>{
+          if(dead){try{player?.stopAnimation(true);player?.clear();}catch{};return;}
+          try{
+            player.setVideoItem(videoItem);
+            player.startAnimation();
+            notifyReady();
+          }catch(error){
+            console.error('[assets] SVGA playback failed:',error);
+            notifyReady();
+          }
+        },(error:any)=>{
+          if(dead)return;
+          console.error('[assets] SVGA audio-capable player could not parse this file:',error);
+          notifyReady();
+        });
+      }catch(error){
         if(dead)return;
-        console.warn('[assets] Full SVGA player failed; using lightweight renderer:',error);
-        void startLite().catch(fallbackError=>{console.warn('[assets] SVGA fallback failed:',fallbackError);ready.current?.();});
-      });
+        console.error('[assets] SVGA audio-capable player failed to initialize:',error);
+        notifyReady();
+      }
+    })();
+    return()=>{
+      dead=true;
+      try{player?.stopAnimation(true);}catch{}
+      try{player?.clearDynamicObjects?.();}catch{}
+      try{player?.clear();}catch{}
+      try{parser?.destroy?.();}catch{}
     };
-    void startFullPlayer().catch(error=>{
-      if(dead)return;
-      console.warn('[assets] Full SVGA player unavailable; using lightweight renderer:',error);
-      void startLite().catch(fallbackError=>{console.warn('[assets] SVGA fallback failed:',fallbackError);ready.current?.();});
-    });
-    return()=>{dead=true;stop?.();};
   },[src,loop]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
