@@ -241,7 +241,11 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
           player=activePlayer;
           activePlayer.loops=loop?0:1;
           activePlayer.clearsAfterStop=true;
-          activePlayer.setContentMode?.("AspectFit");
+          // Avatar frames must occupy the complete legacy frame box.
+          // AspectFit letterboxes portrait/wide SVGA canvases and leaves the
+          // visible ring tiny and offset; Fill maps the animation to the exact
+          // square frame bounds around the avatar.
+          activePlayer.setContentMode?.("Fill");
           activePlayer.onFinished(()=>ended.current?.());
           activePlayer.setVideoItem(video);
           activePlayer.startAnimation();
