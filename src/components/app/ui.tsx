@@ -129,15 +129,14 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
     ? (directFrameAsset?.mime || cloudFrame?.mime || linkedFrameAsset?.mime || '')
     : '';
   const framePresentation = linkedFrameAsset?.presentation as Record<string, unknown> | undefined;
-  const frameAssetScale = Math.max(0.1, Math.min(10, Number(framePresentation?.['frame_size'] ?? framePresentation?.['display_scale'] ?? 1) || 1));
   const framePlaybackRate = Math.max(0.1, Math.min(10, Number(framePresentation?.['animation_speed'] ?? 1) || 1));
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
-  // Preserve the original frame dimensions and centered placement.
-  const fs = Math.round(actualSize * 1.42 * frameScale * frameAssetScale);
+  // Match the original avatar-frame geometry used before the SVGA player migration.
+  const fs = Math.round(actualSize * 1.42 * frameScale);
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
   const avatarIsPackaged = isPackagedAsset(avatarSrc);
   return (
@@ -261,8 +260,6 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     })();
     return()=>{
       dead=true;
-      resizeObserver?.disconnect();
-      window.removeEventListener("resize",syncCanvasTransform);
       if(player){player.stopAnimation();player.clear();}
     };
   },[src,loop,android,nativeFailed]);
