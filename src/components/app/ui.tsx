@@ -180,9 +180,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     let stop:(()=>void)|undefined;
     void (async()=>{
       const [{Parser:LegacyParser,Player:LegacyPlayer},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
-        import('svga'),
-        import('howler'),
-        import('svgaplayerweb')
+        import('svga'),import('howler'),import('svgaplayerweb')
       ]);
       if(dead)return;
       (window as Window & {Howl?:typeof Howl}).Howl=Howl;
@@ -196,46 +194,60 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       stop=()=>{
         if(stopped)return;
         stopped=true;
-        try{audioPlayer?.stopAnimation(true);audioPlayer?.clear();}catch{/* audio player already released */}
-        try{legacyPlayer?.destroy();}catch{/* legacy player already released */}
-        try{legacyParser.destroy();}catch{/* legacy parser already released */}
+        try{audioPlayer?.stopAnimation(true);audioPlayer?.clear();}catch{/* already released */}
+        try{legacyPlayer?.destroy();}catch{/* already released */}
+        try{legacyParser.destroy();}catch{/* already released */}
       };
       try{
+        // Start both decoders immediately, but do not make the visible legacy
+        // animation wait for the audio decoder to finish.
         const audioVideoPromise=new Promise<Parameters<InstanceType<typeof AudioPlayer>['setVideoItem']>[0]>((resolve,reject)=>{
           audioParser.load(src,resolve,reject);
         });
-        const [legacyVideo,audioVideo]=await Promise.all([
-          legacyParser.load(src),
-          audioVideoPromise
-        ]);
+        const legacyVideo=await legacyParser.load(src);
         if(dead){stop();return;}
 
-        // The legacy player creates the original canvas and owns its intrinsic
-        // sizing/layout. The audio-capable player paints into that SAME canvas,
-        // so there is no hidden legacy layer or independently sized overlay.
         legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead){stop();return;}
-        const legacyCanvas=host.querySelector('canvas');
-        if(!legacyCanvas)throw new Error('Legacy SVGA canvas was not created');
-        audioPlayer=new AudioPlayer(legacyCanvas);
-        audioPlayer.loops=loop?0:1;
-        audioPlayer.clearsAfterStop=false;
-        audioPlayer.setContentMode('AspectFit');
-        audioPlayer.setVideoItem(audioVideo);
-        audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
-        if(dead){stop();return;}
-        // Do not start the legacy renderer: it only establishes the original
-        // canvas footprint. The new player is the sole visible renderer/audio.
-        audioPlayer.startAnimation();
+        const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
+        if(!legacyCanvas)throw new Error('SVGA layout canvas was not created');
+        // Immediate visible fallback: first frame/animation appears as soon as
+        // the legacy decoder is ready, while the audio-capable decoder finishes.
+        legacyPlayer.start();
         ready.current?.();
+
+        try{
+          const audioVideo=await audioVideoPromise;
+          if(dead)return;
+          const overlay=document.createElement('canvas');
+          overlay.className='absolute inset-0 h-full w-full object-contain pointer-events-none';
+          overlay.style.position='absolute';
+          overlay.style.inset='0';
+          overlay.style.width='100%';
+          overlay.style.height='100%';
+          overlay.style.pointerEvents='none';
+          host.style.position=window.getComputedStyle(host).position==='static'?'relative':window.getComputedStyle(host).position;
+          host.appendChild(overlay);
+          audioPlayer=new AudioPlayer(overlay);
+          audioPlayer.loops=loop?0:1;
+          audioPlayer.clearsAfterStop=false;
+          audioPlayer.setContentMode('AspectFit');
+          audioPlayer.setVideoItem(audioVideo);
+          audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
+          if(dead){overlay.remove();return;}
+          audioPlayer.startAnimation();
+          // Keep the legacy canvas as the sizing/layout reference, but make
+          // the audio-enabled renderer the only visible animation.
+          legacyCanvas.style.opacity='0';
+        }catch(error){
+          console.warn('[svga] Audio renderer unavailable; keeping immediate SVGA fallback:',error);
+        }
       }catch(error){
         stop();
-        console.warn('[svga] Animation/audio playback failed:',error);
+        console.warn('[svga] SVGA playback failed:',error);
       }
-    })().catch(error=>{
-      console.warn('[svga] Animation playback failed:',error);
-    });
+    })().catch(error=>console.warn('[svga] SVGA initialization failed:',error));
     return ()=>{dead=true;stop?.();};
   },[src,loop]);
   return <div ref={hostRef} className={className}/>;
