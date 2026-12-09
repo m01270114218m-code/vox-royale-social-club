@@ -2443,7 +2443,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       {bigGifts.slice(0, 1).map((bigGift) => (
         <div key={bigGift.k} className="big-gift pointer-events-none absolute inset-0 z-40 grid place-items-center" style={{ width: "100%", height: "100%" }}>
           <div
-            className="grid h-full w-full place-items-center"
+            className="grid place-items-center"
             style={{
               transform: `scale(${bigGift.displayScale * (bigGift.phase === "shrinking" ? 0.12 : 1)})`,
               transition: bigGift.phase === "shrinking" ? "transform 2000ms linear" : "none"
@@ -2456,7 +2456,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               introSkipSeconds={0}
               muted={bigGift.phase === "shrinking" || !!bigGift.g.soundUrl}
               onReady={bigGift.onMediaReady}
-              className={bigGift.g.full || bigGift.g.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(bigGift.g.img) ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
+              naturalSize
+              className="block h-auto w-auto max-h-[78vh] max-w-[90vw] object-contain"
               playbackRate={1}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
@@ -3197,7 +3198,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-transparent" role="status" aria-label="دخول الغرفة">
       {cloud?.url ? <span
-        className="absolute inset-0 block h-full w-full"
+        className="relative block max-h-[80vh] max-w-[90vw]"
         style={{ transform: `scale(${Number.isFinite(entryDisplayScale) ? entryDisplayScale : 1})` }}
       >
         <Media
@@ -3210,8 +3211,9 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           loop={!isNaturallyEndedMedia}
           onEnded={isNaturallyEndedMedia ? onSkip : undefined}
           introSkipSeconds={0}
-          className="h-full w-full object-contain"
-          {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
+          naturalSize
+          className="block h-auto w-auto max-h-[80vh] max-w-[90vw] object-contain"
+          {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})
           transparentColor={presentation?.transparent_color ?? null}
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
           onReady={startEntryAudio}
