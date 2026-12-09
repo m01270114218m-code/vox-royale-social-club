@@ -264,16 +264,16 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         // The lightweight "svga" package intentionally has no audio support.
         // Use the full SVGA Web player and expose Howler before parsing so
         // embedded SVGA sound tracks can be decoded and played.
-        const [svgaModule,howlerModule]=await Promise.all([
-          import('svgaplayerweb'),
-          import('howler'),
-        ]);
-        const api=(svgaModule as any).default ?? svgaModule;
+        // Load Howler first: the classic SVGA player detects the global
+        // Howl constructor when its module is initialized.
+        const howlerModule=await import('howler');
         const Howl=howlerModule.Howl;
         const Howler=howlerModule.Howler;
         const audioWindow=window as Window & {Howl?:typeof Howl;Howler?:typeof Howler};
         audioWindow.Howl=Howl;
         audioWindow.Howler=Howler;
+        const svgaModule=await import('svgaplayerweb');
+        const api=(svgaModule as any).default ?? svgaModule;
         const Parser=api.Parser;
         const Player=api.Player;
         if(!Parser||!Player)throw new Error('SVGA Web player is unavailable');
