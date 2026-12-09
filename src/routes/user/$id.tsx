@@ -122,7 +122,7 @@ function UserPage() {
         <div className="absolute inset-0 bg-gradient-to-b from-transparent to-background" />
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
-      <section className="profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl bg-white">
+      <section className={`profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] overflow-hidden rounded-2xl ${profileCardAsset ? "bg-transparent" : "bg-white"}`}>
         {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="profile-card-art pointer-events-none absolute inset-0 z-0 h-full w-full !object-fill" />}
         {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
         <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">
@@ -130,29 +130,29 @@ function UserPage() {
             <Avatar img={u.avatar} frame={u.frame} size={96} className="shrink-0" ring="border-2 border-white shadow-[0_3px_12px_rgba(0,0,0,.45)]" />
           </div>
           <div className="flex min-w-0 items-center justify-center">
-            <h1 className="flex h-[34px] max-w-full min-w-0 items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-3 text-[17px] font-black text-slate-950 shadow-md">
+            <h1 className={`flex h-[34px] max-w-full min-w-0 items-center justify-center gap-1 rounded-full px-3 text-[17px] font-black text-slate-950 ${profileCardAsset ? "border-0 bg-transparent shadow-none" : "border border-slate-300 bg-white/95 shadow-md"}`}>
               <span className="min-w-0 truncate"><UserName uid={u.uid} name={u.name} className="!text-slate-950" /></span>
               <span className="shrink-0 text-[14px]">{u.flag}</span>
             </h1>
           </div>
           <div className="flex min-w-0 items-center justify-center">
-            <button type="button" aria-label="نسخ رقم المستخدم" onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className="inline-flex h-[30px] max-w-full items-center justify-center gap-1 rounded-full border border-slate-300 bg-white/95 px-3 text-slate-950 shadow-md">
+            <button type="button" aria-label="نسخ رقم المستخدم" onClick={() => { navigator.clipboard?.writeText(u.sid ?? u.uid); toast("تم نسخ ID"); }} className={`inline-flex h-[30px] max-w-full items-center justify-center gap-1 rounded-full px-3 text-slate-950 ${profileCardAsset ? "border-0 bg-transparent shadow-none" : "border border-slate-300 bg-white/95 shadow-md"}`}>
               <SpecialId uid={u.uid} sid={u.sid} />
               <Copy className="h-3.5 w-3.5 shrink-0 opacity-70" />
             </button>
           </div>
-          <div className="flex min-w-0 items-center justify-center overflow-x-auto overflow-y-hidden rounded-xl border border-slate-200 bg-white/95 px-2 shadow-md">
+          <div className={`flex min-w-0 items-center justify-center overflow-x-auto overflow-y-hidden rounded-xl px-2 ${profileCardAsset ? "border-0 bg-transparent shadow-none" : "border border-slate-200 bg-white/95 shadow-md"}`}>
             <UserBadges userId={id === "me" ? data?.profile?.id ?? "" : u.id} nowrap />
           </div>
-          <div className="flex min-w-0 items-center justify-center gap-1 overflow-hidden rounded-full border border-slate-200 bg-white/95 px-2 text-slate-950 shadow-md">
+          <div className={`flex min-w-0 items-center justify-center gap-1 overflow-hidden rounded-full px-2 text-slate-950 ${profileCardAsset ? "border-0 bg-transparent shadow-none" : "border border-slate-200 bg-white/95 shadow-md"}`}>
             <GenderChip g={u.gender} />
             <LevelChip level={u.level} />
             <VipChip vip={u.vip} uid={u.uid} />
           </div>
-          <div className="flex min-w-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-slate-900 shadow-md">
+          <div className={`flex min-w-0 items-center justify-center overflow-hidden rounded-xl px-3 py-1.5 text-slate-900 ${profileCardAsset ? "border-0 bg-transparent shadow-none" : "border border-slate-200 bg-white/95 shadow-md"}`}>
             <p className="line-clamp-2 w-full break-words text-[12px] font-semibold leading-[18px]">{u.bio?.trim() || "لا توجد نبذة تعريفية"}</p>
           </div>
-          <div className="grid min-w-0 grid-cols-3 items-center divide-x divide-x-reverse divide-slate-200 rounded-xl border border-slate-200 bg-white/95 px-1 py-1 text-center shadow-md">
+          <div className={`grid min-w-0 grid-cols-3 items-center divide-x divide-x-reverse divide-slate-200 rounded-xl px-1 py-1 text-center ${profileCardAsset ? "border-0 bg-transparent shadow-none" : "border border-slate-200 bg-white/95 shadow-md"}`}>
             {[
               { label: "المتابعون", value: u.fans },
               { label: "المتابَعون", value: u.following },
