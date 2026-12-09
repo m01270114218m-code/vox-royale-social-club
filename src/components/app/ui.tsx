@@ -93,6 +93,7 @@ function useResolvedMediaSource(src: string) {
     if (!src) { setResolved(''); return () => { active = false; }; }
     const needsSigning = src.startsWith('media:') || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
     if (!needsSigning) { setResolved(src); return () => { active = false; }; }
+    setResolved('');
     void signedMediaAsset(src).then(url => {
       if (active) setResolved(url || '');
     }).catch(error => {
