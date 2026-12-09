@@ -136,9 +136,8 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
-  // Slightly widen and raise the decorative frame without changing the avatar or its anchor position.
-  const frameWidth = Math.round(actualSize * 1.46 * frameScale * frameAssetScale);
-  const frameHeight = Math.round(actualSize * 1.44 * frameScale * frameAssetScale);
+  // Preserve the original frame dimensions and centered placement.
+  const fs = Math.round(actualSize * 1.42 * frameScale * frameAssetScale);
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
   const avatarIsPackaged = isPackagedAsset(avatarSrc);
   return (
@@ -146,7 +145,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: frameWidth, height: frameHeight, left: (actualSize - frameWidth) / 2, top: (actualSize - frameHeight) / 2 }}>
+      {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
         <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
       </span>}
     </span>
