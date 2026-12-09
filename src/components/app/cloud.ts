@@ -150,7 +150,17 @@ const none = Promise.resolve({ data: [], error: null });
 async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any[], extraRefs: unknown[] = []) {
   const refs = new Set<string>();
   const collect = (value: unknown): void => {
-    if (typeof value === 'string') { if (value.length > 5) refs.add(value); return; }
+    if (typeof value === 'string') {
+      const raw = value.trim();
+      // Some app_settings rows contain serialized JSON inside the JSONB value.
+      // Parse that layer so referenced VIP/profile-card asset UUIDs are fetched
+      // and signed instead of being missed by the asset preloader.
+      if ((raw.startsWith('{') || raw.startsWith('[')) && raw.length < 500000) {
+        try { collect(JSON.parse(raw)); return; } catch { /* treat as a normal reference */ }
+      }
+      if (raw.length > 5) refs.add(raw);
+      return;
+    }
     if (Array.isArray(value)) { for (const item of value) collect(item); return; }
     if (value && typeof value === 'object') for (const item of Object.values(value as Record<string, unknown>)) collect(item);
   };
