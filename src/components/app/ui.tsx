@@ -227,15 +227,17 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     window.addEventListener("resize",syncCanvasTransform);
     void (async()=>{
       try{
-        const [{Player,Parser},{Howl,Howler},{default:JSZip}]=await Promise.all([
+        const [{Player,Parser},{Howl,Howler},{default:JSZip},{default:JSZipUtils}]=await Promise.all([
           import("svgaplayerweb"),
           import("howler"),
-          import("jszip")
+          import("jszip"),
+          import("jszip-utils")
         ]);
-        const globals=window as unknown as {Howl?:typeof Howl;Howler?:typeof Howler;JSZip?:typeof JSZip};
+        const globals=window as unknown as {Howl?:typeof Howl;Howler?:typeof Howler;JSZip?:typeof JSZip;JSZipUtils?:typeof JSZipUtils};
         globals.Howl=Howl;
         globals.Howler=Howler;
         globals.JSZip=JSZip;
+        globals.JSZipUtils=JSZipUtils;
         if(dead)return;
         const parser=new Parser();
         const activePlayer=new Player(element);
