@@ -214,6 +214,12 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
             }
             destination = context.createMediaStreamDestination();
             source.connect(destination);
+            // Claim the element before awaiting SDK loading/publishing so rapid
+            // play events cannot create a second source for the same element.
+            musicElementRef.current = element;
+            musicContextRef.current = context;
+            musicSourceRef.current = source;
+            musicDestinationRef.current = destination;
             const mediaTrack = destination.stream.getAudioTracks()[0];
             if (!mediaTrack) throw new Error("تعذّر تجهيز صوت الأغنية للبث");
             const AgoraRTC = (await import("agora-rtc-sdk-ng")).default;
@@ -223,21 +229,43 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
               musicTrack.stop();
               musicTrack.close();
               source.disconnect(destination);
-              void context.suspend();
+              if (musicDestinationRef.current === destination) {
+                musicElementRef.current = null;
+                musicContextRef.current = null;
+                musicSourceRef.current = null;
+                musicDestinationRef.current = null;
+                void context.suspend();
+              }
               return;
             }
             await instance.publish(musicTrack);
-            musicElementRef.current = element;
-            musicContextRef.current = context;
-            musicSourceRef.current = source;
-            musicDestinationRef.current = destination;
+            if (disposed || clientRef.current !== instance) {
+              await instance.unpublish(musicTrack).catch(() => undefined);
+              musicTrack.stop();
+              musicTrack.close();
+              source.disconnect(destination);
+              if (musicDestinationRef.current === destination) {
+                musicElementRef.current = null;
+                musicContextRef.current = null;
+                musicSourceRef.current = null;
+                musicDestinationRef.current = null;
+                void context.suspend();
+              }
+              return;
+            }
             musicTrackRef.current = musicTrack;
           } catch (error) {
             if (musicTrack) { musicTrack.stop(); musicTrack.close(); }
             if (source && destination) {
               try { source.disconnect(destination); } catch { /* already disconnected */ }
             }
-            if (context && context.state !== "closed") void context.suspend();
+            if (musicDestinationRef.current === destination) {
+              musicElementRef.current = null;
+              musicContextRef.current = null;
+              musicSourceRef.current = null;
+              musicDestinationRef.current = null;
+              if (context && context.state !== "closed") void context.suspend();
+            }
             console.error("[Agora] room music publish failed", error);
             toast(error instanceof Error ? error.message : "تعذّر بث موسيقى الغرفة");
           } finally {
