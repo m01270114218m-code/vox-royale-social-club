@@ -85,15 +85,20 @@ function UserPage() {
   }, [id, cachedUser]);
   const u = cachedUser ?? loadedUser;
   if (!u) return <div><SubHeader title="الملف الشخصي" /><p className="p-6 text-center text-muted-foreground">جاري تحميل الملف الشخصي…</p></div>;
-  const vipSettingsRaw = settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value;
-  const vipSettings = vipSettingsRaw && typeof vipSettingsRaw === "object" && !Array.isArray(vipSettingsRaw) ? vipSettingsRaw as Record<string, unknown> : {};
-  const vipTierMap = vipSettings["tiers"] && typeof vipSettings["tiers"] === "object" && !Array.isArray(vipSettings["tiers"]) ? vipSettings["tiers"] as Record<string, unknown> : {};
-  const vipTierRaw = vipTierMap[String(u.vip)];
-  const vipTier = vipTierRaw && typeof vipTierRaw === "object" && !Array.isArray(vipTierRaw) ? vipTierRaw as Record<string, unknown> : {};
+  const parseSettingObject = (raw: unknown): Record<string, unknown> => {
+    let value = raw;
+    // app_settings.value can be a JSON string stored inside JSONB.
+    if (typeof value === "string") {
+      try { value = JSON.parse(value); } catch { return {}; }
+    }
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  };
+  const vipSettings = parseSettingObject(settings.find((row: { key?: string }) => row.key === "vip_tiers")?.value);
+  const vipTierMap = parseSettingObject(vipSettings["tiers"]);
+  const vipTier = parseSettingObject(vipTierMap[String(u.vip)]);
   const vipProfile = profiles.find((profile) => profile.id === u.id || String(profile.uid) === String(u.uid));
   const vipActive = u.vip > 0 && (!vipProfile?.vip_until || Date.parse(vipProfile.vip_until) > Date.now());
-  const userCardSettingRaw = data?.settings.find((setting: { key?: string }) => setting.key === "user_profile_cards")?.value;
-  const userCardSetting = userCardSettingRaw && typeof userCardSettingRaw === "object" && !Array.isArray(userCardSettingRaw) ? userCardSettingRaw as Record<string, unknown> : {};
+  const userCardSetting = parseSettingObject(data?.settings.find((setting: { key?: string }) => setting.key === "user_profile_cards")?.value);
   const userCardMap = userCardSetting["by_user"] && typeof userCardSetting["by_user"] === "object" && !Array.isArray(userCardSetting["by_user"]) ? userCardSetting["by_user"] as Record<string, unknown> : {};
   const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : undefined) ?? userCardMap[u.id] ?? "").trim();
   const assignedProfileCard = assignedProfileCardId ? assets.find((asset: { id: string; asset_key?: string; url?: string }) => (asset.id === assignedProfileCardId || asset.asset_key === assignedProfileCardId) && !!asset.url) : undefined;
