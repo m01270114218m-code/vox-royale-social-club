@@ -22,6 +22,7 @@ on:
       - native-media-integration-2026-12-08
       - assets-instant-local-2026-12-08
       - room-assets-performance-fixes-2026-12-07
+      - host-agency-commerce-copy-2026-12-09
   workflow_dispatch:
 
 concurrency:
@@ -96,20 +97,6 @@ jobs:
             echo "RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS"
             echo "RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD"
           } >> "$GITHUB_ENV"
-
-      - name: Bundle Supabase app assets into the APK
-        shell: bash
-        working-directory: source
-        env:
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://pkqcxcfuelubonlkjgoq.supabase.co' }}
-          VOX_BUNDLE_BUCKETS: app-assets,sada-app-assets
-        run: |
-          set -euo pipefail
-          node scripts/bundle-supabase-assets.mjs
-          test -s src/generated/bundled-assets.json
-          test -s src/generated/bundled-assets-index.json
-          test -d public/bundled-storage/app-assets
 
       - name: Build Android APK
         shell: bash
