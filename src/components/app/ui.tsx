@@ -233,10 +233,16 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
           // as its backing canvas instead of the SVGA file's independent
           // intrinsic dimensions, which were shrinking/offsetting the artwork.
           const frameBox=element.getBoundingClientRect();
-          const boxWidth=Math.max(1,Math.round(frameBox.width || element.clientWidth || 1));
-          const boxHeight=Math.max(1,Math.round(frameBox.height || element.clientHeight || boxWidth));
-          element.width=boxWidth;
-          element.height=boxHeight;
+          const cssWidth=Math.max(1,frameBox.width || element.clientWidth || 1);
+          const cssHeight=Math.max(1,frameBox.height || element.clientHeight || cssWidth);
+          // Keep the legacy CSS footprint and placement untouched, while
+          // rendering the same frame box at device-pixel resolution for crisp
+          // edges on high-density phone screens.
+          const pixelRatio=Math.max(1,Math.min(3,window.devicePixelRatio||1));
+          element.style.width="100%";
+          element.style.height="100%";
+          element.width=Math.max(1,Math.round(cssWidth*pixelRatio));
+          element.height=Math.max(1,Math.round(cssHeight*pixelRatio));
           const activePlayer=new Player(element);
           player=activePlayer;
           activePlayer.loops=loop?0:1;
