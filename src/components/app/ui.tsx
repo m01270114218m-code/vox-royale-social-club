@@ -172,14 +172,14 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
  * The existing canvas CSS/className remains the source of its on-screen size
  * and position; the legacy renderer is never mounted or drawn. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
-  const ref=useRef<HTMLCanvasElement>(null);
+  const hostRef=useRef<HTMLDivElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
     let dead=false;
     let stop:(()=>void)|undefined;
     void (async()=>{
-      const [{Parser:LegacyParser},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
+      const [{Parser:LegacyParser,Player:LegacyPlayer},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
         import('svga'),
         import('howler'),
         import('svgaplayerweb')
@@ -188,14 +188,16 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       (window as Window & {Howl?:typeof Howl}).Howl=Howl;
       const legacyParser=new LegacyParser();
       const audioParser=new AudioParser();
-      const canvas=ref.current;
-      if(!canvas){legacyParser.destroy();return;}
-      let player:InstanceType<typeof AudioPlayer>|undefined;
+      const host=hostRef.current;
+      if(!host){legacyParser.destroy();return;}
+      let legacyPlayer:InstanceType<typeof LegacyPlayer>|undefined;
+      let audioPlayer:InstanceType<typeof AudioPlayer>|undefined;
       let stopped=false;
       stop=()=>{
         if(stopped)return;
         stopped=true;
-        try{player?.stopAnimation(true);player?.clear();}catch{/* player already released */}
+        try{audioPlayer?.stopAnimation(true);audioPlayer?.clear();}catch{/* audio player already released */}
+        try{legacyPlayer?.destroy();}catch{/* legacy player already released */}
         try{legacyParser.destroy();}catch{/* parser already released */}
       };
       try{
@@ -208,22 +210,37 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         ]);
         if(dead){stop();return;}
 
-        // Keep the legacy parser as the source of the original SVGA dimensions.
-        // The original CSS box still determines the visible size and position.
-        const sourceWidth=Number(legacyVideo?.videoSize?.width)||canvas.width||1;
-        const sourceHeight=Number(legacyVideo?.videoSize?.height)||canvas.height||1;
-        canvas.width=Math.max(1,Math.round(sourceWidth));
-        canvas.height=Math.max(1,Math.round(sourceHeight));
-
-        // The audio-capable player is the only renderer attached to the screen.
-        player=new AudioPlayer(canvas);
-        player.loops=loop?0:1;
-        player.clearsAfterStop=false;
-        player.setContentMode('AspectFit');
-        player.setVideoItem(audioVideo);
-        player.onFinished(()=>{if(!dead)ended.current?.();});
+        // The legacy player owns the original SVGA layout, intrinsic sizing,
+        // scaling and placement. Keep its canvas mounted as the sizing layer.
+        legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
+        await legacyPlayer.mount(legacyVideo);
         if(dead){stop();return;}
-        player.startAnimation();
+        const legacyCanvas=host.querySelector('canvas');
+        if(legacyCanvas){
+          legacyCanvas.style.opacity='0';
+          legacyCanvas.style.pointerEvents='none';
+        }
+
+        // The new audio-capable player only paints into an overlay canvas.
+        // It inherits the exact box established by the legacy player/container.
+        const visibleCanvas=document.createElement('canvas');
+        visibleCanvas.className='absolute inset-0 h-full w-full object-contain pointer-events-none';
+        visibleCanvas.style.width='100%';
+        visibleCanvas.style.height='100%';
+        visibleCanvas.style.position='absolute';
+        visibleCanvas.style.inset='0';
+        host.style.position='relative';
+        host.appendChild(visibleCanvas);
+        audioPlayer=new AudioPlayer(visibleCanvas);
+        audioPlayer.loops=loop?0:1;
+        audioPlayer.clearsAfterStop=false;
+        audioPlayer.setContentMode('AspectFit');
+        audioPlayer.setVideoItem(audioVideo);
+        audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
+        if(dead){stop();return;}
+        // Start legacy layout first, then immediately conceal only its pixels.
+        legacyPlayer.start();
+        audioPlayer.startAnimation();
         ready.current?.();
       }catch(error){
         stop();
@@ -234,7 +251,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     });
     return ()=>{dead=true;stop?.();};
   },[src,loop]);
-  return <canvas ref={ref} className={`object-contain ${className}`}/>;
+  return <div ref={hostRef} className={className}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
