@@ -173,7 +173,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
     let dead=false;
-    let player:{stopAnimation:(clear?:boolean)=>void;clear:()=>void;startAnimation:()=>void;onFinished:(cb:()=>void)=>void;onFrame?:(cb:(frame:number)=>void)=>void}|undefined;
+    let player:any; // svgaplayerweb exposes a runtime Player class whose VideoEntity type is package-internal
     let parser:{load:(url:string,success:(item:unknown)=>void,failure?:(error:Error)=>void)=>void;destroy?:()=>void}|undefined;
     void (async()=>{
       try{
