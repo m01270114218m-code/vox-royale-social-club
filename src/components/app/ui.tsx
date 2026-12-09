@@ -100,6 +100,10 @@ function nativeImageIsUncovered(element: HTMLElement) {
 function useNativeGlideImage(src:string,className:string) {
   const ref=useRef<HTMLImageElement>(null);
   useEffect(()=>{
+    // Android room artwork stays in the WebView instead of spawning a native
+    // overlay for every avatar/frame. This avoids per-image hit-testing and
+    // prevents a stale native overlay from hiding the actual frame image.
+    if(Capacitor.getPlatform()==="android")return;
     if(Capacitor.getPlatform()!=="android"||!/^https?:\/\//i.test(src)||! /\.(?:png|jpe?g|webp|gif|bmp|avif)(?:[?#]|$)/i.test(src))return;
     const element=ref.current;if(!element)return;
     const id="glide-"+Math.random().toString(36).slice(2);
