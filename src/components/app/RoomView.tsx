@@ -574,14 +574,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (activeBigGiftRef.current) {
       pendingGiftAnimationsRef.current.push({ gift, targets });
       giftAnimationTransitionRef.current = true;
-      if (activeBigGiftIsVideoRef.current) return;
-      activeBigGiftEndRef.current?.();
-      window.setTimeout(() => {
-        if (!giftAnimationTransitionRef.current) return;
-        giftAnimationTransitionRef.current = false;
-        const next = pendingGiftAnimationsRef.current.shift();
-        if (next) showBigGiftRef.current(next.gift, next.targets);
-      }, 320);
+      // Native animations finish on their real ended event. Static gifts begin
+      // shrinking immediately; both paths release the next queued gift only
+      // when their current presentation has actually completed.
+      if (!activeBigGiftIsVideoRef.current) activeBigGiftEndRef.current?.();
       return;
     }
     // Uploaded video/GIF/SVGA files play once at their original playback rate.
