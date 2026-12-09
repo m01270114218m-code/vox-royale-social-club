@@ -198,7 +198,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         stopped=true;
         try{audioPlayer?.stopAnimation(true);audioPlayer?.clear();}catch{/* audio player already released */}
         try{legacyPlayer?.destroy();}catch{/* legacy player already released */}
-        try{legacyParser.destroy();}catch{/* parser already released */}
+        try{legacyParser.destroy();}catch{/* legacy parser already released */}
       };
       try{
         const audioVideoPromise=new Promise<Parameters<InstanceType<typeof AudioPlayer>['setVideoItem']>[0]>((resolve,reject)=>{
@@ -210,36 +210,23 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         ]);
         if(dead){stop();return;}
 
-        // The legacy player owns the original SVGA layout, intrinsic sizing,
-        // scaling and placement. Keep its canvas mounted as the sizing layer.
+        // The legacy player creates the original canvas and owns its intrinsic
+        // sizing/layout. The audio-capable player paints into that SAME canvas,
+        // so there is no hidden legacy layer or independently sized overlay.
         legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead){stop();return;}
         const legacyCanvas=host.querySelector('canvas');
-        if(legacyCanvas){
-          legacyCanvas.style.opacity='0';
-          legacyCanvas.style.pointerEvents='none';
-        }
-
-        // The new audio-capable player only paints into an overlay canvas.
-        // It inherits the exact box established by the legacy player/container.
-        const visibleCanvas=document.createElement('canvas');
-        visibleCanvas.className='absolute inset-0 h-full w-full object-contain pointer-events-none';
-        visibleCanvas.style.width='100%';
-        visibleCanvas.style.height='100%';
-        visibleCanvas.style.position='absolute';
-        visibleCanvas.style.inset='0';
-        if(window.getComputedStyle(host).position==='static')host.style.position='relative';
-        host.appendChild(visibleCanvas);
-        audioPlayer=new AudioPlayer(visibleCanvas);
+        if(!legacyCanvas)throw new Error('Legacy SVGA canvas was not created');
+        audioPlayer=new AudioPlayer(legacyCanvas);
         audioPlayer.loops=loop?0:1;
         audioPlayer.clearsAfterStop=false;
         audioPlayer.setContentMode('AspectFit');
         audioPlayer.setVideoItem(audioVideo);
         audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
         if(dead){stop();return;}
-        // Start legacy layout first, then immediately conceal only its pixels.
-        legacyPlayer.start();
+        // Do not start the legacy renderer: it only establishes the original
+        // canvas footprint. The new player is the sole visible renderer/audio.
         audioPlayer.startAnimation();
         ready.current?.();
       }catch(error){
