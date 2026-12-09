@@ -160,6 +160,13 @@ public class NativeMedia extends Plugin {
                 svgaParsers.put(id,parser);
                 parser.decodeFromURL(new URL(cachedUrl),new SVGAParser.ParseCompletion(){
                     @Override public void onComplete(@NonNull SVGAVideoEntity item){
+                        // Decoding is asynchronous. The view may have been hidden
+                        // or reused for another asset while the parser was working.
+                        if(!isCurrentAssetRequest(id,generation) || surfaces.get(id)!=target){
+                            target.stopAnimation();
+                            call.reject("SVGA request superseded");
+                            return;
+                        }
                         target.setLoops(loop?0:1);
                         target.setClearsAfterStop(false);
                         target.setVideoItem(item);
@@ -169,10 +176,16 @@ public class NativeMedia extends Plugin {
                         result.put("duration",duration);
                         call.resolve(result);
                         if(!loop && duration>0){
-                            handler.postDelayed(()->{JSObject ended=new JSObject();ended.put("id",id);notifyListeners("svgaEnded",ended);},Math.max(1L,Math.round(duration*1000.0)));
+                            handler.postDelayed(()->{
+                                if(!isCurrentAssetRequest(id,generation) || surfaces.get(id)!=target) return;
+                                JSObject ended=new JSObject();ended.put("id",id);notifyListeners("svgaEnded",ended);
+                            },Math.max(1L,Math.round(duration*1000.0)));
                         }
                     }
-                    @Override public void onError(){call.reject("SVGA parser could not decode the cached file");}
+                    @Override public void onError(){
+                        if(!isCurrentAssetRequest(id,generation)) call.reject("SVGA request superseded");
+                        else call.reject("SVGA parser could not decode the cached file");
+                    }
                 }, null);
             } catch(Exception error){call.reject("Native SVGA rendering failed",error);}
         }), error -> call.reject("Could not cache SVGA asset",error));
