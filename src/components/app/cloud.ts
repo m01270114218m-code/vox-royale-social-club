@@ -222,7 +222,15 @@ const none = Promise.resolve({ data: [], error: null });
 async function fetchAppAssets(catalog: any[], settings: any[], roomControls: any[], extraRefs: unknown[] = []) {
   const refs = new Set<string>();
   const collect = (value: unknown): void => {
-    if (typeof value === 'string') { if (value.length > 5) refs.add(value); return; }
+    if (typeof value === 'string') {
+      if (value.length > 5) refs.add(value);
+      // Profile frame fields may store a typed asset reference rather than
+      // the raw UUID. Query the underlying app_assets row as well.
+      for (const prefix of ['asset-', 'frame-', 'entry-']) {
+        if (value.startsWith(prefix) && value.length > prefix.length + 5) refs.add(value.slice(prefix.length));
+      }
+      return;
+    }
     if (Array.isArray(value)) { for (const item of value) collect(item); return; }
     if (value && typeof value === 'object') for (const item of Object.values(value as Record<string, unknown>)) collect(item);
   };
