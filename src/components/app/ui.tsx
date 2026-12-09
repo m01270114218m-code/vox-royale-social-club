@@ -167,103 +167,26 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   return 'file';
 }
 /** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
-function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
+function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
-  const ready=useRef(onReady); ready.current=onReady;
-  const [nativeFailed,setNativeFailed]=useState(false);
-  const android=Capacitor.getPlatform()==="android" && !src.startsWith("/bundled-storage/");
   useEffect(()=>{
-    if(!android||nativeFailed)return;
-    const element=ref.current;
-    if(!element)return;
-    const id="svga-"+Math.random().toString(36).slice(2);
-    let dead=false,shown=false,requested=false;
-    let endedHandle:{remove:()=>Promise<void>}|undefined;
-    if(!nativeImageIsUncovered(element)){setNativeFailed(true);return;}
-    const bounds=()=>{const r=element.getBoundingClientRect();return{x:r.left,y:r.top,width:r.width,height:r.height};};
-    const update=()=>{if(shown&&!dead)void NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);};
+    let dead=false; let stop:(()=>void)|undefined;
     void (async()=>{
-      try{
-        endedHandle=await NativeMediaBridge.addListener("svgaEnded",event=>{if(event.id===id)ended.current?.();});
-        requested=true;
-        await NativeMediaBridge.showSvga({id,url:src,...bounds(),loop});
-        if(dead){await NativeMediaBridge.hide({id}).catch(()=>undefined);return;}
-        shown=true;element.style.visibility="hidden";await NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);ready.current?.();
-      }catch(error){
-        if(requested)await NativeMediaBridge.hide({id}).catch(()=>undefined);
-        if(!dead){console.warn("[native-media] native SVGA failed; using WebView player:",error);setNativeFailed(true);}
-      }
-    })();
-    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
-    observer?.observe(element);
-    window.addEventListener("scroll",update,true);window.addEventListener("resize",update);
-    return()=>{
-      dead=true;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
-      element.style.visibility="";
-      if(shown||requested)void NativeMediaBridge.hide({id}).catch(()=>undefined);
-      void endedHandle?.remove();
-    };
-  },[src,loop,android,nativeFailed]);
-  useEffect(()=>{
-    if(android&&!nativeFailed)return;
-    const element=ref.current;
-    if(!element)return;
-    let dead=false;
-    let player:{stopAnimation:()=>void;clear:()=>void;setContentMode?:(mode:"AspectFit"|"AspectFill"|"Fill")=>void}|undefined;
-    void (async()=>{
-      try{
-        const [{Player,Parser},{default:JSZip},{default:JSZipUtils}]=await Promise.all([
-          import("svgaplayerweb"),
-          import("jszip"),
-          import("jszip-utils")
-        ]);
-        const globals=window as unknown as {JSZip?:typeof JSZip;JSZipUtils?:typeof JSZipUtils};
-        globals.JSZip=JSZip;
-        globals.JSZipUtils=JSZipUtils;
-        if(dead)return;
-        const parser=new Parser();
-        parser.load(src,video=>{
-          if(dead)return;
-          // The legacy Avatar component owns the frame box (1.42x avatar,
-          // centered). Make the new audio-capable renderer use that exact box
-          // as its backing canvas instead of the SVGA file's independent
-          // intrinsic dimensions, which were shrinking/offsetting the artwork.
-          const frameBox=element.getBoundingClientRect();
-          const cssWidth=Math.max(1,frameBox.width || element.clientWidth || 1);
-          const cssHeight=Math.max(1,frameBox.height || element.clientHeight || cssWidth);
-          // Keep the legacy CSS footprint and placement untouched, while
-          // rendering the same frame box at device-pixel resolution for crisp
-          // edges on high-density phone screens.
-          const pixelRatio=Math.max(1,Math.min(3,window.devicePixelRatio||1));
-          element.style.width="100%";
-          element.style.height="100%";
-          element.width=Math.max(1,Math.round(cssWidth*pixelRatio));
-          element.height=Math.max(1,Math.round(cssHeight*pixelRatio));
-          const activePlayer=new Player(element);
-          player=activePlayer;
-          activePlayer.loops=loop?0:1;
-          activePlayer.clearsAfterStop=true;
-          // Render into the legacy-sized canvas; do not let the player
-          // calculate a separate fit box from the source animation dimensions.
-          activePlayer.setContentMode?.("Fill");
-          activePlayer.onFinished(()=>ended.current?.());
-          activePlayer.setVideoItem(video);
-          activePlayer.startAnimation();
-          ready.current?.();
-        },error=>{
-          if(!dead){console.warn("[assets] SVGA load failed:",error);ready.current?.();}
-        });
-      }catch(error){
-        if(!dead){console.warn("[assets] audio-capable SVGA player failed:",error);ready.current?.();}
-      }
-    })();
-    return()=>{
-      dead=true;
-      if(player){player.stopAnimation();player.clear();}
-    };
-  },[src,loop,android,nativeFailed]);
-  return <canvas ref={ref} className={`block h-full w-full object-contain ${className}`} style={{display:"block",width:"100%",height:"100%"}}/>;
+      const {Parser,Player}=await import('svga');
+      const parser=new Parser();
+      const video=await parser.load(src);
+      if(dead||!ref.current){parser.destroy();return;}
+      const player=new Player({container:ref.current,loop:loop?0:1});
+      await player.mount(video);
+      player.onEnd=()=>ended.current?.();
+      player.start();
+      stop=()=>{player.destroy();parser.destroy();};
+      if(dead)stop();
+    })().catch(()=>{});
+    return ()=>{dead=true;stop?.();};
+  },[src,loop]);
+  return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
