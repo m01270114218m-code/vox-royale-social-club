@@ -178,7 +178,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     let modernPlayer:any;
     let modernDownloader:any;
     let modernParser:any;
-    let activeCanvas:HTMLCanvasElement|null=null;
+    let renderCanvas:HTMLCanvasElement|null=null;
     let didReady=false;
     void (async()=>{
       try{
@@ -191,47 +191,51 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         host.replaceChildren();
         if(window.getComputedStyle(host).position==='static')host.style.position='relative';
 
-        // Phase 1: the legacy library establishes the original canvas geometry.
+        // The old renderer is used only to create the original layout canvas and measure it.
         legacyParser=new LegacyParser();
         const legacyVideo=await legacyParser.load(src);
         if(dead)return;
         legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead)return;
-        activeCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
-        if(!activeCanvas)throw new Error('Legacy SVGA canvas was not created');
+        const layoutCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
+        if(!layoutCanvas)throw new Error('Legacy SVGA layout canvas was not created');
 
-        // Wait for layout to settle before handing this exact canvas to the new renderer.
         await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
         if(dead)return;
-        const rect=activeCanvas.getBoundingClientRect();
-        const width=rect.width||activeCanvas.clientWidth||host.clientWidth;
-        const height=rect.height||activeCanvas.clientHeight||host.clientHeight;
+        const rect=layoutCanvas.getBoundingClientRect();
+        const width=rect.width||layoutCanvas.clientWidth||host.clientWidth;
+        const height=rect.height||layoutCanvas.clientHeight||host.clientHeight;
         if(width<=0||height<=0)throw new Error('Legacy SVGA canvas has no measurable dimensions');
-        const cssWidth=activeCanvas.style.width;
-        const cssHeight=activeCanvas.style.height;
-        const pixelWidth=activeCanvas.width||Math.round(width);
-        const pixelHeight=activeCanvas.height||Math.round(height);
+        const pixelWidth=layoutCanvas.width||Math.round(width);
+        const pixelHeight=layoutCanvas.height||Math.round(height);
 
-        // Stop the legacy animation. Keep its canvas and exact CSS footprint.
-        legacyPlayer.stop();
-        activeCanvas.width=pixelWidth;
-        activeCanvas.height=pixelHeight;
-        activeCanvas.style.width=cssWidth||`${width}px`;
-        activeCanvas.style.height=cssHeight||`${height}px`;
-        activeCanvas.style.visibility='visible';
-        activeCanvas.style.opacity='1';
-        activeCanvas.style.pointerEvents='none';
-        activeCanvas.getContext('2d')?.clearRect(0,0,activeCanvas.width,activeCanvas.height);
+        // Create a fresh canvas with the exact same DOM attributes/styles/position.
+        // Never give the legacy renderer's canvas/context to the new renderer.
+        const freshCanvas=layoutCanvas.cloneNode(false) as HTMLCanvasElement;
+        freshCanvas.width=pixelWidth;
+        freshCanvas.height=pixelHeight;
+        freshCanvas.style.visibility='visible';
+        freshCanvas.style.opacity='1';
+        freshCanvas.style.pointerEvents='none';
+        layoutCanvas.replaceWith(freshCanvas);
+        renderCanvas=freshCanvas;
 
-        // Phase 2: the new library is the only renderer, drawing directly into the legacy canvas.
+        // Stop and release the measuring renderer; it never paints the user-facing animation.
+        try{legacyPlayer.stop();}catch{/* measurement playback already stopped */}
+        try{legacyPlayer.destroy();}catch{/* release legacy canvas ownership */}
+        legacyPlayer=null;
+        try{legacyParser.destroy();}catch{/* parser cleanup */}
+        legacyParser=null;
+
+        // The modern renderer is the only player, using the fresh canvas in the old canvas's exact layout slot.
         modernDownloader=new Downloader();
         modernParser=new ModernParser();
         const fileData=await modernDownloader.get(src);
         if(dead)return;
         const svgaData=await modernParser.do(fileData);
         if(dead)return;
-        modernPlayer=new ModernPlayer(activeCanvas);
+        modernPlayer=new ModernPlayer(renderCanvas);
         modernPlayer.set({loop:loop?0:1,fillMode:'forwards',cacheFrames:false});
         await modernPlayer.mount(svgaData);
         if(dead)return;
@@ -249,7 +253,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       try{modernPlayer?.stop();modernPlayer?.destroy();}catch{/* already released */}
       try{modernDownloader?.destroy();}catch{/* already released */}
       try{modernParser?.destroy();}catch{/* already released */}
-      try{legacyPlayer?.destroy();}catch{/* already released */}
+      try{legacyPlayer?.stop();legacyPlayer?.destroy();}catch{/* already released */}
       try{legacyParser?.destroy();}catch{/* already released */}
       hostRef.current?.replaceChildren();
     };
