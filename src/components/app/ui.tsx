@@ -211,25 +211,20 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     let dead=false;
     let player:{stopAnimation:()=>void;clear:()=>void}|undefined;
     let resizeObserver:ResizeObserver|undefined;
-    const syncCanvasResolution=()=>{
+    const syncCanvasTransform=()=>{
       const rect=element.getBoundingClientRect();
-      const width=Math.max(1,Math.round(element.clientWidth||rect.width));
-      const height=Math.max(1,Math.round(element.clientHeight||rect.height));
-      const dpr=Math.max(1,window.devicePixelRatio||1);
-      const pixelWidth=Math.max(1,Math.round(width*dpr));
-      const pixelHeight=Math.max(1,Math.round(height*dpr));
-      if(element.width!==pixelWidth||element.height!==pixelHeight){
-        element.width=pixelWidth;
-        element.height=pixelHeight;
-      }
-      element.getContext("2d")?.setTransform(dpr,0,0,dpr,0,0);
+      const cssWidth=Math.max(1,element.clientWidth||rect.width);
+      const cssHeight=Math.max(1,element.clientHeight||rect.height);
+      const scaleX=element.width/cssWidth;
+      const scaleY=element.height/cssHeight;
+      element.getContext("2d")?.setTransform(scaleX,0,0,scaleY,0,0);
     };
-    syncCanvasResolution();
+    syncCanvasTransform();
     if(typeof ResizeObserver!=="undefined"){
-      resizeObserver=new ResizeObserver(syncCanvasResolution);
+      resizeObserver=new ResizeObserver(syncCanvasTransform);
       resizeObserver.observe(element);
     }
-    window.addEventListener("resize",syncCanvasResolution);
+    window.addEventListener("resize",syncCanvasTransform);
     void (async()=>{
       try{
         const [{Player,Parser},{Howl,Howler},{default:JSZip}]=await Promise.all([
@@ -263,7 +258,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     return()=>{
       dead=true;
       resizeObserver?.disconnect();
-      window.removeEventListener("resize",syncCanvasResolution);
+      window.removeEventListener("resize",syncCanvasTransform);
       if(player){player.stopAnimation();player.clear();}
     };
   },[src,loop,android,nativeFailed]);
