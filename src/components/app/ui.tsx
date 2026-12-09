@@ -171,9 +171,10 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
  * - "svgaplayerweb" owns the visible animation canvas and embedded audio.
  * The existing canvas CSS/className remains the source of its on-screen size
  * and position; the legacy renderer is never mounted or drawn. */
-function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined}){
+function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
+  const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
     let dead=false;
     let stop:(()=>void)|undefined;
@@ -223,6 +224,7 @@ function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boo
         player.onFinished(()=>{if(!dead)ended.current?.();});
         if(dead){stop();return;}
         player.startAnimation();
+        ready.current?.();
       }catch(error){
         stop();
         console.warn('[svga] Animation/audio playback failed:',error);
