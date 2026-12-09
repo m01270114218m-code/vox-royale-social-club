@@ -166,95 +166,61 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** The legacy player creates and measures the exact original canvas; svga-web paints on that same canvas. */
+/** Render SVGA exclusively with svga-web; the canvas keeps the caller's original CSS box. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
-  const hostRef=useRef<HTMLCanvasElement>(null);
+  const canvasRef=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
     let dead=false;
-    let legacyPlayer:any;
-    let legacyParser:any;
-    let modernPlayer:any;
-    let modernDownloader:any;
-    let modernParser:any;
-    let renderCanvas:HTMLCanvasElement|null=null;
-    let layoutCanvas:HTMLCanvasElement|null=null;
+    let player:any;
+    let downloader:any;
+    let parser:any;
     let didReady=false;
     void (async()=>{
       try{
-        const [{Parser:LegacyParser,Player:LegacyPlayer},{Downloader,Parser:ModernParser,Player:ModernPlayer}]=await Promise.all([
-          import('svga'),import('svga-web')
-        ]);
+        const {Downloader,Parser,Player}=await import('svga-web');
         if(dead)return;
-        layoutCanvas=hostRef.current;
-        if(!layoutCanvas||dead)return;
+        const canvas=canvasRef.current;
+        if(!canvas)return;
 
-        // Keep the original component contract: CSS sizing belongs to the canvas itself.
-        legacyParser=new LegacyParser();
-        const legacyVideo=await legacyParser.load(src);
+        // Keep the exact existing CSS sizing/positioning. Only set the backing
+        // resolution from the modern parser's own SVGA dimensions.
+        downloader=new Downloader();
+        parser=new Parser();
+        const fileData=await downloader.get(src);
         if(dead)return;
-        legacyPlayer=new LegacyPlayer({container:layoutCanvas,loop:loop?0:1});
-        await legacyPlayer.mount(legacyVideo);
+        const svgaData=await parser.do(fileData);
         if(dead)return;
 
-        await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
-        if(dead||!layoutCanvas)return;
-        const rect=layoutCanvas.getBoundingClientRect();
-        const width=rect.width||layoutCanvas.clientWidth;
-        const height=rect.height||layoutCanvas.clientHeight;
-        if(width<=0||height<=0)throw new Error('Legacy SVGA canvas has no measurable dimensions');
-        const pixelWidth=layoutCanvas.width||Math.round(width);
-        const pixelHeight=layoutCanvas.height||Math.round(height);
+        const rect=canvas.getBoundingClientRect();
+        const videoWidth=Number(svgaData?.videoSize?.width)||0;
+        const videoHeight=Number(svgaData?.videoSize?.height)||0;
+        const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
+        canvas.width=Math.max(1,Math.round((rect.width||videoWidth)*dpr));
+        canvas.height=Math.max(1,Math.round((rect.height||videoHeight)*dpr));
 
-        // Replace the legacy-owned canvas with a fresh canvas that preserves its exact
-        // class, attributes, CSS box, and DOM position. This avoids renderer/context conflicts.
-        renderCanvas=layoutCanvas.cloneNode(false) as HTMLCanvasElement;
-        renderCanvas.width=pixelWidth;
-        renderCanvas.height=pixelHeight;
-        renderCanvas.style.visibility='visible';
-        renderCanvas.style.opacity='1';
-        renderCanvas.style.pointerEvents='none';
-        layoutCanvas.replaceWith(renderCanvas);
-
-        try{legacyPlayer.stop();}catch{/* measurement pass complete */}
-        try{legacyPlayer.destroy();}catch{/* release old player */}
-        legacyPlayer=null;
-        try{legacyParser.destroy();}catch{/* release old parser */}
-        legacyParser=null;
-
-        // Only the modern renderer paints the SVGA animation.
-        modernDownloader=new Downloader();
-        modernParser=new ModernParser();
-        const fileData=await modernDownloader.get(src);
-        if(dead)return;
-        const svgaData=await modernParser.do(fileData);
-        if(dead)return;
-        modernPlayer=new ModernPlayer(renderCanvas);
-        modernPlayer.set({loop:loop?0:1,fillMode:'forwards',cacheFrames:false});
-        await modernPlayer.mount(svgaData);
-        if(dead)return;
-        modernPlayer.$on('process',()=>{
+        player=new Player(canvas);
+        player.set({loop:loop?0:1,fillMode:'forwards',cacheFrames:false});
+        player.$on('process',()=>{
           if(!didReady&&!dead){didReady=true;ready.current?.();}
         });
-        modernPlayer.$on('end',()=>{if(!dead)ended.current?.();});
-        modernPlayer.start();
+        player.$on('end',()=>{if(!dead)ended.current?.();});
+        await player.mount(svgaData);
+        if(dead)return;
+        player.start();
       }catch(error){
-        if(!dead)console.error('[svga-web] playback/layout failed:',error);
+        if(!dead)console.error('[svga-web] playback failed:',error);
       }
     })();
     return ()=>{
       dead=true;
-      try{modernPlayer?.stop();modernPlayer?.destroy();}catch{/* already released */}
-      try{modernDownloader?.destroy();}catch{/* already released */}
-      try{modernParser?.destroy();}catch{/* already released */}
-      try{legacyPlayer?.stop();legacyPlayer?.destroy();}catch{/* already released */}
-      try{legacyParser?.destroy();}catch{/* already released */}
-      // Restore React's original canvas before a source change or unmount.
-      if(renderCanvas?.parentNode&&layoutCanvas)renderCanvas.replaceWith(layoutCanvas);
+      try{player?.stop();player?.destroy();}catch{/* already released */}
+      try{downloader?.destroy();}catch{/* already released */}
+      try{parser?.destroy();}catch{/* already released */}
     };
   },[src,loop]);
-  return <canvas ref={hostRef} className={`object-contain ${className}`}/>;
+  return <canvas ref={canvasRef} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
