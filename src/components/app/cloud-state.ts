@@ -17,11 +17,28 @@ export const readCloud = () => state;
 // those instances used to invalidate every avatar/frame/gift subscriber on each
 // refresh, causing visible disappear/reappear cycles and expensive WebView work.
 // Retain the previous immutable slice when its actual data is unchanged.
-function sameValue(a: unknown, b: unknown): boolean {
+function sameValue(a: unknown, b: unknown, seen = new WeakMap<object, object>()): boolean {
   if (Object.is(a, b)) return true;
   if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
-  try { return JSON.stringify(a) === JSON.stringify(b); }
-  catch { return false; }
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  const previous = seen.get(a);
+  if (previous) return previous === b;
+  seen.set(a, b);
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (!sameValue(a[i], b[i], seen)) return false;
+    }
+    return true;
+  }
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const key of aKeys) {
+    if (!Object.prototype.hasOwnProperty.call(b, key) ||
+      !sameValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], seen)) return false;
+  }
+  return true;
 }
 export function publishCloud(next: CloudState) {
   let changed = false;
