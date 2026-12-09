@@ -326,7 +326,8 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
-  const fs = Math.round(actualSize * 1.42 * frameScale * frameAssetScale);
+  // Keep the circular frame centered on the avatar instead of oversizing it by a fixed 42%.
+  const fs = Math.round(actualSize * frameScale * frameAssetScale);
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
   const avatarIsPackaged = isPackagedAsset(avatarSrc);
   return (
@@ -334,7 +335,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={avatarSrc || avatarAt(0)} alt="" loading="lazy" fetchPriority="auto" decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
+      {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, aspectRatio: "1 / 1", left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
         <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} priority />
       </span>}
     </span>
@@ -642,8 +643,9 @@ function LoadedAssetImage({ src, alt, className, onReady, priority = false }: { 
     }}
   />;
 }
-function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, priority = false, onReady }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; priority?: boolean; onReady?: ((video?: HTMLVideoElement) => void) | undefined }) {
+function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onReplay, repeatCount = 1, playbackRate, introSkipSeconds, priority = false, onReady, naturalSize = false }: { src: string; className: string; muted?: boolean | undefined; loop: boolean; controls: boolean; onEnded?: (() => void) | undefined; onReplay?: (() => void) | undefined; repeatCount?: number; playbackRate: number; introSkipSeconds: number; priority?: boolean; onReady?: ((video?: HTMLVideoElement) => void) | undefined; naturalSize?: boolean }) {
   const [started, setStarted] = useState(false);
+  const [intrinsicSize, setIntrinsicSize] = useState<{ width: number; height: number } | null>(null);
   const [endedFrame, setEndedFrame] = useState<string | null>(null);
   const [nativeVideoActive, setNativeVideoActive] = useState(false);
   const [nativeVideoFailed, setNativeVideoFailed] = useState(false);
@@ -848,8 +850,13 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
   // Preserve an explicit caller position (especially absolute room-card
   // backgrounds). For ordinary media, keep the wrapper positioned for its video.
   const hasPosition = /(?:^|\\s)(?:absolute|fixed|relative|sticky|static)(?:\\s|$)/.test(className);
-  return <span className={`${hasPosition ? '' : 'relative'} block ${className}`}>
-    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} onLoadedMetadata={e => startAfterIntro(e.currentTarget)} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
+  const naturalSizeStyle = naturalSize
+    ? intrinsicSize
+      ? { width: `min(90vw, ${intrinsicSize.width}px, calc(75vh * ${intrinsicSize.width / intrinsicSize.height}))`, aspectRatio: `${intrinsicSize.width} / ${intrinsicSize.height}`, maxWidth: "90vw", maxHeight: "75vh" }
+      : { width: "min(90vw, 320px)", aspectRatio: "1 / 1", maxHeight: "75vh" }
+    : undefined;
+  return <span className={`${hasPosition ? '' : 'relative'} block ${className}`} style={naturalSizeStyle}>
+    <video src={src} className="absolute inset-0 h-full w-full object-contain" autoPlay={false} muted={muted ?? !controls} loop={loop} playsInline controls={controls} onLoadedMetadata={e => { const video = e.currentTarget; if (naturalSize && video.videoWidth > 0 && video.videoHeight > 0) setIntrinsicSize({ width: video.videoWidth, height: video.videoHeight }); startAfterIntro(video); }} onLoadedData={e => { dataReady.current = true; finishStart(e.currentTarget); }} onCanPlay={e => { dataReady.current = true; finishStart(e.currentTarget); }} onEnded={e => handleNativeEnded(e.currentTarget)} onError={() => {
       // A decode/network error is not playback completion. Keep the media
       // at full size and wait for a real ended event or a successful retry;
       // never start the shrink timer from an error callback.
@@ -858,14 +865,14 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,priority=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;priority?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,priority=false,onReady,naturalSize=false}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;priority?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined;naturalSize?:boolean}){
   const resolvedSrc = useResolvedMediaSource(src);
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
   if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} preload="metadata" onLoadedData={e=>{e.currentTarget.pause();try{e.currentTarget.currentTime=0;}catch{}}} />;
   if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
   if(k==='pdf')return <iframe src={resolvedSrc} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
-  if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} priority={priority} onReady={onReady}/>
+  if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} priority={priority} onReady={onReady} naturalSize={naturalSize}/>
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={resolvedSrc} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay} onReady={onReady}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
   if(k==='file')return <span className={`grid place-items-center rounded-xl bg-muted text-[10px] font-bold text-muted-foreground ${className}`} dir="ltr">{(resolvedSrc.split('?')[0]?.split('.').at(-1)??'file').toUpperCase()}</span>;
   const ext=(resolvedSrc.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
