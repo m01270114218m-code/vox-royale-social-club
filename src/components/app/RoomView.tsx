@@ -627,9 +627,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (syncTimer !== undefined) { window.clearInterval(syncTimer); giftAudioSyncRef.current.delete(k); }
       const audio = giftAudioRef.current.get(k);
       if (audio) { audio.pause(); audio.currentTime = 0; audio.onended = null; audio.onerror = null; giftAudioRef.current.delete(k); }
-      if (isVideoGift) {
-        // Video gifts stay full-size for their complete native duration, then
-        // disappear in place. They never shrink, clone, or fly to an avatar.
+      if (isVideoGift && gift.full) {
+        // Full-screen video gifts stay full-size for their complete native
+        // duration, then disappear in place. Non-full-screen video gifts use
+        // the normal shrink-and-fly sequence below.
         giftCancelHandlersRef.current.delete(k);
         activeBigGiftRef.current = false;
         activeBigGiftIsVideoRef.current = false;
