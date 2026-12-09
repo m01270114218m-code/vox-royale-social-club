@@ -157,6 +157,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
   const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-mu.vercel.app");
   const [gSel, setGSel] = useState(0);
+  const giftPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   const [qty, setQty] = useState(1);
 
   const [giftQuick, setGiftQuick] = useState(false);
@@ -1526,7 +1527,23 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return out;
   }, [baseGiftLists, giftBarConfig.mapping]);
   const list = giftLists[gTab] ?? [];
-  const giftBag = cloudItems.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudCatalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => ({id:catalog!.id,img:catalog!.url,n:catalog!.name,p:0,mime:catalog!.mime??"",lucky:false,animated:false,full:false,ownedItemId:item.id,quantity:Math.max(1,Number((item as any).quantity??1))}));
+  const giftBag = cloudItems.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudCatalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => {
+    const presentation = cloudGifts.find(gift => gift.id === catalog!.id);
+    return { ...presentation, id: catalog!.id, img: catalog!.url, n: catalog!.name, p: 0, mime: catalog!.mime ?? presentation?.mime ?? "", lucky: presentation?.lucky ?? false, animated: presentation?.animated ?? false, full: presentation?.full ?? false, ownedItemId: item.id, quantity: Math.max(1, Number((item as any).quantity ?? 1)) } as ShopGift & { ownedItemId: string; quantity: number };
+  });
+  const selectGiftPreview = (gift: ShopGift, index: number) => {
+    setGSel(index);
+    const audio = giftPreviewAudioRef.current;
+    if (audio) { audio.pause(); audio.currentTime = 0; }
+    giftPreviewAudioRef.current = null;
+    if (gift.soundUrl) {
+      const previewAudio = new Audio(gift.soundUrl);
+      previewAudio.preload = "auto";
+      previewAudio.volume = 0.85;
+      giftPreviewAudioRef.current = previewAudio;
+      void previewAudio.play().catch(() => undefined);
+    }
+  };
   const activeGiftList = showGiftBag ? giftBag : list;
 
   // Gift banners are global: a gift sent in any room is announced in every
@@ -2604,7 +2621,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             <div dir="rtl" key={page} className="grid min-w-full shrink-0 snap-start grid-cols-4 grid-rows-2 content-start gap-1">
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
-                return <button key={g.id ?? g.n} onClick={() => setGSel(i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
+                return <button key={g.id ?? g.n} onClick={() => selectGiftPreview(g, i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
                   <Media src={g.img} mime={g.mime} alt={g.n} preview className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
