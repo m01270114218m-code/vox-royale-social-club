@@ -286,6 +286,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
+  const giftFlyTimersRef = useRef<Set<ReturnType<typeof window.setTimeout>>>(new Set());
   const pendingGiftAnimationsRef = useRef<Array<{ gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }> }>>([]);
   const giftAnimationTransitionRef = useRef(false);
   const activeBigGiftRef = useRef(false);
@@ -299,6 +300,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     roomGiftBarTimers.current.clear();
     for (const batch of giftBatches.current.values()) if (batch.timer) clearTimeout(batch.timer);
     giftBatches.current.clear();
+    cancelGiftAnimations(false);
   }, []);
   useEffect(() => {
     const root = roomRef.current;
@@ -559,9 +561,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setFlys(current => current.map(item => itemKeys.has(item.k) ? { ...item, phase: "moving" as const } : item));
     });
     if (!items.some(item => item.naturalEnd)) {
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        giftFlyTimersRef.current.delete(timer);
         setFlys(current => current.filter(item => !itemKeys.has(item.k)));
       }, duration + holdMs);
+      giftFlyTimersRef.current.add(timer);
     }
   };
 
@@ -767,6 +771,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
     for (const cancel of [...giftCancelHandlersRef.current.values()]) cancel();
     giftCancelHandlersRef.current.clear();
+    for (const timer of giftFlyTimersRef.current) window.clearTimeout(timer);
+    giftFlyTimersRef.current.clear();
     for (const audio of giftAudioRef.current.values()) { audio.pause(); audio.currentTime = 0; }
     giftAudioRef.current.clear();
     for (const timer of giftAudioSyncRef.current.values()) window.clearInterval(timer);
