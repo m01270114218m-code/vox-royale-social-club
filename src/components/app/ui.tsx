@@ -202,6 +202,10 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         if(dead)return;
         const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
         if(!legacyCanvas)throw new Error('Legacy SVGA layout canvas was not created');
+        // The legacy canvas is a hidden measuring/layout reference only.
+        // It must never start playback or render visible pixels.
+        legacyCanvas.style.visibility='hidden';
+        legacyCanvas.style.pointerEvents='none';
         const hostRect=host.getBoundingClientRect();
         const legacyRect=legacyCanvas.getBoundingClientRect();
         const left=legacyRect.left-hostRect.left;
@@ -221,12 +225,8 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         host.appendChild(overlayHost);
 
         const audioReady=new Promise<any>((resolve,reject)=>audioParser.load(src,resolve,reject));
-        legacyPlayer.start();
-        // Keep the legacy canvas mounted and measurable, but never show its
-        // pixels: it controls layout only. The new renderer is the sole image.
-        legacyCanvas.style.visibility='hidden';
-        legacyCanvas.style.pointerEvents='none';
-
+        // Only svgaplayerweb renders and animates the SVGA.
+        // Legacy player remains mounted solely to preserve its original geometry.
         const audioVideo=await audioReady;
         if(dead)return;
         audioPlayer=new AudioPlayer(overlayHost);
