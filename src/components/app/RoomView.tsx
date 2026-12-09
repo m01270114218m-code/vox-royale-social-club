@@ -532,7 +532,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const duration = Math.max(250, Number(durationMs) || 1400);
     const kind = mediaKind(img, mime);
     const extension = img.split(/[?#]/, 1)[0]?.split(".").pop()?.toLowerCase() ?? "";
-    const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && extension === "gif"));
+    const mimeType = String(mime ?? "").toLowerCase();
+    const naturalEnd = !forceTimed && (
+      kind === "video" ||
+      kind === "svga" ||
+      (kind === "image" && extension === "gif") ||
+      mimeType.includes("gif") ||
+      mimeType.includes("svga")
+    );
     // Video-gift thumbnails are deliberately short-lived after reaching the
     // recipient avatar; the full video is announced in its own room ticker.
     const holdMs = forceTimed ? Math.max(1000, Number(minimumHoldMs) || 1000) : naturalEnd || disappearOnArrival ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
