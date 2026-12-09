@@ -166,89 +166,57 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** SVGA rendering is split deliberately:
- * - The legacy "svga" parser supplies the original intrinsic dimensions only.
- * - "svgaplayerweb" owns the visible animation canvas and embedded audio.
- * The existing canvas CSS/className remains the source of its on-screen size
- * and position; the legacy renderer is never mounted or drawn. */
+/** Render SVGA through the full-featured player so both SVGA 1.x/2.0 and embedded audio work. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const hostRef=useRef<HTMLDivElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
     let dead=false;
-    let stop:(()=>void)|undefined;
+    let player:{stopAnimation:(clear?:boolean)=>void;clear:()=>void;startAnimation:()=>void;onFinished:(cb:()=>void)=>void;onFrame?:(cb:(frame:number)=>void)=>void}|undefined;
+    let parser:{load:(url:string,success:(item:unknown)=>void,failure?:(error:Error)=>void)=>void;destroy?:()=>void}|undefined;
     void (async()=>{
-      const [{Parser:LegacyParser,Player:LegacyPlayer},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
-        import('svga'),import('howler'),import('svgaplayerweb')
-      ]);
-      if(dead)return;
-      (window as Window & {Howl?:typeof Howl}).Howl=Howl;
-      const legacyParser=new LegacyParser();
-      const audioParser=new AudioParser();
-      const host=hostRef.current;
-      if(!host){legacyParser.destroy();return;}
-      let legacyPlayer:InstanceType<typeof LegacyPlayer>|undefined;
-      let audioPlayer:InstanceType<typeof AudioPlayer>|undefined;
-      let stopped=false;
-      stop=()=>{
-        if(stopped)return;
-        stopped=true;
-        try{audioPlayer?.stopAnimation(true);audioPlayer?.clear();}catch{/* already released */}
-        try{legacyPlayer?.destroy();}catch{/* already released */}
-        try{legacyParser.destroy();}catch{/* already released */}
-      };
       try{
-        // Start both decoders immediately, but do not make the visible legacy
-        // animation wait for the audio decoder to finish.
-        const audioVideoPromise=new Promise<Parameters<InstanceType<typeof AudioPlayer>['setVideoItem']>[0]>((resolve,reject)=>{
-          audioParser.load(src,resolve,reject);
+        const [{Parser:ParserClass,Player:PlayerClass},{Howl},{default:JSZip}]=await Promise.all([
+          import('svgaplayerweb'),import('howler'),import('jszip')
+        ]);
+        if(dead)return;
+        const win=window as Window & {Howl?:typeof Howl;JSZip?:typeof JSZip};
+        win.Howl=Howl;
+        win.JSZip=JSZip;
+        const host=hostRef.current;
+        if(!host||dead)return;
+        host.replaceChildren();
+        parser=new ParserClass();
+        player=new PlayerClass(host);
+        player.loops=loop?0:1;
+        player.clearsAfterStop=false;
+        player.setContentMode('AspectFit');
+        player.onFinished(()=>{if(!dead)ended.current?.();});
+        let didReady=false;
+        player.onFrame?.(()=>{if(!didReady&&!dead){didReady=true;ready.current?.();}});
+        parser.load(src,(videoItem)=>{
+          if(dead||!player)return;
+          try{
+            player.setVideoItem(videoItem);
+            player.startAnimation();
+          }catch(error){
+            console.error('[svga] renderer could not start:',error);
+          }
+        },(error)=>{
+          if(!dead)console.error('[svga] file parsing failed:',error);
         });
-        const legacyVideo=await legacyParser.load(src);
-        if(dead){stop();return;}
-
-        legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
-        await legacyPlayer.mount(legacyVideo);
-        if(dead){stop();return;}
-        const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
-        if(!legacyCanvas)throw new Error('SVGA layout canvas was not created');
-        // Immediate visible fallback: first frame/animation appears as soon as
-        // the legacy decoder is ready, while the audio-capable decoder finishes.
-        legacyPlayer.start();
-        ready.current?.();
-
-        try{
-          const audioVideo=await audioVideoPromise;
-          if(dead)return;
-          const overlay=document.createElement('canvas');
-          overlay.className='absolute inset-0 h-full w-full object-contain pointer-events-none';
-          overlay.style.position='absolute';
-          overlay.style.inset='0';
-          overlay.style.width='100%';
-          overlay.style.height='100%';
-          overlay.style.pointerEvents='none';
-          host.style.position=window.getComputedStyle(host).position==='static'?'relative':window.getComputedStyle(host).position;
-          host.appendChild(overlay);
-          audioPlayer=new AudioPlayer(overlay);
-          audioPlayer.loops=loop?0:1;
-          audioPlayer.clearsAfterStop=false;
-          audioPlayer.setContentMode('AspectFit');
-          audioPlayer.setVideoItem(audioVideo);
-          audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
-          if(dead){overlay.remove();return;}
-          audioPlayer.startAnimation();
-          // Keep the legacy canvas as the sizing/layout reference, but make
-          // the audio-enabled renderer the only visible animation.
-          legacyCanvas.style.opacity='0';
-        }catch(error){
-          console.warn('[svga] Audio renderer unavailable; keeping immediate SVGA fallback:',error);
-        }
       }catch(error){
-        stop();
-        console.warn('[svga] SVGA playback failed:',error);
+        if(!dead)console.error('[svga] player initialization failed:',error);
       }
-    })().catch(error=>console.warn('[svga] SVGA initialization failed:',error));
-    return ()=>{dead=true;stop?.();};
+    })();
+    return ()=>{
+      dead=true;
+      try{player?.stopAnimation(true);player?.clear();}catch{/* already stopped */}
+      try{parser?.destroy?.();}catch{/* parser already released */}
+      player=undefined;parser=undefined;
+      hostRef.current?.replaceChildren();
+    };
   },[src,loop]);
   return <div ref={hostRef} className={className}/>;
 }
