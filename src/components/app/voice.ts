@@ -386,9 +386,25 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
             return;
           }
 
-          await client.publish(track);
+          // Claim the track before awaiting publish so room cleanup can
+          // release it even if navigation happens while Agora is publishing.
           trackRef.current = track;
+          await client.publish(track);
+          // The room may have been left or the mic muted while publish was in
+          // flight. Reconcile the late completion instead of leaking a live mic.
+          if (cancelled || !publishRef.current || clientRef.current !== client) {
+            if (trackRef.current === track) trackRef.current = null;
+            await client.unpublish(track).catch(() => undefined);
+            track.stop();
+            track.close();
+          }
         } catch (error) {
+          const track = trackRef.current;
+          if (track && clientRef.current === client) {
+            trackRef.current = null;
+            track.stop();
+            track.close();
+          }
           toast(error instanceof Error ? error.message : "تعذّر تشغيل المايك");
           console.error("[Agora] microphone publish failed", error);
         }
