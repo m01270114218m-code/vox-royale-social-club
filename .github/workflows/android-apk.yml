@@ -28,7 +28,9 @@ on:
 
 concurrency:
   group: android-apk-${{ github.ref }}
-  cancel-in-progress: true
+  # Do not cancel a release build on every small follow-up commit.
+  # Keep the active build and let the newest branch revision queue next.
+  cancel-in-progress: false
 
 permissions:
   contents: write
