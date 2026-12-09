@@ -652,6 +652,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         activeBigGiftEndRef.current = null;
         setBigGifts(current => current.filter(item => item.k !== k));
         showGiftFly(gift.img, targets, 250, displayScale, gift.mime, 0, false, isStaticImageGift);
+        // GIF/SVGA gifts finish naturally. If another gift arrived while this
+        // native animation was playing, release the lane and drain the queue.
+        if (giftAnimationTransitionRef.current) {
+          window.setTimeout(() => {
+            if (!giftAnimationTransitionRef.current) return;
+            giftAnimationTransitionRef.current = false;
+            const next = pendingGiftAnimationsRef.current.shift();
+            if (next) showBigGiftRef.current(next.gift, next.targets);
+          }, 0);
+        }
       }, shrinkMs);
     };
     const tryFinish = () => {
@@ -744,7 +754,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
     giftCancelHandlersRef.current.set(k, cancel);
     activeBigGiftRef.current = true;
-    activeBigGiftIsVideoRef.current = isVideoGift;
+    // Any media that ends natively (video, GIF, or SVGA) must be allowed
+    // to complete before the next queued gift can replace it.
+    activeBigGiftIsVideoRef.current = usesNativeEnd;
     activeBigGiftEndRef.current = finish;
     setBigGifts([{ k, g: gift, targets, durationMs: duration, displayScale, loop, repeatCount: isVideoGift ? videoRepeatCount : 1, phase: "original", onEnd: finish, onVideoEnded, onVideoReplay, onMediaReady }]);
   };
