@@ -200,14 +200,13 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead)return;
-        // Start the legacy player to establish the exact original canvas geometry.
-        // Keep it visible only as a safety fallback until the new renderer has
-        // actually painted its first frame; this prevents blank SVGA assets if
-        // svgaplayerweb fails to parse or initialize on a device.
+        // Start the legacy engine only to calculate its original canvas geometry.
+        // Its pixels are never displayed: svgaplayerweb is the sole visible renderer.
         legacyPlayer.start();
         const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
         if(!legacyCanvas)throw new Error('Legacy SVGA layout canvas was not created');
-        legacyCanvas.style.visibility='visible';
+        legacyCanvas.style.visibility='hidden';
+        legacyCanvas.style.opacity='0';
         legacyCanvas.style.pointerEvents='none';
         const hostRect=host.getBoundingClientRect();
         const legacyRect=legacyCanvas.getBoundingClientRect();
@@ -233,6 +232,14 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         const audioVideo=await audioReady;
         if(dead)return;
         audioPlayer=new AudioPlayer(overlayHost);
+        // Match the renderer's canvas to the exact legacy canvas rectangle.
+        // The legacy canvas contributes dimensions only; it remains hidden.
+        const newCanvas=overlayHost.querySelector('canvas') as HTMLCanvasElement|null;
+        if(newCanvas){
+          Object.assign(newCanvas.style,{display:'block',width:'100%',height:'100%',maxWidth:'none',maxHeight:'none'});
+          newCanvas.width=Math.max(1,Math.round(width));
+          newCanvas.height=Math.max(1,Math.round(height));
+        }
         audioPlayer.loops=loop?0:1;
         audioPlayer.clearsAfterStop=false;
         audioPlayer.setContentMode('AspectFit');
@@ -241,9 +248,6 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         audioPlayer.onFrame?.(()=>{
           if(didReady||dead)return;
           didReady=true;
-          // Switch off the legacy fallback only after svgaplayerweb confirms
-          // that a real frame has been rendered into the correctly-sized overlay.
-          legacyCanvas.style.visibility='hidden';
           ready.current?.();
         });
         audioPlayer.setVideoItem(audioVideo);
