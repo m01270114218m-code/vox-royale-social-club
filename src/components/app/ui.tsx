@@ -171,7 +171,7 @@ let mediaDbPromise: Promise<IDBDatabase | null> | null = null;
 
 function mediaCacheKey(value: string): string {
   const raw = String(value ?? '').trim();
-  if (raw.startsWith('media:')) return \`supabase-media:\${raw.slice(6).replace(/^\/+/, '')}\`;
+  if (raw.startsWith('media:')) return `supabase-media:${raw.slice(6).replace(/^\/+/, '')}`;
   try {
     const parsed = new URL(raw);
     const marker = '/storage/v1/object/';
