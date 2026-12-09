@@ -463,9 +463,7 @@ function LoadedAssetAudio({ src, className, onEnded, autoPlay = false, onReady }
 
 function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: string; className: string; onReady?: (() => void) | undefined }) {
   const isPackaged = isPackagedAsset(src);
-  const nativeRef=useNativeGlideImage(isPackaged?'':src,className);
   return <img
-    ref={nativeRef}
     src={src}
     alt={alt}
     loading={isPackaged ? 'eager' : 'lazy'}
