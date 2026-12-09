@@ -229,7 +229,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
         <img src={avatarSrc || avatarAt(0)} alt="" loading="lazy" fetchPriority="auto" decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
-        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} priority />
+        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
       </span>}
     </span>
   );
@@ -884,7 +884,7 @@ export function LevelChip({ level }: { level: number }) {
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={selected?.url || custom?.url || original || icons.level} loading="eager" fetchPriority="high" decoding="sync" alt={`المستوى ${lv}`} className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
+    <img src={selected?.url || custom?.url || original || icons.level} loading="lazy" fetchPriority="auto" decoding="async" alt={`المستوى ${lv}`} className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
