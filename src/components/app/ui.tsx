@@ -254,34 +254,66 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   },[src,loop]);
   return <canvas ref={canvasRef} className={`object-contain ${className}`}/>;
 }
+/** Reuse chroma-key work across repeated cards and asset previews. */
+const chromaBlobCache = new Map<string, Promise<Blob>>();
+function loadChromaBlob(src:string,color:string,tolerance:number):Promise<Blob>{
+  const key=src+'|'+color+'|'+tolerance;
+  const cached=chromaBlobCache.get(key);
+  if(cached)return cached;
+  const pending=new Promise<Blob>((resolve,reject)=>{
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>{
+      try{
+        const canvas=document.createElement('canvas');
+        canvas.width=img.naturalWidth; canvas.height=img.naturalHeight;
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        if(!ctx){reject(new Error('Canvas context unavailable'));return;}
+        ctx.drawImage(img,0,0);
+        const hex=color.replace('#','');
+        const cr=parseInt(hex.slice(0,2),16), cg=parseInt(hex.slice(2,4),16), cb=parseInt(hex.slice(4,6),16);
+        const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+        const px=data.data; const limit=Math.max(0,tolerance)*Math.max(0,tolerance);
+        for(let i=0;i<px.length;i+=4){
+          const dr=px[i]! - cr, dg=px[i+1]! - cg, db=px[i+2]! - cb;
+          if(dr*dr+dg*dg+db*db<=limit)px[i+3]=0;
+        }
+        ctx.putImageData(data,0,0);
+        canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Chroma image encoding failed')),'image/png');
+      }catch(error){reject(error);}
+    };
+    img.onerror=()=>reject(new Error('Chroma image download failed'));
+    img.src=src;
+  }).catch(error=>{
+    chromaBlobCache.delete(key);
+    throw error;
+  });
+  chromaBlobCache.set(key,pending);
+  while(chromaBlobCache.size>12){
+    const oldest=chromaBlobCache.keys().next().value;
+    if(!oldest||oldest===key)break;
+    chromaBlobCache.delete(oldest);
+  }
+  return pending;
+}
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
   const [processed,setProcessed]=useState<string | null>(null);
   useEffect(()=>{
     let dead=false;
-    const img=new Image();
-    img.crossOrigin='anonymous';
-    img.onload=()=>{
+    let objectUrl:string|undefined;
+    setProcessed(null);
+    void loadChromaBlob(src,color,tolerance).then(blob=>{
       if(dead)return;
-      const canvas=document.createElement('canvas');
-      canvas.width=img.naturalWidth; canvas.height=img.naturalHeight;
-      const ctx=canvas.getContext('2d',{willReadFrequently:true});
-      if(!ctx){setProcessed(null);return;}
-      ctx.drawImage(img,0,0);
-      const hex=color.replace('#','');
-      const cr=parseInt(hex.slice(0,2),16), cg=parseInt(hex.slice(2,4),16), cb=parseInt(hex.slice(4,6),16);
-      const data=ctx.getImageData(0,0,canvas.width,canvas.height);
-      const px=data.data; const limit=Math.max(0,tolerance)*Math.max(0,tolerance);
-      for(let i=0;i<px.length;i+=4){
-        const dr=px[i]! - cr, dg=px[i+1]! - cg, db=px[i+2]! - cb;
-        if(dr*dr+dg*dg+db*db<=limit) px[i+3]=0;
-      }
-      ctx.putImageData(data,0,0);
-      if(!dead)setProcessed(canvas.toDataURL('image/png'));
+      objectUrl=URL.createObjectURL(blob);
+      setProcessed(objectUrl);
+    }).catch(()=>{
+      if(!dead)setProcessed(null);
+    });
+    return ()=>{
+      dead=true;
+      if(objectUrl)URL.revokeObjectURL(objectUrl);
     };
-    img.onerror=()=>{if(!dead)setProcessed(null);};
-    img.src=src;
-    return ()=>{dead=true;};
   },[src,color,tolerance]);
   return <img src={processed || src} alt={alt} loading="eager" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
 }
@@ -835,14 +867,14 @@ export function VipChip({ vip, uid }: { vip: number; uid?: string }) {
     <Media src={titleUrl} alt={`لقب VIP ${level}`} className="h-[20px] max-w-[76px] object-contain" />
   </span>;
 }
-/** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
+/** Badges stay as transparent artwork; no tile, border, shadow or background is added. */
 export function UserBadges({userId,align='center',size=26,nowrap=false}:{userId:string;align?:'center'|'start';size?:number;nowrap?:boolean}) {
   const catalog=useCloudStateSlice('catalog');
   const items=useCloudStateSlice('items');
   const owned=new Set(items.filter(i=>i.user_id===userId).map(i=>i.catalog_id));
   const list=catalog.filter(c=>c.kind==='badge'&&c.enabled&&c.url&&owned.has(c.id));
   if(!userId||!list.length)return null;
-  return <div className={`mt-1.5 flex max-w-full items-center gap-1.5 ${nowrap?'w-max flex-nowrap': 'flex-wrap'} ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="grid shrink-0 place-items-center overflow-hidden rounded-lg border border-slate-950/60 bg-white/95 px-1 shadow-[0_1px_5px_rgba(0,0,0,.55)]" style={{height:size+6,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="h-[var(--bh)] w-auto max-w-[76px] object-contain"/></span>)}</div>;
+  return <div className={`mt-1.5 flex max-w-full items-center gap-1.5 ${nowrap?'w-max flex-nowrap': 'flex-wrap'} ${align==='center'?'justify-center':'justify-start'}`}>{list.map(c=><span key={c.id} title={c.name} className="inline-flex shrink-0 items-center justify-center" style={{height:size,['--bh' as string]:`${size}px`}}><Media src={c.url} mime={c.mime} alt={c.name} className="block h-[var(--bh)] w-auto max-w-[76px] object-contain"/></span>)}</div>;
 }
 export function GenderChip({ g }: { g: "m" | "f" }) {
   return <span className={`rounded-full px-1.5 text-[9.5px] font-bold leading-4 ${g === "m" ? "bg-primary text-primary-foreground" : "bg-badge text-primary-foreground"}`}>{g === "m" ? "♂" : "♀"}</span>;
