@@ -729,7 +729,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const resolvedSrc = useResolvedMediaSource(src);
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
-  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} preload="metadata" onLoadedData={e=>{e.currentTarget.pause();try{e.currentTarget.currentTime=0;}catch{}}} />;
+  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay loop preload="auto" />;
   if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
   if(k==='pdf')return <iframe src={resolvedSrc} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
@@ -738,7 +738,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const ext=(resolvedSrc.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
   if(chroma) return <ChromaImage src={resolvedSrc} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
-  if ((ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) && (onEnded || playbackRate !== 1 || !loop)) return <GifMedia src={resolvedSrc} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
+  if (ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) return <GifMedia src={resolvedSrc} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={preview ? true : loop} onReady={onReady}/>;
   return <LoadedAssetImage src={resolvedSrc} alt={alt} className={className} onReady={onReady} />;
 }
 
