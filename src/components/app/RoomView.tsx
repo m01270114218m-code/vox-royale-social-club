@@ -1490,7 +1490,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         animation_speed: Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1,
         ...(soundUrl ? { soundUrl } : {})
       };
-    }), [cloudCatalog, cloudAssets]);
+    }), [cloudCatalog, cloudAssets, cloud?.assets, cloud?.assetPresentation]);
   const giftBarConfig = useMemo(() => {
     const row = cloud?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars") as { value?: unknown } | undefined;
     const v = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
@@ -2622,7 +2622,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
                 return <button key={g.id ?? g.n} onClick={() => selectGiftPreview(g, i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
-                  <Media src={g.img} mime={g.mime} alt={g.n} preview className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
+                  <Media src={g.img} mime={g.mime} alt={g.n} preview previewActive={gSel === i} className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
                 </button>;
