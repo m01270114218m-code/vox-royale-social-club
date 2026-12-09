@@ -245,49 +245,19 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
+/** SVGA animation with the full Web player so embedded SVGA audio is supported.
+ * The lightweight renderer remains a fallback for files the classic parser cannot decode.
+ */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
-  const [nativeFailed,setNativeFailed]=useState(false);
-  const android=Capacitor.getPlatform()==="android" && !src.startsWith("/bundled-storage/");
   useEffect(()=>{
-    if(!android||nativeFailed)return;
     const element=ref.current;
     if(!element)return;
-    const id="svga-"+Math.random().toString(36).slice(2);
-    let dead=false,shown=false,requested=false;
-    let endedHandle:{remove:()=>Promise<void>}|undefined;
-    if(!nativeImageIsUncovered(element)){setNativeFailed(true);return;}
-    const bounds=()=>{const r=element.getBoundingClientRect();return{x:r.left,y:r.top,width:r.width,height:r.height};};
-    const update=()=>{if(shown&&!dead)void NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);};
-    void (async()=>{
-      try{
-        endedHandle=await NativeMediaBridge.addListener("svgaEnded",event=>{if(event.id===id)ended.current?.();});
-        requested=true;
-        await NativeMediaBridge.showSvga({id,url:src,...bounds(),loop});
-        if(dead){await NativeMediaBridge.hide({id}).catch(()=>undefined);return;}
-        shown=true;element.style.visibility="hidden";await NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);ready.current?.();
-      }catch(error){
-        if(requested)await NativeMediaBridge.hide({id}).catch(()=>undefined);
-        if(!dead){console.warn("[native-media] native SVGA failed; using WebView player:",error);setNativeFailed(true);}
-      }
-    })();
-    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
-    observer?.observe(element);
-    window.addEventListener("scroll",update,true);window.addEventListener("resize",update);
-    return()=>{
-      dead=true;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
-      element.style.visibility="";
-      if(shown||requested)void NativeMediaBridge.hide({id}).catch(()=>undefined);
-      void endedHandle?.remove();
-    };
-  },[src,loop,android,nativeFailed]);
-  useEffect(()=>{
-    if(android&&!nativeFailed)return;
-    let dead=false;let stop:(()=>void)|undefined;
-    void (async()=>{
+    let dead=false;
+    let stop:(()=>void)|undefined;
+    const startLite=async()=>{
       const {Parser,Player}=await import('svga');
       const parser=new Parser();
       const video=await parser.load(src);
@@ -295,12 +265,45 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       const player=new Player({container:ref.current,loop:loop?0:1,isCacheFrames:true,isOpenNoExecutionDelay:true});
       await player.mount(video);
       player.onEnd=()=>ended.current?.();
-      player.start();ready.current?.();
-      stop=()=>{player.destroy();parser.destroy();};
+      player.start();
+      ready.current?.();
+      stop=()=>{player.stop();player.clear();player.destroy();parser.destroy();};
       if(dead)stop();
-    })().catch(error=>{console.warn('[assets] SVGA load failed:',error);ready.current?.();});
+    };
+    const startFullPlayer=async()=>{
+      // SVGAPlayer-Web reads embedded audio tracks through Howler globals.
+      // Load Howler first, then the classic player, matching the official SDK order.
+      const {Howl,Howler}=await import('howler');
+      const browserWindow=window as any;
+      browserWindow.Howl=Howl;
+      browserWindow.Howler=Howler;
+      const legacyModule=await import('svgaplayerweb');
+      const legacy=browserWindow.SVGA??(legacyModule as any).default??legacyModule;
+      if(!legacy?.Parser||!legacy?.Player)throw new Error('Full SVGA player did not expose Parser/Player');
+      const parser=new legacy.Parser(element);
+      const player=new legacy.Player(element);
+      player.loops=loop?0:1;
+      player.clearsAfterStop=true;
+      player.onFinished(()=>{if(!loop)ended.current?.();});
+      stop=()=>{try{player.stopAnimation(true);player.clear();}catch{/* player may not have mounted yet */}};
+      parser.load(src,(videoItem:any)=>{
+        if(dead){stop?.();return;}
+        player.setVideoItem(videoItem);
+        player.startAnimation();
+        ready.current?.();
+      },(error:any)=>{
+        if(dead)return;
+        console.warn('[assets] Full SVGA player failed; using lightweight renderer:',error);
+        void startLite().catch(fallbackError=>{console.warn('[assets] SVGA fallback failed:',fallbackError);ready.current?.();});
+      });
+    };
+    void startFullPlayer().catch(error=>{
+      if(dead)return;
+      console.warn('[assets] Full SVGA player unavailable; using lightweight renderer:',error);
+      void startLite().catch(fallbackError=>{console.warn('[assets] SVGA fallback failed:',fallbackError);ready.current?.();});
+    });
     return()=>{dead=true;stop?.();};
-  },[src,loop,android,nativeFailed]);
+  },[src,loop]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
