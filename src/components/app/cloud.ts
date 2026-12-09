@@ -7,8 +7,6 @@ import { useAuth } from './session';
 import { toast } from './toast';
 import { installCatalog, installRooms, bundledAssets, type Room } from './data';
 import { stillValid } from './daily';
-import bundledStorageAssets from '@/generated/bundled-assets.json';
-import bundledAssetIndex from '@/generated/bundled-assets-index.json';
 
 export async function cloudAction(action: string, payload: Record<string, Json>) {
   const { data, error } = await supabase.rpc('app_action', { action, payload });
@@ -20,8 +18,7 @@ const signed = new Map<string, { url: string; until: number }>();
 const SIGN_SECONDS = 6 * 3600;
 export async function signMany(paths: string[]) {
   const now = Date.now();
-  const bundled = bundledStorageAssets as Record<string, string>;
-  const need = [...new Set(paths)].filter(p => p && !(bundled[`app-assets:${p}`] || bundled[`sada-app-assets:${p}`]) && (signed.get(p)?.until ?? 0) < now);
+  const need = [...new Set(paths)].filter(p => p && (signed.get(p)?.until ?? 0) < now);
   const store = (row: { path?: string | null; signedUrl?: string | null }) => {
     if (row.path && row.signedUrl) signed.set(row.path, { url: row.signedUrl, until: now + (SIGN_SECONDS - 600) * 1000 });
   };
@@ -53,9 +50,6 @@ export async function signMany(paths: string[]) {
   return (path: string) => {
     if (!path) return '';
     if (bundledAssets[path]) return bundledAssets[path];
-    const manifest = bundledStorageAssets as Record<string, string>;
-    const packaged = manifest[`app-assets:${path}`] ?? manifest[`sada-app-assets:${path}`];
-    if (packaged) return packaged;
     return signed.get(path)?.url ?? '';
   };
 }
@@ -256,12 +250,9 @@ export async function fetchCloud() {
   }
   const now = Date.now();
   let url = (path: string) => signed.get(path)?.url ?? '';
-  // Start from the APK's complete asset catalog, then overlay current cloud
-  // metadata where available. This keeps every packaged asset addressable
-  // immediately and preserves it if the network query fails or is delayed.
-  const packagedAssetRows = bundledAssetIndex as unknown as Database['public']['Tables']['app_assets']['Row'][];
+  // Supabase remains the source of cloud-managed assets. The app resolves
+  // these rows from Supabase Storage using signed URLs; they are not APK files.
   const allAssetRows = [...new Map([
-    ...packagedAssetRows,
     ...(assets.data ?? []),
     ...(presentationAudioAssetsResult.data ?? []),
   ].map(asset => [String(asset.id), asset])).values()];
@@ -300,7 +291,6 @@ export async function fetchCloud() {
   collectAssetRefs(roomControlsResult.data ?? []);
   collectAssetRefs(assetPresentationResult.data ?? []);
   collectAssetRefs(catalog.data ?? []);
-  const recentAssetIds = new Set(activeAssetRows.slice(0, 120).map(a => String(a.id)));
   // Before login, sign only the explicitly selected splash asset.
   const presentationAudioAssetIdSet = new Set(presentationAudioIds);
   const referencedRows = allAssetRows.filter(a =>
