@@ -2603,7 +2603,16 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               if (live) {
                 const uploadedCover = cover ? await uploadImageDataUrl(cover, "room-covers") : null;
                 const uploadedBackground = bg ? await uploadImageDataUrl(bg, "room-backgrounds") : null;
-                const { error } = await (supabase as any).rpc("save_room_settings", { p_name: n, p_notice: t, p_cover_url: uploadedCover, p_background_url: uploadedBackground, p_mic_count: micCount });
+                if (!room.dbId) throw new Error("تعذّر تحديد الغرفة لحفظ الإعدادات");
+                const { error } = await (supabase as any).rpc("save_room_settings", {
+                  p_room_id: room.dbId,
+                  p_name: n,
+                  p_notice: t,
+                  p_cover_url: uploadedCover,
+                  p_background_url: uploadedBackground,
+                  p_mic_count: micCount,
+                  p_country: room.flag || "🇪🇬",
+                });
                 if (error) throw new Error(error.message || "تعذّر حفظ إعدادات الغرفة");
                 setRoomName(n);
                 await qc.invalidateQueries({ queryKey: ["cloud"] });
