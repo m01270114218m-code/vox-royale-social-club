@@ -1137,7 +1137,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         missing.forEach(uid => hydratedRoomProfilesRef.current.delete(uid));
         return;
       }
-      queryClient.setQueryData(["cloud", cloudProfile?.id ?? "public"], (current: any) => {
+      qc.setQueryData(["cloud", cloudProfile?.id ?? "public"], (current: any) => {
         if (!current) {
           missing.forEach(uid => hydratedRoomProfilesRef.current.delete(uid));
           return current;
@@ -1151,7 +1151,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (!cancelled) console.warn("[room] participant profiles unavailable:", error);
     });
     return () => { cancelled = true; };
-  }, [live, membershipReady, roomMemberIds.join("|"), room.ownerId, room.hostId, cloudProfiles, cloudProfile?.id, queryClient]);
+  }, [live, membershipReady, roomMemberIds.join("|"), room.ownerId, room.hostId, cloudProfiles, cloudProfile?.id, qc]);
 
   // Typing is ephemeral room activity: broadcast only the user's ID and typing flag,
   // never the text being composed.
