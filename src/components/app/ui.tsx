@@ -237,8 +237,6 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         const newCanvas=overlayHost.querySelector('canvas') as HTMLCanvasElement|null;
         if(newCanvas){
           Object.assign(newCanvas.style,{display:'block',width:'100%',height:'100%',maxWidth:'none',maxHeight:'none'});
-          newCanvas.width=Math.max(1,Math.round(width));
-          newCanvas.height=Math.max(1,Math.round(height));
         }
         audioPlayer.loops=loop?0:1;
         audioPlayer.clearsAfterStop=false;
