@@ -174,47 +174,44 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   useEffect(()=>{
     let dead=false;
     let legacyPlayer:any;
-    let audioPlayer:any;
     let legacyParser:any;
-    let audioParser:any;
+    let modernPlayer:any;
+    let modernDownloader:any;
+    let modernParser:any;
     let overlayHost:HTMLDivElement|undefined;
     void (async()=>{
       try{
-        const [{Parser:LegacyParser,Player:LegacyPlayer},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
-          import('svga'),import('howler'),import('svgaplayerweb')
+        // Legacy SVGA is intentionally restricted to measuring the original
+        // canvas rectangle and native resolution. It never paints visible pixels.
+        const [{Parser:LegacyParser,Player:LegacyPlayer},{Downloader,Parser:ModernParser,Player:ModernPlayer}]=await Promise.all([
+          import('svga'),import('svga-web')
         ]);
         if(dead)return;
-        (window as Window & {Howl?:typeof Howl}).Howl=Howl;
         const host=hostRef.current;
         if(!host||dead)return;
         host.replaceChildren();
-        const computed=window.getComputedStyle(host);
-        if(computed.position==='static')host.style.position='relative';
+        if(window.getComputedStyle(host).position==='static')host.style.position='relative';
         legacyParser=new LegacyParser();
-        audioParser=new AudioParser();
-
-        // Decode and mount the legacy renderer first. Its canvas is the single
-        // source of truth for the original on-screen dimensions and placement.
         const legacyVideo=await legacyParser.load(src);
         if(dead)return;
         legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead)return;
-        // Start the legacy engine only to calculate its original canvas geometry.
-        // Its pixels are never displayed: svgaplayerweb is the sole visible renderer.
         legacyPlayer.start();
         const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
-        if(!legacyCanvas)throw new Error('Legacy SVGA layout canvas was not created');
-        legacyCanvas.style.visibility='hidden';
-        legacyCanvas.style.opacity='0';
-        legacyCanvas.style.pointerEvents='none';
+        if(!legacyCanvas)throw new Error('Legacy SVGA measurement canvas was not created');
         const hostRect=host.getBoundingClientRect();
         const legacyRect=legacyCanvas.getBoundingClientRect();
         const left=legacyRect.left-hostRect.left;
         const top=legacyRect.top-hostRect.top;
-        const width=legacyRect.width || legacyCanvas.clientWidth || host.clientWidth;
-        const height=legacyRect.height || legacyCanvas.clientHeight || host.clientHeight;
-        if(width<=0||height<=0)throw new Error('Legacy SVGA canvas has no measurable layout size');
+        const width=legacyRect.width||legacyCanvas.clientWidth||host.clientWidth;
+        const height=legacyRect.height||legacyCanvas.clientHeight||host.clientHeight;
+        const pixelWidth=legacyCanvas.width||Math.round(width);
+        const pixelHeight=legacyCanvas.height||Math.round(height);
+        if(width<=0||height<=0)throw new Error('Legacy SVGA canvas has no measurable dimensions');
+        legacyCanvas.style.visibility='hidden';
+        legacyCanvas.style.opacity='0';
+        legacyCanvas.style.pointerEvents='none';
 
         overlayHost=document.createElement('div');
         overlayHost.setAttribute('aria-hidden','true');
@@ -224,42 +221,41 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
           margin:'0',padding:'0',border:'0',overflow:'hidden',
           pointerEvents:'none',zIndex:'2'
         });
+        const modernCanvas=document.createElement('canvas');
+        modernCanvas.width=pixelWidth;
+        modernCanvas.height=pixelHeight;
+        Object.assign(modernCanvas.style,{display:'block',width:'100%',height:'100%',maxWidth:'none',maxHeight:'none'});
+        overlayHost.appendChild(modernCanvas);
         host.appendChild(overlayHost);
 
-        const audioReady=new Promise<any>((resolve,reject)=>audioParser.load(src,resolve,reject));
-        // Only svgaplayerweb renders and animates the SVGA.
-        // Legacy player remains mounted solely to preserve its original geometry.
-        const audioVideo=await audioReady;
+        // Modern maintained renderer: svga-web. It alone draws the animation.
+        modernDownloader=new Downloader();
+        modernParser=new ModernParser();
+        const fileData=await modernDownloader.get(src);
         if(dead)return;
-        audioPlayer=new AudioPlayer(overlayHost);
-        // Match the renderer's canvas to the exact legacy canvas rectangle.
-        // The legacy canvas contributes dimensions only; it remains hidden.
-        const newCanvas=overlayHost.querySelector('canvas') as HTMLCanvasElement|null;
-        if(newCanvas){
-          Object.assign(newCanvas.style,{display:'block',width:'100%',height:'100%',maxWidth:'none',maxHeight:'none'});
-        }
-        audioPlayer.loops=loop?0:1;
-        audioPlayer.clearsAfterStop=false;
-        audioPlayer.setContentMode('AspectFit');
-        audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
+        const svgaData=await modernParser.do(fileData);
+        if(dead)return;
+        modernPlayer=new ModernPlayer(modernCanvas);
+        modernPlayer.set({loop:loop?0:1,fillMode:'forwards',cacheFrames:false});
+        await modernPlayer.mount(svgaData);
+        if(dead)return;
         let didReady=false;
-        audioPlayer.onFrame?.(()=>{
-          if(didReady||dead)return;
-          didReady=true;
-          ready.current?.();
+        modernPlayer.$on('process',()=>{
+          if(!didReady&&!dead){didReady=true;ready.current?.();}
         });
-        audioPlayer.setVideoItem(audioVideo);
-        audioPlayer.startAnimation();
+        modernPlayer.$on('end',()=>{if(!dead)ended.current?.();});
+        modernPlayer.start();
       }catch(error){
-        if(!dead)console.error('[svga] playback/layout failed:',error);
+        if(!dead)console.error('[svga-web] playback/layout failed:',error);
       }
     })();
     return ()=>{
       dead=true;
-      try{audioPlayer?.stopAnimation(true);audioPlayer?.clear();}catch{/* already stopped */}
+      try{modernPlayer?.stop();modernPlayer?.destroy();}catch{/* already released */}
+      try{modernDownloader?.destroy();}catch{/* already released */}
+      try{modernParser?.destroy();}catch{/* already released */}
       try{legacyPlayer?.destroy();}catch{/* already released */}
       try{legacyParser?.destroy();}catch{/* already released */}
-      try{audioParser?.destroy?.();}catch{/* already released */}
       overlayHost?.remove();
       hostRef.current?.replaceChildren();
     };
