@@ -1028,7 +1028,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       cancelled = true;
       if (heartbeat) clearInterval(heartbeat);
       setMembershipReady(false);
-      roomGiftPointBaselinesRef.current.clear();
+      // Do not touch an undeclared gift baseline ref here: it interrupted leave_room.
       if (acquired) void supabase.rpc('leave_room', { p_room_id: roomDbId });
     };
   }, [id, roomDbId, live, nav]);
