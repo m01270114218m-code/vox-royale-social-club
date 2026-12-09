@@ -166,77 +166,68 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** SVGA animation: keep the original lightweight renderer for every visible pixel,
- * size and position. The classic player runs only when an embedded audio track
- * exists, on a 1px detached canvas, and supplies sound through Howler. */
+/** SVGA rendering is split deliberately:
+ * - The legacy "svga" parser supplies the original intrinsic dimensions only.
+ * - "svgaplayerweb" owns the visible animation canvas and embedded audio.
+ * The existing canvas CSS/className remains the source of its on-screen size
+ * and position; the legacy renderer is never mounted or drawn. */
 function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   useEffect(()=>{
     let dead=false;
-    let stop:(()=>void)|undefined;
+    let player:{stopAnimation:(clear?:boolean)=>void;clear:()=>void}|undefined;
+    let legacyParser:{destroy:()=>void}|undefined;
+    let audioParser:{destroy:()=>void;load:(url:string,success:(item:Parameters<InstanceType<typeof import('svgaplayerweb').Player>['setVideoItem']>[0])=>void,failure?:(error:Error)=>void)=>void}|undefined;
     void (async()=>{
-      const [{Parser,Player},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
+      const [{Parser:LegacyParser},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
         import('svga'),
         import('howler'),
         import('svgaplayerweb')
       ]);
       if(dead)return;
-      // SVGAPlayer-Web looks for Howl on window while decoding embedded MP3 tracks.
       (window as Window & {Howl?:typeof Howl}).Howl=Howl;
-      const parser=new Parser();
-      const audioParser=new AudioParser();
-      const player=new Player({container:ref.current!,loop:loop?0:1});
-      let audioPlayer:InstanceType<typeof AudioPlayer>|undefined;
-      let audioStarted=false;
-      let stopped=false;
-      stop=()=>{
-        if(stopped)return;
-        stopped=true;
-        player.destroy();
-        parser.destroy();
-        if(audioPlayer){
-          audioPlayer.stopAnimation(true);
-          audioPlayer.clear();
-        }
-      };
+      legacyParser=new LegacyParser();
+      audioParser=new AudioParser();
+      const canvas=ref.current;
+      if(!canvas)return;
       try{
         const audioVideoPromise=new Promise<Parameters<InstanceType<typeof AudioPlayer>['setVideoItem']>[0]>((resolve,reject)=>{
-          audioParser.load(src,resolve,reject);
-        }).catch(error=>{
-          console.warn('[svga-audio] Embedded audio could not be prepared:',error);
-          return null;
+          audioParser!.load(src,resolve,reject);
         });
-        const [video,audioVideo]=await Promise.all([parser.load(src),audioVideoPromise]);
-        if(dead){stop();return;}
-        await player.mount(video);
-        if(dead){stop();return;}
-        player.onEnd=()=>{
-          if(audioStarted)audioPlayer?.stopAnimation(true);
-          ended.current?.();
-        };
-        const hasEmbeddedAudio=!!audioVideo&&Array.isArray((audioVideo as typeof audioVideo & {audios?:unknown[]}).audios)&&((audioVideo as typeof audioVideo & {audios?:unknown[]}).audios?.length??0)>0;
-        if(hasEmbeddedAudio&&audioVideo){
-          const audioCanvas=document.createElement('canvas');
-          audioCanvas.width=1;
-          audioCanvas.height=1;
-          audioPlayer=new AudioPlayer(audioCanvas);
-          audioPlayer.loops=loop?0:1;
-          audioPlayer.setVideoItem(audioVideo);
-        }
-        player.start();
-        if(audioPlayer){
-          audioPlayer.startAnimation();
-          audioStarted=true;
-        }
+        const [legacyVideo,audioVideo]=await Promise.all([
+          legacyParser.load(src),
+          audioVideoPromise
+        ]);
+        if(dead)return;
+
+        // Preserve the original renderer's source dimensions without letting
+        // it draw anything. CSS still controls the exact display box/position.
+        const sourceWidth=Number(legacyVideo?.videoSize?.width)||canvas.width||1;
+        const sourceHeight=Number(legacyVideo?.videoSize?.height)||canvas.height||1;
+        canvas.width=Math.max(1,Math.round(sourceWidth));
+        canvas.height=Math.max(1,Math.round(sourceHeight));
+
+        player=new AudioPlayer(canvas);
+        player.loops=loop?0:1;
+        player.clearsAfterStop=false;
+        player.setContentMode('AspectFit');
+        player.setVideoItem(audioVideo);
+        player.onFinished(()=>ended.current?.());
+        if(dead){player.stopAnimation(true);player.clear();return;}
+        player.startAnimation();
       }catch(error){
-        stop?.();
-        throw error;
+        console.warn('[svga] Animation/audio playback failed:',error);
       }
     })().catch(error=>{
       console.warn('[svga] Animation playback failed:',error);
     });
-    return ()=>{dead=true;stop?.();};
+    return ()=>{
+      dead=true;
+      try{player?.stopAnimation(true);player?.clear();}catch{/* player already released */}
+      try{legacyParser?.destroy();}catch{/* parser already released */}
+      try{audioParser?.destroy();}catch{/* parser already released */}
+    };
   },[src,loop]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
