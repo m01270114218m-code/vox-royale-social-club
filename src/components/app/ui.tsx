@@ -188,7 +188,7 @@ function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boo
       const legacyParser=new LegacyParser();
       const audioParser=new AudioParser();
       const canvas=ref.current;
-      if(!canvas){legacyParser.destroy();audioParser.destroy();return;}
+      if(!canvas){legacyParser.destroy();return;}
       let player:InstanceType<typeof AudioPlayer>|undefined;
       let stopped=false;
       stop=()=>{
@@ -196,7 +196,6 @@ function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boo
         stopped=true;
         try{player?.stopAnimation(true);player?.clear();}catch{/* player already released */}
         try{legacyParser.destroy();}catch{/* parser already released */}
-        try{audioParser.destroy();}catch{/* parser already released */}
       };
       try{
         const audioVideoPromise=new Promise<Parameters<InstanceType<typeof AudioPlayer>['setVideoItem']>[0]>((resolve,reject)=>{
