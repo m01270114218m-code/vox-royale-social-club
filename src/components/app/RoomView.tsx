@@ -1016,7 +1016,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             console.warn('[room] membership heartbeat lost:', beatError?.message || 'membership missing');
             setMicOn(false);
             setMembershipReady(false);
-            roomGiftPointBaselinesRef.current.clear();
             setActiveRoom(null);
             toast('انتهى اتصالك بالغرفة، أعد الدخول للمتابعة');
             void nav({ to: '/', replace: true });
