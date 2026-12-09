@@ -187,7 +187,29 @@ function loadSvgaBytes(src:string):Promise<ArrayBuffer>{
   return pending;
 }
 
-/** Render SVGA exclusively with svga-web; import and download run in parallel. */
+/** Cache parsed SVGA data as well as bytes, so each source is decoded only once. */
+const svgaParsedCache=new Map<string,Promise<any>>();
+function loadSvgaData(src:string,Parser:any,fileData:ArrayBuffer):Promise<any>{
+  const cached=svgaParsedCache.get(src);
+  if(cached)return cached;
+  const pending=(async()=>{
+    const parser=new Parser();
+    try{return await parser.do(fileData);}
+    finally{try{parser.destroy?.();}catch{/* parser already released */}}
+  })().catch(error=>{
+    svgaParsedCache.delete(src);
+    throw error;
+  });
+  svgaParsedCache.set(src,pending);
+  while(svgaParsedCache.size>8){
+    const oldest=svgaParsedCache.keys().next().value;
+    if(!oldest||oldest===src)break;
+    svgaParsedCache.delete(oldest);
+  }
+  return pending;
+}
+
+/** Render SVGA exclusively with svga-web; download, module load and parse are shared. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
@@ -195,30 +217,22 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   useEffect(()=>{
     let dead=false;
     let player:any;
-    let parser:any;
     let didReady=false;
     void (async()=>{
       try{
-        // Avoid serial waiting: load the renderer module and SVGA bytes together.
-        const [library,fileData]=await Promise.all([
-          import('svga-web'),
-          loadSvgaBytes(src)
-        ]);
+        const [library,fileData]=await Promise.all([import('svga-web'),loadSvgaBytes(src)]);
         if(dead)return;
         const canvas=canvasRef.current;
         if(!canvas)return;
         const {Parser,Player}=library;
-        parser=new Parser();
-        const svgaData=await parser.do(fileData);
+        const svgaData=await loadSvgaData(src,Parser,fileData);
         if(dead)return;
-
         const rect=canvas.getBoundingClientRect();
         const videoWidth=Number(svgaData?.videoSize?.width)||0;
         const videoHeight=Number(svgaData?.videoSize?.height)||0;
         const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
         canvas.width=Math.max(1,Math.round((rect.width||videoWidth)*dpr));
         canvas.height=Math.max(1,Math.round((rect.height||videoHeight)*dpr));
-
         player=new Player(canvas);
         player.set({loop:loop?0:1,fillMode:'forwards',cacheFrames:false});
         player.$on('process',()=>{
@@ -235,7 +249,6 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     return ()=>{
       dead=true;
       try{player?.stop();player?.destroy();}catch{/* already released */}
-      try{parser?.destroy();}catch{/* already released */}
     };
   },[src,loop]);
   return <canvas ref={canvasRef} className={`object-contain ${className}`}/>;
