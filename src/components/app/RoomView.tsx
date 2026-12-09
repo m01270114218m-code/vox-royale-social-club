@@ -2312,7 +2312,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                   )}
                 </span>
                 {u && heartVisible && <span title={`نقاط الهدايا منذ دخول الغرفة: ${formatCompactNumber(receivedGiftPoints)}`} className="relative z-[12] mt-0.5 flex items-center gap-0.5 rounded-full night-glass px-1.5 py-[1px] text-[8.5px] leading-3"><span className="grid h-2.5 w-2.5 place-items-center">{heartIconAsset?.url ? <Media src={heartIconAsset.url} mime={heartIconAsset.mime} className="h-2.5 w-2.5 object-contain"/> : <Heart className="h-2.5 w-2.5 fill-current" style={{color:heartColor}}/>}</span><span>{formatCompactNumber(receivedGiftPoints)}</span></span>}
-                <span className="relative z-[1] seat-name mt-1 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
+                <span className="relative z-[1] seat-name mt-1.5 flex max-w-full items-center justify-center gap-0.5 text-[9.5px] font-bold leading-3" style={{ width: nameWidth }}>
                   {speaking && <span className="eq shrink-0"><i /><i /><i /></span>}
                   {u ? <UserName className="user-name truncate" uid={u.uid} name={u.name} /> : <span className="truncate">{i === 0 ? "المضيف" : s.locked ? "مقفول" : `No.${i + 1}`}</span>}
                 </span>
