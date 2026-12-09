@@ -95,8 +95,8 @@ function UserPage() {
   const userCardSettingRaw = data?.settings.find((setting: { key?: string }) => setting.key === "user_profile_cards")?.value;
   const userCardSetting = userCardSettingRaw && typeof userCardSettingRaw === "object" && !Array.isArray(userCardSettingRaw) ? userCardSettingRaw as Record<string, unknown> : {};
   const userCardMap = userCardSetting["by_user"] && typeof userCardSetting["by_user"] === "object" && !Array.isArray(userCardSetting["by_user"]) ? userCardSetting["by_user"] as Record<string, unknown> : {};
-  const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : undefined) ?? userCardMap[u.id] ?? "");
-  const assignedProfileCard = assignedProfileCardId ? assets.find((asset: { id: string; url?: string }) => asset.id === assignedProfileCardId && asset.url) : undefined;
+  const assignedProfileCardId = String(userCardMap[u.uid] ?? (u.sid ? userCardMap[u.sid] : undefined) ?? userCardMap[u.id] ?? "").trim();
+  const assignedProfileCard = assignedProfileCardId ? assets.find((asset: { id: string; asset_key?: string; url?: string }) => (asset.id === assignedProfileCardId || asset.asset_key === assignedProfileCardId) && !!asset.url) : undefined;
   const vipProfileCardAssetId = vipActive ? String(vipTier["profile_card_asset_id"] ?? "") : "";
   const vipProfileCard = vipProfileCardAssetId ? data?.assets.find((asset: { id: string; url?: string }) => asset.id === vipProfileCardAssetId && asset.url) : undefined;
   const profileCardAsset = assignedProfileCard || vipProfileCard;
@@ -123,7 +123,7 @@ function UserPage() {
         <div className="relative"><SubHeader title="" transparent /></div>
       </div>
       <section className={`profile-card-shell relative isolate mx-3 -mt-20 h-[432px] min-h-[432px] max-h-[432px] overflow-hidden rounded-2xl ${profileCardAsset ? "!bg-transparent" : "bg-white"}`}>
-        {profileCardAsset?.url && <Media src={profileCardAsset.url} mime={profileCardAsset.mime ?? ""} alt="" className="profile-card-art pointer-events-none absolute inset-0 z-0 block h-full min-h-full w-full min-w-full !object-fill !object-center" />}
+        {profileCardAsset?.url && <img src={profileCardAsset.url} alt="" aria-hidden="true" loading="eager" decoding="async" className="profile-card-art pointer-events-none absolute inset-0 z-0 block h-full min-h-full w-full min-w-full object-fill object-center" />}
         {/* The selected VIP artwork is a background only; the content uses fixed slots so its layout never moves with the artwork. */}
         <div className="relative z-10 grid grid-rows-[108px_38px_34px_38px_38px_52px_64px] gap-1.5 px-3 py-3 text-center">
           <div className="flex min-w-0 items-center justify-center">
