@@ -1683,11 +1683,11 @@ function ProfileCardSettings(p: P) {
     void update('user_profile_cards', { by_user: next });
   };
   return <Block title="بطاقة ملف تعريف المستخدم">
-    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">هذا أصل خلفية يظهر خلف بيانات الملف الشخصي في مكان البطاقة الحالية، وليس زرّاً أو بطاقة قابلة للضغط. الأصل المخصص للمستخدم له الأولوية على خلفية VIP؛ وإذا لم يوجد أصل مخصص أو VIP تظهر الخلفية باللون الأبيض، مع بقاء المقاس ومواقع العناصر كما هي.</p>
+    <p className="mb-2 text-[11px] leading-relaxed text-muted-foreground">هذا الأصل يستبدل مظهر بطاقة الملف الشخصي بالكامل داخل نفس المساحة والمقاس الحاليين، وتظل صورة المستخدم واسمه وبياناته وأزراره في أماكنها فوق الأصل. عند إزالة الأصل يعود التصميم الافتراضي للبطاقة.</p>
     <UserPick uid={targetUid} setUid={setTargetUid} profiles={p.d.profiles} label="ID المستخدم" />
     {targetUid && findProfile(p.d.profiles, targetUid) && <AssetPicker assets={p.assets} section="profile_card" value={assetId || null} onChange={saveCard} userId={p.d.profile?.id ?? ''} onUploaded={p.refresh} />}
     {targetUid && !findProfile(p.d.profiles, targetUid) && <p className="text-[11px] font-bold text-destructive">أدخل ID صحيحاً لمستخدم موجود.</p>}
-    {targetUid && assetId && <div className="flex items-center justify-between gap-2"><p className="text-[10.5px] text-primary">تم تعيين بطاقة خلفية لهذا المستخدم.</p><Button size="sm" variant="outline" onClick={() => saveCard(null)}>إزالة التخصيص</Button></div>}
+    {targetUid && assetId && <div className="flex items-center justify-between gap-2"><p className="text-[10.5px] text-primary">تم تعيين أصل بطاقة الملف الشخصي بالكامل لهذا المستخدم.</p><Button size="sm" variant="outline" onClick={() => saveCard(null)}>إزالة التخصيص</Button></div>}
   </Block>;
 }
 
