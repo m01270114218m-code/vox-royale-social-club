@@ -211,11 +211,24 @@ function loadSvgaData(src:string,Parser:any,fileData:ArrayBuffer):Promise<any>{
 }
 
 /** Render SVGA exclusively with svga-web; download, module load and parse are shared. */
-function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
+function Svga({src,className,loop,onEnded,onReady,lazy=false}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined;lazy?:boolean}){
   const canvasRef=useRef<HTMLCanvasElement>(null);
+  const [shouldLoad,setShouldLoad]=useState(!lazy);
+  useEffect(()=>{
+    if(!lazy){setShouldLoad(true);return;}
+    const node=canvasRef.current;
+    if(!node){setShouldLoad(false);return;}
+    if(typeof IntersectionObserver==='undefined'){setShouldLoad(true);return;}
+    const observer=new IntersectionObserver(entries=>{
+      if(entries.some(entry=>entry.isIntersecting)){setShouldLoad(true);observer.disconnect();}
+    },{rootMargin:'96px'});
+    observer.observe(node);
+    return ()=>observer.disconnect();
+  },[lazy,src]);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
+    if(!shouldLoad)return;
     let dead=false;
     let player:any;
     let didReady=false;
@@ -251,7 +264,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       dead=true;
       try{player?.stop();player?.destroy();}catch{/* already released */}
     };
-  },[src,loop]);
+  },[src,loop,shouldLoad]);
   return <canvas ref={canvasRef} className={`object-contain ${className}`}/>;
 }
 /** Reuse chroma-key work across repeated cards and asset previews. */
@@ -725,12 +738,12 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,previewActive=true,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;previewActive?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   const resolvedSrc = useResolvedMediaSource(src);
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
-  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay loop preload="auto" />;
-  if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady}/>;
+  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay={previewActive} loop preload={previewActive ? "auto" : "metadata"} />;
+  if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady} lazy={preview}/>;
   if(k==='pdf')return <iframe src={resolvedSrc} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={resolvedSrc} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay} onReady={onReady}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
@@ -738,7 +751,9 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const ext=(resolvedSrc.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
   if(chroma) return <ChromaImage src={resolvedSrc} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
-  if (ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) return <GifMedia src={resolvedSrc} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={preview ? true : loop} onReady={onReady}/>;
+  if (ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) return preview
+    ? <img src={resolvedSrc} alt={alt} loading="lazy" decoding="async" className={`object-contain ${className}`} />
+    : <GifMedia src={resolvedSrc} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
   return <LoadedAssetImage src={resolvedSrc} alt={alt} className={className} onReady={onReady} />;
 }
 
