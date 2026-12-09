@@ -27,18 +27,18 @@ export function BannerCarousel({ slides, variant = "compact" }: { slides: Slide[
     if (Math.abs(d) > 36) setI((cur + (d < 0 ? 1 : n - 1)) % n);
   };
   return (
-    <div className={`surface relative overflow-hidden ${home ? "rounded-2xl" : ""}`} dir="ltr" aria-roledescription="carousel"
+    <div className="surface relative overflow-hidden" dir="ltr" aria-roledescription="carousel"
       onTouchStart={e => { start.current = e.touches[0]?.clientX ?? null; setHold(true); }}
       onTouchEnd={e => end(e.changedTouches[0]?.clientX ?? 0)}>
-      <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${cur * (home ? 100 : n > 1 ? 50 : 100)}%)` }}>
+      <div className="flex transition-transform duration-500 ease-out" style={{ transform: `translateX(-${cur * 100}%)` }}>
         {slides.map((s, k) => {
           const link = s.link && /^https:\/\//.test(s.link) ? s.link : "";
           const inner = s.url
-            ? <Media src={s.url} mime={s.mime} alt={s.name} className={home ? "h-[132px] w-full !object-cover sm:h-44" : "aspect-[2.6/1] w-full !object-cover"} />
-            : <div className={`vip-card grid ${home ? "h-[132px] sm:h-44" : "aspect-[2.6/1]"} w-full place-items-center px-4 text-center text-[15px] font-black text-night-foreground`} dir="rtl">{s.name}</div>;
+            ? <Media src={s.url} mime={s.mime} alt={s.name} className="aspect-[2.6/1] w-full !object-cover" />
+            : <div className="vip-card grid aspect-[2.6/1] w-full place-items-center px-4 text-center text-[15px] font-black text-night-foreground" dir="rtl">{s.name}</div>;
           return link
-            ? <a key={s.id} href={link} target="_blank" rel="noopener noreferrer" aria-hidden={k !== cur} tabIndex={k === cur ? 0 : -1} className={`block shrink-0 ${home ? "w-full" : n > 1 ? "w-1/2 px-0.5" : "w-full"}`}>{inner}</a>
-            : <div key={s.id} aria-hidden={k !== cur} className={`shrink-0 ${home ? "w-full" : n > 1 ? "w-1/2 px-0.5" : "w-full"}`}>{inner}</div>;
+            ? <a key={s.id} href={link} target="_blank" rel="noopener noreferrer" aria-hidden={k !== cur} tabIndex={k === cur ? 0 : -1} className="block w-full shrink-0">{inner}</a>
+            : <div key={s.id} aria-hidden={k !== cur} className="w-full shrink-0">{inner}</div>;
         })}
       </div>
       {n > 1 && <div className="absolute inset-x-0 bottom-1.5 flex justify-center gap-1">
