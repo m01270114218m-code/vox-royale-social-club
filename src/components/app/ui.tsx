@@ -213,15 +213,12 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     let player:{stopAnimation:()=>void;clear:()=>void;setContentMode?:(mode:"AspectFit"|"AspectFill"|"Fill")=>void}|undefined;
     void (async()=>{
       try{
-        const [{Player,Parser},{Howl,Howler},{default:JSZip},{default:JSZipUtils}]=await Promise.all([
+        const [{Player,Parser},{default:JSZip},{default:JSZipUtils}]=await Promise.all([
           import("svgaplayerweb"),
-          import("howler"),
           import("jszip"),
           import("jszip-utils")
         ]);
-        const globals=window as unknown as {Howl?:typeof Howl;Howler?:typeof Howler;JSZip?:typeof JSZip;JSZipUtils?:typeof JSZipUtils};
-        globals.Howl=Howl;
-        globals.Howler=Howler;
+        const globals=window as unknown as {JSZip?:typeof JSZip;JSZipUtils?:typeof JSZipUtils};
         globals.JSZip=JSZip;
         globals.JSZipUtils=JSZipUtils;
         if(dead)return;
