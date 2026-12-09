@@ -588,7 +588,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Uploaded video/GIF/SVGA files play once at their original playback rate.
     // All legacy duration/repeat controls are ignored for native media.
     const videoRepeatCount = 1;
-    const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
+    const giftExtension = gift.img.split(/[?#]/, 1)[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = mediaKind(gift.img, gift.mime) === "video" || giftMime.startsWith("video/") || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
     const usesNativeEnd = isVideoGift || ['gif', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
