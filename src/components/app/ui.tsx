@@ -167,8 +167,8 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   return 'file';
 }
 /** SVGA animation: keep the original lightweight renderer for every visible pixel,
- * size and position. The classic player runs on a 1px hidden canvas solely to
- * decode and play embedded SVGA audio through Howler. */
+ * size and position. The classic player runs only when an embedded audio track
+ * exists, on a 1px detached canvas, and supplies sound through Howler. */
 function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
@@ -182,57 +182,57 @@ function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boo
         import('svgaplayerweb')
       ]);
       if(dead)return;
-      // SVGAPlayer-Web looks for Howl on window when it decodes embedded MP3 tracks.
+      // SVGAPlayer-Web looks for Howl on window while decoding embedded MP3 tracks.
       (window as Window & {Howl?:typeof Howl}).Howl=Howl;
       const parser=new Parser();
       const audioParser=new AudioParser();
-      const audioCanvas=document.createElement('canvas');
-      audioCanvas.width=1;
-      audioCanvas.height=1;
       const player=new Player({container:ref.current!,loop:loop?0:1});
-      const audioPlayer=new AudioPlayer(audioCanvas);
+      let audioPlayer:InstanceType<typeof AudioPlayer>|undefined;
       let audioStarted=false;
-      const audioVideoPromise=new Promise<Parameters<typeof audioPlayer.setVideoItem>[0]>((resolve,reject)=>{
-        audioParser.load(src,resolve,reject);
-      }).catch(error=>{
-        console.warn('[svga-audio] Embedded audio could not be prepared:',error);
-        return null;
-      });
-      const videoPromise=parser.load(src);
-      const [video,audioVideo]=await Promise.all([videoPromise,audioVideoPromise]);
-      if(dead||!ref.current){
-        player.destroy();
-        parser.destroy();
-        audioPlayer.stopAnimation(true);
-        return;
-      }
-      await player.mount(video);
-      if(dead){
-        player.destroy();
-        parser.destroy();
-        audioPlayer.stopAnimation(true);
-        return;
-      }
-      player.onEnd=()=>{
-        if(audioStarted)audioPlayer.stopAnimation(true);
-        ended.current?.();
-      };
-      if(audioVideo){
-        audioPlayer.loops=loop?0:1;
-        audioPlayer.setVideoItem(audioVideo);
-      }
-      player.start();
-      if(audioVideo){
-        audioPlayer.startAnimation();
-        audioStarted=true;
-      }
+      let stopped=false;
       stop=()=>{
+        if(stopped)return;
+        stopped=true;
         player.destroy();
         parser.destroy();
-        audioPlayer.stopAnimation(true);
-        audioPlayer.clear();
+        if(audioPlayer){
+          audioPlayer.stopAnimation(true);
+          audioPlayer.clear();
+        }
       };
-      if(dead)stop();
+      try{
+        const audioVideoPromise=new Promise<Parameters<AudioPlayer['setVideoItem']>[0]>((resolve,reject)=>{
+          audioParser.load(src,resolve,reject);
+        }).catch(error=>{
+          console.warn('[svga-audio] Embedded audio could not be prepared:',error);
+          return null;
+        });
+        const [video,audioVideo]=await Promise.all([parser.load(src),audioVideoPromise]);
+        if(dead){stop();return;}
+        await player.mount(video);
+        if(dead){stop();return;}
+        player.onEnd=()=>{
+          if(audioStarted)audioPlayer?.stopAnimation(true);
+          ended.current?.();
+        };
+        const hasEmbeddedAudio=!!audioVideo&&Array.isArray((audioVideo as typeof audioVideo & {audios?:unknown[]}).audios)&&((audioVideo as typeof audioVideo & {audios?:unknown[]}).audios?.length??0)>0;
+        if(hasEmbeddedAudio&&audioVideo){
+          const audioCanvas=document.createElement('canvas');
+          audioCanvas.width=1;
+          audioCanvas.height=1;
+          audioPlayer=new AudioPlayer(audioCanvas);
+          audioPlayer.loops=loop?0:1;
+          audioPlayer.setVideoItem(audioVideo);
+        }
+        player.start();
+        if(audioPlayer){
+          audioPlayer.startAnimation();
+          audioStarted=true;
+        }
+      }catch(error){
+        stop?.();
+        throw error;
+      }
     })().catch(error=>{
       console.warn('[svga] Animation playback failed:',error);
     });
