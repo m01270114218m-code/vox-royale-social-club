@@ -200,6 +200,11 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead)return;
+        // The legacy engine calculates its real canvas geometry when started.
+        // Start it only to establish that layout, then hide its canvas before
+        // the browser can paint a legacy frame. The new player is the only
+        // renderer that remains visible.
+        legacyPlayer.start();
         const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
         if(!legacyCanvas)throw new Error('Legacy SVGA layout canvas was not created');
         // The legacy canvas is a hidden measuring/layout reference only.
