@@ -229,7 +229,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         visibleCanvas.style.height='100%';
         visibleCanvas.style.position='absolute';
         visibleCanvas.style.inset='0';
-        host.style.position='relative';
+        if(window.getComputedStyle(host).position==='static')host.style.position='relative';
         host.appendChild(visibleCanvas);
         audioPlayer=new AudioPlayer(visibleCanvas);
         audioPlayer.loops=loop?0:1;
