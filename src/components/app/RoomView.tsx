@@ -531,7 +531,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   ) => {
     const duration = Math.max(250, Number(durationMs) || 1400);
     const kind = mediaKind(img, mime);
-    const extension = img.split(/[?#]/, 1)[0]?.split(".").pop()?.toLowerCase() ?? "";
     // Images (including GIFs) do not emit a playback-ended event through Media.
     // Use the configured timer for them; video and SVGA expose real end events.
     const naturalEnd = !forceTimed && (kind === "video" || kind === "svga");
