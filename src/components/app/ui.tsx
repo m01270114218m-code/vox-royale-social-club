@@ -166,55 +166,89 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** Render SVGA through the full-featured player so both SVGA 1.x/2.0 and embedded audio work. */
+/** The legacy player owns the exact layout box; svgaplayerweb only paints inside that box. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const hostRef=useRef<HTMLDivElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
     let dead=false;
-    let player:any; // svgaplayerweb exposes a runtime Player class whose VideoEntity type is package-internal
-    let parser:{load:(url:string,success:(item:unknown)=>void,failure?:(error:Error)=>void)=>void;destroy?:()=>void}|undefined;
+    let legacyPlayer:any;
+    let audioPlayer:any;
+    let legacyParser:any;
+    let audioParser:any;
+    let overlayHost:HTMLDivElement|undefined;
     void (async()=>{
       try{
-        const [{Parser:ParserClass,Player:PlayerClass},{Howl},{default:JSZip}]=await Promise.all([
-          import('svgaplayerweb'),import('howler'),import('jszip')
+        const [{Parser:LegacyParser,Player:LegacyPlayer},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
+          import('svga'),import('howler'),import('svgaplayerweb')
         ]);
         if(dead)return;
-        const win=window as Window & {Howl?:typeof Howl;JSZip?:typeof JSZip};
-        win.Howl=Howl;
-        win.JSZip=JSZip;
+        (window as Window & {Howl?:typeof Howl}).Howl=Howl;
         const host=hostRef.current;
         if(!host||dead)return;
         host.replaceChildren();
-        parser=new ParserClass();
-        player=new PlayerClass(host);
-        player.loops=loop?0:1;
-        player.clearsAfterStop=false;
-        player.setContentMode('AspectFit');
-        player.onFinished(()=>{if(!dead)ended.current?.();});
-        let didReady=false;
-        player.onFrame?.(()=>{if(!didReady&&!dead){didReady=true;ready.current?.();}});
-        parser.load(src,(videoItem)=>{
-          if(dead||!player)return;
-          try{
-            player.setVideoItem(videoItem);
-            player.startAnimation();
-          }catch(error){
-            console.error('[svga] renderer could not start:',error);
-          }
-        },(error)=>{
-          if(!dead)console.error('[svga] file parsing failed:',error);
+        const computed=window.getComputedStyle(host);
+        if(computed.position==='static')host.style.position='relative';
+        legacyParser=new LegacyParser();
+        audioParser=new AudioParser();
+
+        // Decode and mount the legacy renderer first. Its canvas is the single
+        // source of truth for the original on-screen dimensions and placement.
+        const legacyVideo=await legacyParser.load(src);
+        if(dead)return;
+        legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
+        await legacyPlayer.mount(legacyVideo);
+        if(dead)return;
+        const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
+        if(!legacyCanvas)throw new Error('Legacy SVGA layout canvas was not created');
+        const hostRect=host.getBoundingClientRect();
+        const legacyRect=legacyCanvas.getBoundingClientRect();
+        const left=legacyRect.left-hostRect.left;
+        const top=legacyRect.top-hostRect.top;
+        const width=legacyRect.width || legacyCanvas.clientWidth || host.clientWidth;
+        const height=legacyRect.height || legacyCanvas.clientHeight || host.clientHeight;
+        if(width<=0||height<=0)throw new Error('Legacy SVGA canvas has no measurable layout size');
+
+        overlayHost=document.createElement('div');
+        overlayHost.setAttribute('aria-hidden','true');
+        Object.assign(overlayHost.style,{
+          position:'absolute',left:`${left}px`,top:`${top}px`,
+          width:`${width}px`,height:`${height}px`,
+          margin:'0',padding:'0',border:'0',overflow:'hidden',
+          pointerEvents:'none',zIndex:'2'
         });
+        host.appendChild(overlayHost);
+
+        const audioReady=new Promise<any>((resolve,reject)=>audioParser.load(src,resolve,reject));
+        legacyPlayer.start();
+        // Keep the legacy canvas mounted and measurable, but never show its
+        // pixels: it controls layout only. The new renderer is the sole image.
+        legacyCanvas.style.visibility='hidden';
+        legacyCanvas.style.pointerEvents='none';
+
+        const audioVideo=await audioReady;
+        if(dead)return;
+        audioPlayer=new AudioPlayer(overlayHost);
+        audioPlayer.loops=loop?0:1;
+        audioPlayer.clearsAfterStop=false;
+        audioPlayer.setContentMode('AspectFit');
+        audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
+        let didReady=false;
+        audioPlayer.onFrame?.(()=>{if(!didReady&&!dead){didReady=true;ready.current?.();}});
+        audioPlayer.setVideoItem(audioVideo);
+        audioPlayer.startAnimation();
       }catch(error){
-        if(!dead)console.error('[svga] player initialization failed:',error);
+        if(!dead)console.error('[svga] playback/layout failed:',error);
       }
     })();
     return ()=>{
       dead=true;
-      try{player?.stopAnimation(true);player?.clear();}catch{/* already stopped */}
-      try{parser?.destroy?.();}catch{/* parser already released */}
-      player=undefined;parser=undefined;
+      try{audioPlayer?.stopAnimation(true);audioPlayer?.clear();}catch{/* already stopped */}
+      try{legacyPlayer?.destroy();}catch{/* already released */}
+      try{legacyParser?.destroy();}catch{/* already released */}
+      try{audioParser?.destroy?.();}catch{/* already released */}
+      overlayHost?.remove();
       hostRef.current?.replaceChildren();
     };
   },[src,loop]);
