@@ -200,16 +200,14 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead)return;
-        // The legacy engine calculates its real canvas geometry when started.
-        // Start it only to establish that layout, then hide its canvas before
-        // the browser can paint a legacy frame. The new player is the only
-        // renderer that remains visible.
+        // Start the legacy player to establish the exact original canvas geometry.
+        // Keep it visible only as a safety fallback until the new renderer has
+        // actually painted its first frame; this prevents blank SVGA assets if
+        // svgaplayerweb fails to parse or initialize on a device.
         legacyPlayer.start();
         const legacyCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
         if(!legacyCanvas)throw new Error('Legacy SVGA layout canvas was not created');
-        // The legacy canvas is a hidden measuring/layout reference only.
-        // It must never start playback or render visible pixels.
-        legacyCanvas.style.visibility='hidden';
+        legacyCanvas.style.visibility='visible';
         legacyCanvas.style.pointerEvents='none';
         const hostRect=host.getBoundingClientRect();
         const legacyRect=legacyCanvas.getBoundingClientRect();
@@ -240,7 +238,14 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         audioPlayer.setContentMode('AspectFit');
         audioPlayer.onFinished(()=>{if(!dead)ended.current?.();});
         let didReady=false;
-        audioPlayer.onFrame?.(()=>{if(!didReady&&!dead){didReady=true;ready.current?.();}});
+        audioPlayer.onFrame?.(()=>{
+          if(didReady||dead)return;
+          didReady=true;
+          // Switch off the legacy fallback only after svgaplayerweb confirms
+          // that a real frame has been rendered into the correctly-sized overlay.
+          legacyCanvas.style.visibility='hidden';
+          ready.current?.();
+        });
         audioPlayer.setVideoItem(audioVideo);
         audioPlayer.startAnimation();
       }catch(error){
