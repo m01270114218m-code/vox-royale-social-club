@@ -3213,7 +3213,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           introSkipSeconds={0}
           naturalSize
           className="block h-auto w-auto max-h-[80vh] max-w-[90vw] object-contain"
-          {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})
+          {...(presentation?.animation_speed != null ? { playbackRate: Math.max(0.1, Math.min(10, Number(presentation.animation_speed))) } : {})}
           transparentColor={presentation?.transparent_color ?? null}
           colorTolerance={Number(presentation?.color_tolerance ?? 18)}
           onReady={startEntryAudio}
