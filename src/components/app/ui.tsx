@@ -166,7 +166,28 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** Render SVGA exclusively with svga-web; the canvas keeps the caller's original CSS box. */
+/** Share downloaded SVGA bytes so repeated frames/gifts do not download the same file again. */
+const svgaBytesCache=new Map<string,Promise<ArrayBuffer>>();
+function loadSvgaBytes(src:string):Promise<ArrayBuffer>{
+  const cached=svgaBytesCache.get(src);
+  if(cached)return cached;
+  const pending=fetch(src,{cache:'force-cache'}).then(async response=>{
+    if(!response.ok)throw new Error(`SVGA download failed (${response.status})`);
+    return response.arrayBuffer();
+  }).catch(error=>{
+    svgaBytesCache.delete(src);
+    throw error;
+  });
+  svgaBytesCache.set(src,pending);
+  while(svgaBytesCache.size>12){
+    const oldest=svgaBytesCache.keys().next().value;
+    if(!oldest||oldest===src)break;
+    svgaBytesCache.delete(oldest);
+  }
+  return pending;
+}
+
+/** Render SVGA exclusively with svga-web; import and download run in parallel. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
@@ -174,22 +195,20 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   useEffect(()=>{
     let dead=false;
     let player:any;
-    let downloader:any;
     let parser:any;
     let didReady=false;
     void (async()=>{
       try{
-        const {Downloader,Parser,Player}=await import('svga-web');
+        // Avoid serial waiting: load the renderer module and SVGA bytes together.
+        const [library,fileData]=await Promise.all([
+          import('svga-web'),
+          loadSvgaBytes(src)
+        ]);
         if(dead)return;
         const canvas=canvasRef.current;
         if(!canvas)return;
-
-        // Keep the exact existing CSS sizing/positioning. Only set the backing
-        // resolution from the modern parser's own SVGA dimensions.
-        downloader=new Downloader();
+        const {Parser,Player}=library;
         parser=new Parser();
-        const fileData=await downloader.get(src);
-        if(dead)return;
         const svgaData=await parser.do(fileData);
         if(dead)return;
 
@@ -216,7 +235,6 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     return ()=>{
       dead=true;
       try{player?.stop();player?.destroy();}catch{/* already released */}
-      try{downloader?.destroy();}catch{/* already released */}
       try{parser?.destroy();}catch{/* already released */}
     };
   },[src,loop]);
