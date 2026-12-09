@@ -2131,6 +2131,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     clearTimeout(comboTimer.current);
     for (const batch of giftBatches.current.values()) if (batch.timer) window.clearTimeout(batch.timer);
     giftBatches.current.clear();
+    // A room can unmount while a gift animation or companion sound is active.
+    // Stop those room-scoped effects and discard queued gifts before leaving.
+    cancelGiftAnimations(false);
   }, []);
 
   const leave = () => { if (router.history.canGoBack()) router.history.back(); else void nav({ to: "/", replace: true }); };
