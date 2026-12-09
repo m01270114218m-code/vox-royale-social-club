@@ -69,9 +69,21 @@ function registerNativeGlideUpdater(update: (checkVisibility: boolean) => void) 
     }
   };
 }
+function nativeImageIsInViewport(element: HTMLElement) {
+  const r = element.getBoundingClientRect();
+  return r.width >= 2 && r.height >= 2 && r.right > 0 && r.bottom > 0 && r.left < window.innerWidth && r.top < window.innerHeight;
+}
+function nativeImageCenterIsUncovered(element: HTMLElement) {
+  const r = element.getBoundingClientRect();
+  const left = Math.max(0, r.left), right = Math.min(window.innerWidth, r.right);
+  const top = Math.max(0, r.top), bottom = Math.min(window.innerHeight, r.bottom);
+  if (right - left < 2 || bottom - top < 2) return false;
+  const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+  return !!hit && (hit === element || element.contains(hit));
+}
 function nativeImageIsUncovered(element: HTMLElement) {
   const r=element.getBoundingClientRect();
-  if(r.width<2||r.height<2)return false;
+  if(r.width<2||r.height<2||!nativeImageIsInViewport(element))return false;
   const style=getComputedStyle(element);
   if(style.opacity!=="1"||style.transform!=="none"||style.filter!=="none"||style.clipPath!=="none"||style.borderRadius!=="0px")return false;
   for(let parent=element.parentElement;parent&&parent!==document.body;parent=parent.parentElement){
@@ -102,6 +114,14 @@ function useNativeGlideImage(src:string,className:string) {
         // While scrolling, a shown native overlay only needs new coordinates.
         // Expensive style/occlusion checks are reserved for first show and resize.
         if(shown&&!checkVisibility){
+          // Android overlay views sit above the WebView. Hide them when their
+          // DOM image scrolls off-screen or a dialog/menu covers its center.
+          if(!nativeImageIsInViewport(element)||!nativeImageCenterIsUncovered(element)){
+            shown=false;
+            element.style.visibility=originalVisibility;
+            await NativeMediaBridge.hide({id}).catch(()=>undefined);
+            return;
+          }
           await NativeMediaBridge.updatePosition({id,...bounds}).catch(()=>undefined);
           return;
         }
