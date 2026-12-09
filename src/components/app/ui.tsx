@@ -225,22 +225,23 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         globals.JSZipUtils=JSZipUtils;
         if(dead)return;
         const parser=new Parser();
-        const activePlayer=new Player(element);
-        player=activePlayer;
-        activePlayer.loops=loop?0:1;
-        activePlayer.clearsAfterStop=true;
-        activePlayer.setContentMode?.("AspectFit");
-        activePlayer.onFinished(()=>ended.current?.());
         parser.load(src,video=>{
           if(dead)return;
-          // Use the SVGA file's native canvas dimensions. Without this, the
-          // browser's default 300x150 canvas adds letterboxing and makes
-          // square avatar frames appear smaller inside their original bounds.
+          // Set the canvas to the SVGA file's native dimensions BEFORE creating
+          // Player. The player caches canvas geometry in its constructor; resizing
+          // afterward leaves its render transform based on the old 300x150 canvas,
+          // which offsets/shrinks avatar frames compared with the legacy player.
           const videoSize=video.videoSize;
           if(videoSize?.width>0 && videoSize?.height>0){
             element.width=Math.max(1,Math.round(videoSize.width));
             element.height=Math.max(1,Math.round(videoSize.height));
           }
+          const activePlayer=new Player(element);
+          player=activePlayer;
+          activePlayer.loops=loop?0:1;
+          activePlayer.clearsAfterStop=true;
+          activePlayer.setContentMode?.("AspectFit");
+          activePlayer.onFinished(()=>ended.current?.());
           activePlayer.setVideoItem(video);
           activePlayer.startAnimation();
           ready.current?.();
