@@ -40,7 +40,7 @@ function Me() {
           <Link to="/settings" aria-label="الإعدادات" className="press grid h-8 w-8 place-items-center rounded-full bg-secondary/70 text-navy backdrop-blur"><Settings className="h-4 w-4" /></Link>
         </div>
         <div className="relative flex items-center gap-3 px-4 pt-5">
-          <Link to="/user/$id" params={{ id: "me" }} aria-label="ملفي الشخصي"><Avatar img={u.avatar} frame={p.frame} size={92} className="m-3 -translate-y-2" ring="border-2 border-secondary shadow-lg" /></Link>
+          <Link to="/user/$id" params={{ id: "me" }} aria-label="ملفي الشخصي"><Avatar img={u.avatar} frame={p.frame} size={78} className="m-3" ring="border-2 border-secondary shadow-lg" /></Link>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <h1 className="user-name text-[18px] font-black text-navy"><UserName uid={u.uid} name={u.name}/></h1>
