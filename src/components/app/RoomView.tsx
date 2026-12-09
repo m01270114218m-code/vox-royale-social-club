@@ -606,7 +606,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
     const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(configuredGiftScale) && configuredGiftScale > 0 ? configuredGiftScale : 1);
-    const shrinkMs = isStaticImageGift ? 300 : 250;
+    // Keep the gift visible for the full CSS shrink transition before flying to recipients.
+    const shrinkMs = 2000;
     const k = Date.now() + Math.random();
     let finished = false;
     let cancelled = false;
