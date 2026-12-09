@@ -210,21 +210,6 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     if(!element)return;
     let dead=false;
     let player:{stopAnimation:()=>void;clear:()=>void;setContentMode?:(mode:"AspectFit"|"AspectFill"|"Fill")=>void}|undefined;
-    let resizeObserver:ResizeObserver|undefined;
-    const syncCanvasTransform=()=>{
-      const rect=element.getBoundingClientRect();
-      const cssWidth=Math.max(1,element.clientWidth||rect.width);
-      const cssHeight=Math.max(1,element.clientHeight||rect.height);
-      const scaleX=element.width/cssWidth;
-      const scaleY=element.height/cssHeight;
-      element.getContext("2d")?.setTransform(scaleX,0,0,scaleY,0,0);
-    };
-    syncCanvasTransform();
-    if(typeof ResizeObserver!=="undefined"){
-      resizeObserver=new ResizeObserver(syncCanvasTransform);
-      resizeObserver.observe(element);
-    }
-    window.addEventListener("resize",syncCanvasTransform);
     void (async()=>{
       try{
         const [{Player,Parser},{Howl,Howler},{default:JSZip},{default:JSZipUtils}]=await Promise.all([
