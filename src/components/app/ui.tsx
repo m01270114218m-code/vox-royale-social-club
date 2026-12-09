@@ -24,6 +24,51 @@ function nativeImageBounds(element: HTMLElement) {
   const r=element.getBoundingClientRect();
   return {x:r.left,y:r.top,width:r.width,height:r.height};
 }
+
+// Remote native images can be numerous in a room. Share one scroll/resize
+// listener and cap overlay position updates instead of running a full DOM
+// occlusion scan from every image listener on every scroll event.
+const nativeGlideUpdaters = new Set<(checkVisibility: boolean) => void>();
+let nativeGlideFrame = 0;
+let nativeGlideTimer = 0;
+let nativeGlideLastRun = 0;
+const flushNativeGlideUpdates = () => {
+  const wait = 50 - (performance.now() - nativeGlideLastRun);
+  if (wait > 0) {
+    nativeGlideTimer = window.setTimeout(() => {
+      nativeGlideTimer = 0;
+      flushNativeGlideUpdates();
+    }, wait);
+    return;
+  }
+  nativeGlideLastRun = performance.now();
+  for (const update of [...nativeGlideUpdaters]) update(false);
+};
+const scheduleNativeGlideUpdates = () => {
+  if (nativeGlideFrame || nativeGlideTimer || !nativeGlideUpdaters.size) return;
+  nativeGlideFrame = window.requestAnimationFrame(() => {
+    nativeGlideFrame = 0;
+    flushNativeGlideUpdates();
+  });
+};
+function registerNativeGlideUpdater(update: (checkVisibility: boolean) => void) {
+  nativeGlideUpdaters.add(update);
+  if (nativeGlideUpdaters.size === 1) {
+    window.addEventListener("scroll", scheduleNativeGlideUpdates, true);
+    window.addEventListener("resize", scheduleNativeGlideUpdates);
+  }
+  return () => {
+    nativeGlideUpdaters.delete(update);
+    if (!nativeGlideUpdaters.size) {
+      window.removeEventListener("scroll", scheduleNativeGlideUpdates, true);
+      window.removeEventListener("resize", scheduleNativeGlideUpdates);
+      if (nativeGlideFrame) window.cancelAnimationFrame(nativeGlideFrame);
+      if (nativeGlideTimer) window.clearTimeout(nativeGlideTimer);
+      nativeGlideFrame = 0;
+      nativeGlideTimer = 0;
+    }
+  };
+}
 function nativeImageIsUncovered(element: HTMLElement) {
   const r=element.getBoundingClientRect();
   if(r.width<2||r.height<2)return false;
@@ -47,13 +92,20 @@ function useNativeGlideImage(src:string,className:string) {
     const element=ref.current;if(!element)return;
     const id="glide-"+Math.random().toString(36).slice(2);
     const originalVisibility=element.style.visibility;
-    let mounted=true,shown=false,requested=false,running=false;
-    const update=async()=>{
-      if(!mounted||running)return;
+    let mounted=true,shown=false,requested=false,running=false,rerun=false;
+    const update=async(checkVisibility=true)=>{
+      if(!mounted)return;
+      if(running){rerun=true;return;}
       running=true;
       try{
-        if(shown)element.style.visibility=originalVisibility;
         const bounds=nativeImageBounds(element);
+        // While scrolling, a shown native overlay only needs new coordinates.
+        // Expensive style/occlusion checks are reserved for first show and resize.
+        if(shown&&!checkVisibility){
+          await NativeMediaBridge.updatePosition({id,...bounds}).catch(()=>undefined);
+          return;
+        }
+        if(shown)element.style.visibility=originalVisibility;
         if(!nativeImageIsUncovered(element)){
           if(shown){shown=false;await NativeMediaBridge.hide({id}).catch(()=>undefined);}
           return;
@@ -70,14 +122,17 @@ function useNativeGlideImage(src:string,className:string) {
       }catch(error){
         if(requested){shown=false;element.style.visibility=originalVisibility;await NativeMediaBridge.hide({id}).catch(()=>undefined);}
         console.warn("[native-media] Glide fallback to WebView image:",error);
-      }finally{running=false;}
+      }finally{
+        running=false;
+        if(rerun){rerun=false;scheduleNativeGlideUpdates();}
+      }
     };
-    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(()=>{void update();}):null;
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(()=>{void update(true);}):null;
     observer?.observe(element);
-    window.addEventListener("scroll",update,true);window.addEventListener("resize",update);
-    void update();
+    const unregister=registerNativeGlideUpdater(()=>{void update(false);});
+    void update(true);
     return()=>{
-      mounted=false;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
+      mounted=false;observer?.disconnect();unregister();
       element.style.visibility=originalVisibility;
       if(shown||requested)void NativeMediaBridge.hide({id}).catch(()=>undefined);
     };
