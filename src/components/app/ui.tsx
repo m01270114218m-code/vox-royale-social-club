@@ -166,24 +166,76 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
-/** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
+/** SVGA animation: keep the original lightweight renderer for every visible pixel,
+ * size and position. The classic player runs on a 1px hidden canvas solely to
+ * decode and play embedded SVGA audio through Howler. */
 function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined}){
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   useEffect(()=>{
-    let dead=false; let stop:(()=>void)|undefined;
+    let dead=false;
+    let stop:(()=>void)|undefined;
     void (async()=>{
-      const {Parser,Player}=await import('svga');
+      const [{Parser,Player},{Howl},{Parser:AudioParser,Player:AudioPlayer}]=await Promise.all([
+        import('svga'),
+        import('howler'),
+        import('svgaplayerweb')
+      ]);
+      if(dead)return;
+      // SVGAPlayer-Web looks for Howl on window when it decodes embedded MP3 tracks.
+      (window as Window & {Howl?:typeof Howl}).Howl=Howl;
       const parser=new Parser();
-      const video=await parser.load(src);
-      if(dead||!ref.current){parser.destroy();return;}
-      const player=new Player({container:ref.current,loop:loop?0:1});
+      const audioParser=new AudioParser();
+      const audioCanvas=document.createElement('canvas');
+      audioCanvas.width=1;
+      audioCanvas.height=1;
+      const player=new Player({container:ref.current!,loop:loop?0:1});
+      const audioPlayer=new AudioPlayer(audioCanvas);
+      let audioStarted=false;
+      const audioVideoPromise=new Promise<Parameters<typeof audioPlayer.setVideoItem>[0]>((resolve,reject)=>{
+        audioParser.load(src,resolve,reject);
+      }).catch(error=>{
+        console.warn('[svga-audio] Embedded audio could not be prepared:',error);
+        return null;
+      });
+      const videoPromise=parser.load(src);
+      const [video,audioVideo]=await Promise.all([videoPromise,audioVideoPromise]);
+      if(dead||!ref.current){
+        player.destroy();
+        parser.destroy();
+        audioPlayer.stopAnimation(true);
+        return;
+      }
       await player.mount(video);
-      player.onEnd=()=>ended.current?.();
+      if(dead){
+        player.destroy();
+        parser.destroy();
+        audioPlayer.stopAnimation(true);
+        return;
+      }
+      player.onEnd=()=>{
+        if(audioStarted)audioPlayer.stopAnimation(true);
+        ended.current?.();
+      };
+      if(audioVideo){
+        audioPlayer.loops=loop?0:1;
+        audioPlayer.setVideoItem(audioVideo);
+      }
       player.start();
-      stop=()=>{player.destroy();parser.destroy();};
+      if(audioVideo){
+        audioPlayer.startAnimation();
+        audioStarted=true;
+      }
+      stop=()=>{
+        player.destroy();
+        parser.destroy();
+        audioPlayer.stopAnimation(true);
+        audioPlayer.clear();
+      };
       if(dead)stop();
-    })().catch(()=>{});
+    })().catch(error=>{
+      console.warn('[svga] Animation playback failed:',error);
+    });
     return ()=>{dead=true;stop?.();};
   },[src,loop]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
