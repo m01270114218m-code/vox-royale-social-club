@@ -415,7 +415,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       try{parser?.destroy?.();}catch{}
     };
   },[src,loop]);
-  return <canvas ref={ref} className={`object-contain ${className}`}/>;
+  return <canvas ref={ref} className={`block h-full w-full max-h-full max-w-full object-contain ${className}`} style={{ width: "100%", height: "100%", maxWidth: "100%", maxHeight: "100%" }} />;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
