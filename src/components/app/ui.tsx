@@ -415,7 +415,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       try{parser?.destroy?.();}catch{}
     };
   },[src,loop]);
-  return <canvas ref={ref} className={`object-contain ${className}`}/>;
+  return <canvas ref={ref} className={`block object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
