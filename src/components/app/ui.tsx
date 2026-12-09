@@ -135,9 +135,9 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
-  // Avatar frames must share the avatar's exact square bounds: centered,
-  // edge-to-edge, with no 1.42 oversizing or offset that makes the ring float.
-  const fs = actualSize;
+  // Restore the exact legacy avatar-frame footprint: 1.42x the avatar,
+  // centered around it. This is the sizing used by the original SVGA player.
+  const fs = Math.round(actualSize * 1.42 * frameScale);
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
   const avatarIsPackaged = isPackagedAsset(avatarSrc);
   return (
@@ -145,8 +145,8 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
-      {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none inset-0 flex items-center justify-center" style={{ width: fs, height: fs, left: 0, top: 0 }}>
-        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-fill" loop playbackRate={framePlaybackRate} />
+      {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
+        <Media src={frameImage} mime={frameMime} alt="" className="block h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
       </span>}
     </span>
   );
@@ -258,7 +258,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       if(player){player.stopAnimation();player.clear();}
     };
   },[src,loop,android,nativeFailed]);
-  return <canvas ref={ref} className={`object-contain ${className}`}/>;
+  return <canvas ref={ref} className={`block h-full w-full object-contain ${className}`} style={{display:"block",width:"100%",height:"100%"}}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
