@@ -168,7 +168,7 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
 }
 /** The legacy player creates and measures the exact original canvas; svga-web paints on that same canvas. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
-  const hostRef=useRef<HTMLDivElement>(null);
+  const hostRef=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   useEffect(()=>{
@@ -179,6 +179,7 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     let modernDownloader:any;
     let modernParser:any;
     let renderCanvas:HTMLCanvasElement|null=null;
+    let layoutCanvas:HTMLCanvasElement|null=null;
     let didReady=false;
     void (async()=>{
       try{
@@ -186,49 +187,43 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
           import('svga'),import('svga-web')
         ]);
         if(dead)return;
-        const host=hostRef.current;
-        if(!host||dead)return;
-        host.replaceChildren();
-        if(window.getComputedStyle(host).position==='static')host.style.position='relative';
+        layoutCanvas=hostRef.current;
+        if(!layoutCanvas||dead)return;
 
-        // The old renderer is used only to create the original layout canvas and measure it.
+        // Keep the original component contract: CSS sizing belongs to the canvas itself.
         legacyParser=new LegacyParser();
         const legacyVideo=await legacyParser.load(src);
         if(dead)return;
-        legacyPlayer=new LegacyPlayer({container:host,loop:loop?0:1});
+        legacyPlayer=new LegacyPlayer({container:layoutCanvas,loop:loop?0:1});
         await legacyPlayer.mount(legacyVideo);
         if(dead)return;
-        const layoutCanvas=host.querySelector('canvas') as HTMLCanvasElement|null;
-        if(!layoutCanvas)throw new Error('Legacy SVGA layout canvas was not created');
 
         await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
-        if(dead)return;
+        if(dead||!layoutCanvas)return;
         const rect=layoutCanvas.getBoundingClientRect();
-        const width=rect.width||layoutCanvas.clientWidth||host.clientWidth;
-        const height=rect.height||layoutCanvas.clientHeight||host.clientHeight;
+        const width=rect.width||layoutCanvas.clientWidth;
+        const height=rect.height||layoutCanvas.clientHeight;
         if(width<=0||height<=0)throw new Error('Legacy SVGA canvas has no measurable dimensions');
         const pixelWidth=layoutCanvas.width||Math.round(width);
         const pixelHeight=layoutCanvas.height||Math.round(height);
 
-        // Create a fresh canvas with the exact same DOM attributes/styles/position.
-        // Never give the legacy renderer's canvas/context to the new renderer.
-        const freshCanvas=layoutCanvas.cloneNode(false) as HTMLCanvasElement;
-        freshCanvas.width=pixelWidth;
-        freshCanvas.height=pixelHeight;
-        freshCanvas.style.visibility='visible';
-        freshCanvas.style.opacity='1';
-        freshCanvas.style.pointerEvents='none';
-        layoutCanvas.replaceWith(freshCanvas);
-        renderCanvas=freshCanvas;
+        // Replace the legacy-owned canvas with a fresh canvas that preserves its exact
+        // class, attributes, CSS box, and DOM position. This avoids renderer/context conflicts.
+        renderCanvas=layoutCanvas.cloneNode(false) as HTMLCanvasElement;
+        renderCanvas.width=pixelWidth;
+        renderCanvas.height=pixelHeight;
+        renderCanvas.style.visibility='visible';
+        renderCanvas.style.opacity='1';
+        renderCanvas.style.pointerEvents='none';
+        layoutCanvas.replaceWith(renderCanvas);
 
-        // Stop and release the measuring renderer; it never paints the user-facing animation.
-        try{legacyPlayer.stop();}catch{/* measurement playback already stopped */}
-        try{legacyPlayer.destroy();}catch{/* release legacy canvas ownership */}
+        try{legacyPlayer.stop();}catch{/* measurement pass complete */}
+        try{legacyPlayer.destroy();}catch{/* release old player */}
         legacyPlayer=null;
-        try{legacyParser.destroy();}catch{/* parser cleanup */}
+        try{legacyParser.destroy();}catch{/* release old parser */}
         legacyParser=null;
 
-        // The modern renderer is the only player, using the fresh canvas in the old canvas's exact layout slot.
+        // Only the modern renderer paints the SVGA animation.
         modernDownloader=new Downloader();
         modernParser=new ModernParser();
         const fileData=await modernDownloader.get(src);
@@ -255,10 +250,11 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
       try{modernParser?.destroy();}catch{/* already released */}
       try{legacyPlayer?.stop();legacyPlayer?.destroy();}catch{/* already released */}
       try{legacyParser?.destroy();}catch{/* already released */}
-      hostRef.current?.replaceChildren();
+      // Restore React's original canvas before a source change or unmount.
+      if(renderCanvas?.parentNode&&layoutCanvas)renderCanvas.replaceWith(layoutCanvas);
     };
   },[src,loop]);
-  return <div ref={hostRef} className={className}/>;
+  return <canvas ref={hostRef} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
