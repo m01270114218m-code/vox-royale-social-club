@@ -167,8 +167,7 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
 }
 /** SVGA animation drawn on a canvas; the player is loaded only in the browser. */
 function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined}){
-  const ref=useRef<HTMLDivElement>(null);
-  const containerId=useRef("svga-player-"+Math.random().toString(36).slice(2));
+  const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
   const [nativeFailed,setNativeFailed]=useState(false);
@@ -207,8 +206,30 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   },[src,loop,android,nativeFailed]);
   useEffect(()=>{
     if(android&&!nativeFailed)return;
+    const element=ref.current;
+    if(!element)return;
     let dead=false;
     let player:{stopAnimation:()=>void;clear:()=>void}|undefined;
+    let resizeObserver:ResizeObserver|undefined;
+    const syncCanvasResolution=()=>{
+      const rect=element.getBoundingClientRect();
+      const width=Math.max(1,Math.round(element.clientWidth||rect.width));
+      const height=Math.max(1,Math.round(element.clientHeight||rect.height));
+      const dpr=Math.max(1,window.devicePixelRatio||1);
+      const pixelWidth=Math.max(1,Math.round(width*dpr));
+      const pixelHeight=Math.max(1,Math.round(height*dpr));
+      if(element.width!==pixelWidth||element.height!==pixelHeight){
+        element.width=pixelWidth;
+        element.height=pixelHeight;
+      }
+      element.getContext("2d")?.setTransform(dpr,0,0,dpr,0,0);
+    };
+    syncCanvasResolution();
+    if(typeof ResizeObserver!=="undefined"){
+      resizeObserver=new ResizeObserver(syncCanvasResolution);
+      resizeObserver.observe(element);
+    }
+    window.addEventListener("resize",syncCanvasResolution);
     void (async()=>{
       try{
         const [{Player,Parser},{Howl,Howler},{default:JSZip}]=await Promise.all([
@@ -220,9 +241,9 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         globals.Howl=Howl;
         globals.Howler=Howler;
         globals.JSZip=JSZip;
-        if(dead||!ref.current)return;
+        if(dead)return;
         const parser=new Parser();
-        const activePlayer=new Player(ref.current);
+        const activePlayer=new Player(element);
         player=activePlayer;
         activePlayer.loops=loop?0:1;
         activePlayer.clearsAfterStop=true;
@@ -241,11 +262,12 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
     })();
     return()=>{
       dead=true;
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize",syncCanvasResolution);
       if(player){player.stopAnimation();player.clear();}
-      ref.current?.replaceChildren();
     };
   },[src,loop,android,nativeFailed]);
-  return <div id={containerId.current} ref={ref} className={`object-contain ${className}`}/>;
+  return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
 function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt:string;className:string;color:string;tolerance:number;onReady?:(()=>void)|undefined}){
