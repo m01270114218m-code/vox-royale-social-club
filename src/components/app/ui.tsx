@@ -160,24 +160,134 @@ function useNativeGlideImage(src:string,className:string) {
   return ref;
 }
 
-/** Resolve private media:<path> references before rendering any image or uploaded asset. */
+/** Persistent media cache: download each uploaded asset once into IndexedDB,
+ * then serve it from a stable local Blob URL on every later visit. The original
+ * Supabase path is the cache key, so expiring signed URLs never invalidate it.
+ */
+type CachedMediaRow = { key: string; blob: Blob; mime: string; savedAt: number };
+const mediaObjectUrls = new Map<string, string>();
+const mediaPendingLoads = new Map<string, Promise<string>>();
+let mediaDbPromise: Promise<IDBDatabase | null> | null = null;
+
+function mediaCacheKey(value: string): string {
+  const raw = String(value ?? '').trim();
+  if (raw.startsWith('media:')) return `supabase-media:${raw.slice(6).replace(/^\\/+/, '')}`;
+  try {
+    const parsed = new URL(raw);
+    const marker = '/storage/v1/object/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index >= 0) {
+      const parts = parsed.pathname.slice(index + marker.length).split('/');
+      if (['sign','public','authenticated'].includes(parts[0] ?? '')) parts.shift();
+      const bucket = parts.shift();
+      if (bucket) return `supabase-media:${bucket}:${decodeURIComponent(parts.join('/'))}`;
+    }
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return `remote-media:${parsed.origin}${parsed.pathname}`;
+  } catch { /* data/blob/local assets are not persisted here */ }
+  return '';
+}
+
+function openMediaCacheDb(): Promise<IDBDatabase | null> {
+  if (mediaDbPromise) return mediaDbPromise;
+  mediaDbPromise = new Promise(resolve => {
+    if (typeof indexedDB === 'undefined') { resolve(null); return; }
+    try {
+      const request = indexedDB.open('vox-royale-media-cache', 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('assets')) db.createObjectStore('assets', { keyPath: 'key' });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+      request.onblocked = () => resolve(null);
+    } catch { resolve(null); }
+  });
+  return mediaDbPromise;
+}
+
+async function readCachedMedia(key: string): Promise<Blob | null> {
+  const db = await openMediaCacheDb();
+  if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const request = db.transaction('assets', 'readonly').objectStore('assets').get(key);
+      request.onsuccess = () => resolve(request.result?.blob instanceof Blob ? request.result.blob : null);
+      request.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+}
+
+async function writeCachedMedia(key: string, blob: Blob): Promise<void> {
+  // Keep oversized videos out of the persistent cache; normal images, GIFs,
+  // audio and SVGA files remain available offline after their first load.
+  if (blob.size > 48 * 1024 * 1024) return;
+  const db = await openMediaCacheDb();
+  if (!db) return;
+  await new Promise<void>(resolve => {
+    try {
+      const tx = db.transaction('assets', 'readwrite');
+      tx.objectStore('assets').put({ key, blob, mime: blob.type || 'application/octet-stream', savedAt: Date.now() } satisfies CachedMediaRow);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    } catch { resolve(); }
+  });
+}
+
+function stableObjectUrl(key: string, blob: Blob): string {
+  const current = mediaObjectUrls.get(key);
+  if (current) return current;
+  const url = URL.createObjectURL(blob);
+  mediaObjectUrls.set(key, url);
+  return url;
+}
+
+async function persistentMediaSource(value: string): Promise<string> {
+  const packaged = bundledMediaAsset(value);
+  if (packaged) return packaged;
+  if (!value || value.startsWith('data:') || value.startsWith('blob:') || value.startsWith('/')) return value;
+  const key = mediaCacheKey(value);
+  if (!key) return value;
+  const current = mediaObjectUrls.get(key);
+  if (current) return current;
+  const pending = mediaPendingLoads.get(key);
+  if (pending) return pending;
+  const task = (async () => {
+    const cached = await readCachedMedia(key);
+    if (cached) return stableObjectUrl(key, cached);
+
+    // Private Supabase assets need a fresh signed URL only on the first
+    // download. Once cached, subsequent sessions never depend on that URL.
+    const needsSigning = value.startsWith('media:') ||
+      value.includes('/storage/v1/object/sign/media/') ||
+      value.includes('/storage/v1/object/authenticated/media/');
+    const remote = needsSigning ? await signedMediaAsset(value) : value;
+    if (!remote) return '';
+    const response = await fetch(remote);
+    if (!response.ok) throw new Error(`Asset download failed (${response.status})`);
+    const blob = await response.blob();
+    if (!blob.size) throw new Error('Downloaded asset is empty');
+    await writeCachedMedia(key, blob);
+    return stableObjectUrl(key, blob);
+  })().finally(() => mediaPendingLoads.delete(key));
+  mediaPendingLoads.set(key, task);
+  return task;
+}
+
+/** Resolve media from persistent local storage before showing the remote source. */
 function useResolvedMediaSource(src: string) {
-  // Return packaged media synchronously on the first render. This avoids a
-  // broken `media:` URL flash and guarantees APK assets display without a
-  // Storage request or signed-URL round trip.
   const packaged = bundledMediaAsset(src);
-  const [resolved, setResolved] = useState(() => packaged || src);
+  const [resolved, setResolved] = useState(() => packaged || (src && !src.startsWith('media:') ? src : ''));
   useEffect(() => {
     let active = true;
     if (!src) { setResolved(''); return () => { active = false; }; }
     const local = bundledMediaAsset(src);
     if (local) { setResolved(local); return () => { active = false; }; }
-    const needsSigning = src.startsWith('media:') || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
-    if (!needsSigning) { setResolved(src); return () => { active = false; }; }
-    void signedMediaAsset(src).then(url => {
+    void persistentMediaSource(src).then(url => {
       if (active && url) setResolved(url);
     }).catch(error => {
-      console.warn('[assets] media reference could not be signed; retaining the last displayed asset:', error);
+      console.warn('[assets] persistent media cache miss; using remote source:', error);
+      if (active && !src.startsWith('media:')) setResolved(src);
     });
     return () => { active = false; };
   }, [src]);
