@@ -135,8 +135,8 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
-  // Keep the frame exactly the same outer size as the avatar photo.
-  const fs = Math.round(actualSize * frameScale);
+  // Restore the original outer frame scale and centered placement from the pre-audio player design.
+  const fs = Math.round(actualSize * 1.42 * frameScale);
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
   const avatarIsPackaged = isPackagedAsset(avatarSrc);
   return (
