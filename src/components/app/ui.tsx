@@ -326,12 +326,12 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
   const frameScale = Math.max(.7, Math.min(1.6, Number(displaySettings['user_frame_scale'] ?? 1) || 1));
   const actualSize = size * avatarScale;
-  // Keep the circular frame centered on the avatar instead of oversizing it by a fixed 42%.
-  const fs = Math.round(actualSize * frameScale * frameAssetScale);
+  // Keep avatar frames compact and fully inside the avatar image.
+  const fs = Math.round(Math.min(actualSize, actualSize * 0.82 * frameScale * frameAssetScale));
   const avatarSrc = useResolvedMediaSource(img || avatarAt(0));
   const avatarIsPackaged = isPackagedAsset(avatarSrc);
   return (
-    <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
+    <span className={`relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
         <img src={avatarSrc || avatarAt(0)} alt="" loading="lazy" fetchPriority="auto" decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
