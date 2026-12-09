@@ -201,7 +201,7 @@ function Svga({src,className,loop,onEnded}:{src:string;className:string;loop:boo
         }
       };
       try{
-        const audioVideoPromise=new Promise<Parameters<AudioPlayer['setVideoItem']>[0]>((resolve,reject)=>{
+        const audioVideoPromise=new Promise<Parameters<InstanceType<typeof AudioPlayer>['setVideoItem']>[0]>((resolve,reject)=>{
           audioParser.load(src,resolve,reject);
         }).catch(error=>{
           console.warn('[svga-audio] Embedded audio could not be prepared:',error);
