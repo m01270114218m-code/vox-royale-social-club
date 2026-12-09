@@ -80,7 +80,8 @@
     "@capacitor/browser": "^7.0.0",
     "agora-rtc-sdk-ng": "^4.24.10",
     "howler": "^2.2.4",
-    "svgaplayerweb": "^2.3.2"
+    "svgaplayerweb": "^2.3.2",
+    "jszip": "^3.10.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.32.0",
