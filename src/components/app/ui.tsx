@@ -228,23 +228,21 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
         const parser=new Parser();
         parser.load(src,video=>{
           if(dead)return;
-          // Set the canvas to the SVGA file's native dimensions BEFORE creating
-          // Player. The player caches canvas geometry in its constructor; resizing
-          // afterward leaves its render transform based on the old 300x150 canvas,
-          // which offsets/shrinks avatar frames compared with the legacy player.
-          const videoSize=video.videoSize;
-          if(videoSize?.width>0 && videoSize?.height>0){
-            element.width=Math.max(1,Math.round(videoSize.width));
-            element.height=Math.max(1,Math.round(videoSize.height));
-          }
+          // The legacy Avatar component owns the frame box (1.42x avatar,
+          // centered). Make the new audio-capable renderer use that exact box
+          // as its backing canvas instead of the SVGA file's independent
+          // intrinsic dimensions, which were shrinking/offsetting the artwork.
+          const frameBox=element.getBoundingClientRect();
+          const boxWidth=Math.max(1,Math.round(frameBox.width || element.clientWidth || 1));
+          const boxHeight=Math.max(1,Math.round(frameBox.height || element.clientHeight || boxWidth));
+          element.width=boxWidth;
+          element.height=boxHeight;
           const activePlayer=new Player(element);
           player=activePlayer;
           activePlayer.loops=loop?0:1;
           activePlayer.clearsAfterStop=true;
-          // Avatar frames must occupy the complete legacy frame box.
-          // AspectFit letterboxes portrait/wide SVGA canvases and leaves the
-          // visible ring tiny and offset; Fill maps the animation to the exact
-          // square frame bounds around the avatar.
+          // Render into the legacy-sized canvas; do not let the player
+          // calculate a separate fit box from the source animation dimensions.
           activePlayer.setContentMode?.("Fill");
           activePlayer.onFinished(()=>ended.current?.());
           activePlayer.setVideoItem(video);
