@@ -307,7 +307,21 @@ export async function fetchCloud() {
   // Run the admin-only queues alongside the asset metadata request instead of
   // waiting for storage signing; ordinary users never pay for these queries.
   const [assets, adminData] = await Promise.all([
-    fetchAppAssets(catalog.data ?? [], settings.data ?? [], roomControlsResult.data ?? [], hostCenterSectionsResult.data ?? []),
+    fetchAppAssets(
+      catalog.data ?? [],
+      settings.data ?? [],
+      roomControlsResult.data ?? [],
+      [
+        ...(hostCenterSectionsResult.data ?? []),
+        // Include exact media IDs assigned directly to user profiles. Without
+        // this, older VIP/frame uploads outside the recent 120 assets were
+        // omitted from the app snapshot and appeared as missing frames.
+        ...[...(profiles.data ?? []), ...(roomOwners.data ?? []), ...(ownResult.data ? [ownResult.data] : [])]
+          .flatMap(person => Object.entries(person as Record<string, unknown>)
+            .filter(([key]) => /(asset|frame|entry|bubble|border|effect|background|seat|mic|badge)/i.test(key))
+            .map(([, value]) => value)),
+      ],
+    ),
     isAdmin
       ? Promise.all([
           supabase.from('admin_audit').select('*').order('created_at', { ascending: false }).limit(50),
