@@ -2,6 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "./toast";
 
+// A media element may be rebound to Agora after a room reconnect. The Web Audio
+// specification allows createMediaElementSource() only once per element, so
+// retain its source/context and attach a fresh per-room Agora destination.
+const roomMusicSources = new WeakMap<HTMLAudioElement, { context: AudioContext; source: MediaElementAudioSourceNode }>();
+
 type RemoteAudioTrack = {
   play: () => void;
   getVolumeLevel?: () => number;
@@ -44,6 +49,9 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
   const musicTrackRef = useRef<LocalAudioTrack | null>(null);
   const musicContextRef = useRef<AudioContext | null>(null);
   const musicElementRef = useRef<HTMLAudioElement | null>(null);
+  const musicPendingElementRef = useRef<HTMLAudioElement | null>(null);
+  const musicSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const musicDestinationRef = useRef<MediaStreamAudioDestinationNode | null>(null);
   const remoteUsersRef = useRef(new Map<string, RemoteAudioUser>());
   const publishRef = useRef(publishAudio);
   const [ready, setReady] = useState(false);
@@ -183,33 +191,57 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
         // independent from the microphone track so muting the mic never pauses music.
         onRoomMusicPlay = async (event: Event) => {
           const element = (event as CustomEvent<HTMLAudioElement>).detail;
-          if (!element || musicElementRef.current === element || !clientRef.current || disposed) return;
+          if (!element || musicElementRef.current === element || musicPendingElementRef.current === element || !clientRef.current || disposed) return;
+          musicPendingElementRef.current = element;
+          let context: AudioContext | null = null;
+          let source: MediaElementAudioSourceNode | null = null;
+          let destination: MediaStreamAudioDestinationNode | null = null;
+          let musicTrack: LocalAudioTrack | null = null;
           try {
             const AudioContextCtor = window.AudioContext;
             if (!AudioContextCtor) throw new Error("Web Audio غير مدعوم على هذا الجهاز");
-            const context = new AudioContextCtor();
-            const destination = context.createMediaStreamDestination();
-            const source = context.createMediaElementSource(element);
-            source.connect(context.destination);
+            let shared = roomMusicSources.get(element);
+            if (!shared) {
+              context = new AudioContextCtor();
+              source = context.createMediaElementSource(element);
+              source.connect(context.destination);
+              shared = { context, source };
+              roomMusicSources.set(element, shared);
+            } else {
+              context = shared.context;
+              source = shared.source;
+              if (context.state === "closed") throw new Error("انتهت جلسة صوت الموسيقى؛ أعد فتح الغرفة");
+            }
+            destination = context.createMediaStreamDestination();
             source.connect(destination);
             const mediaTrack = destination.stream.getAudioTracks()[0];
             if (!mediaTrack) throw new Error("تعذّر تجهيز صوت الأغنية للبث");
             const AgoraRTC = (await import("agora-rtc-sdk-ng")).default;
-            const musicTrack = AgoraRTC.createCustomAudioTrack({ mediaStreamTrack: mediaTrack }) as unknown as LocalAudioTrack;
+            musicTrack = AgoraRTC.createCustomAudioTrack({ mediaStreamTrack: mediaTrack }) as unknown as LocalAudioTrack;
             await context.resume();
             if (disposed || clientRef.current !== instance) {
               musicTrack.stop();
               musicTrack.close();
-              await context.close();
+              source.disconnect(destination);
+              void context.suspend();
               return;
             }
             await instance.publish(musicTrack);
             musicElementRef.current = element;
             musicContextRef.current = context;
+            musicSourceRef.current = source;
+            musicDestinationRef.current = destination;
             musicTrackRef.current = musicTrack;
           } catch (error) {
+            if (musicTrack) { musicTrack.stop(); musicTrack.close(); }
+            if (source && destination) {
+              try { source.disconnect(destination); } catch { /* already disconnected */ }
+            }
+            if (context && context.state !== "closed") void context.suspend();
             console.error("[Agora] room music publish failed", error);
             toast(error instanceof Error ? error.message : "تعذّر بث موسيقى الغرفة");
+          } finally {
+            if (musicPendingElementRef.current === element) musicPendingElementRef.current = null;
           }
         };
         window.addEventListener("sada-room-music-play", onRoomMusicPlay);
@@ -265,12 +297,22 @@ export function useAgoraRoom(roomId: string, publishAudio: boolean, enabled = tr
       const musicTrack = musicTrackRef.current;
       musicTrackRef.current = null;
       musicElementRef.current = null;
+      musicPendingElementRef.current = null;
       if (musicTrack && client) void client.unpublish(musicTrack).catch(() => undefined);
       musicTrack?.stop();
       musicTrack?.close();
+      const musicSource = musicSourceRef.current;
+      const musicDestination = musicDestinationRef.current;
+      musicSourceRef.current = null;
+      musicDestinationRef.current = null;
+      if (musicSource && musicDestination) {
+        try { musicSource.disconnect(musicDestination); } catch { /* already disconnected */ }
+      }
       const musicContext = musicContextRef.current;
       musicContextRef.current = null;
-      if (musicContext && musicContext.state !== "closed") void musicContext.close();
+      // Suspend instead of close: the media element's source node is single-use
+      // and must be reused if Agora reconnects while the same room player stays mounted.
+      if (musicContext && musicContext.state !== "closed") void musicContext.suspend();
       setReady(false);
       setSpeakingUids(new Set());
       indicatorLevelsRef.current.clear();
