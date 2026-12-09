@@ -100,10 +100,6 @@ function nativeImageIsUncovered(element: HTMLElement) {
 function useNativeGlideImage(src:string,className:string) {
   const ref=useRef<HTMLImageElement>(null);
   useEffect(()=>{
-    // Android room artwork stays in the WebView instead of spawning a native
-    // overlay for every avatar/frame. This avoids per-image hit-testing and
-    // prevents a stale native overlay from hiding the actual frame image.
-    if(Capacitor.getPlatform()==="android")return;
     if(Capacitor.getPlatform()!=="android"||!/^https?:\/\//i.test(src)||! /\.(?:png|jpe?g|webp|gif|bmp|avif)(?:[?#]|$)/i.test(src))return;
     const element=ref.current;if(!element)return;
     const id="glide-"+Math.random().toString(36).slice(2);
@@ -229,7 +225,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
         <img src={avatarSrc || avatarAt(0)} alt="" loading="lazy" fetchPriority="auto" decoding="async" className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
-        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
+        <Media src={frameImage} mime={frameMime} alt="" className="h-full w-full object-contain" loop playbackRate={framePlaybackRate} priority />
       </span>}
     </span>
   );
@@ -254,73 +250,57 @@ function Svga({src,className,loop,onEnded,onReady}:{src:string;className:string;
   const ref=useRef<HTMLCanvasElement>(null);
   const ended=useRef(onEnded); ended.current=onEnded;
   const ready=useRef(onReady); ready.current=onReady;
+  const [nativeFailed,setNativeFailed]=useState(false);
+  const android=Capacitor.getPlatform()==="android" && !src.startsWith("/bundled-storage/");
   useEffect(()=>{
+    if(!android||nativeFailed)return;
     const element=ref.current;
     if(!element)return;
-    let dead=false;
-    let stop:(()=>void)|undefined;
+    const id="svga-"+Math.random().toString(36).slice(2);
+    let dead=false,shown=false,requested=false;
+    let endedHandle:{remove:()=>Promise<void>}|undefined;
+    if(!nativeImageIsUncovered(element)){setNativeFailed(true);return;}
+    const bounds=()=>{const r=element.getBoundingClientRect();return{x:r.left,y:r.top,width:r.width,height:r.height};};
+    const update=()=>{if(shown&&!dead)void NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);};
     void (async()=>{
       try{
-        // The lightweight "svga" package intentionally has no audio support.
-        // Use the full SVGA Web player and expose Howler before parsing so
-        // embedded SVGA sound tracks can be decoded and played.
-        // Load Howler first: the classic SVGA player detects the global
-        // Howl constructor when its module is initialized.
-        const howlerModule=await import('howler');
-        const Howl=howlerModule.Howl;
-        const Howler=howlerModule.Howler;
-        const audioWindow=window as Window & {Howl?:typeof Howl;Howler?:typeof Howler};
-        audioWindow.Howl=Howl;
-        audioWindow.Howler=Howler;
-        const svgaModule=await import('svgaplayerweb');
-        const api=(svgaModule as any).default ?? svgaModule;
-        const Parser=api.Parser;
-        const Player=api.Player;
-        if(!Parser||!Player)throw new Error('SVGA Web player is unavailable');
-        const parser=new Parser();
-        const player=new Player(element);
-        player.loops=loop?0:1;
-        player.clearsAfterStop=true;
-        player.onFinished(()=>ended.current?.());
-        stop=()=>{try{player.stopAnimation();player.clear();}catch{/* already disposed */}};
-        parser.load(src,(videoItem:unknown)=>{
-          if(dead){stop?.();return;}
-          try{
-            player.setVideoItem(videoItem);
-            player.startAnimation();
-            ready.current?.();
-          }catch(error){
-            console.warn('[assets] SVGA render failed:',error);
-            ready.current?.();
-          }
-        },(error:unknown)=>{
-          if(!dead)console.warn('[assets] SVGA parse failed:',error);
-        });
+        endedHandle=await NativeMediaBridge.addListener("svgaEnded",event=>{if(event.id===id)ended.current?.();});
+        requested=true;
+        await NativeMediaBridge.showSvga({id,url:src,...bounds(),loop});
+        if(dead){await NativeMediaBridge.hide({id}).catch(()=>undefined);return;}
+        shown=true;element.style.visibility="hidden";await NativeMediaBridge.updatePosition({id,...bounds()}).catch(()=>undefined);ready.current?.();
       }catch(error){
-        if(!dead){
-          console.warn('[assets] Full SVGA player failed:',error);
-          // Keep silent SVGA 2.0 animations visible as a compatibility fallback.
-          try{
-            const {Parser,Player}=await import('svga');
-            const parser=new Parser();
-            const video=await parser.load(src);
-            if(dead||!ref.current){parser.destroy();return;}
-            const player=new Player({container:ref.current,loop:loop?0:1,isCacheFrames:false,isOpenNoExecutionDelay:true});
-            await player.mount(video);
-            player.onEnd=()=>ended.current?.();
-            player.start();
-            ready.current?.();
-            stop=()=>{player.stop();player.clear();player.destroy();parser.destroy();};
-            if(dead)stop();
-          }catch(fallbackError){
-            console.warn('[assets] SVGA fallback failed:',fallbackError);
-            if(!dead)ready.current?.();
-          }
-        }
+        if(requested)await NativeMediaBridge.hide({id}).catch(()=>undefined);
+        if(!dead){console.warn("[native-media] native SVGA failed; using WebView player:",error);setNativeFailed(true);}
       }
     })();
+    const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(update):null;
+    observer?.observe(element);
+    window.addEventListener("scroll",update,true);window.addEventListener("resize",update);
+    return()=>{
+      dead=true;observer?.disconnect();window.removeEventListener("scroll",update,true);window.removeEventListener("resize",update);
+      element.style.visibility="";
+      if(shown||requested)void NativeMediaBridge.hide({id}).catch(()=>undefined);
+      void endedHandle?.remove();
+    };
+  },[src,loop,android,nativeFailed]);
+  useEffect(()=>{
+    if(android&&!nativeFailed)return;
+    let dead=false;let stop:(()=>void)|undefined;
+    void (async()=>{
+      const {Parser,Player}=await import('svga');
+      const parser=new Parser();
+      const video=await parser.load(src);
+      if(dead||!ref.current){parser.destroy();return;}
+      const player=new Player({container:ref.current,loop:loop?0:1,isCacheFrames:true,isOpenNoExecutionDelay:true});
+      await player.mount(video);
+      player.onEnd=()=>ended.current?.();
+      player.start();ready.current?.();
+      stop=()=>{player.destroy();parser.destroy();};
+      if(dead)stop();
+    })().catch(error=>{console.warn('[assets] SVGA load failed:',error);ready.current?.();});
     return()=>{dead=true;stop?.();};
-  },[src,loop]);
+  },[src,loop,android,nativeFailed]);
   return <canvas ref={ref} className={`object-contain ${className}`}/>;
 }
 /** Removes a selected solid color from static raster assets without changing the uploaded original. */
@@ -884,7 +864,7 @@ export function LevelChip({ level }: { level: number }) {
   const original=assets.find(a=>a.asset_key===`project/roles/levels/${lv}.webp`)?.url;
   const tier=Math.min(5,Math.floor((lv-1)/20));
   return <span className={`rank-pill lv-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`} dir="ltr" title={`المستوى ${lv}`}>
-    <img src={selected?.url || custom?.url || original || icons.level} loading="lazy" fetchPriority="auto" decoding="async" alt={`المستوى ${lv}`} className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
+    <img src={selected?.url || custom?.url || original || icons.level} loading="eager" fetchPriority="high" decoding="sync" alt={`المستوى ${lv}`} className="rank-pill-icon" onError={e=>{const el=e.currentTarget;if(el.dataset['fallback']!=='1'){el.dataset['fallback']='1';el.src=icons.level;}else{el.style.visibility='hidden';}}}/>
     <b className="text-[10px] font-black leading-none">Lv.{lv}</b>
   </span>;
 }
