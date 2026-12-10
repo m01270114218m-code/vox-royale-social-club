@@ -43,7 +43,7 @@ function nativeImageIsUncovered(element: HTMLElement) {
 function useNativeGlideImage(src:string,className:string) {
   const ref=useRef<HTMLImageElement>(null);
   useEffect(()=>{
-    if(Capacitor.getPlatform()!=="android"||!/^https?:\/\//i.test(src)||! /\.(?:png|jpe?g|webp|gif|bmp|avif)(?:[?#]|$)/i.test(src))return;
+  if (!(value.startsWith('https://') || value.startsWith('http://'))) return null;
     const element=ref.current;if(!element)return;
     const id="glide-"+Math.random().toString(36).slice(2);
     const originalVisibility=element.style.visibility;
