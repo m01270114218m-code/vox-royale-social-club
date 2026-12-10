@@ -436,7 +436,7 @@ export function CloudBridge() {
       const profileMediaUrls = [
         (data.profile as any)?.avatar_url,
         (data.profile as any)?.avatar,
-        ...data.profiles.flatMap(profile => [(profile as any)?.avatar_url, (profile as any)?.avatar]),
+        ...data.profiles.slice(0, 40).flatMap(profile => [(profile as any)?.avatar_url, (profile as any)?.avatar]),
       ].filter((url): url is string => typeof url === 'string' &&
         url.includes('/storage/v1/object/') &&
         /\/(?:sign|public|authenticated)\/media\//.test(url));
