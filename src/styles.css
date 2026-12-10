@@ -888,38 +888,6 @@
 }
 
 
-/* Keep the room canvas anchored to the stable viewport while the Android keyboard overlays it. */
-.room-view-root { position: fixed; inset-block-start: 0; inset-block-end: auto; height: 100svh; min-height: 100svh; max-height: 100svh; overflow: hidden; overscroll-behavior: none; }
-.room-view-root input { scroll-margin-block: 0; }
-
-/* Keep the composer in the room's flex layout while the Android keyboard resizes the visible viewport.
-   Moving a focused input into a fixed/transformed layer can make Android WebView dismiss its keyboard. */
-.room-view-root .room-dock { transform: none; transition: none; will-change: auto; }
-.room-view-root .room-dock:focus-within {
-  position: relative !important;
-  inset: auto !important;
-  width: auto !important;
-  max-width: 100% !important;
-  margin: 0 10px 12px !important;
-  border-radius: 1rem !important;
-  z-index: 10 !important;
-  padding: 6px !important;
-  transform: none !important;
-  transition: none !important;
-}
-.room-view-root .room-dock:focus-within .dock-input {
-  flex: 1 1 100% !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-.room-view-root .room-dock:focus-within > .dock-btn,
-.room-view-root .room-dock:focus-within > .press {
-  display: none !important;
-}
-
-
 @theme inline {
   --color-fw-sky: var(--fw-sky);
   --color-fw-panel: var(--fw-panel);
