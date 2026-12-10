@@ -112,15 +112,21 @@ async function refreshSignedMediaSource(value: string, forceRefresh = false): Pr
 }
 /** Resolve private media and app-assets references before rendering any uploaded asset. */
 function useResolvedMediaSource(src: string) {
+  // Keep an already signed URL visible immediately. Re-signing every mount
+  // cleared the image/canvas while waiting for Storage and caused visible flicker.
   const [resolved, setResolved] = useState(src);
   useEffect(() => {
     let active = true;
     if (!src) { setResolved(''); return () => { active = false; }; }
-    const needsSigning = src.startsWith('media:') || appAssetStoragePath(src) !== null || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
-    if (!needsSigning) { setResolved(src); return () => { active = false; }; }
-    setResolved('');
-    void refreshSignedMediaSource(src, true).then(url => {
-      if (active) setResolved(url || src);
+    const isRawPrivateReference = src.startsWith('media:');
+    if (!isRawPrivateReference) {
+      setResolved(src);
+      return () => { active = false; };
+    }
+    // Only raw media:path references need a fresh signed URL before first display.
+    void refreshSignedMediaSource(src, false).then(url => {
+      if (active && url) setResolved(url);
+      else if (active) setResolved(src);
     }).catch(error => {
       console.warn('[assets] private asset link refresh failed:', error);
       if (active) setResolved(src);
@@ -192,22 +198,31 @@ export function mediaKind(src:string,mime?:string|null):'video'|'audio'|'svga'|'
   if(!m||['application/octet-stream','binary/octet-stream','application/x-download'].includes(m))return 'file';
   return 'file';
 }
+/** Stable identity for Supabase Storage files: ignore expiring signed tokens but retain the asset version. */
+function stableMediaCacheKey(src:string):string {
+  try {
+    const url=new URL(src,window.location.href);
+    const version=url.searchParams.get('voxv')||url.searchParams.get('v')||'';
+    return url.origin+url.pathname+(version?'?v='+encodeURIComponent(version):'');
+  } catch { return src; }
+}
 /** Share downloaded SVGA bytes so repeated frames/gifts do not download the same file again. */
 const svgaBytesCache=new Map<string,Promise<ArrayBuffer>>();
 function loadSvgaBytes(src:string):Promise<ArrayBuffer>{
-  const cached=svgaBytesCache.get(src);
+  const key=stableMediaCacheKey(src);
+  const cached=svgaBytesCache.get(key);
   if(cached)return cached;
   const pending=fetch(src,{cache:'force-cache'}).then(async response=>{
     if(!response.ok)throw new Error(`SVGA download failed (${response.status})`);
     return response.arrayBuffer();
   }).catch(error=>{
-    svgaBytesCache.delete(src);
+    svgaBytesCache.delete(key);
     throw error;
   });
-  svgaBytesCache.set(src,pending);
+  svgaBytesCache.set(key,pending);
   while(svgaBytesCache.size>12){
     const oldest=svgaBytesCache.keys().next().value;
-    if(!oldest||oldest===src)break;
+    if(!oldest||oldest===key)break;
     svgaBytesCache.delete(oldest);
   }
   return pending;
@@ -216,20 +231,21 @@ function loadSvgaBytes(src:string):Promise<ArrayBuffer>{
 /** Cache parsed SVGA data as well as bytes, so each source is decoded only once. */
 const svgaParsedCache=new Map<string,Promise<any>>();
 function loadSvgaData(src:string,Parser:any,fileData:ArrayBuffer):Promise<any>{
-  const cached=svgaParsedCache.get(src);
+  const key=stableMediaCacheKey(src);
+  const cached=svgaParsedCache.get(key);
   if(cached)return cached;
   const pending=(async()=>{
     const parser=new Parser();
     try{return await parser.do(fileData);}
     finally{try{parser.destroy?.();}catch{/* parser already released */}}
   })().catch(error=>{
-    svgaParsedCache.delete(src);
+    svgaParsedCache.delete(key);
     throw error;
   });
-  svgaParsedCache.set(src,pending);
+  svgaParsedCache.set(key,pending);
   while(svgaParsedCache.size>8){
     const oldest=svgaParsedCache.keys().next().value;
-    if(!oldest||oldest===src)break;
+    if(!oldest||oldest===key)break;
     svgaParsedCache.delete(oldest);
   }
   return pending;
@@ -359,23 +375,24 @@ function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt
 /** Share small animation downloads between the central gift and recipient copies. */
 const mediaBytesCache = new Map<string, Promise<ArrayBuffer>>();
 function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
-  let pending = mediaBytesCache.get(src);
+  const key = stableMediaCacheKey(src);
+  let pending = mediaBytesCache.get(key);
   if (pending) return pending;
   pending = fetch(src, { cache: 'force-cache' }).then(async response => {
     if (!response.ok) throw new Error("asset media download failed");
     return response.arrayBuffer();
   }).then(buffer => {
     // Avoid retaining large videos in memory on low-end phones.
-    if (buffer.byteLength > 16 * 1024 * 1024) mediaBytesCache.delete(src);
+    if (buffer.byteLength > 16 * 1024 * 1024) mediaBytesCache.delete(key);
     return buffer;
   }).catch(error => {
-    mediaBytesCache.delete(src);
+    mediaBytesCache.delete(key);
     throw error;
   });
-  mediaBytesCache.set(src, pending);
+  mediaBytesCache.set(key, pending);
   while (mediaBytesCache.size > 3) {
     const oldest = mediaBytesCache.keys().next().value;
-    if (!oldest || oldest === src) break;
+    if (!oldest || oldest === key) break;
     mediaBytesCache.delete(oldest);
   }
   return pending;
