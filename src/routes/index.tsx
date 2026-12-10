@@ -90,7 +90,7 @@ function Home() {
               </div>
               <div className="mt-2 flex -space-x-2 space-x-reverse">
                 {r.imgs.map((src, idx) => (
-                  <img key={idx} src={src} alt="" className="h-7 w-7 rounded-full border-2 border-secondary object-cover shadow-sm" />
+                  <Avatar key={idx} img={src} size={28} className="border-2 border-secondary shadow-sm" />
                 ))}
               </div>
             </Link>
