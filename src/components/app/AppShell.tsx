@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { Avatar, VipChip } from "./ui";
+import { Avatar, Media, VipChip } from "./ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChevronRight, Search, AudioLines, X, RefreshCw } from "lucide-react";
 import { images, roomById, roomExists, ui, appName, type Room } from "./data";
@@ -293,8 +293,8 @@ export function RoomCard({ r }: { r: Room }) {
   return (
     <Link to="/room/$id" params={{ id: r.id }} className="room-card-pro press flex items-center gap-3.5 p-2.5">
       <div className="relative shrink-0">
-        <img src={cover || images.room} alt={title} className="h-[76px] w-[76px] rounded-2xl object-cover shadow-sm" onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = images.room; } }} />
-        {frame?.url&&<img src={frame.url} alt="إطار الغرفة" className="pointer-events-none absolute -inset-2 h-[92px] w-[92px] max-w-none object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }}/>}
+        <Media src={cover || images.room} alt={title} className="h-[76px] w-[76px] rounded-2xl object-cover shadow-sm" />
+        {frame?.url&&<Media src={frame.url} alt="إطار الغرفة" className="pointer-events-none absolute -inset-2 h-[92px] w-[92px] max-w-none object-contain" />}
         <span className="absolute bottom-1 right-1 rounded-md bg-night/70 px-1.5 py-px text-[9px] font-bold text-night-foreground backdrop-blur-sm">{r.tag}</span>
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5 py-0.5">
@@ -353,7 +353,7 @@ function MiniRoom({ id, lifted }: { id: string; lifted: boolean }) {
         className="cursor-grab touch-none active:cursor-grabbing"
       >
         <Link to="/room/$id" params={{ id }} aria-label={`العودة إلى ${room.name}`} className="mini-room press relative block h-14 w-14 rounded-full">
-          <img src={cover} alt="" className="mini-spin h-full w-full rounded-full object-cover" />
+          <Media src={cover} alt="" className="mini-spin h-full w-full rounded-full object-cover" />
           <span className="absolute inset-x-0 -bottom-1 mx-auto flex w-fit items-center gap-0.5 rounded-full bg-night/85 px-1.5 text-[8.5px] font-bold text-night-foreground"><AudioLines className="h-2.5 w-2.5 text-gold" />مباشر</span>
         </Link>
       </div>
