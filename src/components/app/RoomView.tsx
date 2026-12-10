@@ -330,7 +330,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, []);
   const [text, setText] = useState("");
-  const [chatFocused, setChatFocused] = useState(false);
   const chatInputRef = useRef<HTMLInputElement>(null);
   const [megaphoneSending, setMegaphoneSending] = useState(false);
   const [serverMegaphone, setServerMegaphone] = useState<{ id: string; message: string; senderId: string; senderName: string; vipLevel: number; expiresAt: string } | null>(null);
@@ -1430,7 +1429,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       room_id: roomDbId, sender_id: cloud.profile.id, message_type: "text", body: t,
     }).then(({ error }: { error: { message: string } | null }) => {
       if (error) toast(error.message || "تعذّر إرسال الرسالة");
-      else { setText(""); broadcastTyping(false); chatInputRef.current?.blur(); setChatFocused(false); }
+      else { setText(""); broadcastTyping(false); chatInputRef.current?.blur(); }
     });
   };
 
@@ -1444,7 +1443,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setText("");
       broadcastTyping(false);
       chatInputRef.current?.blur();
-      setChatFocused(false);
       toast("تم إرسال رسالة بوق الخادم إلى جميع الغرف");
     } catch (error) { toast(error instanceof Error ? error.message : "تعذّر إرسال بوق الخادم"); }
     finally { setMegaphoneSending(false); }
@@ -2329,10 +2327,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         </div>
 
         {/* bottom dock */}
-        <div className={`room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5 ${chatFocused ? "room-dock-chat-focus" : ""}`} style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
+        <div className="room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5" style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
           {(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar")) && <Media src={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.url} mime={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className={`dock-input relative z-[1] flex h-14 min-h-14 min-w-0 items-center gap-2 overflow-hidden rounded-xl bg-transparent ps-2 pe-1 ${text.trim() ? "flex-1 basis-0" : "flex-[1_1_0%] basis-0"}`}>
-            <input ref={chatInputRef} dir="rtl" onFocus={() => { setChatFocused(true); }} onBlur={() => setChatFocused(false)} style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
+            <input ref={chatInputRef} dir="rtl" style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
             {text.trim() && canSendServerMegaphone && <button type="button" onPointerDown={e => e.preventDefault()} disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
             {text.trim() && <button onPointerDown={e => e.preventDefault()} onClick={send} aria-label="إرسال" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
