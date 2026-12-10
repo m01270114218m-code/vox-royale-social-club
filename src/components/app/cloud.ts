@@ -429,7 +429,7 @@ export function CloudBridge() {
       const assetByUrl = new Map(data.assets.map(asset => [asset.url, asset]));
       const appAssetUrls = data.assets.map(asset => asset.url).filter(url =>
         typeof url === 'string' && url.includes('/storage/v1/object/') &&
-        /\\/(?:sign|public|authenticated)\\/(?:app-assets|sada-app-assets)\\//.test(url)
+        /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets)\//.test(url)
       );
       // Profile photos live in the private media bucket. Prewarm them alongside
       // app assets so avatars do not need a fresh network download on each visit.
@@ -439,7 +439,7 @@ export function CloudBridge() {
         ...data.profiles.flatMap(profile => [(profile as any)?.avatar_url, (profile as any)?.avatar]),
       ].filter((url): url is string => typeof url === 'string' &&
         url.includes('/storage/v1/object/') &&
-        /\\/(?:sign|public|authenticated)\\/media\\//.test(url));
+        /\/(?:sign|public|authenticated)\/media\//.test(url));
       const urls = [...new Set([...profileMediaUrls, ...appAssetUrls])];
       const profileMediaSet = new Set(profileMediaUrls);
       const priority = (value: string) => {
@@ -464,7 +464,7 @@ export function CloudBridge() {
           } catch {
             return value;
           }
-        }).sort().join('\\n');
+        }).sort().join('\n');
         if (syncKey === lastAssetSyncKey.current) return;
         lastAssetSyncKey.current = syncKey;
         // Cache every assigned asset in small waves: avatars and still images
