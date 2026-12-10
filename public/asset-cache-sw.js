@@ -140,7 +140,7 @@ self.addEventListener("message", event => {
     };
     // Limit parallel downloads for mobile devices; cache.put stores complete
     // responses atomically, leaving the previous version available until ready.
-    await Promise.all(Array.from({ length: Math.min(6, Math.max(1, urls.length)) }, worker));
+    await Promise.all(Array.from({ length: Math.min(3, Math.max(1, urls.length)) }, worker));
     const complete = authoritative && !failed;
     if (complete) {
       for (const request of await cache.keys()) {
