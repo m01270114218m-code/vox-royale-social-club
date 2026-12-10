@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - empty
-      - login-page-lovable-copy
       - app_new
       - release-apk-final
       - native-migration
+      - vip-merged-1203
+      - vip-merged-1203-asset-repair
   workflow_dispatch:
 
 permissions:
@@ -28,9 +29,11 @@ jobs:
     steps:
       - name: Checkout source without external actions
         shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/${GITHUB_REPOSITORY}.git" source
+          git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" source
           cd source
           test -f package.json
           test -f mobile/build-android.sh
@@ -104,7 +107,7 @@ jobs:
           test -n "$VITE_SUPABASE_URL"
           test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
           test -n "$VITE_SUPABASE_PROJECT_ID"
-          if [ -z "${VITE_GOOGLE_WEB_CLIENT_ID:-}" ]; then echo "::warning::VITE_GOOGLE_WEB_CLIENT_ID is not configured; native Google sign-in will show a setup error."; fi
+          test -n "${VITE_GOOGLE_WEB_CLIENT_ID:-}"
           {
             printf 'VITE_SUPABASE_URL=%s\n' "$VITE_SUPABASE_URL"
             printf 'VITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$VITE_SUPABASE_PUBLISHABLE_KEY"
@@ -135,3 +138,25 @@ jobs:
           fi
           TAG="sada-chat-apk-${GITHUB_SHA::7}"
           gh release create "$TAG" "$APK" "$AAB" --repo "$GITHUB_REPOSITORY" --title "VOX ROYALE Android ${GITHUB_SHA::7}" --notes "Signed release APK and Play Store AAB built from branch $GITHUB_REF_NAME at commit $GITHUB_SHA."
+
+  sync-vip-assets:
+    runs-on: ubuntu-latest
+    if: github.ref_name == 'vip-merged-1203'
+    steps:
+      - name: Checkout selected branch
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" source
+      - name: Upload VIP originals to private Supabase Storage
+        working-directory: source
+        env:
+          SUPABASE_URL: https://pkqcxcfuelubonlkjgoq.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY != '' }}
+        run: node scripts/sync-vip-assets.mjs
+      - name: Report missing upload credential
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        if: ${{ env.SUPABASE_SERVICE_ROLE_KEY == '' }}
+        run: echo "::warning::VIP assets were not uploaded. Add SUPABASE_SERVICE_ROLE_KEY to repository Actions secrets."

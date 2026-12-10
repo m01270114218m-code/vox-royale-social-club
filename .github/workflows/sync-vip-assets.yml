@@ -1,0 +1,33 @@
+name: Sync original VIP assets to Supabase
+
+on:
+  push:
+    branches:
+      - vip-merged-1203
+    paths:
+      - 'src/assets/vip-package/**'
+      - 'scripts/sync-vip-assets.mjs'
+      - '.github/workflows/sync-vip-assets.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-vip-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout selected branch without external actions
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" source
+      - name: Upload all VIP originals, register catalog items, and connect tier settings
+        working-directory: source
+        env:
+          SUPABASE_URL: https://pkqcxcfuelubonlkjgoq.supabase.co
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "::error::Add SUPABASE_SERVICE_ROLE_KEY to GitHub Actions secrets."; exit 1; }
+          node scripts/sync-vip-assets.mjs

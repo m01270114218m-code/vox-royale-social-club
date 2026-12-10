@@ -148,7 +148,7 @@ function Overview({ d, go }: P) {
     { n: 'الأصول', v: d.assets.length }, { n: 'محظورون', v: d.profiles.filter(x => x.banned).length }, { n: 'عملات الأعضاء', v: d.profiles.reduce((s, x) => s + x.coins, 0) },
   ];
   return <>
-    <div className="vip-card relative overflow-hidden rounded-2xl p-4 text-primary-foreground shadow-lg">
+    <div className="vip-card admin-overview-card relative min-h-[150px] overflow-visible rounded-2xl p-4 text-primary-foreground shadow-lg">
       <img src={images.ice} alt="" className="absolute inset-0 h-full w-full object-cover opacity-20" />
       <div className="relative flex items-center gap-3">
         <img src={d.profile?.avatar || avatarAt(0)} alt="" className="h-12 w-12 rounded-full border-2 border-gold object-cover" />
@@ -161,7 +161,7 @@ function Overview({ d, go }: P) {
       {pendingAgencies > 0 && <button onClick={() => go('agencies')} className="press flex w-full items-center gap-2.5 rounded-xl bg-primary/10 px-3 py-2.5 text-start"><Building2 className="h-5 w-5 text-primary" /><span className="flex-1 text-[12.5px] font-bold text-navy">طلبات وكالات</span><span className="rounded-full bg-badge px-2 text-[11px] font-black text-primary-foreground">{pendingAgencies}</span><ChevronLeft className="h-4 w-4 text-muted-foreground" /></button>}
     </Block>}
     <div className="relative"><Search className="pointer-events-none absolute right-3 top-3 h-4 w-4 text-muted-foreground" /><Input aria-label="البحث في أقسام الإدارة" placeholder="ابحث عن قسم" className={`${fieldClass} pr-9`} value={search} onChange={e => setSearch(e.target.value)} /></div>
-    {groups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface press relative flex h-[84px] flex-col items-center justify-center gap-1.5 px-1 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
+    {groups.map(g => { const items = g.items.filter(s => s.n.includes(search.trim())); return items.length ? <section key={g.n}><h3 className="mb-1.5 px-1 text-[11.5px] font-black text-muted-foreground">{g.n}</h3><div className="grid grid-cols-3 gap-2">{items.map(s => <button key={s.k} onClick={() => go(s.k)} className="surface admin-section-button press relative flex min-h-[96px] flex-col items-center justify-center gap-1.5 px-1 py-2 text-center"><span className="grid h-9 w-9 place-items-center rounded-xl bg-primary/10 text-primary"><s.i className="h-[18px] w-[18px]" /></span><span className="text-[11px] font-bold leading-tight text-navy">{s.n}</span>{(badge[s.k] ?? 0) > 0 && <span className="absolute left-2 top-2 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-badge px-1 text-[10px] font-black text-primary-foreground">{badge[s.k]}</span>}</button>)}</div></section> : null; })}
   </>;
 }
 
@@ -679,34 +679,14 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
   const [newUid, setNewUid] = useState('');
-  const [newActivity, setNewActivity] = useState('');
-  const [activityActive, setActivityActive] = useState(false);
   const [savingUid, setSavingUid] = useState('');
-  const [savingActivity, setSavingActivity] = useState('');
   const [passwordFor, setPasswordFor] = useState<string | null>(null);
   const [adminPassword, setAdminPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState('');
   const term = search.trim();
   const list = d.profiles.filter(u => !term || u.name.includes(term) || String(u.uid).includes(term) || (u.special_id ?? '').includes(term));
   const jump = (uid: number, k: string) => { setUid(String(uid)); go(k); };
-  const editUid = (u: CloudData['profiles'][number]) => {
-    setEditing(u.id);
-    setNewUid(String(u.uid));
-    setNewActivity(String(u.app_seconds ?? 0));
-    setActivityActive(Boolean(u.last_app_at && Date.now() - new Date(u.last_app_at).getTime() < 120000));
-  };
-  const saveActivity = async (u: CloudData['profiles'][number]) => {
-    const value = Number(newActivity);
-    if (!Number.isSafeInteger(value) || value < 0) { toast('اكتب مدة نشاط صحيحة بالثواني'); return; }
-    setSavingActivity(u.id);
-    try {
-      const { error } = await (supabase as any).rpc('admin_set_user_activity', { p_user_id: u.id, p_app_seconds: value, p_active: activityActive });
-      if (error) throw new Error(error.message);
-      toast.success('تم تعديل نشاط المستخدم');
-      await refresh();
-    } catch (e) { toast(e instanceof Error ? e.message : 'تعذّر تعديل النشاط'); }
-    finally { setSavingActivity(''); }
-  };
+  const editUid = (u: CloudData['profiles'][number]) => { setEditing(u.id); setNewUid(String(u.uid)); };
   const saveUid = async (u: CloudData['profiles'][number]) => {
     const value = Number(newUid);
     if (!Number.isSafeInteger(value) || value < 1) { toast('اكتب ID رقمي صحيح'); return; }
@@ -740,22 +720,11 @@ function UsersList({ d, action, setUid, go, refresh }: P) {
       <div className="flex items-center gap-2.5"><img src={u.avatar || avatarAt(0)} alt="" className="h-11 w-11 rounded-full object-cover" />
         <div className="min-w-0 flex-1"><p className="truncate text-[13.5px] font-black text-navy">{u.name}{u.banned && <span className="ms-1.5 rounded-full bg-destructive/10 px-1.5 text-[9.5px] text-destructive">محظور</span>}</p><p dir="ltr" className="text-start text-[10.5px] text-muted-foreground">ID {u.uid} · Lv {u.level} · VIP {u.vip}{u.vip_until ? ` (${remainingLabel(u.vip_until, Date.now())})` : ''}</p></div>
         <Coin n={u.coins} className="text-[12px] text-navy" /></div>
-      {editing === u.id ? <div className="space-y-2 rounded-xl bg-muted p-2.5">
-        <div className="flex items-center gap-2">
-          <Input dir="ltr" inputMode="numeric" type="number" min="1" className={fieldClass} value={newUid} onChange={e => setNewUid(e.target.value.replace(/\D/g, ''))} placeholder="ID جديد" />
-          <Button size="sm" className="h-10 shrink-0 px-3" disabled={savingUid === u.id} onClick={() => void saveUid(u)}>{savingUid === u.id ? 'جارٍ...' : 'حفظ ID'}</Button>
+      {editing === u.id ? <div className="rounded-xl bg-muted p-2.5">
+        <div className="flex items-center gap-2"><Input dir="ltr" inputMode="numeric" type="number" min="1" className={fieldClass} value={newUid} onChange={e => setNewUid(e.target.value.replace(/\D/g, ''))} placeholder="ID جديد" />
+          <Button size="sm" className="h-10 shrink-0 px-3" disabled={savingUid === u.id} onClick={() => void saveUid(u)}>{savingUid === u.id ? 'جارٍ...' : 'حفظ'}</Button>
         </div>
-        <p className="text-[10px] text-muted-foreground">سيصبح هذا هو الـ ID الكتابي الجديد للمستخدم في كل التطبيق.</p>
-        <div className="grid grid-cols-[1fr_auto] items-end gap-2">
-          <Field label="نشاط التطبيق بالثواني" hint="يمكن تعديل إجمالي مدة النشاط يدويًا.">
-            <Input dir="ltr" inputMode="numeric" type="number" min="0" className={fieldClass} value={newActivity} onChange={e => setNewActivity(e.target.value.replace(/\D/g, ''))} placeholder="مثال: 3600" />
-          </Field>
-          <Button size="sm" variant="outline" className="h-10" disabled={savingActivity === u.id} onClick={() => void saveActivity(u)}>{savingActivity === u.id ? 'جارٍ...' : 'حفظ النشاط'}</Button>
-        </div>
-        <div className="flex items-center justify-between rounded-lg border border-border/60 bg-background/50 px-2.5 py-2">
-          <span className="text-[11px] font-bold text-navy">يظهر نشطًا الآن</span>
-          <Switch checked={activityActive} onCheckedChange={setActivityActive} />
-        </div>
+        <p className="mt-1 text-[10px] text-muted-foreground">سيصبح هذا هو الـ ID الكتابي الجديد للمستخدم في كل التطبيق.</p>
       </div> : null}
       {roles.length > 0 && <div className="flex flex-wrap gap-1">{roles.map(r => <span key={r.id} className="rounded-full bg-primary/10 px-2 text-[10px] font-bold text-primary">{roleNames[r.role] ?? r.role}</span>)}</div>}
       {passwordFor === u.id && <div className="space-y-2 rounded-xl border border-border bg-muted/60 p-2.5">

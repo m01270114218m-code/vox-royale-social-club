@@ -9,7 +9,7 @@ import { addStat, findUser, setProfile, setRoomMedia, spendCoins, toggleFollow, 
 import { can, roleLabel, type Role } from "./permissions";
 import { setActiveRoom } from "./session";
 import { luckyTier, luxuryTier } from "./banners";
-import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, VipChip, Media, UserName, UserBadges } from "./ui";
+import { ActionList, Avatar, GenderChip, LevelChip, RoleBadge, Sheet, SpecialId, Media, UserName, UserBadges, VipChip } from "./ui";
 import { Button } from "@/components/ui/button";
 import { readCloud, useCloudState } from "./cloud-state";
 import { useQueryClient } from "@tanstack/react-query";
@@ -814,6 +814,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         if (String(event.room_id) === String(roomDbId)) {
           const seatIndex = seats.findIndex((seat) => seat.uid === receiverId);
           if (seatIndex >= 0) setHearts((values) => values.map((value, index) => index === seatIndex ? value + Number(event.total_price) : value));
+          // Room totals are refreshed from persisted gift events above.
           push({ kind: "gift", uid: senderId, t: `أرسل ${gift.n} ×${amount} إلى ${receiver.name}`, gift: gift.img });
           if (gift.soundUrl) {
             const audio = new Audio(gift.soundUrl);
@@ -966,7 +967,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const mod = {
     mute: (uid: string) => { const i = seats.findIndex((s) => s.uid === uid); if (i < 0) return; const on = !seats[i]!.muted; setSeat(i, { muted: on }); sys(on ? `تم كتم مايك ${user(uid).name}` : `تم إلغاء كتم ${user(uid).name}`); },
     down: (uid: string) => { leaveMic(uid); sys(`تم إنزال ${user(uid).name} من المايك`); },
-    kick: (uid: string) => { if (!live || !roomDbId || !uid || uid === "me") return; void (supabase as any).rpc("moderate_room_ban", { p_room_id: roomDbId, p_user_id: uid, p_banned: true }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message || "تعذّر طرد المستخدم"); return; } leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); setRoomMemberIds((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} ومنعه من العودة حتى فك الطرد`); }); },
+    kick: (uid: string) => { if (!live || !roomDbId || !uid || uid === "me") return; void (supabase as any).rpc("kick_room_member", { p_room_id: roomDbId, p_user_id: uid }).then(({ error }: { error: { message: string } | null }) => { if (error) { toast(error.message || "تعذّر طرد المستخدم"); return; } leaveMic(uid); setPresent((p) => p.filter((x) => x !== uid)); setRoomMemberIds((p) => p.filter((x) => x !== uid)); sys(`تم طرد ${user(uid).name} من الغرفة`); }); },
     admin: (uid: string) => { const on = roleOf(uid) !== "admin"; setRoles((r) => ({ ...r, [uid]: on ? "admin" : "member" })); sys(on ? `تم تعيين ${user(uid).name} مشرفاً` : `تمت إزالة ${user(uid).name} من الإشراف`); },
   };
 
@@ -1172,7 +1173,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 <div className="min-w-0">
                   <div className="flex items-center gap-1 text-[10.5px]">
                     <span className="user-name max-w-[140px] font-bold text-ice">{u!.name}</span>
-                    <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} /><VipChip vip={u!.vip} />
+                    <RoleBadge role={roleOf(m.uid!)} className="h-3.5 w-3.5" /><LevelChip level={u!.level} />
                   </div>
                   <ChatText bubble={u!.bubble} text={m.t}/>
                 </div>
@@ -1313,7 +1314,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               <Avatar img={u.avatar} frame={u.frame} size={42} className="m-1.5" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1 text-[13px] font-bold text-navy"><span className="user-name">{uid === "me" ? `${u.name} (أنا)` : u.name}</span><RoleBadge role={roleOf(uid)} /></p>
-                <div className="flex items-center gap-1"><LevelChip level={u.level} /><VipChip vip={u.vip} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
+                <div className="flex items-center gap-1"><LevelChip level={u.level} /><SpecialId uid={u.uid} sid={u.sid} className="text-navy" /></div>
               </div>
               {roleOf(uid) !== "member" && <span className="text-[10.5px] text-muted-foreground">{roleLabel[roleOf(uid)]}</span>}
             </button>
@@ -1498,7 +1499,7 @@ function UserCard({ u, self, role, myRole, onMic, muted, following, onFollow, on
   const tierProtect = (key: string) => vipTierCfg[key] === undefined ? vipActive && u.vip >= vipMin && vipCfg[key] !== false : vipActive && vipTierCfg[key] !== false;
   const protectedMute = tierProtect('protect_mute');
   const protectedDown = tierProtect('protect_down');
-  const protectedKick = tierProtect('protect_kick') || tierProtect('protect_ban');
+  const protectedKick = tierProtect('protect_kick');
   const acts: { k: "mute" | "down" | "kick" | "admin"; n: string; ok: boolean; danger?: boolean }[] = self ? [] : [
     { k: "mute", n: muted ? "إلغاء الكتم" : "كتم المايك", ok: onMic && can(myRole, "mute", role) && !(protectedMute && myRole !== "admin") },
     { k: "down", n: "إنزال من المايك", ok: onMic && can(myRole, "kickFromMic", role) && !(protectedDown && myRole !== "admin") },
@@ -1594,6 +1595,7 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
 }
 
 function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
+  const localVipEntry = typeof u.entry === "string" && (u.entry.startsWith("/") || u.entry.startsWith("http")) ? u.entry : null;
   const {catalog, assets}=useCloudState();
   const {data:cloudData}=useCloud();
   const cloud = u.entry?.startsWith("cloud-") ? catalog.find(c=>`cloud-${c.id}`===u.entry) : undefined;
@@ -1611,7 +1613,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   }, [sound]);
   return (
     <div className="fixed inset-0 z-[70] grid place-items-center overflow-hidden bg-black" role="status" aria-label="دخول الغرفة">
-      {cloud?.url ? <span
+      {localVipEntry ? <span className="absolute inset-0 block h-full w-full"><Media src={localVipEntry} alt="" controls={false} loop={false} className="h-full w-full object-contain" /></span> : cloud?.url ? <span
         className="absolute inset-0 block h-full w-full"
         style={{ transform: `scale(${Math.max(0.1, Math.min(10, Number(presentation?.entry_size ?? 1)))})` }}
       >
@@ -1630,10 +1632,11 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
         />
       </span> : <div className="relative z-10 flex flex-col items-center gap-3 text-white"><Avatar img={u.avatar} frame={u.frame} size={92}/><b className="text-xl">{u.name}</b></div>}
       <div className={`absolute inset-x-0 bottom-16 z-20 mx-auto h-12 min-w-[220px] max-w-[90%] overflow-hidden rounded-full ${u.vip >= 5 ? "entry-strip-gold" : "entry-strip"}`}>
-        <div className="entry-strip-track flex h-full w-max items-center gap-2 px-3">
-          <Avatar img={u.avatar} frame={u.frame} size={34} />
-          <UserName className="max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
-          <VipChip vip={u.vip} />
+        <div className="entry-strip-track relative flex h-full w-max items-center gap-2 px-3">
+          {u.entryBar && <img src={u.entryBar} alt="" aria-hidden="true" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
+          <span className="relative z-10"><Avatar img={u.avatar} frame={u.frame} size={34} /></span>
+          <UserName className="relative z-10 max-w-[180px] truncate text-[13px] font-black text-white" uid={u.uid} name={u.name}/>
+          
         </div>
       </div>
       <button type="button" onClick={onSkip} className="pointer-events-auto absolute right-4 top-5 z-30 rounded-full border border-white/50 bg-black/70 px-5 py-2 text-[13px] font-black text-white shadow-lg">تخطي</button>

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { frames, roleImg, icons, images, avatarAt, sidTone, rankArt, type FrameKey } from "./data";
+import { VIP_NAME_GRADIENTS, activeVip } from "@/vip-sdk/catalog";
+import { vipAssets } from "@/vip-sdk/assets";
 import { useCloudState } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
@@ -9,7 +11,7 @@ import { pushBack } from './back';
 export function Avatar({ img, frame, size, className = "", ring = "" }: { img: string; frame?: FrameKey | null; size: number; className?: string; ring?: string }) {
   const { catalog, settings } = useCloudState();
   const cloudFrame = typeof frame === "string" && frame.startsWith("cloud-") ? catalog.find(c => c.id === frame.slice(6) && c.kind === "frame" && c.enabled) : undefined;
-  const frameImage = cloudFrame?.url || (frame ? frames[frame]?.img : null);
+  const frameImage = cloudFrame?.url || (typeof frame === "string" && (frame.startsWith("/") || frame.startsWith("http")) ? frame : (frame ? frames[frame]?.img : null));
   const display = settings.find(s => s.key === 'gift_display')?.value ?? {};
   const displaySettings = display && typeof display === 'object' && !Array.isArray(display) ? display as Record<string, unknown> : {};
   const avatarScale = Math.max(.7, Math.min(1.5, Number(displaySettings['user_avatar_scale'] ?? 1) || 1));
@@ -291,6 +293,11 @@ export function useUserColors(uid:string){
 /** User name painted with the admin-selected color. */
 export function UserName({uid,name,className=''}:{uid:string;name:string;className?:string}){
   const c=useUserColors(uid);
+  const {profiles}=useCloudState();
+  const row=profiles.find(p=>String(p.uid)===uid||p.id===uid);
+  const vip=activeVip(Number(row?.vip??0),row?.vip_until);
+  const gradient=VIP_NAME_GRADIENTS[vip];
+  if(gradient) return <span className={className} style={{backgroundImage:`linear-gradient(90deg,${gradient.join(",")})`,WebkitBackgroundClip:"text",backgroundClip:"text",WebkitTextFillColor:"transparent"}}>{name}</span>;
   return <span className={`${c.name?'name-tinted':''} ${className}`} style={c.name?{['--nc' as string]:c.name}:undefined}>{name}</span>;
 }
 
@@ -323,7 +330,9 @@ export function SpecialId({ uid, sid, className = "" }: { uid: string; sid: stri
       ? String((frameSetting as Record<string, unknown>)['asset_id'] ?? '') : '';
   const frameAsset = assets.find(a => a.id === frameAssetId || a.asset_key === frameAssetId);
   const vipSidId = vipActive && vipIdEnabled ? String(tierCfg['sid_catalog_id'] ?? '') : '';
-  const vipSidAsset = vipSidId ? catalog.find(item => item.id === vipSidId && item.kind === 'sid' && item.enabled && item.url) : undefined;
+  const vipBadgeAssetId = String(tierCfg['vip_badge_asset_id'] ?? '');
+  const vipSidAsset = (vipSidId ? catalog.find(item => item.id === vipSidId && item.kind === 'sid' && item.enabled && item.url) : undefined)
+    || (vipBadgeAssetId ? catalog.find(item => item.asset_id === vipBadgeAssetId && item.kind === 'vip' && item.enabled && item.url) : undefined);
   const globalBadgeSetting = settings.find(s => s.key === 'special_id_badge')?.value;
   const globalBadgeObj = globalBadgeSetting && typeof globalBadgeSetting === 'object' && !Array.isArray(globalBadgeSetting)
     ? globalBadgeSetting as Record<string, unknown> : {};
@@ -368,16 +377,17 @@ export function LevelChip({ level }: { level: number }) {
 export function VipChip({ vip }: { vip: number }) {
   const {catalog,assets,settings} = useCloudState();
   if (!vip) return null;
-  const n=Math.min(12,Math.max(1,vip));
+  const n=Math.min(6,Math.max(1,vip));
   const tiersRaw = settings.find(s => s.key === 'vip_tiers')?.value;
   const root = tiersRaw && typeof tiersRaw === 'object' && !Array.isArray(tiersRaw) ? tiersRaw as Record<string, unknown> : {};
   const tiers = root['tiers'] && typeof root['tiers'] === 'object' && !Array.isArray(root['tiers']) ? root['tiers'] as Record<string, unknown> : {};
   const tierCfg = tiers[String(n)] && typeof tiers[String(n)] === 'object' && !Array.isArray(tiers[String(n)]) ? tiers[String(n)] as Record<string, unknown> : {};
   const badgeId = String(tierCfg['badge_catalog_id'] ?? '');
-  const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
-  const original=assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
+  const badgeAssetId = String(tierCfg['vip_badge_asset_id'] ?? '');
+  const custom = catalog.find(c=>c.id===badgeId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.asset_id===badgeAssetId&&c.kind==='vip'&&c.enabled) || catalog.find(c=>c.kind==='vip'&&c.rank===n&&c.enabled);
+  const original=vipAssets(n).badge || assets.find(a=>a.asset_key===`project/roles/vip/${n}.webp`)?.url;
   const tier=n<=3?0:n<=6?1:n<=9?2:3;
-  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={custom?.url || original || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
+  return <span title={`VIP ${n}`} aria-label={`VIP ${n}`} dir="ltr" className={`rank-pill vip-t${tier} inline-flex h-[18px] shrink-0 items-center ps-[22px] pe-1.5`}><img src={original || custom?.url || rankArt.vip[n-1]} loading="lazy" decoding="sync" alt="" className="rank-pill-icon" onError={e=>{e.currentTarget.remove();}}/><b className="text-[9.5px] font-black italic leading-none">VIP{n}</b></span>;
 }
 /** Badges the user owns (bought or sent by the administration), shown in one tidy row under the ID. */
 export function UserBadges({userId,align='center',size=26}:{userId:string;align?:'center'|'start';size?:number}) {

@@ -1,0 +1,15 @@
+<!-- Web app: embed with ?host=iframe and answer with postMessage. -->
+<iframe id="vip" src="https://YOUR-VIP-URL/?host=iframe" style="width:100%;height:100%;border:0"></iframe>
+<script>
+  const frame = document.getElementById("vip");
+  const VIP_ORIGIN = "https://YOUR-VIP-URL";
+  window.addEventListener("message", async (event) => {
+    if (event.origin !== VIP_ORIGIN) return;           // accept messages only from the VIP page
+    const msg = JSON.parse(event.data);
+    const reply = (data) => frame.contentWindow.postMessage(JSON.stringify({ id: msg.id, ok: true, data }), VIP_ORIGIN);
+    if (msg.method === "getSession") reply(await api.vipMe());
+    if (msg.method === "purchase") reply(await api.purchaseVip(msg.payload.level));
+    if (msg.method === "close") closeVip();
+    if (msg.method === "openRecharge") openRecharge();
+  });
+</script>
