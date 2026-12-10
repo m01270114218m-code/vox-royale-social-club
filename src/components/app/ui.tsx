@@ -5,7 +5,7 @@ import { frames, roleImg, icons, images, avatarAt, sidTone, type FrameKey } from
 import { useCloudStateSlice } from './cloud-state';
 import type { Role } from "./permissions";
 import { pushBack } from './back';
-import { signedMediaAsset } from './cloud';
+import { signedAsset, signedMediaAsset } from './cloud';
 
 type NativeMediaPlugin = {
   showImage(options: { id: string; url: string; x: number; y: number; width: number; height: number; fit?: string }): Promise<void>;
@@ -85,20 +85,43 @@ function useNativeGlideImage(src:string,className:string) {
   return ref;
 }
 
-/** Resolve private media:<path> references before rendering any image or uploaded asset. */
+/** Refresh expiring private Storage links instead of leaving broken images in the UI. */
+function appAssetStoragePath(value: string): string | null {
+  if (!/^https?:\\/\\//i.test(value)) return null;
+  try {
+    const parsed = new URL(value);
+    const marker = '/storage/v1/object/';
+    const index = parsed.pathname.indexOf(marker);
+    if (index < 0) return null;
+    const parts = parsed.pathname.slice(index + marker.length).split('/');
+    const access = parts.shift();
+    const bucket = parts.shift();
+    if (bucket !== 'app-assets' || (access !== 'sign' && access !== 'authenticated')) return null;
+    return parts.map(part => decodeURIComponent(part)).join('/') || null;
+  } catch { return null; }
+}
+async function refreshSignedMediaSource(value: string): Promise<string> {
+  const appPath = appAssetStoragePath(value);
+  if (appPath) return signedAsset(appPath);
+  if (value.startsWith('media:') || value.includes('/storage/v1/object/sign/media/') || value.includes('/storage/v1/object/authenticated/media/')) {
+    return signedMediaAsset(value);
+  }
+  return '';
+}
+/** Resolve private media and app-assets references before rendering any uploaded asset. */
 function useResolvedMediaSource(src: string) {
   const [resolved, setResolved] = useState(src);
   useEffect(() => {
     let active = true;
     if (!src) { setResolved(''); return () => { active = false; }; }
-    const needsSigning = src.startsWith('media:') || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
+    const needsSigning = src.startsWith('media:') || appAssetStoragePath(src) !== null || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
     if (!needsSigning) { setResolved(src); return () => { active = false; }; }
     setResolved('');
-    void signedMediaAsset(src).then(url => {
-      if (active) setResolved(url || '');
+    void refreshSignedMediaSource(src).then(url => {
+      if (active) setResolved(url || src);
     }).catch(error => {
-      console.warn('[assets] media reference could not be signed:', error);
-      if (active) setResolved('');
+      console.warn('[assets] private asset link refresh failed:', error);
+      if (active) setResolved(src);
     });
     return () => { active = false; };
   }, [src]);
@@ -144,7 +167,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
-        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { if (e.currentTarget.dataset['fallback'] !== "1") { e.currentTarget.dataset['fallback'] = "1"; e.currentTarget.src = avatarAt(0); } }} />
+        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { const image = e.currentTarget; if (image.dataset['retried'] !== "1") { image.dataset['retried'] = "1"; void refreshSignedMediaSource(avatarSrc).then(url => { if (url && url !== avatarSrc) image.src = url; else if (image.dataset['fallback'] !== "1') { image.dataset['fallback'] = "1"; image.src = avatarAt(0); } }); } else if (image.dataset['fallback'] !== "1") { image.dataset['fallback'] = "1"; image.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
         <Media src={frameImage} mime={frameMime} alt="" className="block h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
@@ -517,8 +540,17 @@ function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: 
     decoding="async"
     className={`object-contain ${className}`}
     onLoad={onReady}
-    onError={() => {
-      console.warn(isPackaged ? '[assets] packaged image path missing from APK:' : '[assets] remote image unavailable:', src);
+    onError={(event) => {
+      const image = event.currentTarget;
+      if (image.dataset['retried'] !== '1') {
+        image.dataset['retried'] = '1';
+        void refreshSignedMediaSource(src).then(url => {
+          if (url && url !== src) image.src = url;
+          else console.warn(isPackaged ? '[assets] packaged image path missing from APK:' : '[assets] remote image unavailable:', src);
+        });
+      } else {
+        console.warn(isPackaged ? '[assets] packaged image path missing from APK:' : '[assets] remote image unavailable:', src);
+      }
     }}
   />;
 }
@@ -738,11 +770,11 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
-export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,previewActive=true,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;previewActive?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
+export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,previewActive=true,previewMuted=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;previewActive?:boolean;previewMuted?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   const resolvedSrc = useResolvedMediaSource(src);
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
-  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay={previewActive} loop preload={previewActive ? "auto" : "metadata"} />;
+  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted={!previewActive || previewMuted} playsInline controls={false} autoPlay={previewActive} loop preload={previewActive ? "auto" : "metadata"} />;
   if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady} lazy={preview}/>;
   if(k==='pdf')return <iframe src={resolvedSrc} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
