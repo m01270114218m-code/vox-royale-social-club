@@ -25,9 +25,9 @@ export async function signMany(paths: string[]) {
   // Sign in a small bounded pool: sequential batches delayed startup, while an
   // unbounded Promise.all can overwhelm low-memory Android devices.
   const batches: string[][] = [];
-  for (let offset = 0; offset < need.length; offset += 40) batches.push(need.slice(offset, offset + 40));
+  for (let offset = 0; offset < need.length; offset += 80) batches.push(need.slice(offset, offset + 80));
   let cursor = 0;
-  const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
+  const workers = Array.from({ length: Math.min(4, batches.length) }, async () => {
     while (cursor < batches.length) {
       const batch = batches[cursor++]!;
       const { data, error } = await supabase.storage.from('app-assets').createSignedUrls(batch, SIGN_SECONDS);
@@ -89,9 +89,9 @@ export async function signMediaMany(values: string[]) {
   const now = Date.now();
   const need = paths.filter(path => (signedMedia.get(path)?.until ?? 0) < now);
   const batches: string[][] = [];
-  for (let offset = 0; offset < need.length; offset += 40) batches.push(need.slice(offset, offset + 40));
+  for (let offset = 0; offset < need.length; offset += 80) batches.push(need.slice(offset, offset + 80));
   let cursor = 0;
-  const workers = Array.from({ length: Math.min(3, batches.length) }, async () => {
+  const workers = Array.from({ length: Math.min(4, batches.length) }, async () => {
     while (cursor < batches.length) {
       const batch = batches[cursor++]!;
       const { data, error } = await supabase.storage.from('media').createSignedUrls(batch, SIGN_SECONDS);
@@ -446,11 +446,13 @@ export function CloudBridge() {
         if (syncKey === lastAssetSyncKey.current) return;
         lastAssetSyncKey.current = syncKey;
         // Cache a small first wave after the UI settles; every other asset is still cached on first use by the fetch handler.
-        const warmupUrls = urls.slice(0, 48);
-        const warmup = () => worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: warmupUrls, authoritative: false });
+        const firstWave = urls.slice(0, 24);
+        if (firstWave.length) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: firstWave, authoritative: false });
+        const secondWave = urls.slice(24, 72);
+        const warmup = () => { if (secondWave.length) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: secondWave, authoritative: false }); };
         const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
-        if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(warmup, { timeout: 8000 });
-        else window.setTimeout(warmup, 2500);
+        if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(warmup, { timeout: 3500 });
+        else window.setTimeout(warmup, 900);
       };
       if (!assetWorkerRegistered.current) {
         assetWorkerRegistered.current = true;
