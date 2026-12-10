@@ -546,7 +546,7 @@ function LoadedAssetImage({ src, alt, className, onReady }: { src: string; alt: 
       const image = event.currentTarget;
       if (image.dataset['retried'] !== '1') {
         image.dataset['retried'] = '1';
-        void refreshSignedMediaSource(src).then(url => {
+        void refreshSignedMediaSource(src, true).then(url => {
           if (url && url !== src) image.src = url;
           else console.warn(isPackaged ? '[assets] packaged image path missing from APK:' : '[assets] remote image unavailable:', src);
         });
