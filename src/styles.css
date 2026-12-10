@@ -892,32 +892,30 @@
 .room-view-root { position: fixed; inset-block-start: 0; inset-block-end: auto; height: 100svh; min-height: 100svh; max-height: 100svh; overflow: hidden; overscroll-behavior: none; }
 .room-view-root input { scroll-margin-block: 0; }
 
-/* Lift only the room composer above the Android keyboard; the room canvas stays anchored. */
-.room-view-root .room-dock { transform: translate3d(0, calc(-1 * var(--room-keyboard-inset, 0px)), 0); transition: transform 120ms ease-out; will-change: transform; }
-/* When composing, reuse the same bottom-bar artwork as a full-width strip above the keyboard. */
-.room-view-root .room-dock-chat-focus {
-  position: fixed !important;
-  left: 0 !important;
-  right: 0 !important;
-  bottom: 0 !important;
-  width: 100vw !important;
-  max-width: none !important;
-  margin: 0 !important;
-  border-radius: 0 !important;
-  z-index: 60 !important;
-  padding: 6px 10px calc(6px + env(safe-area-inset-bottom, 0px)) !important;
-  transform: translate3d(0, calc(-1 * var(--room-keyboard-inset, 0px)), 0) !important;
-  transition: transform 120ms ease-out;
+/* Keep the composer in the room's flex layout while the Android keyboard resizes the visible viewport.
+   Moving a focused input into a fixed/transformed layer can make Android WebView dismiss its keyboard. */
+.room-view-root .room-dock { transform: none; transition: none; will-change: auto; }
+.room-view-root .room-dock:focus-within {
+  position: relative !important;
+  inset: auto !important;
+  width: auto !important;
+  max-width: 100% !important;
+  margin: 0 10px 12px !important;
+  border-radius: 1rem !important;
+  z-index: 10 !important;
+  padding: 6px !important;
+  transform: none !important;
+  transition: none !important;
 }
-.room-view-root .room-dock-chat-focus .dock-input {
+.room-view-root .room-dock:focus-within .dock-input {
   flex: 1 1 100% !important;
   width: 100% !important;
   min-width: 0 !important;
   background: transparent !important;
   box-shadow: none !important;
 }
-.room-view-root .room-dock-chat-focus > .dock-btn,
-.room-view-root .room-dock-chat-focus > .press {
+.room-view-root .room-dock:focus-within > .dock-btn,
+.room-view-root .room-dock:focus-within > .press {
   display: none !important;
 }
 
