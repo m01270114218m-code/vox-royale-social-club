@@ -1542,16 +1542,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     if (audio) { audio.pause(); audio.currentTime = 0; }
     giftPreviewAudioRef.current = null;
   }, []);
-  const selectGiftPreview = (gift: ShopGift, index: number) => {
-    setGSel(index);
+  // Gift-bag selection is intentionally silent: animation and sound belong
+  // only to the actual send flow, never to the pre-send gift picker.
+  const selectGiftPreview = (_gift: ShopGift, index: number) => {
     stopGiftPreviewAudio();
-    if (gift.soundUrl) {
-      const previewAudio = new Audio(gift.soundUrl);
-      previewAudio.preload = "auto";
-      previewAudio.volume = 0.85;
-      giftPreviewAudioRef.current = previewAudio;
-      void previewAudio.play().catch(error => console.warn("[gift-preview] audio playback was blocked or unavailable:", error));
-    }
+    setGSel(index);
   };
   useEffect(() => {
     if (sheet?.kind !== "gift") stopGiftPreviewAudio();
