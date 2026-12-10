@@ -1478,9 +1478,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const audioKey = typeof m["audio_asset_key"] === "string" ? m["audio_asset_key"] : "";
       const cardBackgroundId = typeof m["card_background_asset_id"] === "string" ? m["card_background_asset_id"] : "";
       const cardBackground = cardBackgroundId ? cloudAssets.find(asset => asset.id === cardBackgroundId) : undefined;
-      const presentation = cloud?.assetPresentation.find((p: any) => p.asset_id === c.asset_id) as any;
-      const soundUrl = cloud?.assets.find(a => a.id === presentation?.audio_asset_id)?.url
-        || cloudAssets.find(a => a.asset_key === audioKey)?.url;
+      const presentation = cloud?.assetPresentation?.find((p: any) => p.asset_id === c.asset_id || p.asset_id === c.id) as any;
+      const audioAssetId = String(presentation?.audio_asset_id ?? m["audio_asset_id"] ?? m["sound_asset_id"] ?? "");
+      const audioAssetKey = String(audioKey || m["sound_asset_key"] || "");
+      const soundAsset = audioAssetId
+        ? (cloud?.assets?.find(a => a.id === audioAssetId) || cloudAssets.find(a => a.id === audioAssetId || a.asset_key === audioAssetId))
+        : audioAssetKey
+          ? (cloudAssets.find(a => a.asset_key === audioAssetKey || a.id === audioAssetKey) || cloud?.assets?.find(a => a.asset_key === audioAssetKey || a.id === audioAssetKey))
+          : undefined;
+      const soundUrl = soundAsset?.url || undefined;
       return {
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
         ...(cardBackground?.url ? { cardBg: cardBackground.url } : {}),
@@ -1531,19 +1537,26 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const presentation = cloudGifts.find(gift => gift.id === catalog!.id);
     return { ...presentation, id: catalog!.id, img: catalog!.url, n: catalog!.name, p: 0, mime: catalog!.mime ?? presentation?.mime ?? "", lucky: presentation?.lucky ?? false, animated: presentation?.animated ?? false, full: presentation?.full ?? false, ownedItemId: item.id, quantity: Math.max(1, Number((item as any).quantity ?? 1)) } as ShopGift & { ownedItemId: string; quantity: number };
   });
-  const selectGiftPreview = (gift: ShopGift, index: number) => {
-    setGSel(index);
+  const stopGiftPreviewAudio = () => {
     const audio = giftPreviewAudioRef.current;
     if (audio) { audio.pause(); audio.currentTime = 0; }
     giftPreviewAudioRef.current = null;
+  };
+  const selectGiftPreview = (gift: ShopGift, index: number) => {
+    setGSel(index);
+    stopGiftPreviewAudio();
     if (gift.soundUrl) {
       const previewAudio = new Audio(gift.soundUrl);
       previewAudio.preload = "auto";
       previewAudio.volume = 0.85;
       giftPreviewAudioRef.current = previewAudio;
-      void previewAudio.play().catch(() => undefined);
+      void previewAudio.play().catch(error => console.warn("[gift-preview] audio playback was blocked or unavailable:", error));
     }
   };
+  useEffect(() => {
+    if (sheet?.kind !== "gift") stopGiftPreviewAudio();
+    return () => stopGiftPreviewAudio();
+  }, [sheet?.kind]);
   const activeGiftList = showGiftBag ? giftBag : list;
 
   // Gift banners are global: a gift sent in any room is announced in every
@@ -2324,7 +2337,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className={`room-dock relative isolate mx-2.5 mb-3 flex min-h-[64px] w-auto max-w-full items-center gap-1.5 overflow-hidden rounded-2xl p-1.5 ${chatFocused ? "room-dock-chat-focus" : ""}`} style={roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar") ? { background: "transparent", border: 0, boxShadow: "none", backdropFilter: "none" } : undefined}>
           {(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar")) && <Media src={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.url} mime={(roomUiAsset("bottom_bar_bg") || roomUiAsset("chat_bar"))!.mime ?? ""} alt="" className="pointer-events-none absolute inset-0 z-0 h-full w-full object-fill" />}
           <div className={`dock-input relative z-[1] flex h-14 min-h-14 min-w-0 items-center gap-2 overflow-hidden rounded-xl bg-transparent ps-2 pe-1 ${text.trim() ? "flex-1 basis-0" : "flex-[1_1_0%] basis-0"}`}>
-            <input ref={chatInputRef} dir="rtl" onFocus={() => { setChatFocused(true); window.setTimeout(() => chatInputRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 80); }} onBlur={() => setChatFocused(false)} style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
+            <input ref={chatInputRef} dir="rtl" onFocus={() => { setChatFocused(true); }} onBlur={() => setChatFocused(false)} style={{ position: "relative", zIndex: 1, textOverflow: "clip" }} value={text} onChange={(e) => { const value = e.target.value; setText(value); broadcastTyping(!!value.trim()); }} onKeyDown={(e) => e.key === "Enter" && send()} maxLength={120} placeholder="اكتب رسالة للغرفة..." className="h-full w-full min-w-0 flex-1 basis-0 bg-transparent text-[16px] font-semibold leading-normal text-white [text-shadow:0_1px_3px_rgba(0,0,0,0.9)] outline-none placeholder:text-white/85" />
             {text.trim() && canSendServerMegaphone && <button type="button" onPointerDown={e => e.preventDefault()} disabled={megaphoneSending} onClick={() => void sendServerMegaphone()} aria-label="بوق الخادم" title="إرسال إلى جميع الغرف" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full disabled:opacity-50 ${roomUiAsset("megaphone") ? "bg-transparent shadow-none" : "bg-amber-300 text-amber-950 shadow"}`}><RoomAssetIcon asset={roomUiAsset("megaphone")} Icon={Volume2} className="h-3.5 w-3.5" full /></button>}
             {text.trim() && <button onPointerDown={e => e.preventDefault()} onClick={send} aria-label="إرسال" className={`pop-in relative mx-1 grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full ${roomUiAsset("send") ? "bg-transparent shadow-none" : "gold-bg text-navy shadow"}`}><RoomAssetIcon asset={roomUiAsset("send")} Icon={Send} className="h-3.5 w-3.5 -scale-x-100" full /></button>}
           </div>
@@ -2622,7 +2635,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
                 return <button key={g.id ?? g.n} onClick={() => selectGiftPreview(g, i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
-                  <Media src={g.img} mime={g.mime} alt={g.n} preview previewActive={gSel === i} className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
+                  <Media src={g.img} mime={g.mime} alt={g.n} preview previewActive={gSel === i} previewMuted={!!g.soundUrl} className={`h-9 w-9 ${gSel === i ? "gift-bob" : ""}`} />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
                 </button>;
@@ -3069,7 +3082,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const vipTierRaw=vipTiers[String(Math.min(6,Math.max(1,Number(u.vip)||1)))];
   const vipTier=vipTierRaw&&typeof vipTierRaw==="object"&&!Array.isArray(vipTierRaw)?vipTierRaw as Record<string,unknown>:{};
   const entryBarId=vipActive?String(vipTier["vip_entry_bar_asset_id"]??vipTier["entry_bar_asset_id"]??""):"";
-  const entryBarAsset=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url);
+  const entryBarAsset=assets.find(asset=>(asset.id===entryBarId || asset.asset_key===entryBarId) && asset.url)
+    ?? catalog.find(item=>(item.id===entryBarId || item.asset_id===entryBarId) && !!item.url);
   const entryBar=entryBarAsset?.url;
   const entryMediaKind = cloud?.url ? mediaKind(cloud.url, cloud.mime) : "file";
   const isVideo = entryMediaKind === "video";
