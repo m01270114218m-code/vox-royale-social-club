@@ -408,7 +408,6 @@ export function CloudBridge() {
   const queryClient = useQueryClient();
   const cloudQueryKey = ["cloud", auth?.userId ?? "public"] as const;
   const assetWorkerRegistered = useRef(false);
-  const waitingForAssetController = useRef(false);
   const lastAssetSyncKey = useRef('');
   const publishedAssetsRef = useRef<{ source: CloudData['assets']; value: ReturnType<typeof readCloud>['assets'] } | null>(null);
   useEffect(() => {
@@ -426,31 +425,10 @@ export function CloudBridge() {
     // currently assigned to the app are downloaded once into the device's
     // persistent WebView cache; subsequent displays read the local copy.
     if (data.profile?.id && typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const assetByUrl = new Map(data.assets.map(asset => [asset.url, asset]));
-      const appAssetUrls = data.assets.map(asset => asset.url).filter(url =>
+      const urls = [...new Set(data.assets.map(asset => asset.url).filter(url =>
         typeof url === 'string' && url.includes('/storage/v1/object/') &&
         /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets)\//.test(url)
-      );
-      // Profile photos live in the private media bucket. Prewarm them alongside
-      // app assets so avatars do not need a fresh network download on each visit.
-      const profileMediaUrls = [
-        (data.profile as any)?.avatar_url,
-        (data.profile as any)?.avatar,
-        ...data.profiles.slice(0, 40).flatMap(profile => [(profile as any)?.avatar_url, (profile as any)?.avatar]),
-      ].filter((url): url is string => typeof url === 'string' &&
-        url.includes('/storage/v1/object/') &&
-        /\/(?:sign|public|authenticated)\/media\//.test(url));
-      const urls = [...new Set([...profileMediaUrls, ...appAssetUrls])];
-      const profileMediaSet = new Set(profileMediaUrls);
-      const priority = (value: string) => {
-        if (profileMediaSet.has(value)) return 0;
-        const mime = String(assetByUrl.get(value)?.mime ?? '').toLowerCase();
-        if (mime.startsWith('image/') && !mime.includes('gif')) return 1;
-        if (mime.includes('gif') || mime.includes('svga')) return 2;
-        if (mime.startsWith('video/') || mime.startsWith('audio/')) return 4;
-        return 3;
-      };
-      urls.sort((a, b) => priority(a) - priority(b));
+      ))];
       const sync = () => {
         const worker = navigator.serviceWorker.controller;
         if (!worker || !urls.length) return;
@@ -467,44 +445,27 @@ export function CloudBridge() {
         }).sort().join('\n');
         if (syncKey === lastAssetSyncKey.current) return;
         lastAssetSyncKey.current = syncKey;
-        // Cache every assigned asset in small waves: avatars and still images
-        // first, then animations and heavier media while the UI is idle.
-        const idleWindow = window as Window & {
-          requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number
-        };
-        const queueWave = (offset: number) => {
-          const batch = urls.slice(offset, offset + 48);
-          if (!batch.length) return;
-          worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: batch, authoritative: false });
-          const next = () => queueWave(offset + 48);
-          if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(next, { timeout: 2200 });
-          else window.setTimeout(next, 250);
-        };
-        queueWave(0);
-      };
-      const syncWhenControlled = () => {
-        if (navigator.serviceWorker.controller) {
-          waitingForAssetController.current = false;
-          sync();
-        } else if (!waitingForAssetController.current) {
-          waitingForAssetController.current = true;
-          navigator.serviceWorker.addEventListener('controllerchange', () => {
-            waitingForAssetController.current = false;
-            sync();
-          }, { once: true });
-        }
+        // Cache a small first wave after the UI settles; every other asset is still cached on first use by the fetch handler.
+        const firstWave = urls.slice(0, 24);
+        if (firstWave.length) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: firstWave, authoritative: false });
+        const secondWave = urls.slice(24, 72);
+        const warmup = () => { if (secondWave.length) worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: secondWave, authoritative: false }); };
+        const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
+        if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(warmup, { timeout: 3500 });
+        else window.setTimeout(warmup, 900);
       };
       if (!assetWorkerRegistered.current) {
         assetWorkerRegistered.current = true;
-        void navigator.serviceWorker.register('/asset-cache-sw.js', { updateViaCache: 'none' }).then(async () => {
+        void navigator.serviceWorker.register('/asset-cache-sw.js').then(async () => {
           await navigator.serviceWorker.ready;
-          syncWhenControlled();
+          sync();
         }).catch(error => {
           assetWorkerRegistered.current = false;
           console.warn('[assets] local cache registration unavailable:', error);
         });
       } else {
-        syncWhenControlled();
+        if (navigator.serviceWorker.controller) sync();
+        else void navigator.serviceWorker.ready.then(sync).catch(() => undefined);
       }
     }
   }, [data]);
