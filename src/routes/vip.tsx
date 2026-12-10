@@ -134,7 +134,7 @@ export function VipScreen() {
   const tierEntry = tierRawAsset(["entry_asset_id", "vip_entrance_asset_id"], "") || tierAsset("entry_catalog_id", "entry", art(level, "entrance"));
   const tierBubble = tierRawAsset(["bubble_asset_id", "vip_chat_bubble_asset_id"], "") || tierAsset("bubble_catalog_id", "bubble", art(level, "bubble"));
   const tierCard = tierRawAsset(["card_asset_id", "vip_card_asset_id"], art(level, "card"));
-  const tierEntryBar = tierRawAsset(["entry_bar_asset_id", "vip_entry_bar_asset_id"], tierEntry);
+  const tierEntryBar = tierRawAsset(["entry_bar_asset_id", "vip_entry_bar_asset_id"], art(level, "bar"));
   const tierMount = tierRawAsset(["mount_asset_id", "vip_mount_asset_id"], tier?.mount ?? art(level, "mount"));
   const tierIdFrameId = String(tierCfg["vip_id_frame_asset_id"] ?? "");
   const tierIdFrame = cloud?.assets.find(asset => asset.id === tierIdFrameId)?.url || "";
