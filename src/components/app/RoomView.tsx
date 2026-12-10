@@ -155,7 +155,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const [rouletteOpen, setRouletteOpen] = useState(false);
   const [farmWheelOpen, setFarmWheelOpen] = useState(false);
   const rouletteFrameRef = useRef<HTMLIFrameElement | null>(null);
-  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-mu.vercel.app");
+  const rouletteGameOriginRef = useRef("https://vox-royale-roulette-77-voice-play.vercel.app");
   const [gSel, setGSel] = useState(0);
   const giftPreviewAudioRef = useRef<HTMLAudioElement | null>(null);
   const [qty, setQty] = useState(1);
