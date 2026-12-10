@@ -53,8 +53,9 @@ export async function signMany(paths: string[]) {
     return signed.get(path)?.url ?? '';
   };
 }
-export async function signedAsset(path: string) {
+export async function signedAsset(path: string, forceRefresh = false) {
   if (!path) return '';
+  if (forceRefresh) signed.delete(path);
   return (await signMany([path]))(path);
 }
 
@@ -115,8 +116,10 @@ export async function signMediaMany(values: string[]) {
     return signedMedia.get(path)?.url ?? '';
   };
 }
-export async function signedMediaAsset(value: string | null | undefined) {
+export async function signedMediaAsset(value: string | null | undefined, forceRefresh = false) {
   if (!value) return '';
+  const path = mediaStoragePath(value);
+  if (forceRefresh && path) signedMedia.delete(path);
   return (await signMediaMany([value]))(value);
 }
 function assetMime(row: { mime_type?: string | null; mime?: string | null; path?: string | null }, metadata?: unknown): string {
