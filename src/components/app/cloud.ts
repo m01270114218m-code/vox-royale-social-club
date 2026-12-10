@@ -429,8 +429,11 @@ export function CloudBridge() {
         typeof url === 'string' && url.includes('/storage/v1/object/') &&
         /\/(?:sign|public|authenticated)\/(?:app-assets|sada-app-assets)\//.test(url)
       ))];
-      const sync = () => {
-        const worker = navigator.serviceWorker.controller;
+      const sync = (registeredWorker?: ServiceWorker | null) => {
+        // The active worker can receive warm-up messages before this tab is
+        // controlled (first install); waiting for controller caused the first
+        // session to miss the initial persistent asset preload.
+        const worker = navigator.serviceWorker.controller || registeredWorker || null;
         if (!worker || !urls.length) return;
         // Realtime profile, wallet and room updates can publish a new CloudData
         // object without changing the assigned asset set. Do not rescan every
@@ -446,7 +449,7 @@ export function CloudBridge() {
         if (syncKey === lastAssetSyncKey.current) return;
         lastAssetSyncKey.current = syncKey;
         // Cache a small first wave after the UI settles; every other asset is still cached on first use by the fetch handler.
-        const warmupUrls = urls.slice(0, 48);
+        const warmupUrls = urls.slice(0, 120);
         const warmup = () => worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: warmupUrls, authoritative: false });
         const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
         if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(warmup, { timeout: 8000 });
@@ -454,16 +457,16 @@ export function CloudBridge() {
       };
       if (!assetWorkerRegistered.current) {
         assetWorkerRegistered.current = true;
-        void navigator.serviceWorker.register('/asset-cache-sw.js').then(async () => {
+        void navigator.serviceWorker.register('/asset-cache-sw.js').then(async registration => {
           await navigator.serviceWorker.ready;
-          sync();
+          sync(registration.active);
         }).catch(error => {
           assetWorkerRegistered.current = false;
           console.warn('[assets] local cache registration unavailable:', error);
         });
       } else {
         if (navigator.serviceWorker.controller) sync();
-        else void navigator.serviceWorker.ready.then(sync).catch(() => undefined);
+        else void navigator.serviceWorker.ready.then(registration => sync(registration.active)).catch(() => undefined);
       }
     }
   }, [data]);
