@@ -22,6 +22,10 @@ public class MainActivity extends BridgeActivity {
         // Keep existing in-app media playback behavior while the current UI is migrated.
         if (getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
+            // Preserve native text-field focus while adjustResize updates the WebView for the keyboard.
+            getBridge().getWebView().setFocusable(true);
+            getBridge().getWebView().setFocusableInTouchMode(true);
+            getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
         requestAudioPermissionIfNeeded();
     }
