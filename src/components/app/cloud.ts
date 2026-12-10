@@ -445,7 +445,12 @@ export function CloudBridge() {
         }).sort().join('\n');
         if (syncKey === lastAssetSyncKey.current) return;
         lastAssetSyncKey.current = syncKey;
-        worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls, authoritative: false });
+        // Cache a small first wave after the UI settles; every other asset is still cached on first use by the fetch handler.
+        const warmupUrls = urls.slice(0, 48);
+        const warmup = () => worker.postMessage({ type: 'VOX_SYNC_ASSETS', urls: warmupUrls, authoritative: false });
+        const idleWindow = window as Window & { requestIdleCallback?: (callback: () => void, options?: { timeout: number }) => number };
+        if (idleWindow.requestIdleCallback) idleWindow.requestIdleCallback(warmup, { timeout: 8000 });
+        else window.setTimeout(warmup, 2500);
       };
       if (!assetWorkerRegistered.current) {
         assetWorkerRegistered.current = true;
