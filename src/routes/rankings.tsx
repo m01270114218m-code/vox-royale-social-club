@@ -163,7 +163,7 @@ function RoomPodium({ list }: { list: Room[] }) {
         const first = rank === 1;
         return (
           <Link key={r.id} to="/room/$id" params={{ id: r.id }} className="press flex flex-col items-center text-center">
-            <img src={r.img} alt={r.name} className={`rounded-2xl border-2 object-cover shadow-md ${first ? "h-[68px] w-[68px] border-gold" : "h-14 w-14 border-secondary/70"}`} />
+            <img src={r.img} alt={r.name} className={`rounded-full border-2 object-cover shadow-md ${first ? "h-[68px] w-[68px] border-gold" : "h-14 w-14 border-secondary/70"}`} />
             <p className="mt-1.5 w-full truncate text-[12.5px] font-black">{r.name}</p>
             <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-gold">
               <AudioLines className="h-3 w-3" />{r.online}
@@ -185,7 +185,7 @@ function RoomRest({ list }: { list: Room[] }) {
       {rest.map((r, idx) => (
         <Link key={r.id} to="/room/$id" params={{ id: r.id }} className="press flex items-center gap-3 px-3.5 py-2.5 active:bg-muted/60">
           <span className="w-6 text-center text-[13px] font-black text-muted-foreground">{idx + 4}</span>
-          <img src={r.img} alt={r.name} className="h-12 w-12 shrink-0 rounded-xl object-cover shadow-sm" />
+          <img src={r.img} alt={r.name} className="h-12 w-12 shrink-0 rounded-full object-cover shadow-sm" />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13.5px] font-extrabold text-navy">{r.name}</p>
             <p className="text-[11px] text-muted-foreground">{r.flag} · {r.tag}</p>
