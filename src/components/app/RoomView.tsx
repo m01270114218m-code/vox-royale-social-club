@@ -2147,14 +2147,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
 
   return (
     <div ref={roomRef} dir="rtl" className={`room-view-root fixed inset-x-0 top-0 z-50 mx-auto h-[100svh] min-h-[100svh] max-h-[100svh] max-w-[440px] overflow-hidden bg-night text-night-foreground ${minimized ? "hidden" : ""}`}>
-      <img src={roomBg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
+      <Media src={roomBg} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" />
       <div className="absolute inset-0 bg-gradient-to-b from-night/50 via-night/10 to-night/90" />
       <div className="relative flex h-full flex-col">
-        {cloud?.catalog.filter(c=>c.kind==='welcome'&&c.enabled).map(c=><div key={c.id} className="relative mx-3 mt-2 flex items-center gap-2 rounded-lg bg-night/70 px-3 py-2 text-[11px]">{c.url&&<img src={c.url} alt="" className="h-8 w-10 object-contain"/>}{c.description||c.name}</div>)}
+        {cloud?.catalog.filter(c=>c.kind==='welcome'&&c.enabled).map(c=><div key={c.id} className="relative mx-3 mt-2 flex items-center gap-2 rounded-lg bg-night/70 px-3 py-2 text-[11px]">{c.url&&<Media src={c.url} alt="" className="h-8 w-10 object-contain"/>}{c.description||c.name}</div>)}
         {/* top bar */}
         <div className="flex items-center justify-between gap-2 px-3 pt-3">
           <div className="room-pill flex min-w-0 items-center gap-1.5 rounded-full py-0.5 pe-1 ps-0.5">
-            <img src={roomCover} alt="" className="h-9 w-9 shrink-0 rounded-full border border-gold/60 object-cover" />
+            <Media src={roomCover} alt="" className="h-9 w-9 shrink-0 rounded-full border border-gold/60 object-cover" />
             <div className="min-w-0">
               <p className="max-w-[118px] truncate text-[12.5px] font-extrabold leading-tight">{roomName}</p>
               <span className="id-chip mt-0.5 inline-flex items-center gap-0.5 rounded-full pe-1 text-[9px] font-bold leading-[14px]" dir="ltr"><span className="id-tag rounded-full px-1 text-[7.5px] font-black">ID</span>{live ? room.id : `10${room.id}3143`}</span>
@@ -2163,7 +2163,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <button onClick={() => setSheet({ kind: "members" })} className="flex items-center gap-1" aria-label="المتواجدون">
-              <span className="flex -space-x-2 space-x-reverse">{present.slice(-3).map((u) => <img key={u} src={user(u).avatar} alt="" className="h-6 w-6 rounded-full border border-night object-cover" />)}</span>
+              <span className="flex -space-x-2 space-x-reverse">{present.slice(-3).map((u) => <Avatar key={u} img={user(u).avatar} size={24} className="rounded-full border border-night" />)}</span>
               <span className="rounded-full night-glass px-2 py-0.5 text-[11px] font-bold">{onlineCount}</span>
             </button>
             <div className="relative">
@@ -2255,11 +2255,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     <Avatar img={u.avatar} frame={u.frame} size={avatarSize} className="relative z-[10]" ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
                   ) : s.locked ? (
                     <span className="relative grid place-items-center" style={{ width: avatarSize, height: avatarSize }}>
-                      <img src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="object-contain opacity-45 grayscale-[60%]" />
+                      <Media src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="object-contain opacity-45 grayscale-[60%]" />
                       <span className="absolute bottom-0 grid h-4 w-4 place-items-center rounded-full bg-night/85"><Lock className="h-2.5 w-2.5 text-gold" strokeWidth={2.6} /></span>
                     </span>
                   ) : (
-                    <img src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="seat-float object-contain" />
+                    <Media src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="seat-float object-contain" />
                   )}
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
@@ -2304,7 +2304,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             const u = m.uid ? user(m.uid) : null;
             if (m.kind !== "chat") return (
               <div key={m.id} className={`inline-flex w-fit max-w-[92%] items-center gap-1.5 rounded-2xl px-3 py-1 text-[11.5px] leading-snug ${m.kind === "lucky" ? "lucky-chip" : m.kind === "gift" ? "gift-chip" : "night-glass"}`}>
-                {m.gift && <img src={m.gift} alt="" className="h-5 w-5 shrink-0 object-contain drop-shadow" />}
+                {m.gift && <Media src={m.gift} alt="" className="h-5 w-5 shrink-0 object-contain drop-shadow" />}
                 <span className="min-w-0">
                   {u && <button onClick={() => setSheet({ kind: "user", uid: m.uid! })} className="me-1 font-extrabold text-gold"><UserName uid={u.uid} name={u.name}/></button>}
                   <span className="opacity-95">{m.t}</span>
@@ -2492,14 +2492,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         <div className="grid grid-cols-2 gap-3 px-3 py-3">
           {rouletteCardEnabled && <button type="button" onClick={() => { setSheet(null); setRouletteOpen(true); }} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-primary/35 bg-night-foreground/5 p-2 text-center shadow-lg active:scale-[.98]">
             <span className="relative block aspect-square w-full overflow-hidden rounded-xl border border-primary/35 bg-gradient-to-br from-primary/25 to-night/90 shadow-inner" style={rouletteCardBackground?.url ? { backgroundImage: `linear-gradient(180deg,rgba(5,8,20,.12),rgba(5,8,20,.62)),url("${rouletteCardBackground.url}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
-              {rouletteCardImage?.url ? <img src={rouletteCardImage.url} alt={rouletteCardName} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-primary"><Dices className="h-12 w-12" /></span>}
+              {rouletteCardImage?.url ? <Media src={rouletteCardImage.url} alt={rouletteCardName} className="h-full w-full object-cover" /> : <span className="grid h-full w-full place-items-center text-primary"><Dices className="h-12 w-12" /></span>}
               <span className="absolute inset-x-1 bottom-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-black text-white">العب الآن</span>
             </span>
             <span className="truncate text-[12px] font-black text-night-foreground">{rouletteCardName}</span>
           </button>}
           {farmWheelCardEnabled && <button type="button" onClick={() => { setSheet(null); setFarmWheelOpen(true); }} className="group flex min-w-0 flex-col gap-2 rounded-2xl border border-amber-300/35 bg-night-foreground/5 p-2 text-center shadow-lg active:scale-[.98]">
             <span className="relative grid aspect-square w-full place-items-center overflow-hidden rounded-xl border border-amber-300/35 bg-gradient-to-br from-[#477a45] via-[#244b3d] to-[#172b3e] shadow-inner">
-              <img src={farmWheelImage?.url || FARM_WHEEL_ART.cabin} alt={farmWheelName} loading="lazy" decoding="async" className="h-full w-full object-contain drop-shadow-lg" />
+              <Media src={farmWheelImage?.url || FARM_WHEEL_ART.cabin} alt={farmWheelName} className="h-full w-full object-contain drop-shadow-lg" />
               <span className="absolute inset-x-1 bottom-1 rounded-lg bg-black/55 px-2 py-1 text-[10px] font-black text-white">العب الآن</span>
             </span>
             <span className="truncate text-[12px] font-black text-night-foreground">{farmWheelName}</span>
@@ -2600,7 +2600,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               return (
                 <button type="button" key={uid} aria-pressed={selected} aria-label={`تحديد ${target.name} لإرسال الهدية`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex w-10 shrink-0 flex-col items-center gap-0">
                   <span className="relative">
-                    <img src={target.avatar} alt="" className={`h-8 w-8 rounded-full border object-cover transition ${selected ? "gold-ring border-primary" : "border-transparent opacity-65"}`} />
+                    <Avatar img={target.avatar} size={32} ring={`border transition ${selected ? "gold-ring border-primary" : "border-transparent opacity-65"}`} />
                     {selected && <span className="absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-primary text-[8px] text-navy"><Check className="h-3 w-3" /></span>}
                   </span>
                   <span className="w-full truncate text-center text-[8px] font-bold text-night-foreground">{target.name}</span>
@@ -2753,8 +2753,8 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
           <p className="truncate text-[11px] font-black"><UserName uid={event.user_id} name={winnerName} /> · {gameName || "روليت 77"}</p>
           <p className="truncate text-[10px] font-bold text-amber-100">مكسب فعلي +{amount.toLocaleString("en")} عملة</p>
         </div>
-        {gameArt && <img src={gameArt} alt="صورة اللعبة" loading="eager" decoding="async" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" onError={event => event.currentTarget.remove()} />}
-        {prizeArt && <img src={prizeArt} alt="صورة المكسب" loading="eager" decoding="async" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" onError={event => event.currentTarget.remove()} />}
+        {gameArt && <Media src={gameArt} alt="صورة اللعبة" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
+        {prizeArt && <Media src={prizeArt} alt="صورة المكسب" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
       </div>
     </div>
   </div>;
@@ -2777,7 +2777,7 @@ function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: Fa
       {config.url && <div className='pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]' aria-hidden='true'><Media src={config.url} mime={config.mime} alt='' className='!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill' onReady={notifyReady}/></div>}
       <div className='relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden'>
         <Avatar img={avatar} size={36} className='shrink-0' ring='border-2 border-amber-200 shadow-sm'/>
-        <div className='flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-center leading-tight'><div className='min-w-0 flex-1'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div><img src={prizeArt} alt='صورة المكسب' loading='eager' decoding='async' className='h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5'/></div>
+        <div className='flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-center leading-tight'><div className='min-w-0 flex-1'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div><Media src={prizeArt} alt='صورة المكسب' className='h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5'/></div>
         <span className='shrink-0 rounded-full bg-black/50 px-1.5 py-0.5 text-[9px] font-black' dir='ltr'>{startNumber}</span>
       </div>
     </div>
@@ -3026,7 +3026,7 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
     <div className="space-y-3 px-4 pt-1">
       <div className="grid grid-cols-2 gap-2.5">
         <div className="rounded-xl bg-secondary p-2 text-center">
-          <img src={cImg || cover} alt="صورة الغرفة" className="mx-auto h-16 w-16 rounded-xl object-cover shadow" />
+          <Media src={cImg || cover} alt="صورة الغرفة" className="mx-auto h-16 w-16 rounded-xl object-cover shadow" />
           <button type="button" onClick={() => coverRef.current?.click()} className="press mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
             <ImageIcon className="h-3 w-3" />صورة الغرفة
           </button>
@@ -3034,7 +3034,7 @@ function EditRoom({ name, notice, cover, bg, hasCustomCover, hasCustomBg, micCou
           <input ref={coverRef} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0], "cover"); e.target.value = ""; }} />
         </div>
         <div className="rounded-xl bg-secondary p-2 text-center">
-          <img src={bImg || bg} alt="خلفية الغرفة" className="mx-auto h-16 w-full rounded-xl object-cover shadow" />
+          <Media src={bImg || bg} alt="خلفية الغرفة" className="mx-auto h-16 w-full rounded-xl object-cover shadow" />
           <button type="button" onClick={() => bgRef.current?.click()} className="press mt-2 inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-bold text-primary">
             <ImageIcon className="h-3 w-3" />خلفية الغرفة
           </button>
