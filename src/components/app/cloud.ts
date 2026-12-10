@@ -408,6 +408,7 @@ export function CloudBridge() {
   const queryClient = useQueryClient();
   const cloudQueryKey = ["cloud", auth?.userId ?? "public"] as const;
   const assetWorkerRegistered = useRef(false);
+  const waitingForAssetController = useRef(false);
   const lastAssetSyncKey = useRef('');
   const publishedAssetsRef = useRef<{ source: CloudData['assets']; value: ReturnType<typeof readCloud>['assets'] } | null>(null);
   useEffect(() => {
@@ -482,8 +483,16 @@ export function CloudBridge() {
         queueWave(0);
       };
       const syncWhenControlled = () => {
-        if (navigator.serviceWorker.controller) sync();
-        else navigator.serviceWorker.addEventListener('controllerchange', sync, { once: true });
+        if (navigator.serviceWorker.controller) {
+          waitingForAssetController.current = false;
+          sync();
+        } else if (!waitingForAssetController.current) {
+          waitingForAssetController.current = true;
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            waitingForAssetController.current = false;
+            sync();
+          }, { once: true });
+        }
       };
       if (!assetWorkerRegistered.current) {
         assetWorkerRegistered.current = true;
