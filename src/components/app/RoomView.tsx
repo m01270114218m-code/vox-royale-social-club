@@ -2255,11 +2255,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                     <Avatar img={u.avatar} frame={u.frame} size={avatarSize} className="relative z-[10]" ring={s.muted ? "seat-muted" : speaking ? "ring-2 ring-ice/80" : ""} />
                   ) : s.locked ? (
                     <span className="relative grid place-items-center" style={{ width: avatarSize, height: avatarSize }}>
-                      <Media src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="object-contain opacity-45 grayscale-[60%]" />
+                      <span style={{ width: artSize, height: artSize }}><Media src={userSeatArt} alt="" className="h-full w-full object-contain opacity-45 grayscale-[60%]" /></span>
                       <span className="absolute bottom-0 grid h-4 w-4 place-items-center rounded-full bg-night/85"><Lock className="h-2.5 w-2.5 text-gold" strokeWidth={2.6} /></span>
                     </span>
                   ) : (
-                    <Media src={userSeatArt} alt="" style={{ width: artSize, height: artSize }} className="seat-float object-contain" />
+                    <span style={{ width: artSize, height: artSize }}><Media src={userSeatArt} alt="" className="seat-float h-full w-full object-contain" /></span>
                   )}
                   {u && s.muted && <span className="mic-badge mic-badge-muted absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
                   {u && !s.muted && myMicOff && <span className="mic-badge absolute z-[30] -bottom-0.5 left-0 grid h-4 w-4 place-items-center rounded-full"><MicOff className="h-2 w-2" strokeWidth={3} /></span>}
