@@ -43,7 +43,9 @@ function nativeImageIsUncovered(element: HTMLElement) {
 function useNativeGlideImage(src:string,className:string) {
   const ref=useRef<HTMLImageElement>(null);
   useEffect(()=>{
-  if (!(value.startsWith('https://') || value.startsWith('http://'))) return null;
+    const imagePath = src.split(/[?#]/, 1)[0]?.toLowerCase() ?? src.toLowerCase();
+    const remoteImage = (src.startsWith("https://") || src.startsWith("http://")) && [".png", ".jpg", ".jpeg", ".webp", ".gif", ".bmp", ".avif"].some(ext => imagePath.endsWith(ext));
+    if(Capacitor.getPlatform()!=="android"||!remoteImage)return;
     const element=ref.current;if(!element)return;
     const id="glide-"+Math.random().toString(36).slice(2);
     const originalVisibility=element.style.visibility;
@@ -87,7 +89,7 @@ function useNativeGlideImage(src:string,className:string) {
 
 /** Refresh expiring private Storage links instead of leaving broken images in the UI. */
 function appAssetStoragePath(value: string): string | null {
-  if (!/^https?:\/\//i.test(value)) return null;
+  if (!(value.startsWith('https://') || value.startsWith('http://'))) return null;
   try {
     const parsed = new URL(value);
     const marker = '/storage/v1/object/';
