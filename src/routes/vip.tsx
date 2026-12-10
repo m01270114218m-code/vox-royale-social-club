@@ -232,26 +232,26 @@ export function VipScreen() {
         <section className="relative z-10 mt-1" aria-labelledby="privileges-title">
           <div className="wing-showcase relative mx-auto h-[128px] w-full overflow-visible">
             <span key={`f${level}`} className="tier-flash" aria-hidden="true" />
-            <img key={`m${level}`} src={tierBadge} alt={`شارة VIP${level}`} className="winged-emblem entrance glow-pulse" fetchPriority="high" />
+            <Media key={`m${level}`} src={tierBadge} alt={`شارة VIP${level}`} className="winged-emblem entrance glow-pulse" />
           </div>
           <div id="privileges-title"><Ornament>تأثير الامتياز</Ornament></div>
 
           <div key={`p${level}`} className="vip-privileges-panel stagger px-3 pb-5 pt-1">
             <div className="vip-privilege-grid">
               <Item label="لقب VIP" level={level}>
-                <img src={tierBadge} alt={`لقب VIP${level}`} className="vip-title-art" onError={e=>{e.currentTarget.src=tierTitle;}} />
+                <Media src={tierBadge} alt={`لقب VIP${level}`} className="vip-title-art" />
               </Item>
               <Item label="الإطار الحصري" level={level}>
                 <div className="vip-frame" aria-label={`إطار VIP${level}`}>
-                  <span className={`vip-frame-inner ${user.avatarUrl ? "vip-frame-photo" : ""}`}><img src={avatar} alt="" loading="lazy" /></span>
+                  <span className={`vip-frame-inner ${user.avatarUrl ? "vip-frame-photo" : ""}`}><Media src={avatar} alt="" className="h-full w-full object-cover" /></span>
                   <Media src={tierFrame} mime={tierFrameMime} alt="" className="vip-frame-art glow-pulse" loop />
                 </div>
               </Item>
               <Item label="بطاقة مميزة" level={level}>
                 <div className="vip-card">
-                  <img src={tierCard} alt="" className="vip-card-bg" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"card");}} />
-                  {tierIdFrame && <img src={tierIdFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" loading="lazy" />}
-                  <img src={tierBadge} alt="" className="vip-card-crest" loading="lazy" />
+                  <Media src={tierCard} alt="" className="vip-card-bg" />
+                  {tierIdFrame && <Media src={tierIdFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
+                  <Media src={tierBadge} alt="" className="vip-card-crest" />
                   <span className="vip-card-name vip-name" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span><span className="vip-card-id">ID {displayId}</span>
                 </div>
               </Item>
@@ -265,14 +265,14 @@ export function VipScreen() {
               </div>
               <Item label="فقاعة الدردشة" level={level}>
                 <div className="vip-bubble bubble-bob">
-                  <img src={tierBubble} alt={`فقاعة VIP${level}`} className="vip-bubble-art" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"bubble");}} />
+                  <Media src={tierBubble} alt={`فقاعة VIP${level}`} className="vip-bubble-art" />
                   <span className="vip-bubble-text">مرحباً 👋</span>
                 </div>
               </Item>
                 <Item label="الاسم الملون" level={level}><span className="vip-name vip-name-lg" style={tierNameColor ? { color: tierNameColor } : undefined}>{user.name}</span></Item>
                 <Button variant="ghost" type="button" onClick={() => playEntry("mount")} className="privilege-item vip-item-button" aria-label="تشغيل تأثير الدخولية">
                   <div className="vip-item-art">
-                    <img key={`r${level}`} src={tierMount} alt={`دخولية VIP${level}`} className="vip-entrance-art" loading="lazy" onError={e=>{e.currentTarget.src=art(level,"mount");}} />
+                    <Media key={`r${level}`} src={tierMount} alt={`دخولية VIP${level}`} className="vip-entrance-art" />
                   </div>
                   <span>الدخولية</span>
                 </Button>
