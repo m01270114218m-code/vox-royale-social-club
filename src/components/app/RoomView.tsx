@@ -399,6 +399,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         const origin = new URL(event.origin);
         trustedGameOrigin = origin.protocol === "https:" &&
           (origin.hostname === "vox-royale-roulette-77-mu.vercel.app" ||
+           origin.hostname === "vox-royale-roulette-77-voice-play.vercel.app" ||
            origin.hostname === "vox-royale-roulette-77-git-main-voice-play.vercel.app" ||
            origin.hostname === "vox-royale-roulette-77-a91dr9m3n-voice-play.vercel.app" ||
            (origin.hostname.startsWith("vox-royale-roulette-77-") && origin.hostname.endsWith("-voice-play.vercel.app")));
