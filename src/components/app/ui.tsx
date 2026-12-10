@@ -236,7 +236,7 @@ function loadSvgaData(src:string,Parser:any,fileData:ArrayBuffer):Promise<any>{
 }
 
 /** Render SVGA exclusively with svga-web; download, module load and parse are shared. */
-function Svga({src,className,loop,onEnded,onReady,lazy=false}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined;lazy?:boolean}){
+function Svga({src,className,loop,onEnded,onReady,lazy=false,staticPreview=false}:{src:string;className:string;loop:boolean;onEnded?:(()=>void)|undefined;onReady?:(()=>void)|undefined;lazy?:boolean;staticPreview?:boolean}){
   const canvasRef=useRef<HTMLCanvasElement>(null);
   const [shouldLoad,setShouldLoad]=useState(!lazy);
   useEffect(()=>{
@@ -275,7 +275,7 @@ function Svga({src,className,loop,onEnded,onReady,lazy=false}:{src:string;classN
         player=new Player(canvas);
         player.set({loop:loop?0:1,fillMode:'forwards',cacheFrames:false});
         player.$on('process',()=>{
-          if(!didReady&&!dead){didReady=true;ready.current?.();}
+          if(!didReady&&!dead){didReady=true;ready.current?.();if(staticPreview){try{player?.pause();}catch{/* keep the first rendered frame */}}}
         });
         player.$on('end',()=>{if(!dead)ended.current?.();});
         await player.mount(svgaData);
@@ -289,7 +289,7 @@ function Svga({src,className,loop,onEnded,onReady,lazy=false}:{src:string;classN
       dead=true;
       try{player?.stop();player?.destroy();}catch{/* already released */}
     };
-  },[src,loop,shouldLoad]);
+  },[src,loop,shouldLoad,staticPreview]);
   return <canvas ref={canvasRef} className={`object-contain ${className}`}/>;
 }
 /** Reuse chroma-key work across repeated cards and asset previews. */
@@ -800,7 +800,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
   if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay={false} preload="auto" onLoadedData={event => { event.currentTarget.pause(); try { event.currentTarget.currentTime = 0; } catch { /* first frame is already displayed */ } }} />;
-  if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady} lazy={preview}/>;
+  if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady} lazy={preview} staticPreview={preview}/>;
   if(k==='pdf')return <iframe src={resolvedSrc} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={resolvedSrc} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay} onReady={onReady}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
@@ -808,6 +808,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const ext=(resolvedSrc.split('?')[0]?.split('.').at(-1)??'').toLowerCase();
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
   if(chroma) return <ChromaImage src={resolvedSrc} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
+  if (preview && (['gif','apng','webp'].includes(ext) || (mime ?? '').toLowerCase().includes('gif') || (mime ?? '').toLowerCase().includes('webp') || (mime ?? '').toLowerCase().includes('apng'))) return <StaticGifPreview src={resolvedSrc} alt={alt} className={className}/>;
   if (ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) return preview
     ? <StaticGifPreview src={resolvedSrc} alt={alt} className={className} />
     : <GifMedia src={resolvedSrc} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
