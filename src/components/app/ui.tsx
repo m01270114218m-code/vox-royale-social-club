@@ -102,11 +102,11 @@ function appAssetStoragePath(value: string): string | null {
     return parts.map(part => decodeURIComponent(part)).join('/') || null;
   } catch { return null; }
 }
-async function refreshSignedMediaSource(value: string): Promise<string> {
+async function refreshSignedMediaSource(value: string, forceRefresh = false): Promise<string> {
   const appPath = appAssetStoragePath(value);
-  if (appPath) return signedAsset(appPath);
+  if (appPath) return signedAsset(appPath, forceRefresh);
   if (value.startsWith('media:') || value.includes('/storage/v1/object/sign/media/') || value.includes('/storage/v1/object/authenticated/media/')) {
-    return signedMediaAsset(value);
+    return signedMediaAsset(value, forceRefresh);
   }
   return '';
 }
@@ -119,7 +119,7 @@ function useResolvedMediaSource(src: string) {
     const needsSigning = src.startsWith('media:') || appAssetStoragePath(src) !== null || src.includes('/storage/v1/object/sign/media/') || src.includes('/storage/v1/object/authenticated/media/');
     if (!needsSigning) { setResolved(src); return () => { active = false; }; }
     setResolved('');
-    void refreshSignedMediaSource(src).then(url => {
+    void refreshSignedMediaSource(src, true).then(url => {
       if (active) setResolved(url || src);
     }).catch(error => {
       console.warn('[assets] private asset link refresh failed:', error);
@@ -169,7 +169,7 @@ export function Avatar({ img, frame, size, className = "", ring = "" }: { img: s
   return (
     <span className={`relative inline-grid shrink-0 place-items-center overflow-visible ${className}`} style={{ width: actualSize, height: actualSize }}>
       <span className="absolute inset-0 z-10 block overflow-hidden rounded-full" style={{ clipPath: "circle(50% at 50% 50%)" }}>
-        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { const image = e.currentTarget; if (image.dataset['retried'] !== "1") { image.dataset['retried'] = "1"; void refreshSignedMediaSource(avatarSrc).then(url => { if (url && url !== avatarSrc) image.src = url; else if (image.dataset['fallback'] !== "1") { image.dataset['fallback'] = "1"; image.src = avatarAt(0); } }); } else if (image.dataset['fallback'] !== "1") { image.dataset['fallback'] = "1"; image.src = avatarAt(0); } }} />
+        <img src={avatarSrc || avatarAt(0)} alt="" loading={avatarIsPackaged ? "eager" : "lazy"} fetchPriority={avatarIsPackaged ? "high" : "auto"} decoding={avatarIsPackaged ? "sync" : "async"} className={`h-full w-full rounded-full object-cover ${ring}`} onError={(e) => { const image = e.currentTarget; if (image.dataset['retried'] !== "1") { image.dataset['retried'] = "1"; void refreshSignedMediaSource(avatarSrc, true).then(url => { if (url && url !== avatarSrc) image.src = url; else if (image.dataset['fallback'] !== "1") { image.dataset['fallback'] = "1"; image.src = avatarAt(0); } }); } else if (image.dataset['fallback'] !== "1") { image.dataset['fallback'] = "1"; image.src = avatarAt(0); } }} />
       </span>
       {frameImage && <span key={frameImage} className="pointer-events-none absolute z-20 max-w-none" style={{ width: fs, height: fs, left: (actualSize - fs) / 2, top: (actualSize - fs) / 2 }}>
         <Media src={frameImage} mime={frameMime} alt="" className="block h-full w-full object-contain" loop playbackRate={framePlaybackRate} />
@@ -353,7 +353,7 @@ function ChromaImage({src,alt,className,color,tolerance,onReady}:{src:string;alt
       if(objectUrl)URL.revokeObjectURL(objectUrl);
     };
   },[src,color,tolerance]);
-  return <img src={processed || src} alt={alt} loading="eager" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
+  return <img src={processed || src} alt={alt} loading="lazy" decoding="async" className={`object-contain ${className}`} onLoad={onReady} />;
 }
 
 /** Share small animation downloads between the central gift and recipient copies. */
@@ -361,7 +361,7 @@ const mediaBytesCache = new Map<string, Promise<ArrayBuffer>>();
 function fetchMediaBytes(src: string): Promise<ArrayBuffer> {
   let pending = mediaBytesCache.get(src);
   if (pending) return pending;
-  pending = fetch(src).then(async response => {
+  pending = fetch(src, { cache: 'force-cache' }).then(async response => {
     if (!response.ok) throw new Error("asset media download failed");
     return response.arrayBuffer();
   }).then(buffer => {
@@ -776,6 +776,8 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
 function StaticGifPreview({src,alt,className}:{src:string;alt:string;className:string}){
   const imageRef=useRef<HTMLImageElement>(null);
   const [frame,setFrame]=useState("");
+  const [imageSrc,setImageSrc]=useState(src);
+  useEffect(()=>{setImageSrc(src);setFrame("");},[src]);
   const capture=()=>{
     const image=imageRef.current;
     if(!image || !image.naturalWidth || !image.naturalHeight) return;
@@ -790,7 +792,7 @@ function StaticGifPreview({src,alt,className}:{src:string;alt:string;className:s
     } catch { /* Keep the source visible if the storage host disallows canvas capture. */ }
   };
   return <span className={`relative block overflow-hidden ${className}`}>
-    <img ref={imageRef} src={src} alt={alt} aria-hidden="true" onLoad={capture} className={frame?"absolute h-px w-px opacity-0 pointer-events-none":"h-full w-full object-contain"} />
+    <img ref={imageRef} src={imageSrc} alt={alt} aria-hidden="true" loading="lazy" decoding="async" onLoad={capture} onError={()=>{void refreshSignedMediaSource(src,true).then(url=>{if(url&&url!==imageSrc)setImageSrc(url);});}} className={frame?"absolute h-px w-px opacity-0 pointer-events-none":"h-full w-full object-contain"} />
     {frame && <img src={frame} alt={alt} className="h-full w-full object-contain" />}
   </span>;
 }
@@ -799,8 +801,8 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const resolvedSrc = useResolvedMediaSource(src);
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
-  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay={false} preload="auto" onLoadedData={event => { event.currentTarget.pause(); try { event.currentTarget.currentTime = 0; } catch { /* first frame is already displayed */ } }} />;
-  if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady} lazy={preview} staticPreview={preview}/>;
+  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay={false} preload="metadata" onLoadedData={event => { event.currentTarget.pause(); try { event.currentTarget.currentTime = 0; } catch { /* first frame is already displayed */ } }} />;
+  if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady} lazy staticPreview={preview}/>;
   if(k==='pdf')return <iframe src={resolvedSrc} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
   if(k==='audio')return controls||autoPlay?<LoadedAssetAudio src={resolvedSrc} className={`w-full ${className}`} onEnded={onEnded} autoPlay={autoPlay} onReady={onReady}/>:<span className={`grid place-items-center rounded-xl bg-primary/10 text-primary ${className}`}><svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></span>;
