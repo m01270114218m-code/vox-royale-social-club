@@ -772,11 +772,34 @@ function LoadedAssetVideo({ src, className, muted, loop, controls, onEnded, onRe
     {endedFrame && <img src={endedFrame} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-contain" />}
   </span>;
 }
+/** Render only the first decoded frame of an animated GIF in gift-bag previews. */
+function StaticGifPreview({src,alt,className}:{src:string;alt:string;className:string}){
+  const imageRef=useRef<HTMLImageElement>(null);
+  const [frame,setFrame]=useState("");
+  const capture=()=>{
+    const image=imageRef.current;
+    if(!image || !image.naturalWidth || !image.naturalHeight) return;
+    try {
+      const canvas=document.createElement("canvas");
+      canvas.width=image.naturalWidth;
+      canvas.height=image.naturalHeight;
+      const context=canvas.getContext("2d");
+      if(!context) return;
+      context.drawImage(image,0,0);
+      setFrame(canvas.toDataURL("image/png"));
+    } catch { /* Keep the source visible if the storage host disallows canvas capture. */ }
+  };
+  return <span className={`relative block overflow-hidden ${className}`}>
+    <img ref={imageRef} src={src} alt={alt} aria-hidden="true" onLoad={capture} className={frame?"absolute h-px w-px opacity-0 pointer-events-none":"h-full w-full object-contain"} />
+    {frame && <img src={frame} alt={alt} className="h-full w-full object-contain" />}
+  </span>;
+}
+
 export function Media({src,mime,alt='',className='',controls=false,muted,loop=true,onEnded,onReplay,repeatCount=1,playbackRate=1,transparentColor,colorTolerance=18,introSkipSeconds=0,autoPlay=false,preview=false,previewActive=true,previewMuted=false,onReady}:{src:string;mime?:string|null|undefined;alt?:string;className?:string;controls?:boolean;muted?:boolean|undefined;loop?:boolean;onEnded?:(()=>void)|undefined;onReplay?:(()=>void)|undefined;repeatCount?:number;playbackRate?:number;transparentColor?:string|null;colorTolerance?:number;introSkipSeconds?:number;autoPlay?:boolean;preview?:boolean;previewActive?:boolean;previewMuted?:boolean;onReady?:((video?:HTMLVideoElement)=>void)|undefined}){
   const resolvedSrc = useResolvedMediaSource(src);
   if(!resolvedSrc)return null;
   const k=mediaKind(resolvedSrc,mime);
-  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted={!previewActive || previewMuted} playsInline controls={false} autoPlay={previewActive} loop preload={previewActive ? "auto" : "metadata"} />;
+  if(k==='video' && preview) return <video src={resolvedSrc} className={`object-contain ${className}`} muted playsInline controls={false} autoPlay={false} preload="auto" onLoadedData={event => { event.currentTarget.pause(); try { event.currentTarget.currentTime = 0; } catch { /* first frame is already displayed */ } }} />;
   if(k==='svga')return <Svga src={resolvedSrc} className={className} loop={loop} onEnded={onEnded} onReady={onReady} lazy={preview}/>;
   if(k==='pdf')return <iframe src={resolvedSrc} title={alt || 'PDF'} className={`h-full min-h-24 w-full border-0 ${className}`} loading="lazy" onLoad={() => onReady?.()}/>;
   if(k==='video')return <LoadedAssetVideo src={resolvedSrc} className={className} muted={muted} loop={loop} controls={controls} onEnded={onEnded} onReplay={onReplay} repeatCount={repeatCount} playbackRate={playbackRate} introSkipSeconds={introSkipSeconds} onReady={onReady}/>
@@ -786,7 +809,7 @@ export function Media({src,mime,alt='',className='',controls=false,muted,loop=tr
   const chroma=transparentColor && /^#[0-9a-fA-F]{6}$/.test(transparentColor) && !['gif','apng','webp'].includes(ext);
   if(chroma) return <ChromaImage src={resolvedSrc} alt={alt} className={className} color={transparentColor!} tolerance={Math.max(0,Math.min(255,Number(colorTolerance)||18))} onReady={onReady}/>;
   if (ext === 'gif' || (mime ?? '').toLowerCase().includes('gif')) return preview
-    ? <img src={resolvedSrc} alt={alt} loading="lazy" decoding="async" className={`object-contain ${className}`} />
+    ? <StaticGifPreview src={resolvedSrc} alt={alt} className={className} />
     : <GifMedia src={resolvedSrc} alt={alt} className={className} onEnded={onEnded} playbackRate={playbackRate} loop={loop} onReady={onReady}/>;
   return <LoadedAssetImage src={resolvedSrc} alt={alt} className={className} onReady={onReady} />;
 }
