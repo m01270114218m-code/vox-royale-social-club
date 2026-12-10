@@ -109,6 +109,22 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
 
+  // Keep uploaded Storage assets in the browser's persistent cache. Signed URLs
+  // may rotate, but the service worker keys files by bucket + object path so the
+  // same image/frame/gift is reused instantly on later visits.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+    if (window.location.protocol !== "https:" && window.location.hostname !== "localhost") return;
+    let active = true;
+    void navigator.serviceWorker.register("/asset-cache-sw.js", { scope: "/", updateViaCache: "none" })
+      .then(registration => {
+        if (!active) return;
+        void registration.update().catch(() => undefined);
+      })
+      .catch(error => console.warn("[assets] persistent cache worker registration failed:", error));
+    return () => { active = false; };
+  }, []);
+
   useEffect(() => {
     const block = (event: Event) => event.preventDefault();
     const blockKey = (event: KeyboardEvent) => {
