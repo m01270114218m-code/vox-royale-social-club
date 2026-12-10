@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Power, Mic, MicOff, Smile, LayoutGrid, Mail, Send, Heart, Share2, Plus, Check, Lock, Users, Trash2, Volume2, VolumeX, Pencil, UserPlus, MessageCircle, Gift as GiftIcon, AtSign, Minimize2, X, Music2, Image as ImageIcon, Dices } from "lucide-react";
 import { toast } from "./toast";
 import { Coin } from "./AppShell";
@@ -1537,11 +1537,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const presentation = cloudGifts.find(gift => gift.id === catalog!.id);
     return { ...presentation, id: catalog!.id, img: catalog!.url, n: catalog!.name, p: 0, mime: catalog!.mime ?? presentation?.mime ?? "", lucky: presentation?.lucky ?? false, animated: presentation?.animated ?? false, full: presentation?.full ?? false, ownedItemId: item.id, quantity: Math.max(1, Number((item as any).quantity ?? 1)) } as ShopGift & { ownedItemId: string; quantity: number };
   });
-  const stopGiftPreviewAudio = () => {
+  const stopGiftPreviewAudio = useCallback(() => {
     const audio = giftPreviewAudioRef.current;
     if (audio) { audio.pause(); audio.currentTime = 0; }
     giftPreviewAudioRef.current = null;
-  };
+  }, []);
   const selectGiftPreview = (gift: ShopGift, index: number) => {
     setGSel(index);
     stopGiftPreviewAudio();
@@ -1556,7 +1556,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   useEffect(() => {
     if (sheet?.kind !== "gift") stopGiftPreviewAudio();
     return () => stopGiftPreviewAudio();
-  }, [sheet?.kind]);
+  }, [sheet?.kind, stopGiftPreviewAudio]);
   const activeGiftList = showGiftBag ? giftBag : list;
 
   // Gift banners are global: a gift sent in any room is announced in every
