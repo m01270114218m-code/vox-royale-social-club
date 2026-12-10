@@ -390,6 +390,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       user: { id: data.session.user.id, name: profileName, avatar: profileAvatar },
     }, targetOrigin);
   };
+  const sendRouletteAuthRef = useRef(sendRouletteAuth);
+  sendRouletteAuthRef.current = sendRouletteAuth;
   useEffect(() => {
     const handleGameMessage = (event: MessageEvent) => {
       let trustedGameOrigin = false;
@@ -404,7 +406,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (event.source !== rouletteFrameRef.current?.contentWindow || !trustedGameOrigin) return;
       rouletteGameOriginRef.current = event.origin;
       if (event.data?.type === "VOX_ROULETTE_READY") {
-        void sendRouletteAuth(event.origin);
+        void sendRouletteAuthRef.current(event.origin);
         return;
       }
       if (event.data?.type === "VOX_OPEN_WALLET") {
