@@ -452,7 +452,7 @@ function Assets({ d, busy, save, refresh }: P) {
   };
 
   const cancelAssetUsage = async (asset: any) => {
-    if (!window.confirm(`إلغاء ربط الأصل «${asset.name}» من كل أماكن استخدامه داخل التطبيق؟ سيظل الملف محفوظًا في مكتبة الأصول ولن يُحذف.`)) return;
+    if (!window.confirm(`إيقاف الأصل «${asset.name}» من التطبيق الآن؟ سيتم فصله عن أماكن استخدامه، وسيظل محفوظًا في مكتبة الأصول دون حذف.`)) return;
     setBusy(true);
     try {
       const id = String(asset.id);
@@ -505,7 +505,7 @@ function Assets({ d, busy, save, refresh }: P) {
       await refresh();
       await libraryQuery.refetch();
     } catch (error) {
-      toast(error instanceof Error ? error.message : 'تعذّر إلغاء ربط الأصل');
+      toast(error instanceof Error ? error.message : 'تعذّر إيقاف الأصل');
     } finally {
       setBusy(false);
     }
