@@ -2499,7 +2499,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <RoomGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
-      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url || undefined} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} startNumber={rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
+      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} startNumber={rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         rouletteWinTimerRef.current = setTimeout(() => {
           setRouletteWinBanner(null);
@@ -2856,9 +2856,14 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || (winnerProfile as any)?.username || event.user_name || "لاعب");
   const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
   const gameArt = gameImageUrl || "";
-  const prizeArt = event.outcome === "seven"
-    ? (sevenWinImageUrl || "")
-    : event.outcome === "grape" ? FARM_WHEEL_FOOD_ART.grapes : FARM_WHEEL_FOOD_ART.melon;
+  // Roulette 77 has its own prize artwork. Do not reuse Farm Wheel food art:
+  // the database outcome "grape" is the olive/plum slot in this game.
+  const roulettePrizeArt = {
+    seven: sevenWinImageUrl || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp",
+    grape: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/plum.webp",
+    melon: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/watermelon.webp",
+  } as const;
+  const prizeArt = roulettePrizeArt[event.outcome] || "";
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
   useEffect(() => {
