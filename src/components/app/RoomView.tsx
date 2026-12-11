@@ -2855,7 +2855,7 @@ const ROULETTE_PRIZE_ART = {
   melon: rouletteSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="M12 58a36 36 0 0 0 72 0Z" fill="#e83d43" stroke="#f8d66d" stroke-width="5"/><path d="M12 58a36 36 0 0 0 72 0" fill="none" stroke="#4e9d47" stroke-width="8"/><path d="M20 58a28 28 0 0 0 56 0" fill="none" stroke="#f3f0a5" stroke-width="5"/><g fill="#38242a"><ellipse cx="34" cy="50" rx="2.5" ry="5"/><ellipse cx="48" cy="42" rx="2.5" ry="5"/><ellipse cx="62" cy="50" rx="2.5" ry="5"/></g></svg>'),
 } as const;
 
-function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, barAsset, barSize, startNumber = 1, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; startNumber?: number; onReady: () => void }) {
+function RouletteWinBanner({ event, gameName, gameImageUrl, barAsset, barSize, startNumber = 1, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; startNumber?: number; onReady: () => void }) {
   const profiles = useCloudStateSlice('profiles');
   const ownProfile = useCloudStateSlice('profile');
   const winnerProfile = profiles.find(profile => profile.id === event.user_id)
