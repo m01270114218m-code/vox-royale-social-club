@@ -568,16 +568,14 @@ export function CloudBridge() {
         return;
       }
       if (!row) return;
-      // Cosmetic equip/unequip writes bump profiles.updated_at through
-      // user_items_bump_profile_realtime. Treat that timestamp as a meaningful
-      // shared-profile change so every room client re-resolves the user's
-      // currently equipped frame from public equipped items immediately.
+      // A profile timestamp bump is the cross-user signal for cosmetic changes.
+      // Other users cannot receive another person's private user_items events,
+      // so refresh that user's public equipped-items view here as well.
+      let refreshEquippedCosmetics = false;
       queryClient.setQueryData(cloudQueryKey, (current: any) => {
         if (!current) return current;
         const existing = (current.profiles ?? []).find((profile: any) => profile.id === id);
-        // Treat every changed profile column as meaningful. Cosmetic equipment
-        // (frames, entry effects, bubbles, badges, waves and future asset slots)
-        // must refresh on every connected device, not just the fields known today.
+        refreshEquippedCosmetics = !existing || existing.updated_at !== row['updated_at'];
         const changed = !existing || Object.keys(row).some(key => existing[key] !== row[key]);
         if (!changed && current.profile?.id !== id) return current;
         const normalized = row['vip_until'] && Date.parse(row['vip_until']) <= Date.now() ? { ...row, vip: 0 } : row;
@@ -590,6 +588,21 @@ export function CloudBridge() {
           profile: current.profile?.id === id ? { ...current.profile, ...normalized } : current.profile,
         };
       });
+      if (refreshEquippedCosmetics) {
+        void (supabase as any).from('public_equipped_items').select('*').eq('user_id', id).then(({ data: rows, error }: any) => {
+          if (error) {
+            console.warn('[cloud] equipped cosmetics refresh failed:', error.message);
+            return;
+          }
+          queryClient.setQueryData(cloudQueryKey, (current: any) => current ? ({
+            ...current,
+            equippedItems: [
+              ...(current.equippedItems ?? []).filter((item: any) => String(item.user_id) !== id),
+              ...(rows ?? []),
+            ],
+          }) : current);
+        });
+      }
     });
     // Wallet rows are the authoritative fast path for coin/diamond changes.
     // Mirror them into the profile cache immediately; profile UPDATE remains
