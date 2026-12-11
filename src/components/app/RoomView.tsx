@@ -1987,6 +1987,54 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     return () => { cancelled = true; if (farmWheelWinTimerRef.current) clearTimeout(farmWheelWinTimerRef.current); void supabase.removeChannel(channel); };
   }, [id, cloud?.profile?.id, farmWheelWinBarConfig.enabled, farmWheelWinBarConfig.minCoins, farmWheelWinBarConfig.startNumber]);
 
+  const snapshotGiftBalances = (userIds: string[]) => {
+    const ids = [...new Set(userIds)];
+    const snapshot = new Map<string, { coins: number; diamonds: number; gift_value: number }>();
+    for (const uid of ids) {
+      const person = uid === cloud?.profile?.id ? cloud.profile : cloud?.profiles?.find((item: any) => item.id === uid);
+      if (person) snapshot.set(uid, {
+        coins: Number(person.coins ?? 0),
+        diamonds: Number(person.diamonds ?? 0),
+        gift_value: Number(person.gift_value ?? 0),
+      });
+    }
+    return snapshot;
+  };
+  const applyConfirmedGiftBalances = (result: any, before: Map<string, { coins: number; diamonds: number; gift_value: number }>) => {
+    const entries = Array.isArray(result?.results) ? result.results : [result];
+    const ownId = cloud?.profile?.id;
+    if (!ownId || !entries.length) return;
+    let senderCoinDelta = 0;
+    const receiverDeltas = new Map<string, number>();
+    for (const entry of entries) {
+      if (!entry || entry.ok !== true) continue;
+      const total = Math.max(0, Number(entry.total) || 0);
+      const luckyWin = Math.max(0, Number(entry.lucky_win) || 0);
+      senderCoinDelta += -total + luckyWin;
+      const receiverId = String(entry.receiver_id ?? "");
+      if (receiverId) receiverDeltas.set(receiverId, (receiverDeltas.get(receiverId) ?? 0) + total);
+    }
+    qc.setQueriesData({ queryKey: ["cloud"] }, (current: any) => {
+      if (!current?.profile?.id) return current;
+      const patch = (person: any) => {
+        if (!person?.id) return person;
+        const initial = before.get(person.id);
+        if (!initial) return person;
+        const next = { ...person };
+        // If Realtime already changed a field, leave its authoritative value untouched.
+        if (person.id === ownId && Number(person.coins ?? 0) === initial.coins) next.coins = Math.max(0, initial.coins + senderCoinDelta);
+        const received = receiverDeltas.get(person.id) ?? 0;
+        if (received && Number(person.diamonds ?? 0) === initial.diamonds) next.diamonds = initial.diamonds + received;
+        if (received && Number(person.gift_value ?? 0) === initial.gift_value) next.gift_value = initial.gift_value + received;
+        return next;
+      };
+      return {
+        ...current,
+        profile: patch(current.profile),
+        profiles: (current.profiles ?? []).map(patch),
+      };
+    });
+  };
   const sendGiftRpc = async (
     g: ShopGift & { id?: string },
     targetId: string,
@@ -2009,6 +2057,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     });
     if (error) throw new Error(error.message);
     if (!data || data.ok !== true) throw new Error("لم يؤكد الخادم تسجيل الهدية للمستلم");
+    return data;
   };
 
   const finishGiftQuick = (g: ShopGift & { id?: string }, targetId: string, quantity: number) => {
@@ -2029,9 +2078,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const requiredCoins = Math.max(0, Number(g.p) || 0) * Math.max(1, Number(quantity) || 1);
     if (Number(profile.coins ?? 0) < requiredCoins) { toast("رصيدك غير كافٍ لإرسال هذه الهدية"); return; }
     try {
-      // The server must confirm the wallet debit and delivery before any
-      // optimistic animation is shown. An insufficient balance never appears sent.
-      await sendGiftRpc(g, targetId, quantity);
+      // Snapshot balances so the confirmed RPC response can update the UI instantly
+      // only when the matching Realtime profile update has not arrived yet.
+      const recipientId = user(targetId).id;
+      const before = snapshotGiftBalances([cloud?.profile?.id || "", recipientId || ""]);
+      const result = await sendGiftRpc(g, targetId, quantity);
+      applyConfirmedGiftBalances(result, before);
       presentOptimisticGift(g, [targetId], quantity);
       finishGiftQuick(g, targetId, quantity);
       // Profile balance changes arrive through the profile realtime channel.
@@ -2052,6 +2104,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (!g.id || !roomDbId) throw new Error("الهدية أو الغرفة غير متاحة");
       const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
       if (receiverIds.length !== uniqueTargets.length) throw new Error("تعذر التحقق من أحد المستلمين");
+      const before = snapshotGiftBalances([cloud?.profile?.id || "", ...receiverIds]);
       // Single server round-trip and one database transaction. If any receiver
       // cannot be charged, PostgreSQL rolls back the entire batch.
       const { data, error } = await (supabase as any).rpc("send_catalog_gift_batch", {
@@ -2063,6 +2116,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       });
       if (error) throw new Error(error.message);
       if (!data || data.ok !== true || Number(data.sent_count) !== receiverIds.length) throw new Error("لم يؤكد الخادم إرسال جميع الهدايا");
+      applyConfirmedGiftBalances(data, before);
       presentOptimisticGift(g, uniqueTargets, quantity);
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
     } catch (e) {
