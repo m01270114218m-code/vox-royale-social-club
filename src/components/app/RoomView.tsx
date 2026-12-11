@@ -2464,7 +2464,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           void showNextRouletteWinnerRef.current?.();
         }, rouletteWinBarConfig.durationMs);
       }} />}
-      {farmWheelWinBanner && farmWheelWinBarConfig.enabled && <FarmWheelWinTicker key={farmWheelWinBanner.id} event={farmWheelWinBanner} config={farmWheelWinBarConfig} startNumber={farmWheelWinSequenceRef.current ?? farmWheelWinBarConfig.startNumber} onReady={() => {
+      {farmWheelWinBanner && farmWheelWinBarConfig.enabled && <FarmWheelWinTicker key={farmWheelWinBanner.id} event={farmWheelWinBanner} config={farmWheelWinBarConfig} gameImageUrl={farmWheelImage?.url || undefined} startNumber={farmWheelWinSequenceRef.current ?? farmWheelWinBarConfig.startNumber} onReady={() => {
         if (farmWheelWinTimerRef.current) clearTimeout(farmWheelWinTimerRef.current);
         farmWheelWinTimerRef.current = setTimeout(() => {
           setFarmWheelWinBanner(current => current?.id === farmWheelWinBanner.id ? null : current);
@@ -2809,6 +2809,7 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const winnerProfile = profiles.find(profile => profile.id === event.user_id)
     || (ownProfile?.id === event.user_id ? ownProfile : undefined);
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || (winnerProfile as any)?.username || event.user_name || "لاعب");
+  const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
   const gameArt = gameImageUrl || "";
   const prizeArt = event.outcome === "seven"
     ? (sevenWinImageUrl || "")
@@ -2822,18 +2823,19 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
     <div className="relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl" style={{ width: `min(94vw,${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${180 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, borderColor: barAsset?.url ? "transparent" : undefined }}>
       {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
       <div className="relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden">
+        {gameArt && <Media src={gameArt} alt="صورة روليت 77" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
+        {prizeArt && <Media src={prizeArt} alt="صورة المكسب" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
         <div className="min-w-0 flex-1 text-center leading-tight">
           <p className="truncate text-[11px] font-black"><UserName uid={event.user_id} name={winnerName} /> · {gameName || "روليت 77"}</p>
           <p className="truncate text-[10px] font-bold text-amber-100">مكسب فعلي +{amount.toLocaleString("en")} عملة</p>
         </div>
-        {gameArt && <Media src={gameArt} alt="صورة اللعبة" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
-        {prizeArt && <Media src={prizeArt} alt="صورة المكسب" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
+        <Avatar img={winnerAvatar} size={36} className="shrink-0" ring="border-2 border-amber-200 shadow-sm"/>
       </div>
     </div>
   </div>;
 }
 
-function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: FarmWheelWinEvent; config: FarmWheelWinBarConfig; startNumber: number; onReady: () => void }) {
+function FarmWheelWinTicker({ event, config, gameImageUrl, startNumber, onReady }: { event: FarmWheelWinEvent; config: FarmWheelWinBarConfig; gameImageUrl?: string; startNumber: number; onReady: () => void }) {
   const profiles = useCloudStateSlice('profiles');
   const ownProfile = useCloudStateSlice('profile');
   const profile = profiles.find(p => p.id === event.user_id) || (ownProfile?.id === event.user_id ? ownProfile : undefined);
@@ -2849,9 +2851,10 @@ function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: Fa
     <div className='relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl' style={{width:`min(94vw,${config.width}px)`,height:config.height,minHeight:config.height,maxHeight:config.height,animation:`farmWheelTickerIn ${180/Math.max(.25,Math.min(4,config.speed))}ms ease-out both`,background:config.url?'transparent':undefined,borderColor:config.url?'transparent':undefined}}>
       {config.url && <div className='pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]' aria-hidden='true'><Media src={config.url} mime={config.mime} alt='' className='!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill' onReady={notifyReady}/></div>}
       <div className='relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden'>
+        {gameImageUrl && <Media src={gameImageUrl} alt='صورة لعبة عجلة المزرعة' className='h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5'/>}
+        <Media src={prizeArt} alt='صورة المكسب' className='h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5'/>
+        <div className='flex min-w-0 flex-1 flex-col justify-center overflow-hidden text-center leading-tight'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div>
         <Avatar img={avatar} size={36} className='shrink-0' ring='border-2 border-amber-200 shadow-sm'/>
-        <div className='flex min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden text-center leading-tight'><div className='min-w-0 flex-1'><p className='truncate text-[11px] font-black'><UserName uid={event.user_id} name={name}/> · عجلة المزرعة</p><p className='truncate text-[10px] font-bold text-amber-100'>مكسب فعلي +{amount.toLocaleString('en')} عملة</p></div><Media src={prizeArt} alt='صورة المكسب' className='h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5'/></div>
-        <span className='shrink-0 rounded-full bg-black/50 px-1.5 py-0.5 text-[9px] font-black' dir='ltr'>{startNumber}</span>
       </div>
     </div>
   </div>;
