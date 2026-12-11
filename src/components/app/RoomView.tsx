@@ -284,6 +284,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
+  const giftSendInFlightRef = useRef(false);
   const pendingGiftAnimationsRef = useRef<Array<{ gift: ShopGift; targets: Array<{ dx: number; dy: number; targetSize?: number }> }>>([]);
   const giftAnimationTransitionRef = useRef(false);
   const activeBigGiftRef = useRef(false);
@@ -2080,6 +2081,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
+    if (giftSendInFlightRef.current) return;
+    giftSendInFlightRef.current = true;
     // The server RPC performs the atomic balance check; do not reject from a stale local snapshot.
     try {
       // Snapshot balances so the confirmed RPC response can update the UI instantly
@@ -2095,14 +2098,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setGiftQuick(false);
       setQuickGift(null);
       const message = e instanceof Error ? e.message : ""; toast(/insufficient|balance|رصيد/i.test(message) ? "رصيدك غير كافٍ لإرسال هذه الهدية" : message || "تعذّر إرسال الهدية");
+    } finally {
+      giftSendInFlightRef.current = false;
     }
   };
 
   const sendGiftToTargets = async (g: ShopGift & {id?:string}, targets: string[], quantity: number) => {
+    if (giftSendInFlightRef.current) return;
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     if (uniqueTargets.length > 100) { toast("الحد الأقصى للإرسال الجماعي 100 مستلم في العملية الواحدة"); return; }
     // The batch RPC validates and debits the full amount atomically on the server.
+    giftSendInFlightRef.current = true;
     try {
       if (!g.id || !roomDbId) throw new Error("الهدية أو الغرفة غير متاحة");
       const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
@@ -2127,16 +2134,19 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       setQuickGift(null);
       const message = e instanceof Error ? e.message : "";
       toast(/insufficient|balance|رصيد/i.test(message) ? "رصيدك غير كافٍ لإرسال الهدايا إلى كل المستلمين" : message || "تعذّر إرسال الهدايا");
+    } finally {
+      giftSendInFlightRef.current = false;
     }
   };
 
   const sendGiftFromBag = async (gift: ShopGift & { id?: string; quantity?: number }, targets: string[], requestedQuantity: number) => {
-    if (!gift.id || !roomDbId) return;
+    if (giftSendInFlightRef.current || !gift.id || !roomDbId) return;
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     if (uniqueTargets.length > 100) { toast("الحد الأقصى للإرسال الجماعي 100 مستلم في العملية الواحدة"); return; }
     const eachQuantity = Math.min(Math.max(1, requestedQuantity), Math.floor(Number(gift.quantity ?? 1) / uniqueTargets.length));
     if (eachQuantity < 1) { toast("عدد الهدايا في حقيبتك لا يكفي لكل المستلمين المحددين"); return; }
+    giftSendInFlightRef.current = true;
     try {
       const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
       if (receiverIds.length !== uniqueTargets.length) throw new Error("تعذر التحقق من أحد المستلمين");
@@ -2154,6 +2164,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + uniqueTargets.length + " مستخدم");
     } catch (error) {
       toast(error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
+    } finally {
+      giftSendInFlightRef.current = false;
     }
   };
 
