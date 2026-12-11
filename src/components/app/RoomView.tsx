@@ -1462,6 +1462,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const audioKey = typeof m["audio_asset_key"] === "string" ? m["audio_asset_key"] : "";
       const cardBackgroundId = typeof m["card_background_asset_id"] === "string" ? m["card_background_asset_id"] : "";
       const cardBackground = cardBackgroundId ? cloudAssets.find(asset => asset.id === cardBackgroundId) : undefined;
+      const bagAssetId = typeof m["gift_bag_asset_id"] === "string" ? m["gift_bag_asset_id"] : "";
+      const bagAsset = bagAssetId ? cloudAssets.find(asset => asset.id === bagAssetId && asset.url) : undefined;
       const presentation = cloud?.assetPresentation?.find((p: any) => p.asset_id === c.asset_id || p.asset_id === c.id) as any;
       const audioAssetId = String(presentation?.audio_asset_id ?? m["audio_asset_id"] ?? m["sound_asset_id"] ?? "");
       const audioAssetKey = String(audioKey || m["sound_asset_key"] || "");
@@ -1473,6 +1475,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const soundUrl = soundAsset?.url || undefined;
       return {
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
+        ...(bagAsset?.url ? { bagImg: bagAsset.url, bagMime: bagAsset.mime ?? "image/*" } : {}),
         ...(cardBackground?.url ? { cardBg: cardBackground.url } : {}),
         lucky: type === "lucky", animated: ["animated", "video", "svga"].includes(type), full: m["full"] === true,
         duration_ms: Number((presentation as any)?.duration_ms ?? m["duration_ms"] ?? 0) || 0,
@@ -2723,9 +2726,9 @@ function RoomGiftBar({ item, asset, height }: {
     <div className="relative z-[1] flex shrink-0 items-center justify-center gap-1.5">
       <strong className="min-w-[30px] text-center text-[17px] font-black text-amber-200" dir="ltr">×{item.count}</strong>
       <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-transparent">
-        {mediaKind(item.gift.img, item.gift.mime) === "video"
-          ? <video src={item.gift.img} autoPlay muted loop playsInline preload="auto" className="h-full w-full rounded-[10px] bg-transparent object-contain" />
-          : <Media src={item.gift.img} mime={item.gift.mime} alt="" loop className="h-full w-full rounded-[10px] bg-transparent object-contain" /> }
+        {mediaKind(String((item.gift as any).bagImg || item.gift.img), String((item.gift as any).bagMime || item.gift.mime)) === "video"
+          ? <video src={String((item.gift as any).bagImg || item.gift.img)} autoPlay muted loop playsInline preload="metadata" className="h-full w-full rounded-[10px] bg-transparent object-contain" />
+          : <Media src={String((item.gift as any).bagImg || item.gift.img)} mime={String((item.gift as any).bagMime || item.gift.mime)} alt="" loop className="h-full w-full rounded-[10px] bg-transparent object-contain" /> }
       </span>
     </div>
     <div className="relative z-[1] flex min-w-0 flex-1 items-center justify-end gap-1.5">
@@ -2830,8 +2833,13 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   // The existing banner designs are intentionally swapped: luxury gets the current lucky design,
   // while lucky gets the current luxury design. Fixed gifts never call GiftBanner.
   const style = b.kind === "luxury" ? "lucky" : "luxury";
-  const giftAssetId = cloudData?.catalog?.find((c) => c.id === b.gift.id)?.asset_id;
-  const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === giftAssetId)?.display_scale ?? 1);
+  const giftCatalogItem = cloudData?.catalog?.find((c) => c.id === b.gift.id);
+  const giftMetadata = giftCatalogItem?.metadata && typeof giftCatalogItem.metadata === "object" && !Array.isArray(giftCatalogItem.metadata) ? giftCatalogItem.metadata as Record<string, unknown> : {};
+  const originalGiftAssetId = giftCatalogItem?.asset_id;
+  const giftBagAssetId = String(giftMetadata["gift_bag_asset_id"] ?? "");
+  const giftDisplayAsset = giftBagAssetId ? cloudData?.assets?.find((asset: { id: string; url?: string }) => asset.id === giftBagAssetId && asset.url) : undefined;
+  const giftAssetId = giftDisplayAsset?.id || originalGiftAssetId;
+  const giftScale = Number(cloudData?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === originalGiftAssetId)?.display_scale ?? 1);
   const barsRaw = cloudData?.settings?.find((s: { key?: string }) => s.key === "room_gift_bars")?.value;
   const bars = barsRaw && typeof barsRaw === "object" && !Array.isArray(barsRaw) ? barsRaw as Record<string, unknown> : {};
   const barAssetId = String(bars[lucky ? "lucky_bar_asset_id" : "luxury_bar_asset_id"] ?? "");
@@ -2875,8 +2883,8 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
         <div className="absolute -top-3 left-0 flex w-[56px] flex-col items-center">
           <span className="gb-halo absolute top-1 h-16 w-16 rounded-full" />
           <Media
-            src={b.gift.img}
-            mime={b.gift.mime}
+            src={giftDisplayAsset?.url || b.gift.img}
+            mime={giftDisplayAsset?.mime || giftDisplayAsset?.mime_type || b.gift.mime}
             alt=""
             className="banner-gift relative h-[44px] w-[44px] object-contain"
             loop={false}
