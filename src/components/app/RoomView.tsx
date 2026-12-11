@@ -25,7 +25,7 @@ import { formatCompactNumber } from '@/lib/utils';
 type Msg = { id: string; kind: "chat" | "sys" | "gift" | "notice" | "lucky"; uid?: string; t: string; gift?: string };
 type SeatS = { uid: string | null; locked: boolean; muted: boolean; micEnabled: boolean };
 type Sheets = { kind: "user"; uid: string } | { kind: "seat"; i: number } | { kind: "menu" } | { kind: "games" } | { kind: "members" } | { kind: "bans" } | { kind: "edit" } | { kind: "gift" } | { kind: "emoji" } | {kind:'music'} | null;
-type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean; durationMs?: number };
+type Banner = { k: number; kind: "luxury" | "lucky"; from: User; to: User; gift: ShopGift; qty: number; room?: string; x?: number; win?: number; sound?: boolean; durationMs?: number; sequence?: number };
 type RoomGiftBarItem = { k: number; comboKey: string; gift: ShopGift; sender: User; receivers: User[]; section: GiftTab; count: number; updatedAt: number };
 type RouletteWinEvent = { id: string; user_id: string; user_name: string; avatar_url: string; payout: number; round_id?: string; outcome: "melon" | "grape" | "seven"; created_at?: string };
 type RouletteRoundWinner = { user_id: string; user_name: string; avatar_url: string; payout: number };
@@ -453,6 +453,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const entryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const bannerQ = useRef<Banner[]>([]);
   const bannerBusy = useRef(false);
+  const giftBannerSequenceRef = useRef<{ lucky: number; luxury: number }>({ lucky: 0, luxury: 0 });
 
   useEffect(() => {
     if (!live) return;
@@ -624,17 +625,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (syncTimer !== undefined) { window.clearInterval(syncTimer); giftAudioSyncRef.current.delete(k); }
       const audio = giftAudioRef.current.get(k);
       if (audio) { audio.pause(); audio.currentTime = 0; audio.onended = null; audio.onerror = null; giftAudioRef.current.delete(k); }
-      setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
-      shrinkTimer = window.setTimeout(() => {
-        giftCancelHandlersRef.current.delete(k);
-        if (cancelled) return;
-        activeBigGiftRef.current = false;
-        activeBigGiftIsVideoRef.current = false;
-        activeBigGiftEndRef.current = null;
-        setBigGifts(current => current.filter(item => item.k !== k));
-        const avatarHoldMs = Math.max(1000, Math.min(10000, Number(assetDisplay.giftAvatarMs) || 2000));
-        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? avatarHoldMs : 0, isVideoGift, isStaticImageGift);
-      }, shrinkMs);
+      giftCancelHandlersRef.current.delete(k);
+      if (cancelled) return;
+      activeBigGiftRef.current = false;
+      activeBigGiftIsVideoRef.current = false;
+      activeBigGiftEndRef.current = null;
+      setBigGifts(current => current.filter(item => item.k !== k));
     };
     const tryFinish = () => {
       if (!startedAt || finished || cancelled) return;
@@ -931,7 +927,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     }
 
     const durationSeconds = b.kind === "lucky" ? Number(giftBarConfig.lucky.durationSeconds ?? 5) : Number(giftBarConfig.luxury.durationSeconds ?? 5);
-    bannerQ.current.push({ ...b, k: Date.now() + Math.random(), durationMs: Math.max(1, Math.min(60, durationSeconds)) * 1000 });
+    const counter = b.kind;
+    const configuredStart = Number(b.kind === "lucky" ? giftBarConfig.lucky.startNumber : giftBarConfig.luxury.startNumber) || 1;
+    giftBannerSequenceRef.current[counter] = Math.max(giftBannerSequenceRef.current[counter], configuredStart - 1) + 1;
+    bannerQ.current.push({ ...b, sequence: giftBannerSequenceRef.current[counter], k: Date.now() + Math.random(), durationMs: Math.max(1, Math.min(60, durationSeconds)) * 1000 });
     if (!bannerBusy.current) playBanner();
   };
 
@@ -1499,8 +1498,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       rtp: Math.max(0, Math.min(100, Number(v["lucky_return_percent"] ?? v["lucky_rtp"] ?? 30))),
       soundUrl: sound("lucky_bar_sound_asset_key"),
       luxurySoundUrl: sound("luxury_bar_sound_asset_key"),
-      lucky: { ...asset("lucky_bar_asset_id"), durationSeconds: Math.max(1, Math.min(60, Number(v["lucky_bar_duration_seconds"] ?? 5))), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
-      luxury: { ...asset("luxury_bar_asset_id"), enabled: v["luxury_bar_enabled"] !== false, durationSeconds: Math.max(1, Math.min(60, Number(v["luxury_bar_duration_seconds"] ?? 5))), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
+      lucky: { ...asset("lucky_bar_asset_id"), startNumber: Math.max(1, Math.min(999999999, Math.floor(Number(v["lucky_bar_start_number"] ?? 1) || 1))), durationSeconds: Math.max(1, Math.min(60, Number(v["lucky_bar_duration_seconds"] ?? 5))), height: Math.max(36, Math.min(260, Number(v["lucky_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["lucky_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["lucky_bar_speed"] ?? 1))), position: String(v["lucky_bar_position"] ?? "top"), fields: fields("lucky_bar_fields", ["gift_image", "sender"]), coinRain: v["lucky_coin_rain"] !== false, coinHeight: Math.max(0, Math.min(700, Number(v["lucky_coin_height"] ?? 300))) },
+      luxury: { ...asset("luxury_bar_asset_id"), enabled: v["luxury_bar_enabled"] !== false, startNumber: Math.max(1, Math.min(999999999, Math.floor(Number(v["luxury_bar_start_number"] ?? 1) || 1))), durationSeconds: Math.max(1, Math.min(60, Number(v["luxury_bar_duration_seconds"] ?? 5))), height: Math.max(36, Math.min(260, Number(v["luxury_bar_height"] ?? 104))), width: Math.max(120, Math.min(420, Number(v["luxury_bar_width"] ?? 260))), speed: Math.max(.25, Math.min(4, Number(v["luxury_bar_speed"] ?? 1))), position: String(v["luxury_bar_position"] ?? "top"), fields: fields("luxury_bar_fields", ["gift_image", "sender", "gift_count"]) },
       mapping: { static: "static", animated: "animated", lucky: "lucky" } as Record<GiftTab, GiftTab>,
     };
   }, [cloud?.settings, cloud?.assets]);
@@ -1701,7 +1700,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // room-only video-gift strip. The legacy strip remains app-wide, as before.
   useEffect(() => {
     if (!live || !membershipReady) return;
-    const channel = supabase.channel("global-room-gift-banners")
+    const channel = supabase.channel(`global-room-gift-banners:${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_gift_events" }, payload => {
         const event = payload.new as {
           room_id: string; sender_id: string; receiver_id: string; catalog_id: string;
@@ -1725,7 +1724,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       })
       .subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [live, membershipReady, cloudGifts, cloud?.profile?.id, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.luxury.enabled]);
+  }, [live, membershipReady, cloudGifts, cloud?.profile?.id, id, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.lucky.startNumber, giftBarConfig.luxury.enabled, giftBarConfig.luxury.startNumber]);
 
   // Subscribe as soon as a live room is mounted, not after join_room finishes.
   // This prevents users from missing global wins during room-entry hydration.
@@ -2394,15 +2393,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <div
             className="grid h-full w-full place-items-center"
             style={{
-              transform: `scale(${bigGift.displayScale * (bigGift.phase === "shrinking" ? 0.12 : 1)})`,
-              transition: bigGift.phase === "shrinking" ? "transform 2000ms linear" : "none"
+              transform: `scale(${bigGift.displayScale})`,
+              transition: "none"
             }}
           >
             <Media
               src={bigGift.g.img}
               mime={bigGift.g.mime}
               introSkipSeconds={0}
-              muted={bigGift.phase === "shrinking" || !!bigGift.g.soundUrl}
+              muted={!!bigGift.g.soundUrl}
               onReady={bigGift.onMediaReady}
               className={bigGift.g.full || bigGift.g.mime?.toLowerCase().startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv|mkv|avi|flv|ts|3gp|mpeg|mpg)(?:[?#]|$)/i.test(bigGift.g.img) ? "h-full w-full object-contain" : "h-[70%] w-full object-contain"}
               playbackRate={1}
@@ -2845,6 +2844,7 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
                 <p className="truncate text-[10.5px]">أرسل <b>{b.gift.n}</b> إلى <b>{b.to.name}</b></p>
               )}
             </div>
+            {b.sequence != null && <span className="absolute right-1 top-1 z-10 rounded-full bg-black/55 px-1.5 py-0.5 text-[9px] font-black text-white" dir="ltr">#{b.sequence}</span>}
             <span className="gb-gloss" />
           </div>
         </div>
