@@ -15,7 +15,19 @@ export const Route = createFileRoute("/wallet")({
 });
 
 const packs = [{ c: 8000, p: "$1" }, { c: 42000, p: "$5", b: "+5%" }, { c: 88000, p: "$10", b: "+10%" }, { c: 450000, p: "$50", b: "+12%" }, { c: 920000, p: "$100", b: "+15%" }, { c: 1900000, p: "$200", b: "+20%" }];
-const ledgerLabel: Record<string, string> = { gift: "هدية", lucky: "ربح هدية الحظ", daily: "مكافأة الدخول اليومي", recharge: "شحن عملات", credit: "شحن من الإدارة", transfer: "تحويل من وكيل شحن" };
+const ledgerLabel: Record<string, string> = {
+  gift: "هدية", lucky_win: "ربح هدية الحظ", daily: "مكافأة الدخول اليومي",
+  recharge: "شحن عملات", credit: "شحن من الإدارة", transfer: "تحويل عملات",
+  store_purchase: "شراء من المتجر", vip_purchase: "شراء VIP",
+  farm_wheel_bet: "رهان عجلة المزرعة", farm_wheel_win: "مكسب عجلة المزرعة",
+};
+const walletTransactionLabel: Record<string, string> = {
+  roulette_bet: "رهان روليت 77", roulette_win: "مكسب روليت 77",
+  farm_wheel_bet: "رهان عجلة المزرعة", farm_wheel_win: "مكسب عجلة المزرعة",
+  asset_purchase: "شراء أصل", gift_send: "إرسال هدية", gift_receive: "استقبال هدية",
+  store_purchase: "شراء من المتجر", vip_purchase: "شراء VIP",
+  recharge: "شحن عملات", credit: "شحن من الإدارة", transfer: "تحويل عملات",
+};
 const statusLabel: Record<string, string> = { pending: "قيد المراجعة", approved: "تم القبول", rejected: "مرفوض" };
 const when = (s: string) => new Date(s).toLocaleString("ar", { dateStyle: "short", timeStyle: "short" });
 
@@ -72,6 +84,49 @@ function WalletPage() {
   const selectedPayment=availableMethods.find((m:any)=>m.id===paymentMethodId);
   const mine = (data?.recharges ?? []).filter((r) => r.user_id === me);
   const pending = mine.filter((r) => r.status === "pending").length;
+  const walletHistory = (() => {
+    const ledger = (data?.ledger ?? []).filter(t => t.sender_id === me || t.recipient_id === me);
+    const usedLedger = new Set<string>();
+    const txKindToLedger: Record<string, string> = {
+      farm_wheel_bet: "farm_wheel_bet",
+      farm_wheel_win: "farm_wheel_win",
+      gift_send: "gift",
+    };
+    const extraTransactions = (data?.walletTransactions ?? []).filter(tx => {
+      const kind = txKindToLedger[tx.transaction_type];
+      if (!kind) return true;
+      const match = ledger.find(row => {
+        if (usedLedger.has(String(row.id)) || row.kind !== kind) return false;
+        if (kind === "gift" && row.sender_id !== me) return false;
+        if (Number(row.amount) !== Math.abs(Number(tx.amount))) return false;
+        return Math.abs(Date.parse(row.created_at) - Date.parse(tx.created_at)) <= 30000;
+      });
+      if (match) { usedLedger.add(String(match.id)); return false; }
+      return true;
+    }).map(tx => ({
+      id: `wallet:${tx.id}`,
+      created_at: tx.created_at,
+      label: walletTransactionLabel[tx.transaction_type] ?? "معاملة محفظة",
+      amount: Number(tx.amount) || 0,
+      currency: String(tx.currency ?? "coins"),
+    }));
+    const ledgerTransactions = ledger.map(tx => {
+      const kind = String(tx.kind ?? "");
+      const amount = Math.abs(Number(tx.amount) || 0);
+      const outgoing = ["farm_wheel_bet", "store_purchase", "vip_purchase"].includes(kind)
+        || (kind === "gift" && tx.sender_id === me)
+        || (tx.sender_id === me && tx.recipient_id !== me);
+      return {
+        id: `ledger:${tx.id}`,
+        created_at: tx.created_at,
+        label: ledgerLabel[kind] ?? "معاملة عملات",
+        amount: outgoing ? -amount : amount,
+        currency: "coins",
+      };
+    });
+    return [...ledgerTransactions, ...extraTransactions]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  })();
   const request = async () => {
     setBusy(true);
     try{
@@ -165,8 +220,17 @@ function WalletPage() {
         )}
         {tab === 2 && (
           <div className="surface divide-y">
-            {data?.ledger.filter((t) => t.sender_id === me || t.recipient_id === me).map((t) => { const out = t.sender_id === me && t.recipient_id !== me; return <div key={t.id} className="flex items-center justify-between px-3 py-2.5 text-[12px]"><span className="text-navy">{ledgerLabel[t.kind] ?? "عملات"}<span className="block text-[10px] text-muted-foreground">{when(t.created_at)}</span></span><span className={`flex items-center gap-0.5 font-bold ${out ? "text-destructive" : "text-primary"}`} dir="ltr">{out ? "−" : "+"}<Coin n={t.amount} /></span></div>; })}
-            {!data?.ledger.some((t) => t.sender_id === me || t.recipient_id === me) && <p className="py-10 text-center text-[13px] text-muted-foreground">لا توجد معاملات بعد</p>}
+            {walletHistory.map(t => {
+              const outgoing = t.amount < 0;
+              const amount = Math.abs(t.amount);
+              return <div key={t.id} className="flex items-center justify-between px-3 py-2.5 text-[12px]">
+                <span className="text-navy">{t.label}<span className="block text-[10px] text-muted-foreground">{when(t.created_at)}</span></span>
+                <span className={`flex items-center gap-0.5 font-bold ${outgoing ? "text-destructive" : "text-primary"}`} dir="ltr">
+                  {outgoing ? "−" : "+"}<Coin n={amount} gem={t.currency === "diamonds"} />
+                </span>
+              </div>;
+            })}
+            {!walletHistory.length && <p className="py-10 text-center text-[13px] text-muted-foreground">لا توجد معاملات بعد</p>}
           </div>
         )}
         {tab === 3 && (
