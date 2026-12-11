@@ -575,6 +575,27 @@ export function CloudBridge() {
         };
       });
     });
+    // Wallet rows are the authoritative fast path for coin/diamond changes.
+    // Mirror them into the profile cache immediately; profile UPDATE remains
+    // the canonical fallback for older wallet operations.
+    channel = channel.on("postgres_changes", { event: "*", schema: "public", table: "wallets" }, (payload: any) => {
+      const row = payload.new as Record<string, any> | undefined;
+      const previous = payload.old as Record<string, any> | undefined;
+      const userId = String(row?.['user_id'] ?? previous?.['user_id'] ?? "");
+      if (!userId || payload.eventType === "DELETE" || !row) return;
+      queryClient.setQueryData(cloudQueryKey, (current: any) => {
+        if (!current) return current;
+        const patch = {
+          ...(row['coins'] !== undefined ? { coins: Number(row['coins']) || 0 } : {}),
+          ...(row['diamonds'] !== undefined ? { diamonds: Number(row['diamonds']) || 0 } : {}),
+        };
+        return {
+          ...current,
+          profiles: (current.profiles ?? []).map((profile: any) => profile.id === userId ? { ...profile, ...patch } : profile),
+          profile: current.profile?.id === userId ? { ...current.profile, ...patch } : current.profile,
+        };
+      });
+    });
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") {
         // The initial query is already running/fresh on first mount. Avoid a
