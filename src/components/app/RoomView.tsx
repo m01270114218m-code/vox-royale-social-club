@@ -2848,6 +2848,13 @@ function RoomGiftBar({ item, asset, height }: {
   </div>;
 }
 
+const rouletteSvg = (svg: string) => `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+const ROULETTE_PRIZE_ART = {
+  seven: rouletteSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#ffe58a"/><stop offset="1" stop-color="#b86b12"/></linearGradient></defs><rect x="3" y="3" width="90" height="90" rx="22" fill="#20132d" stroke="url(#g)" stroke-width="5"/><text x="48" y="63" text-anchor="middle" font-family="Arial,sans-serif" font-size="43" font-weight="900" fill="#fff2a6" stroke="#7a3b08" stroke-width="2" paint-order="stroke">77</text><path d="M18 22l7 5m46 42 7 5M76 20l-5 7M20 76l6-7" stroke="#fff2a6" stroke-width="4" stroke-linecap="round"/></svg>'),
+  grape: rouletteSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><defs><linearGradient id="o" x2="1" y2="1"><stop stop-color="#a8d64b"/><stop offset="1" stop-color="#426c16"/></linearGradient></defs><path d="M49 27Q54 13 72 13" fill="none" stroke="#7b9d35" stroke-width="5" stroke-linecap="round"/><path d="M57 20Q70 7 82 18Q70 29 57 20" fill="#5f9b30"/><ellipse cx="37" cy="53" rx="17" ry="23" transform="rotate(-28 37 53)" fill="url(#o)" stroke="#d9ee8b" stroke-width="2"/><ellipse cx="62" cy="57" rx="17" ry="23" transform="rotate(27 62 57)" fill="url(#o)" stroke="#d9ee8b" stroke-width="2"/><path d="M29 39q-5 13 2 25M55 40q-5 13 2 25" fill="none" stroke="#e8f5ae" stroke-width="3" stroke-linecap="round"/></svg>'),
+  melon: rouletteSvg('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><path d="M12 58a36 36 0 0 0 72 0Z" fill="#e83d43" stroke="#f8d66d" stroke-width="5"/><path d="M12 58a36 36 0 0 0 72 0" fill="none" stroke="#4e9d47" stroke-width="8"/><path d="M20 58a28 28 0 0 0 56 0" fill="none" stroke="#f3f0a5" stroke-width="5"/><g fill="#38242a"><ellipse cx="34" cy="50" rx="2.5" ry="5"/><ellipse cx="48" cy="42" rx="2.5" ry="5"/><ellipse cx="62" cy="50" rx="2.5" ry="5"/></g></svg>'),
+} as const;
+
 function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, barAsset, barSize, startNumber = 1, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; startNumber?: number; onReady: () => void }) {
   const profiles = useCloudStateSlice('profiles');
   const ownProfile = useCloudStateSlice('profile');
@@ -2855,15 +2862,10 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
     || (ownProfile?.id === event.user_id ? ownProfile : undefined);
   const winnerName = String((winnerProfile as any)?.display_name || winnerProfile?.name || (winnerProfile as any)?.username || event.user_name || "لاعب");
   const winnerAvatar = winnerProfile?.avatar_url || (winnerProfile as any)?.avatar || event.avatar_url || "/avatar.webp";
-  const gameArt = gameImageUrl || "";
-  // Roulette 77 has its own prize artwork. Do not reuse Farm Wheel food art:
-  // the database outcome "grape" is the olive/plum slot in this game.
-  const roulettePrizeArt = {
-    seven: sevenWinImageUrl || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp",
-    grape: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/plum.webp",
-    melon: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/watermelon.webp",
-  } as const;
-  const prizeArt = roulettePrizeArt[event.outcome] || "";
+  const gameArt = gameImageUrl || ROULETTE_PRIZE_ART.seven;
+  // Self-contained artwork keeps the room ticker from depending on external image hosts.
+  // The Roulette 77 "grape" result is the olive symbol, not Farm Wheel grapes.
+  const prizeArt = ROULETTE_PRIZE_ART[event.outcome];
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
   useEffect(() => {
@@ -2877,8 +2879,8 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
     <div className="relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl" style={{ width: `min(94vw,${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${180 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, borderColor: barAsset?.url ? "transparent" : undefined }}>
       {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
       <div className="relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden">
-        {gameArt && <Media src={gameArt} alt="صورة روليت 77" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
-        {prizeArt && <Media src={prizeArt} alt="صورة المكسب" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />}
+        <img src={gameArt} alt="صورة روليت 77" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = ROULETTE_PRIZE_ART.seven; }} />
+        <img src={prizeArt} alt="صورة المكسب" className="h-9 w-9 shrink-0 rounded-lg border border-amber-200/80 bg-black/20 object-contain p-0.5" />
         <div className="min-w-0 flex-1 text-center leading-tight">
           <p className="truncate text-[11px] font-black"><UserName uid={event.user_id} name={winnerName} /> · {gameName || "روليت 77"}</p>
           <p className="truncate text-[10px] font-bold text-amber-100">مكسب فعلي +{amount.toLocaleString("en")} عملة</p>
