@@ -2696,7 +2696,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
                 return <button key={g.id ?? g.n} onClick={() => selectGiftPreview(g, i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
-                  <Media src={showGiftBag ? String((g as any).bagImg || g.img) : g.img} mime={showGiftBag ? String((g as any).bagMime || g.mime || '') : g.mime} alt={g.n} preview previewActive={gSel === i} previewMuted className="h-9 w-9" />
+                  <Media src={String((g as any).bagImg || g.img)} mime={String((g as any).bagMime || g.mime || '')} alt={g.n} preview previewActive={gSel === i} previewMuted className="h-9 w-9" />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
                 </button>;
