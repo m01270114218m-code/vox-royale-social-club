@@ -534,9 +534,22 @@ export function CloudBridge() {
           items = items.filter((item: any) => String(item.id) !== itemId);
           if (!deleted && row) items = [...items, row];
         }
+        // Apply the new equipped cosmetic immediately. If the new row arrives
+        // before the database event that unequips the previous item, remove the
+        // previous item of the same cosmetic kind now so every client renders
+        // exactly one active frame/entry/bubble/seat/SID/VIP.
         let equippedItems = (current.equippedItems ?? []).filter((item: any) => String(item.id) !== itemId);
         if (!deleted && row && row['equipped'] === true &&
           (!row['expires_at'] || Date.parse(String(row['expires_at'])) > Date.now())) {
+          const nextCatalog = (current.catalog ?? []).find((item: any) => String(item.id) === String(row['catalog_id']));
+          const exclusiveKinds = new Set(['frame', 'entry', 'bubble', 'seat', 'sid', 'vip']);
+          if (ownerId && nextCatalog && exclusiveKinds.has(String(nextCatalog.kind))) {
+            equippedItems = equippedItems.filter((item: any) => {
+              if (String(item.user_id) !== ownerId) return true;
+              const previousCatalog = (current.catalog ?? []).find((catalogItem: any) => String(catalogItem.id) === String(item.catalog_id));
+              return String(previousCatalog?.kind ?? '') !== String(nextCatalog.kind);
+            });
+          }
           equippedItems = [...equippedItems, row];
         }
         return { ...current, items, equippedItems };
@@ -559,16 +572,13 @@ export function CloudBridge() {
       // user_items_bump_profile_realtime. Treat that timestamp as a meaningful
       // shared-profile change so every room client re-resolves the user's
       // currently equipped frame from public equipped items immediately.
-      const meaningful = [
-        "name", "display_name", "username", "avatar_url", "avatar", "bio", "country",
-        "vip", "vip_until", "level", "special_id", "coins", "diamonds", "gift_value", "gift_received_points",
-        "role", "account_status", "banned", "name_color", "id_color",
-        "updated_at", "frame", "frame_id", "equipped_frame", "frame_asset_id",
-      ];
       queryClient.setQueryData(cloudQueryKey, (current: any) => {
         if (!current) return current;
         const existing = (current.profiles ?? []).find((profile: any) => profile.id === id);
-        const changed = !existing || meaningful.some(key => existing[key] !== row[key]);
+        // Treat every changed profile column as meaningful. Cosmetic equipment
+        // (frames, entry effects, bubbles, badges, waves and future asset slots)
+        // must refresh on every connected device, not just the fields known today.
+        const changed = !existing || Object.keys(row).some(key => existing[key] !== row[key]);
         if (!changed && current.profile?.id !== id) return current;
         const normalized = row['vip_until'] && Date.parse(row['vip_until']) <= Date.now() ? { ...row, vip: 0 } : row;
         const profiles = existing
