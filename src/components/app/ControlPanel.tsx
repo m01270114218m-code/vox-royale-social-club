@@ -409,27 +409,39 @@ function Assets({ d, busy, save, refresh }: P) {
     return saved;
   };
   const deleteLibraryAsset = async (asset: any) => {
-    if (d.catalog.some(item => item.asset_id === asset.id)) {
-      toast('لا يمكن حذف أصل مرتبط بعنصر منشور؛ افصل الأصل عن العنصر أولاً');
-      return;
-    }
-    if (!window.confirm(`حذف الأصل «${asset.name}» نهائيًا من المكتبة والتخزين؟`)) return;
+    if (!window.confirm(`حذف الأصل «${asset.name}» نهائيًا؟ سيتم فصل أي عناصر أو إعدادات مرتبطة به حتى لا تبقى روابط مكسورة.`)) return;
     setBusy(true);
     try {
+      const id = asset.id;
+      // Detach every nullable live reference first. Historical reward rows keep
+      // their transaction data; only the optional artwork pointer is cleared.
+      const detachments = await Promise.all([
+        (supabase as any).from('app_catalog').update({ asset_id: null }).eq('asset_id', id),
+        (supabase as any).from('room_controls').update({ frame_id: null }).eq('frame_id', id),
+        (supabase as any).from('gift_reward_ledger').update({ gift_asset_id: null }).eq('gift_asset_id', id),
+        (supabase as any).from('gift_reward_policies').update({ heart_icon_asset_id: null }).eq('heart_icon_asset_id', id),
+        (supabase as any).from('host_events').update({ cover_asset_id: null }).eq('cover_asset_id', id),
+        (supabase as any).from('payment_methods').update({ logo_asset_id: null }).eq('logo_asset_id', id),
+        (supabase as any).from('recharge_agencies').update({ logo_asset_id: null }).eq('logo_asset_id', id),
+        (supabase as any).from('recharge_banners').update({ image_asset_id: null }).eq('image_asset_id', id),
+        (supabase as any).from('recharge_packages').update({ image_asset_id: null }).eq('image_asset_id', id),
+        (supabase as any).from('asset_presentation_controls').update({ audio_asset_id: null }).eq('audio_asset_id', id),
+        (supabase as any).from('user_vip_asset_entitlements').delete().eq('asset_id', id),
+        (supabase as any).from('asset_section_assignments').delete().eq('asset_id', id),
+        (supabase as any).from('asset_presentation_controls').delete().eq('asset_id', id),
+      ]);
+      const failed = detachments.find((result: any) => result.error);
+      if (failed?.error) throw new Error(failed.error.message);
       const storagePath = String(asset.storage_path || asset.path || '');
       if (storagePath) {
         const { error } = await supabase.storage.from('app-assets').remove([storagePath]);
         if (error) throw new Error(error.message);
       }
-      const assignments = await (supabase as any).from('asset_section_assignments').delete().eq('asset_id', asset.id);
-      if (assignments.error) throw new Error(assignments.error.message);
-      const presentation = await (supabase as any).from('asset_presentation_controls').delete().eq('asset_id', asset.id);
-      if (presentation.error) throw new Error(presentation.error.message);
-      const removed = await supabase.from('app_assets').delete().eq('id', asset.id);
+      const removed = await supabase.from('app_assets').delete().eq('id', id);
       if (removed.error) throw new Error(removed.error.message);
-      setPreviewAsset((current: any) => current?.id === asset.id ? null : current);
-      setAssetPreviewUrls(current => { const next = { ...current }; delete next[asset.id]; return next; });
-      toast.success('تم حذف الأصل وملفه من التخزين');
+      setPreviewAsset((current: any) => current?.id === id ? null : current);
+      setAssetPreviewUrls(current => { const next = { ...current }; delete next[id]; return next; });
+      toast.success('تم حذف الأصل وفصل ارتباطاته وملفه من التخزين');
       await refresh();
       await libraryQuery.refetch();
     } catch (error) {
@@ -551,7 +563,7 @@ function Assets({ d, busy, save, refresh }: P) {
           <option value="">+ إضافة إلى قسم آخر</option>
           {ASSET_SECTIONS.filter(option => !(a.sections ?? [a.section]).includes(option.k)).map(option => <option key={option.k} value={option.k}>{option.n}</option>)}
         </select>
-        <button type="button" disabled={busy || used} title={used ? 'افصل الأصل عن العنصر المنشور قبل الحذف' : 'حذف الأصل من المكتبة والتخزين'} onClick={() => void deleteLibraryAsset(a)} className="flex w-full items-center justify-center gap-1 rounded-lg border border-destructive/40 px-2 py-1.5 text-[10px] font-bold text-destructive disabled:opacity-40">
+        <button type="button" disabled={busy} title="حذف الأصل وفصل ارتباطاته من التطبيق" onClick={() => void deleteLibraryAsset(a)} className="flex w-full items-center justify-center gap-1 rounded-lg border border-destructive/40 px-2 py-1.5 text-[10px] font-bold text-destructive disabled:opacity-40">
           <Trash2 className="h-3.5 w-3.5" /> حذف الأصل نهائيًا
         </button>
       </div>
