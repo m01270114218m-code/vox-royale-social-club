@@ -605,7 +605,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
     const displayScale = Number(gift.display_scale ?? 1) * (Number.isFinite(configuredGiftScale) && configuredGiftScale > 0 ? configuredGiftScale : 1);
-    const shrinkMs = isStaticImageGift ? 300 : 250;
+    const shrinkMs = Math.max(250, Math.min(5000, Number(assetDisplay.giftShrinkMs) || 2000));
     const k = Date.now() + Math.random();
     let finished = false;
     let cancelled = false;
@@ -624,24 +624,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (syncTimer !== undefined) { window.clearInterval(syncTimer); giftAudioSyncRef.current.delete(k); }
       const audio = giftAudioRef.current.get(k);
       if (audio) { audio.pause(); audio.currentTime = 0; audio.onended = null; audio.onerror = null; giftAudioRef.current.delete(k); }
-      if (isVideoGift) {
-        // Video gifts stay full-size for their complete native duration, then
-        // disappear in place. They never shrink, clone, or fly to an avatar.
-        giftCancelHandlersRef.current.delete(k);
-        activeBigGiftRef.current = false;
-        activeBigGiftIsVideoRef.current = false;
-        activeBigGiftEndRef.current = null;
-        setBigGifts(current => current.filter(item => item.k !== k));
-        if (giftAnimationTransitionRef.current) {
-          window.setTimeout(() => {
-            if (!giftAnimationTransitionRef.current) return;
-            giftAnimationTransitionRef.current = false;
-            const next = pendingGiftAnimationsRef.current.shift();
-            if (next) showBigGiftRef.current(next.gift, next.targets);
-          }, 0);
-        }
-        return;
-      }
       setBigGifts(current => current.map(item => item.k === k ? { ...item, phase: "shrinking" as const } : item));
       shrinkTimer = window.setTimeout(() => {
         giftCancelHandlersRef.current.delete(k);
@@ -650,7 +632,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         activeBigGiftIsVideoRef.current = false;
         activeBigGiftEndRef.current = null;
         setBigGifts(current => current.filter(item => item.k !== k));
-        showGiftFly(gift.img, targets, 250, displayScale, gift.mime, 0, false, isStaticImageGift);
+        const avatarHoldMs = Math.max(1000, Math.min(10000, Number(assetDisplay.giftAvatarMs) || 2000));
+        showGiftFly(gift.img, targets, assetDisplay.giftFlyMs, displayScale, gift.mime, isVideoGift ? avatarHoldMs : 0, isVideoGift, isStaticImageGift);
       }, shrinkMs);
     };
     const tryFinish = () => {
@@ -1491,7 +1474,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       return {
         id: c.id, img: c.url, n: c.name, p: c.price, mime: c.mime ?? "",
         ...(cardBackground?.url ? { cardBg: cardBackground.url } : {}),
-        lucky: type === "lucky", animated: type === "animated", full: m["full"] === true,
+        lucky: type === "lucky", animated: ["animated", "video", "svga"].includes(type), full: m["full"] === true,
         duration_ms: Number((presentation as any)?.duration_ms ?? m["duration_ms"] ?? 0) || 0,
         display_scale: Number((presentation as any)?.display_scale ?? m["display_scale"] ?? 1) || 1,
         animation_speed: Number((presentation as any)?.animation_speed ?? m["animation_speed"] ?? 1) || 1,
@@ -1722,7 +1705,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           quantity: number; lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
         };
         const gift = cloudGifts.find(item => item.id === event.catalog_id);
-        if (!gift || isVideoGift(gift)) return;
+        if (!gift) return;
         const sender = user(event.sender_id === cloud?.profile?.id ? "me" : event.sender_id);
         const receiver = user(event.receiver_id === cloud?.profile?.id ? "me" : event.receiver_id);
         const amount = Math.max(1, Number(event.quantity) || 1);
@@ -2602,7 +2585,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               const selected = selectedGiftTargets.includes(uid);
               return (
                 <button type="button" key={uid} aria-pressed={selected} aria-label={`تحديد ${target.name} لإرسال الهدية`} onClick={() => { setGiftTo(uid); setGiftMulti((prev) => prev.includes(uid) ? prev.filter((x) => x !== uid) : [...prev, uid]); }} className="relative flex w-10 shrink-0 flex-col items-center gap-0">
-                  <span className="relative">
+                  <span className="relative" data-gift-target-avatar={target.id || (uid === "me" ? cloud?.profile?.id : uid)}>
                     <Avatar img={target.avatar} size={32} ring={`border transition ${selected ? "gold-ring border-primary" : "border-transparent opacity-65"}`} />
                     {selected && <span className="absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-primary text-[8px] text-navy"><Check className="h-3 w-3" /></span>}
                   </span>
