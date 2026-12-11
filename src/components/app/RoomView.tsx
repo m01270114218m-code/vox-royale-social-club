@@ -2509,7 +2509,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           void showNextRouletteWinnerRef.current?.();
         }, rouletteWinBarConfig.durationMs);
       }} />}
-      {farmWheelWinBanner && farmWheelWinBarConfig.enabled && <FarmWheelWinTicker key={farmWheelWinBanner.id} event={farmWheelWinBanner} config={farmWheelWinBarConfig} gameImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} startNumber={farmWheelWinSequenceRef.current ?? farmWheelWinBarConfig.startNumber} onReady={() => {
+      {farmWheelWinBanner && farmWheelWinBarConfig.enabled && <FarmWheelWinTicker key={farmWheelWinBanner.id} event={farmWheelWinBanner} config={farmWheelWinBarConfig} gameImageUrl={farmWheelImage?.url} startNumber={farmWheelWinSequenceRef.current ?? farmWheelWinBarConfig.startNumber} onReady={() => {
         if (farmWheelWinTimerRef.current) clearTimeout(farmWheelWinTimerRef.current);
         farmWheelWinTimerRef.current = setTimeout(() => {
           setFarmWheelWinBanner(current => current?.id === farmWheelWinBanner.id ? null : current);
