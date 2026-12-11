@@ -517,12 +517,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const configuredDuration = baseDuration > 0 ? baseDuration * entryRepeatMultiplier : 0;
     const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryMime) || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryUrl);
     const hasNaturalEnd = isEntryVideo || /gif|svga/i.test(entryMime) || /\.(gif|svga)(?:[?#]|$)/i.test(entryUrl);
-    // Never let an admin duration timer cut off a video/GIF/SVGA entry.
-    // Native animated media advances the queue only after its real end event.
+    // Finite animated/video assets advance on their real end event. Keep a
+    // watchdog only as recovery if media decoding never emits an end event.
     if (!hasNaturalEnd) entryTimer.current = setTimeout(
       playEntry,
       configuredDuration > 0 ? Math.max(100, Math.min(120000, configuredDuration)) : (isTimedEntry ? 60000 : 4500),
     );
+    else entryTimer.current = setTimeout(playEntry, Math.max(15000, Math.min(120000, configuredDuration || 60000)));
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
 
@@ -621,9 +622,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       : Number(assetDisplay.giftDurationMs) > 0
         ? Number(assetDisplay.giftDurationMs) * Math.max(0.01, Number(assetDisplay.giftRepeatMultiplier) || 1)
         : 0;
-    // Never truncate a native video/GIF/SVGA/APNG: it must reach its real source end.
-    // Static artwork honors its configured duration, with a readable fallback.
-    const duration = usesNativeEnd ? 0 : Math.max(1000, configuredGiftDuration || (isStaticImageGift ? 4200 : 4200));
+    // Honor the selected asset duration, while native animation must also reach
+    // its real end before the gift is removed.
+    const duration = Math.max(1000, configuredGiftDuration || 4200);
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
@@ -728,6 +729,14 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         else audio.addEventListener("canplay", startCompanionAudio, { once: true });
       }
       timer = window.setTimeout(tryFinish, duration);
+      // Recovery if an animated source never emits ended (e.g. decode failure).
+      const watchdogMs = Math.max(duration, actualVideoDurationMs, 15000) + 2500;
+      window.setTimeout(() => {
+        if (finished || cancelled) return;
+        mediaEnded = true;
+        soundEnded = true;
+        tryFinish();
+      }, Math.min(125000, watchdogMs));
     };
     const loop = timedAnimatedLoop || loopVideoGiftForDuration;
     const cancel = () => {
@@ -861,9 +870,18 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         targetSize: seatEl ? Math.max(seatEl.width, seatEl.height) * 1.35 : 96,
       };
     });
-    // Paint synchronously in this click turn; the database confirms balances,
-    // ownership and delivery in parallel without blocking the animation.
+    // Start the room animation in the same tap; the server remains authoritative.
     presentGiftInRoom(gift, user("me"), receivers, targets, quantity);
+  };
+  const rollbackOptimisticGift = (gift: ShopGift, receiverIds: string[]) => {
+    for (const uid of receiverIds) {
+      const receiver = user(uid);
+      optimisticGiftEventsRef.current.delete(optimisticGiftKey(String(gift.id ?? ""), String(receiver.id || (uid === "me" ? cloud?.profile?.id : uid))));
+    }
+    pendingGiftAnimationsRef.current = pendingGiftAnimationsRef.current.filter(item => item.gift.id !== gift.id);
+    for (const item of bigGifts.filter(item => item.g.id === gift.id)) giftCancelHandlersRef.current.get(item.k)?.();
+    setBigGifts(current => current.filter(item => item.g.id !== gift.id));
+    setRoomGiftBars(current => current.filter(item => !(item.gift.id === gift.id && item.sender.id === cloud?.profile?.id)));
   };
 
   // gift banner queue (luxury + lucky), shown one after another
@@ -1906,7 +1924,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           // Catch wins committed just before this room connected. Realtime alone
           // cannot replay INSERTs that happened before the channel subscribed.
           void (async () => {
-            const since = new Date(Date.now() - 90000).toISOString();
+            const spinWaitMs = Math.max(0, Math.min(60000, Number(rouletteConfig["spin_seconds"] ?? 4.5) * 1000));
+            const since = new Date(Date.now() - Math.max(10000, spinWaitMs + 3000)).toISOString();
             const { data: recent, error: recentError } = await (supabase as any)
               .from("roulette_win_events")
               .select("id,user_id,user_name,avatar_url,payout,round_id,outcome,created_at")
@@ -1924,6 +1943,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
                 Number(latest.payout || 0) < minimumPayout || rouletteWinSeenRef.current.has(winnerKey) ||
                 rouletteWinActiveRef.current || rouletteWinQueueRef.current.length) return;
             rouletteWinSeenRef.current.add(winnerKey);
+            // Catch-up obeys the same spin-completion gate as live events.
+            const catchupSpinWaitMs = Math.max(0, Math.min(60000, Number(rouletteConfig["spin_seconds"] ?? 4.5) * 1000));
+            if (catchupSpinWaitMs > 0) await new Promise(resolve => window.setTimeout(resolve, catchupSpinWaitMs));
+            if (cancelled || rouletteWinActiveRef.current || rouletteWinBanner) return;
             rouletteWinActiveRef.current = latest;
             setRouletteWinBanner(latest);
             if (latest.round_id && !rouletteRoundResultSeenRef.current.has(latest.round_id)) {
@@ -2098,12 +2121,13 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       // only when the matching Realtime profile update has not arrived yet.
       const recipientId = user(targetId).id;
       const before = snapshotGiftBalances([cloud?.profile?.id || "", recipientId || ""]);
+      presentOptimisticGift(g, [targetId], quantity);
       const result = await sendGiftRpc(g, targetId, quantity);
       applyConfirmedGiftBalances(result, before);
-      presentOptimisticGift(g, [targetId], quantity);
       finishGiftQuick(g, targetId, quantity);
       // Profile balance changes arrive through the profile realtime channel.
     } catch (e) {
+      rollbackOptimisticGift(g, [targetId]);
       setGiftQuick(false);
       setQuickGift(null);
       const message = e instanceof Error ? e.message : ""; toast(/insufficient|balance|رصيد/i.test(message) ? "رصيدك غير كافٍ لإرسال هذه الهدية" : message || "تعذّر إرسال الهدية");
@@ -2124,8 +2148,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
       if (receiverIds.length !== uniqueTargets.length) throw new Error("تعذر التحقق من أحد المستلمين");
       const before = snapshotGiftBalances([cloud?.profile?.id || "", ...receiverIds]);
-      // Single server round-trip and one database transaction. If any receiver
-      // cannot be charged, PostgreSQL rolls back the entire batch.
+      // Start immediately; the atomic RPC validates and debits the entire batch.
+      presentOptimisticGift(g, uniqueTargets, quantity);
       const { data, error } = await (supabase as any).rpc("send_catalog_gift_batch", {
         p_catalog_id: g.id,
         p_receiver_ids: receiverIds,
@@ -2136,9 +2160,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       if (error) throw new Error(error.message);
       if (!data || data.ok !== true || Number(data.sent_count) !== receiverIds.length) throw new Error("لم يؤكد الخادم إرسال جميع الهدايا");
       applyConfirmedGiftBalances(data, before);
-      presentOptimisticGift(g, uniqueTargets, quantity);
       finishGiftQuick(g, uniqueTargets[0]!, quantity);
     } catch (e) {
+      rollbackOptimisticGift(g, uniqueTargets);
       setGiftQuick(false);
       setQuickGift(null);
       const message = e instanceof Error ? e.message : "";
@@ -2160,7 +2184,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
       if (receiverIds.length !== uniqueTargets.length) throw new Error("تعذر التحقق من أحد المستلمين");
       setSheet(null);
-      // Inventory is debited and every delivery is committed atomically.
+      // Start the animation immediately while the server validates inventory.
+      presentOptimisticGift(gift, uniqueTargets, eachQuantity);
       const { data, error } = await (supabase as any).rpc("send_owned_catalog_gift_batch", {
         p_catalog_id: gift.id,
         p_receiver_ids: receiverIds,
@@ -2169,9 +2194,9 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       });
       if (error) throw new Error(error.message);
       if (!data || data.ok !== true || Number(data.sent_count) !== receiverIds.length) throw new Error("لم يؤكد الخادم إرسال جميع هدايا الحقيبة");
-      presentOptimisticGift(gift, uniqueTargets, eachQuantity);
       toast("تم إرسال " + gift.n + " من حقيبتك إلى " + uniqueTargets.length + " مستخدم");
     } catch (error) {
+      rollbackOptimisticGift(gift, uniqueTargets);
       toast(error instanceof Error ? error.message : "تعذّر إرسال هدية الحقيبة");
     } finally {
       giftSendInFlightRef.current = false;
@@ -3187,7 +3212,8 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
   const giftDisplaySettings = settings.find(item => item.key === "gift_display")?.value;
   const giftDisplayConfig = giftDisplaySettings && typeof giftDisplaySettings === "object" && !Array.isArray(giftDisplaySettings) ? giftDisplaySettings as Record<string, unknown> : {};
   const globalEntryDuration = Number(giftDisplayConfig["entry_duration_ms"] ?? 0);
-  const entryBaseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number(presentation?.duration_ms ?? 0);
+  const assetOfficeDuration = Number(presentation?.duration_ms ?? 0);
+  const entryBaseDuration = assetOfficeDuration > 0 ? assetOfficeDuration : globalEntryDuration;
   // Native clips and animations keep their own source duration; the configured
   // display duration is only a fallback for static entry artwork.
   const entryDuration = !isNaturallyEndedMedia && entryBaseDuration > 0
@@ -3258,7 +3284,7 @@ function EntryShow({ u, onSkip }: { u: User; onSkip: () => void }) {
           alt=""
           controls={false}
           muted={Boolean(sound)}
-          loop={!isNaturallyEndedMedia}
+          loop={false}
           onEnded={isNaturallyEndedMedia ? onSkip : undefined}
           introSkipSeconds={0}
           className="h-full w-full object-contain"
