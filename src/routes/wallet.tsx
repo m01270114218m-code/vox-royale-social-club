@@ -172,9 +172,20 @@ function WalletPage() {
                         disabled={exchangeBusy || diamondsToOpen <= 0 || diamondsToOpen > (data?.profile?.diamonds ?? 0) || diamondsToOpen % 2 !== 0}
                         onClick={async () => {
                           setExchangeBusy(true);
-                          const { error } = await supabase.rpc("exchange_diamonds_to_coins", { p_diamonds: diamondsToOpen });
+                          const exchanged = diamondsToOpen;
+                          const { data: coinsAdded, error } = await supabase.rpc("exchange_diamonds_to_coins", { p_diamonds: exchanged });
                           if (error) toast(error.message);
-                          else { toast.success(`تم فك ${diamondsToOpen.toLocaleString("en")} ألماسة وإضافة ${(diamondsToOpen / 2).toLocaleString("en")} عملة`); setDiamondsToOpen(0); await qc.invalidateQueries({ queryKey: ["cloud"] }); }
+                          else {
+                            const { data: balance } = await supabase.from("profiles").select("coins,diamonds").eq("id", me!).maybeSingle();
+                            if (balance) qc.setQueriesData({ queryKey: ["cloud"] }, (current: any) => current?.profile?.id === me ? {
+                              ...current,
+                              profile: { ...current.profile, coins: Number(balance.coins), diamonds: Number(balance.diamonds) },
+                              profiles: (current.profiles ?? []).map((person: any) => person.id === me ? { ...person, coins: Number(balance.coins), diamonds: Number(balance.diamonds) } : person),
+                            } : current);
+                            toast.success(`تم فك ${exchanged.toLocaleString("en")} ألماسة وإضافة ${Number(coinsAdded ?? exchanged / 2).toLocaleString("en")} عملة`);
+                            setDiamondsToOpen(0);
+                            await qc.invalidateQueries({ queryKey: ["cloud"] });
+                          }
                           setExchangeBusy(false);
                         }}
                         className="press shrink-0 rounded-full gold-bg px-4 py-2 text-[12px] font-black text-navy disabled:opacity-50"
