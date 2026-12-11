@@ -596,8 +596,52 @@ export function CloudBridge() {
         };
       });
     });
+    // Financial ledger events are a second, transaction-driven signal.
+    // After any confirmed debit/credit, read the server's current profile balance
+    // and mirror it into the live app cache instead of waiting for a later snapshot.
+    let balanceRefreshTimer: ReturnType<typeof setTimeout> | undefined;
+    const refreshOwnBalances = () => {
+      const userId = auth?.userId;
+      if (!userId) return;
+      if (balanceRefreshTimer) clearTimeout(balanceRefreshTimer);
+      balanceRefreshTimer = setTimeout(() => {
+        void (async () => {
+          const [profileResult, walletResult] = await Promise.all([
+            supabase.from("profiles").select("coins,diamonds").eq("id", userId).maybeSingle(),
+            supabase.from("wallets").select("coins,diamonds").eq("user_id", userId).maybeSingle(),
+          ]);
+          const balance = profileResult.data ?? walletResult.data;
+          if (!balance) {
+            if (profileResult.error) console.warn("[wallet] authoritative balance refresh failed:", profileResult.error.message);
+            if (walletResult.error) console.warn("[wallet] wallet mirror refresh failed:", walletResult.error.message);
+            return;
+          }
+          const patch = {
+            coins: Number(balance.coins ?? 0),
+            diamonds: Number(balance.diamonds ?? 0),
+          };
+          queryClient.setQueryData(cloudQueryKey, (current: any) => {
+            if (!current) return current;
+            return {
+              ...current,
+              profile: current.profile?.id === userId ? { ...current.profile, ...patch } : current.profile,
+              profiles: (current.profiles ?? []).map((person: any) =>
+                person.id === userId ? { ...person, ...patch } : person
+              ),
+            };
+          });
+        })().catch(error => console.warn("[wallet] balance refresh failed:", error));
+      }, 90);
+    };
+    if (auth?.userId) {
+      channel = (channel as any)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "coin_ledger", filter: `sender_id=eq.${auth.userId}` }, refreshOwnBalances)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "coin_ledger", filter: `recipient_id=eq.${auth.userId}` }, refreshOwnBalances)
+        .on("postgres_changes", { event: "INSERT", schema: "public", table: "wallet_transactions", filter: `user_id=eq.${auth.userId}` }, refreshOwnBalances);
+    }
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") {
+        refreshOwnBalances();
         // The initial query is already running/fresh on first mount. Avoid a
         // second full snapshot fetch immediately after the first one completes.
         const state = queryClient.getQueryState(cloudQueryKey);
@@ -619,6 +663,7 @@ export function CloudBridge() {
     window.addEventListener("online", onOnline);
     return () => {
       if (refreshTimer) clearTimeout(refreshTimer);
+      if (balanceRefreshTimer) clearTimeout(balanceRefreshTimer);
       document.removeEventListener("visibilitychange", onForeground);
       window.removeEventListener("online", onOnline);
       void supabase.removeChannel(channel);
