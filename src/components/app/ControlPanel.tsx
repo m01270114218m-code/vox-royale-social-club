@@ -451,6 +451,63 @@ function Assets({ d, busy, save, refresh }: P) {
     }
   };
 
+  const cancelAssetUsage = async (asset: any) => {
+    if (!window.confirm(`إلغاء ربط الأصل «${asset.name}» من كل أماكن استخدامه داخل التطبيق؟ سيظل الملف محفوظًا في مكتبة الأصول ولن يُحذف.`)) return;
+    setBusy(true);
+    try {
+      const id = String(asset.id);
+      const detachments = await Promise.all([
+        (supabase as any).from('app_catalog').update({ asset_id: null }).eq('asset_id', id),
+        (supabase as any).from('room_controls').update({ frame_id: null }).eq('frame_id', id),
+        (supabase as any).from('gift_reward_ledger').update({ gift_asset_id: null }).eq('gift_asset_id', id),
+        (supabase as any).from('gift_reward_policies').update({ heart_icon_asset_id: null }).eq('heart_icon_asset_id', id),
+        (supabase as any).from('host_events').update({ cover_asset_id: null }).eq('cover_asset_id', id),
+        (supabase as any).from('payment_methods').update({ logo_asset_id: null }).eq('logo_asset_id', id),
+        (supabase as any).from('recharge_agencies').update({ logo_asset_id: null }).eq('logo_asset_id', id),
+        (supabase as any).from('recharge_banners').update({ image_asset_id: null }).eq('image_asset_id', id),
+        (supabase as any).from('recharge_packages').update({ image_asset_id: null }).eq('image_asset_id', id),
+        (supabase as any).from('asset_presentation_controls').update({ audio_asset_id: null }).eq('audio_asset_id', id),
+      ]);
+      const failed = detachments.find((result: any) => result.error);
+      if (failed?.error) throw new Error(failed.error.message);
+
+      const settingsResult = await supabase.from('app_settings').select('key,value');
+      if (settingsResult.error) throw new Error(settingsResult.error.message);
+      const clearId = (value: any): { value: any; changed: boolean } => {
+        if (value === id) return { value: null, changed: true };
+        if (Array.isArray(value)) {
+          const mapped = value.map(clearId);
+          const next = mapped.filter(item => item.value !== null).map(item => item.value);
+          return { value: next, changed: mapped.some(item => item.changed) || next.length !== value.length };
+        }
+        if (value && typeof value === 'object') {
+          let changed = false;
+          const next: Record<string, unknown> = { ...value };
+          for (const [key, child] of Object.entries(value)) {
+            const result = clearId(child);
+            if (result.changed) { next[key] = result.value; changed = true; }
+          }
+          return { value: next, changed };
+        }
+        return { value, changed: false };
+      };
+      for (const row of settingsResult.data ?? []) {
+        if (!JSON.stringify(row.value ?? null).includes(id)) continue;
+        const cleaned = clearId(row.value);
+        if (!cleaned.changed) continue;
+        const { error } = await supabase.from('app_settings').update({ value: cleaned.value as Json }).eq('key', row.key);
+        if (error) throw new Error(error.message);
+      }
+      toast.success('تم إلغاء ربط الأصل مع الاحتفاظ به في المكتبة');
+      await refresh();
+      await libraryQuery.refetch();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'تعذّر إلغاء ربط الأصل');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const [target, setTarget] = useState('gift');
   const [replaceCatalogId, setReplaceCatalogId] = useState('');
   const replaceableCatalog = useMemo(() => d.catalog.filter(item => item.kind === target).sort((a, b) => a.name.localeCompare(b.name)), [d.catalog, target]);
@@ -596,6 +653,10 @@ function Assets({ d, busy, save, refresh }: P) {
         </div>
         <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
         <p className="text-center text-[10px] text-muted-foreground">{sectionName(previewAsset.section)} · {assetType(previewAsset.mime || previewAsset.mime_type || '').toUpperCase()}</p>
+        <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/5" disabled={busy} onClick={() => void cancelAssetUsage(previewAsset)}>
+          <XCircle className="ml-1 h-4 w-4" /> إلغاء الأصل من التطبيق
+        </Button>
+        <p className="text-center text-[9px] text-muted-foreground">يلغي التعيين من أماكن الاستخدام فقط، ولا يحذف الملف من المكتبة أو التخزين.</p>
       </div>}
     </Sheet>
   </>;
