@@ -555,10 +555,15 @@ export function CloudBridge() {
         return;
       }
       if (!row) return;
+      // Cosmetic equip/unequip writes bump profiles.updated_at through
+      // user_items_bump_profile_realtime. Treat that timestamp as a meaningful
+      // shared-profile change so every room client re-resolves the user's
+      // currently equipped frame from public equipped items immediately.
       const meaningful = [
         "name", "display_name", "username", "avatar_url", "avatar", "bio", "country",
         "vip", "vip_until", "level", "special_id", "coins", "diamonds", "gift_value", "gift_received_points",
         "role", "account_status", "banned", "name_color", "id_color",
+        "updated_at", "frame", "frame_id", "equipped_frame", "frame_asset_id",
       ];
       queryClient.setQueryData(cloudQueryKey, (current: any) => {
         if (!current) return current;
