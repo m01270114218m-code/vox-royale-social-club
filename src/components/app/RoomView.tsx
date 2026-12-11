@@ -2499,7 +2499,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
           <RoomGiftBar item={bar} asset={cfg.asset} height={cfg.height} />
         </div>;
       })}
-      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} startNumber={rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
+      {rouletteWinBanner && rouletteWinBarConfig.enabled && <RouletteWinBanner key={rouletteWinBanner.id} event={rouletteWinBanner} gameName={rouletteCardName} gameImageUrl={rouletteCardImage?.url || "/roulette77/win-seven.webp"} sevenWinImageUrl={sevenWinAsset?.url || "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp"} barAsset={rouletteWinBarConfig} startNumber={rouletteWinSequenceRef.current ?? rouletteWinBarConfig.startNumber} barSize={{ width: rouletteWinBarConfig.width, height: rouletteWinBarConfig.height }} onReady={() => {
         if (rouletteWinTimerRef.current) clearTimeout(rouletteWinTimerRef.current);
         rouletteWinTimerRef.current = setTimeout(() => {
           setRouletteWinBanner(null);
@@ -2850,8 +2850,8 @@ function RoomGiftBar({ item, asset, height }: {
 
 const ROULETTE_PRIZE_ART = {
   seven: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/lucky-77.webp",
-  grape: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/plum.webp",
-  melon: "https://raw.githubusercontent.com/m01270114218m-code/remix-of-interactive-game-creator/main/src/assets/watermelon.webp",
+  grape: "/roulette77/win-grape.webp",
+  melon: "/roulette77/win-melon.webp",
 } as const;
 
 function RouletteWinBanner({ event, gameName, gameImageUrl, barAsset, barSize, startNumber = 1, onReady }: { event: RouletteWinEvent; gameName?: string; gameImageUrl?: string | undefined; sevenWinImageUrl?: string | undefined; barAsset?: { url?: string; mime?: string; speed?: number }; barSize?: { width: number; height: number }; startNumber?: number; onReady: () => void }) {
