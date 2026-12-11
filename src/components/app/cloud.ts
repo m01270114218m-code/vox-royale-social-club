@@ -202,7 +202,7 @@ export async function fetchCloud() {
   // Promise.all groups before it even began loading asset metadata.
   const [
     catalog, profiles, roles, settings, giftRewardPolicies, agencies, hosts, agencyRankings,
-    items, equippedItems, follows, notifications, ledger, roomControlsResult,
+    items, equippedItems, follows, notifications, ledger, walletTransactions, roomControlsResult,
     userRooms, roomMembers, ownResult, ownRecharges, hostCenterSectionsResult,
   ] = await Promise.all([
     supabase.from('app_catalog').select('*').order('position'),
@@ -217,7 +217,8 @@ export async function fetchCloud() {
     id ? (supabase as any).from('public_equipped_items').select('*') : none,
     id ? (supabase as any).from('follows').select('*') : none,
     id ? supabase.from('app_notifications').select('*').order('created_at', { ascending: false }).limit(100) : none,
-    id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(50) : none,
+    id ? supabase.from('coin_ledger').select('*').order('created_at', { ascending: false }).limit(100) : none,
+    id ? supabase.from('wallet_transactions').select('*').eq('user_id', id).order('created_at', { ascending: false }).limit(100) : none,
     supabase.from('room_controls').select('*'),
     id ? supabase.from('rooms').select('*').order('created_at', { ascending: false }).limit(60) : none,
     id ? supabase.from('room_members').select('room_id,user_id').limit(5000) : none,
@@ -384,7 +385,7 @@ export async function fetchCloud() {
     const assetId = String(assignment.asset_id);
     sectionsByAsset.set(assetId, [...(sectionsByAsset.get(assetId) ?? []), String(assignment.section)]);
   }
-  return { profile, roles: ownRoles, catalog: list, giftRewardPolicies: giftRewardPolicies.data ?? [], assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: isAdmin ? (recharges.data ?? []) : (ownRecharges.data ?? []) };
+  return { profile, roles: ownRoles, catalog: list, giftRewardPolicies: giftRewardPolicies.data ?? [], assetsSyncReady, assets: art.map(a => ({ ...a, sections: sectionsByAsset.get(String(a.id)) ?? [a.section || 'general'], presentation: (assetPresentationResult.data ?? []).find(p => p.asset_id === a.id) })), profiles: people, allRoles: roles.data ?? [], settings: settings.data ?? [], agencies: agencies.data ?? [], hosts: hosts.data ?? [], agencyRankings: agencyRankings.data ?? [], items: items.data ?? [], equippedItems: equippedItems.data ?? [], follows: follows.data ?? [], notifications: notifications.data ?? [], ledger: ledger.data ?? [], walletTransactions: walletTransactions.data ?? [], rooms: userRooms.data ?? [], roomControls: roomControlsResult.data ?? [], assetPresentation: assetPresentationResult.data ?? [], audit: audit.data ?? [], roomList, myRoom, recharges: isAdmin ? (recharges.data ?? []) : (ownRecharges.data ?? []) };
 }
 export type CloudData = Awaited<ReturnType<typeof fetchCloud>>;
 export function useCloud() {
@@ -634,10 +635,38 @@ export function CloudBridge() {
       }, 90);
     };
     if (auth?.userId) {
+      const patchLedger = (payload: any) => {
+        const row = payload.new as Record<string, any> | undefined;
+        const previous = payload.old as Record<string, any> | undefined;
+        const rowId = String(row?.id ?? previous?.id ?? "");
+        if (!rowId) return;
+        queryClient.setQueryData(cloudQueryKey, (current: any) => {
+          if (!current) return current;
+          const rows = (current.ledger ?? []).filter((item: any) => String(item.id) !== rowId);
+          if (payload.eventType !== "DELETE" && row) rows.unshift(row);
+          rows.sort((a: any, b: any) => Date.parse(String(b.created_at ?? 0)) - Date.parse(String(a.created_at ?? 0)));
+          return { ...current, ledger: rows.slice(0, 100) };
+        });
+        refreshOwnBalances();
+      };
+      const patchWalletTransaction = (payload: any) => {
+        const row = payload.new as Record<string, any> | undefined;
+        const previous = payload.old as Record<string, any> | undefined;
+        const rowId = String(row?.id ?? previous?.id ?? "");
+        if (!rowId) return;
+        queryClient.setQueryData(cloudQueryKey, (current: any) => {
+          if (!current) return current;
+          const rows = (current.walletTransactions ?? []).filter((item: any) => String(item.id) !== rowId);
+          if (payload.eventType !== "DELETE" && row?.user_id === auth?.userId) rows.unshift(row);
+          rows.sort((a: any, b: any) => Date.parse(String(b.created_at ?? 0)) - Date.parse(String(a.created_at ?? 0)));
+          return { ...current, walletTransactions: rows.slice(0, 100) };
+        });
+        refreshOwnBalances();
+      };
       channel = (channel as any)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "coin_ledger", filter: `sender_id=eq.${auth.userId}` }, refreshOwnBalances)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "coin_ledger", filter: `recipient_id=eq.${auth.userId}` }, refreshOwnBalances)
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "wallet_transactions", filter: `user_id=eq.${auth.userId}` }, refreshOwnBalances);
+        .on("postgres_changes", { event: "*", schema: "public", table: "coin_ledger", filter: `sender_id=eq.${auth.userId}` }, patchLedger)
+        .on("postgres_changes", { event: "*", schema: "public", table: "coin_ledger", filter: `recipient_id=eq.${auth.userId}` }, patchLedger)
+        .on("postgres_changes", { event: "*", schema: "public", table: "wallet_transactions", filter: `user_id=eq.${auth.userId}` }, patchWalletTransaction);
     }
     channel.subscribe((status) => {
       if (status === "SUBSCRIBED") {
