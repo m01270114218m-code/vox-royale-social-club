@@ -48,6 +48,7 @@ const EXTRA_ICONS: Record<ExtraPrivilegeKey, string> = {
 };
 const EXTRAS = EXTRA_PRIVILEGES.map((p) => ({ icon: EXTRA_ICONS[p.key], label: p.label, unlockAt: privilegeMinLevel(p.key) }));
 const goldCoin = "/vip-new/coin.webp";
+const preloadedVipArtwork = new Set<string>();
 
 const BUY_LABEL = { buy: "شراء", renew: "تجديد", upgrade: "ترقية", blocked: "شراء" } as const;
 
@@ -139,6 +140,20 @@ export function VipScreen() {
   const tierIdFrameId = String(tierCfg["vip_id_frame_asset_id"] ?? "");
   const tierIdFrame = cloud?.assets.find(asset => asset.id === tierIdFrameId)?.url || "";
   const tierNameColor = typeof tierCfg["vip_name_color"] === "string" ? String(tierCfg["vip_name_color"]) : "";
+  useEffect(() => {
+    // Warm the currently selected VIP tier's artwork in parallel so the
+    // showcase, card, frame and entry effects can render from the browser cache.
+    const sources = [tierBadge, tierTitle, tierFrame, tierEntry, tierBubble, tierCard, tierEntryBar, tierMount, goldCoin];
+    for (const source of new Set(sources)) {
+      if (!source || preloadedVipArtwork.has(source)) continue;
+      preloadedVipArtwork.add(source);
+      const image = new Image();
+      image.decoding = "async";
+      image.loading = "eager";
+      image.src = source;
+      void image.decode().catch(() => {});
+    }
+  }, [tierBadge, tierTitle, tierFrame, tierEntry, tierBubble, tierCard, tierEntryBar, tierMount]);
   const tierPrivilegesRaw = tierCfg["privileges"];
   const tierPrivileges = tierPrivilegesRaw && typeof tierPrivilegesRaw === "object" && !Array.isArray(tierPrivilegesRaw) ? tierPrivilegesRaw as Record<string, unknown> : {};
   const privilegeGiftIds = Array.isArray(tierCfg["privilege_gift_catalog_ids"]) ? tierCfg["privilege_gift_catalog_ids"].filter((id): id is string => typeof id === "string") : [];
@@ -239,7 +254,7 @@ export function VipScreen() {
           <div key={`p${level}`} className="vip-privileges-panel stagger px-3 pb-5 pt-1">
             <div className="vip-privilege-grid">
               <Item label="لقب VIP" level={level}>
-                <Media src={tierBadge} alt={`لقب VIP${level}`} className="vip-title-art" />
+                <Media src={tierTitle} alt={`لقب VIP${level}`} className="vip-title-art" />
               </Item>
               <Item label="الإطار الحصري" level={level}>
                 <div className="vip-frame" aria-label={`إطار VIP${level}`}>
