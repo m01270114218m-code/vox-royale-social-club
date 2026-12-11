@@ -498,7 +498,10 @@ function Assets({ d, busy, save, refresh }: P) {
         const { error } = await supabase.from('app_settings').update({ value: cleaned.value as Json }).eq('key', row.key);
         if (error) throw new Error(error.message);
       }
-      toast.success('تم إلغاء ربط الأصل مع الاحتفاظ به في المكتبة');
+      const { error: deactivateError } = await supabase.from('app_assets').update({ is_active: false }).eq('id', id);
+      if (deactivateError) throw new Error(deactivateError.message);
+      setPreviewAsset((current: any) => current?.id === id ? { ...current, is_active: false } : current);
+      toast.success('تم إيقاف الأصل من التطبيق مع الاحتفاظ به في المكتبة');
       await refresh();
       await libraryQuery.refetch();
     } catch (error) {
@@ -570,6 +573,23 @@ function Assets({ d, busy, save, refresh }: P) {
     for (const section of asset.sections ?? [asset.section]) counts[section] = (counts[section] ?? 0) + 1;
     return counts;
   }, {}), [libraryAssets]);
+  const reactivateAsset = async (asset: any) => {
+    const id = String(asset.id);
+    setBusy(true);
+    try {
+      const { error } = await supabase.from('app_assets').update({ is_active: true }).eq('id', id);
+      if (error) throw new Error(error.message);
+      setPreviewAsset((current: any) => current?.id === id ? { ...current, is_active: true } : current);
+      toast.success('تم تفعيل الأصل في المكتبة؛ اختره من إعدادات القسم لربطه مجددًا');
+      await refresh();
+      await libraryQuery.refetch();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'تعذّر تفعيل الأصل');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const [assetPreviewUrls, setAssetPreviewUrls] = useState<Record<string, string | null>>({});
   const [previewAsset, setPreviewAsset] = useState<any | null>(null);
   useEffect(() => {
@@ -606,12 +626,12 @@ function Assets({ d, busy, save, refresh }: P) {
     <Pills value={type} onChange={v => { setType(v); setVisibleAssets(12); }} options={[{ k: 'all', n: 'كل الأنواع' }, { k: 'image', n: 'صور' }, { k: 'gif', n: 'GIF' }, { k: 'svga', n: 'SVGA' }, { k: 'video', n: 'فيديو' }, { k: 'audio', n: 'صوت' }]} />
     <Input value={assetSearch} onChange={e => { setAssetSearch(e.target.value); setVisibleAssets(12); }} placeholder="ابحث عن أصل بالاسم..." className="h-9 text-xs" />
     <p className="text-[10px] text-muted-foreground">يتم عرض 12 أصلًا فقط في كل دفعة. المعاينات المتحركة لا تعمل تلقائيًا حتى لا تستهلك ذاكرة ومعالج الهاتف.</p>
-    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
+    <div className="grid grid-cols-2 gap-2">{shown.slice(0, visibleAssets).map(a => { const used = d.catalog.some(c => c.asset_id === a.id); const active = a.is_active !== false; return <div key={a.id} className="surface min-w-0 space-y-1.5 p-2">
       <button type="button" onClick={() => setPreviewAsset(a)} className="grid h-28 w-full place-items-center overflow-hidden rounded-xl bg-muted">
         <span className="text-[11px] font-black text-muted-foreground">معاينة</span>
       </button>
       <p className="truncate text-[11.5px] font-bold text-navy">{a.name}</p>
-      <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
+      <div className="flex items-center gap-1 text-[9.5px]"><span className="rounded-full bg-primary/10 px-1.5 font-bold uppercase text-primary" dir="ltr">{assetType(a.mime || a.mime_type || '')}</span><span className={active ? "rounded-full bg-primary/10 px-1.5 font-bold text-primary" : "rounded-full bg-destructive/10 px-1.5 font-bold text-destructive"}>{active ? "نشط" : "متوقف"}</span>{used && <span className="rounded-full bg-gold/25 px-1.5 font-bold text-navy">مستخدم</span>}</div>
       <div className="space-y-1.5">
         <div className="flex flex-wrap gap-1">
           {(a.sections ?? [a.section]).map((assigned: string) => <button key={assigned} type="button" disabled={busy} title={`إزالة من ${sectionName(assigned)} فقط`} onClick={() => { if (window.confirm(`إزالة هذا الأصل من قسم ${sectionName(assigned)} فقط؟ سيظل في بقية الأقسام.`)) void saveLibrary(() => (supabase as any).from('asset_section_assignments').delete().eq('asset_id', a.id).eq('section', assigned), `تمت الإزالة من ${sectionName(assigned)}`); }} className="rounded-md bg-primary/10 px-1.5 py-1 text-[9px] font-bold text-primary">{sectionName(assigned)} ×</button>)}
@@ -653,10 +673,16 @@ function Assets({ d, busy, save, refresh }: P) {
         </div>
         <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
         <p className="text-center text-[10px] text-muted-foreground">{sectionName(previewAsset.section)} · {assetType(previewAsset.mime || previewAsset.mime_type || '').toUpperCase()}</p>
-        <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/5" disabled={busy} onClick={() => void cancelAssetUsage(previewAsset)}>
-          <XCircle className="ml-1 h-4 w-4" /> إلغاء الأصل من التطبيق
-        </Button>
-        <p className="text-center text-[9px] text-muted-foreground">يلغي التعيين من أماكن الاستخدام فقط، ولا يحذف الملف من المكتبة أو التخزين.</p>
+        {previewAsset.is_active === false ? (
+          <Button variant="outline" className="w-full" disabled={busy} onClick={() => void reactivateAsset(previewAsset)}>
+            <CheckCircle2 className="ml-1 h-4 w-4" /> إعادة تفعيل الأصل في المكتبة
+          </Button>
+        ) : (
+          <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/5" disabled={busy} onClick={() => void cancelAssetUsage(previewAsset)}>
+            <XCircle className="ml-1 h-4 w-4" /> إيقاف الأصل الحالي من التطبيق
+          </Button>
+        )}
+        <p className="text-center text-[9px] text-muted-foreground">{previewAsset.is_active === false ? "الأصل متوقف ولن يظهر في التطبيق حتى تعيد ربطه من إعدادات القسم." : "يوقف الأصل من أماكن استخدامه ويحفظ ملفه داخل المكتبة دون حذف."}</p>
       </div>}
     </Sheet>
   </>;
