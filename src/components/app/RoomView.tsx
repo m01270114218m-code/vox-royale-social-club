@@ -505,7 +505,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const isEntryVideo = mediaKind(entryUrl, entryMime) === "video";
     const presentation = entryAsset?.id ? cloud?.assetPresentation?.find((p: { asset_id: string | null }) => p.asset_id === entryAsset.id) : undefined;
     const globalEntryDuration = Number(roomGiftDisplayConfig["entry_duration_ms"] ?? 0);
-    const baseDuration = globalEntryDuration > 0 ? globalEntryDuration : Number((presentation as any)?.duration_ms ?? 0);
+    const assetOfficeDuration = Number((presentation as any)?.duration_ms ?? 0);
+    // The per-asset office duration is authoritative; use the global room
+    // duration only when that asset has no explicit presentation duration.
+    const baseDuration = assetOfficeDuration > 0 ? assetOfficeDuration : globalEntryDuration;
     const entryRepeatMultiplier = Math.max(0.01, Number(roomGiftDisplayConfig["entry_repeat_multiplier"] ?? assetDisplay.entryRepeatMultiplier ?? 1) || 1);
     const configuredDuration = baseDuration > 0 ? baseDuration * entryRepeatMultiplier : 0;
     const isTimedEntry = isEntryVideo || /gif|svga|apng/i.test(entryMime) || /\.(gif|svga|apng)(?:[?#]|$)/i.test(entryUrl);
@@ -603,9 +606,17 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // the configured duration is a minimum hold, not permission to cut the clip.
     const loopVideoGiftForDuration = false;
     const isStaticImageGift = mediaKind(gift.img, gift.mime) === "image" && !usesNativeEnd;
-    const configuredGiftDuration = Number(assetDisplay.giftDurationMs) > 0
-      ? Number(assetDisplay.giftDurationMs) * Math.max(0.01, Number(assetDisplay.giftRepeatMultiplier) || 1)
-      : Math.max(0, Number(gift.duration_ms) || 0);
+    const giftAsset = cloud?.assets?.find(asset => asset.url === gift.img);
+    const giftPresentation = giftAsset?.id
+      ? cloud?.assetPresentation?.find((item: { asset_id: string | null }) => item.asset_id === giftAsset.id)
+      : undefined;
+    const officeGiftDuration = Number((giftPresentation as any)?.duration_ms ?? gift.duration_ms ?? 0);
+    // Use the asset's own office duration first, then the room-wide fallback.
+    const configuredGiftDuration = officeGiftDuration > 0
+      ? officeGiftDuration
+      : Number(assetDisplay.giftDurationMs) > 0
+        ? Number(assetDisplay.giftDurationMs) * Math.max(0.01, Number(assetDisplay.giftRepeatMultiplier) || 1)
+        : 0;
     // Never truncate a native video/GIF/SVGA/APNG: it must reach its real source end.
     // Static artwork honors its configured duration, with a readable fallback.
     const duration = usesNativeEnd ? 0 : Math.max(1000, configuredGiftDuration || (isStaticImageGift ? 4200 : 4200));
@@ -1879,7 +1890,11 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         showNextRouletteWinnerRef.current = () => { void showNextWinner(); };
         if (!rouletteWinPumpActiveRef.current) {
           rouletteWinPumpActiveRef.current = true;
-          rouletteWinTimerRef.current = setTimeout(() => { rouletteWinTimerRef.current = undefined; void showNextWinner(); }, 0);
+          // The win row can commit before the wheel's visual spin ends.
+          // Hold the first ticker for the configured spin duration so it never
+          // appears over an active roulette animation in any room.
+          const spinWaitMs = Math.max(0, Math.min(60000, Number(rouletteConfig["spin_seconds"] ?? 4.5) * 1000));
+          rouletteWinTimerRef.current = setTimeout(() => { rouletteWinTimerRef.current = undefined; void showNextWinner(); }, spinWaitMs);
         }
       })
       .subscribe((status, channelError) => {
