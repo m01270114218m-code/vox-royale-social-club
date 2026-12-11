@@ -533,7 +533,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const duration = Math.max(250, Number(durationMs) || 1400);
     const kind = mediaKind(img, mime);
     const extension = img.split(/[?#]/, 1)[0]?.split(".").pop()?.toLowerCase() ?? "";
-    const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && extension === "gif"));
+    const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && ["gif", "apng"].includes(extension)));
     // Video-gift thumbnails are deliberately short-lived after reaching the
     // recipient avatar; the full video is announced in its own room ticker.
     const holdMs = forceTimed ? Math.max(1000, Number(minimumHoldMs) || 1000) : naturalEnd || disappearOnArrival ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
@@ -591,8 +591,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = mediaKind(gift.img, gift.mime) === "video" || giftMime.startsWith("video/") || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
-    const usesNativeEnd = isVideoGift || ['gif', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
-      giftMime.includes('gif') || giftMime.startsWith('video/') || giftMime.includes('svga');
+    const usesNativeEnd = isVideoGift || ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
+      giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
     // Video repeats the configured number of complete plays. Keep its final
     // decoded frame visible until the admin minimum duration and matching audio
     // have both finished; never cut off a source that runs longer than the minimum.
@@ -602,7 +602,12 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // the configured duration is a minimum hold, not permission to cut the clip.
     const loopVideoGiftForDuration = false;
     const isStaticImageGift = mediaKind(gift.img, gift.mime) === "image" && !usesNativeEnd;
-    const duration = usesNativeEnd ? 0 : isStaticImageGift ? 1000 : 4200; // Static images use a fast one-second presentation.
+    const configuredGiftDuration = Number(assetDisplay.giftDurationMs) > 0
+      ? Number(assetDisplay.giftDurationMs) * Math.max(0.01, Number(assetDisplay.giftRepeatMultiplier) || 1)
+      : Math.max(0, Number(gift.duration_ms) || 0);
+    // Never truncate a native video/GIF/SVGA/APNG: it must reach its real source end.
+    // Static artwork honors its configured duration, with a readable fallback.
+    const duration = usesNativeEnd ? 0 : Math.max(1000, configuredGiftDuration || (isStaticImageGift ? 4200 : 4200));
     const configuredGiftScale = Number(isVideoGift
       ? roomGiftDisplayConfig["video_gift_scale"] ?? roomGiftDisplayConfig["gift_scale"] ?? 1
       : roomGiftDisplayConfig["gift_scale"] ?? 1);
@@ -2075,8 +2080,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   };
 
   const sendGift = async (g: ShopGift & {id?:string}, targetId: string = giftTo, quantity: number = qty) => {
-    const requiredCoins = Math.max(0, Number(g.p) || 0) * Math.max(1, Number(quantity) || 1);
-    if (Number(profile.coins ?? 0) < requiredCoins) { toast("رصيدك غير كافٍ لإرسال هذه الهدية"); return; }
+    // The server RPC performs the atomic balance check; do not reject from a stale local snapshot.
     try {
       // Snapshot balances so the confirmed RPC response can update the UI instantly
       // only when the matching Realtime profile update has not arrived yet.
@@ -2098,8 +2102,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const uniqueTargets = [...new Set(targets)].filter(uid => giftTargets.includes(uid));
     if (!uniqueTargets.length) { toast("اختر مستخدمًا واحدًا أو أكثر"); return; }
     if (uniqueTargets.length > 100) { toast("الحد الأقصى للإرسال الجماعي 100 مستلم في العملية الواحدة"); return; }
-    const requiredCoins = Math.max(0, Number(g.p) || 0) * Math.max(1, Number(quantity) || 1) * uniqueTargets.length;
-    if (Number(profile.coins ?? 0) < requiredCoins) { toast("رصيدك غير كافٍ لإرسال الهدايا إلى كل المستلمين المحددين"); return; }
+    // The batch RPC validates and debits the full amount atomically on the server.
     try {
       if (!g.id || !roomDbId) throw new Error("الهدية أو الغرفة غير متاحة");
       const receiverIds = uniqueTargets.map(uid => user(uid).id).filter((id): id is string => !!id);
@@ -2487,7 +2490,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               playbackRate={1}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
-              onEnded={mediaKind(bigGift.g.img, bigGift.g.mime) === "video" || ["gif","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
+              onEnded={mediaKind(bigGift.g.img, bigGift.g.mime) === "video" || ["gif","apng","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("apng") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
               loop={bigGift.phase === "original" && bigGift.loop}
             />
           </div>
