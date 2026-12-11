@@ -1519,7 +1519,10 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const list = giftLists[gTab] ?? [];
   const giftBag = cloudItems.filter(item => item.user_id === cloud?.profile?.id && (!item.expires_at || Date.parse(item.expires_at) > Date.now())).map(item => ({ item, catalog: cloudCatalog.find(c => c.id === item.catalog_id) })).filter(row => row.catalog?.kind === "gift" && !!row.catalog.url).map(({item,catalog}) => {
     const presentation = cloudGifts.find(gift => gift.id === catalog!.id);
-    return { ...presentation, id: catalog!.id, img: catalog!.url, n: catalog!.name, p: 0, mime: catalog!.mime ?? presentation?.mime ?? "", lucky: presentation?.lucky ?? false, animated: presentation?.animated ?? false, full: presentation?.full ?? false, ownedItemId: item.id, quantity: Math.max(1, Number((item as any).quantity ?? 1)) } as ShopGift & { ownedItemId: string; quantity: number };
+    const metadata = catalog!.metadata && typeof catalog!.metadata === "object" && !Array.isArray(catalog!.metadata) ? catalog!.metadata as Record<string, unknown> : {};
+    const bagAssetId = String(metadata["gift_bag_asset_id"] ?? "");
+    const bagAsset = bagAssetId ? cloudAssets.find(asset => asset.id === bagAssetId && !!asset.url) : undefined;
+    return { ...presentation, id: catalog!.id, img: catalog!.url, bagImg: bagAsset?.url || catalog!.url, n: catalog!.name, p: 0, mime: catalog!.mime ?? presentation?.mime ?? "", bagMime: bagAsset?.mime ?? bagAsset?.mime_type ?? "image/*", lucky: presentation?.lucky ?? false, animated: presentation?.animated ?? false, full: presentation?.full ?? false, ownedItemId: item.id, quantity: Math.max(1, Number((item as any).quantity ?? 1)) } as ShopGift & { ownedItemId: string; quantity: number; bagImg: string; bagMime: string };
   });
   const stopGiftPreviewAudio = useCallback(() => {
     const audio = giftPreviewAudioRef.current;
@@ -2614,7 +2617,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               {activeGiftList.slice(page * 8, page * 8 + 8).map((g, offset) => {
                 const i = page * 8 + offset;
                 return <button key={g.id ?? g.n} onClick={() => selectGiftPreview(g, i)} style={"cardBg" in g && g.cardBg ? { backgroundImage: `linear-gradient(180deg, rgba(9,16,31,.32), rgba(9,16,31,.82)), url("${g.cardBg}")`, backgroundSize: "cover", backgroundPosition: "center" } : undefined} className={`gift-cell relative flex flex-col items-center rounded-lg py-1 ${gSel === i ? "gift-cell-on" : ""}`}>
-                  <Media src={g.img} mime={g.mime} alt={g.n} preview previewActive={gSel === i} previewMuted className="h-9 w-9" />
+                  <Media src={showGiftBag ? String((g as any).bagImg || g.img) : g.img} mime={showGiftBag ? String((g as any).bagMime || g.mime || '') : g.mime} alt={g.n} preview previewActive={gSel === i} previewMuted className="h-9 w-9" />
                   <span className="mt-0.5 text-[11px]">{g.n}</span>
                   <span className="text-[10px] text-gold">{showGiftBag ? "×" + Number((g as any).quantity ?? 1) : <Coin n={g.p} />}</span>
                 </button>;
