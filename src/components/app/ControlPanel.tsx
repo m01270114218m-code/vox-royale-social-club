@@ -408,6 +408,36 @@ function Assets({ d, busy, save, refresh }: P) {
     if (saved) void qc.invalidateQueries({ queryKey: ['admin-assets', d.profile?.id] });
     return saved;
   };
+  const deleteLibraryAsset = async (asset: any) => {
+    if (d.catalog.some(item => item.asset_id === asset.id)) {
+      toast('لا يمكن حذف أصل مرتبط بعنصر منشور؛ افصل الأصل عن العنصر أولاً');
+      return;
+    }
+    if (!window.confirm(`حذف الأصل «${asset.name}» نهائيًا من المكتبة والتخزين؟`)) return;
+    setBusy(true);
+    try {
+      const storagePath = String(asset.storage_path || asset.path || '');
+      if (storagePath) {
+        const { error } = await supabase.storage.from('app-assets').remove([storagePath]);
+        if (error) throw new Error(error.message);
+      }
+      const assignments = await (supabase as any).from('asset_section_assignments').delete().eq('asset_id', asset.id);
+      if (assignments.error) throw new Error(assignments.error.message);
+      const presentation = await (supabase as any).from('asset_presentation_controls').delete().eq('asset_id', asset.id);
+      if (presentation.error) throw new Error(presentation.error.message);
+      const removed = await supabase.from('app_assets').delete().eq('id', asset.id);
+      if (removed.error) throw new Error(removed.error.message);
+      setPreviewAsset((current: any) => current?.id === asset.id ? null : current);
+      setAssetPreviewUrls(current => { const next = { ...current }; delete next[asset.id]; return next; });
+      toast.success('تم حذف الأصل وملفه من التخزين');
+      await refresh();
+      await libraryQuery.refetch();
+    } catch (error) {
+      toast(error instanceof Error ? error.message : 'تعذّر حذف الأصل');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const [target, setTarget] = useState('gift');
   const [replaceCatalogId, setReplaceCatalogId] = useState('');
@@ -521,6 +551,9 @@ function Assets({ d, busy, save, refresh }: P) {
           <option value="">+ إضافة إلى قسم آخر</option>
           {ASSET_SECTIONS.filter(option => !(a.sections ?? [a.section]).includes(option.k)).map(option => <option key={option.k} value={option.k}>{option.n}</option>)}
         </select>
+        <button type="button" disabled={busy || used} title={used ? 'افصل الأصل عن العنصر المنشور قبل الحذف' : 'حذف الأصل من المكتبة والتخزين'} onClick={() => void deleteLibraryAsset(a)} className="flex w-full items-center justify-center gap-1 rounded-lg border border-destructive/40 px-2 py-1.5 text-[10px] font-bold text-destructive disabled:opacity-40">
+          <Trash2 className="h-3.5 w-3.5" /> حذف الأصل نهائيًا
+        </button>
       </div>
       <AssetPresentationEditor asset={a} save={savePresentation} />    </div>; })}</div>
     {shown.length > visibleAssets && <button type="button" className="w-full rounded-xl bg-secondary py-2 text-xs font-bold text-navy" onClick={() => setVisibleAssets(n => n + 12)}>عرض 12 أصلًا إضافيًا ({shown.length - visibleAssets} متبقية)</button>}
