@@ -280,6 +280,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   // without replaying the same animation when the authoritative row arrives.
   const optimisticGiftEventsRef = useRef<Map<string, { count: number; expiresAt: number }>>(new Map());
   const seenGiftEventIdsRef = useRef<Set<string>>(new Set());
+  const seenGlobalGiftBannerEventsRef = useRef<Set<string>>(new Set());
   const giftAudioRef = useRef<Map<number, HTMLAudioElement>>(new Map());
   const giftAudioSyncRef = useRef<Map<number, number>>(new Map());
   const giftCancelHandlersRef = useRef<Map<number, () => void>>(new Map());
@@ -1696,35 +1697,57 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     };
   }, [live, roomDbId, membershipReady, cloudGifts, cloud?.profile?.id, qc, roomGiftDisplayRaw, cloudAssets]);
 
-  // Preserve the original lucky/luxury strip independently from the new
-  // room-only video-gift strip. The legacy strip remains app-wide, as before.
+  // Lucky and luxury banners are app-wide: every mounted room listens to
+  // the same unfiltered event stream, not only events from its own room.
+  // A short catch-up read after SUBSCRIBED prevents missing gifts while a room
+  // is mounting or reconnecting.
   useEffect(() => {
-    if (!live || !membershipReady) return;
+    if (!live || !cloud?.profile?.id) return;
+    let cancelled = false;
+    const showGiftBannerEvent = (raw: unknown) => {
+      const event = raw as {
+        id: string; sender_id: string; receiver_id: string; catalog_id: string;
+        quantity: number; lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
+      };
+      if (!event?.id || seenGlobalGiftBannerEventsRef.current.has(event.id)) return;
+      seenGlobalGiftBannerEventsRef.current.add(event.id);
+      if (seenGlobalGiftBannerEventsRef.current.size > 700) {
+        const oldest = seenGlobalGiftBannerEventsRef.current.values().next().value;
+        if (oldest) seenGlobalGiftBannerEventsRef.current.delete(oldest);
+      }
+      const gift = cloudGifts.find(item => item.id === event.catalog_id);
+      if (!gift) {
+        void qc.invalidateQueries({ queryKey: ["cloud"] });
+        return;
+      }
+      const sender = userRef.current(event.sender_id === cloud?.profile?.id ? "me" : event.sender_id);
+      const receiver = userRef.current(event.receiver_id === cloud?.profile?.id ? "me" : event.receiver_id);
+      const amount = Math.max(1, Number(event.quantity) || 1);
+      if (gift.lucky && giftBarConfig.enabled) {
+        const win = Math.max(0, Number(event.lucky_win) || 0);
+        const x = Number(event.lucky_multiplier) || 0;
+        enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: true });
+      } else if (gift.animated && giftBarConfig.luxury.enabled) {
+        enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: true });
+      }
+    };
     const channel = supabase.channel(`global-room-gift-banners:${id}`)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "room_gift_events" }, payload => {
-        const event = payload.new as {
-          room_id: string; sender_id: string; receiver_id: string; catalog_id: string;
-          quantity: number; lucky_multiplier: number; lucky_win: number; metadata?: Record<string, unknown>;
-        };
-        const gift = cloudGifts.find(item => item.id === event.catalog_id);
-        if (!gift) return;
-        const sender = user(event.sender_id === cloud?.profile?.id ? "me" : event.sender_id);
-        const receiver = user(event.receiver_id === cloud?.profile?.id ? "me" : event.receiver_id);
-        const amount = Math.max(1, Number(event.quantity) || 1);
-        if (gift.lucky && giftBarConfig.enabled) {
-          const win = Number(event.lucky_win) || 0;
-          if (win <= 0) return;
-          const x = Number(event.lucky_multiplier) || 0;
-          const savedReturn = Number(event.metadata?.["lucky_return_percent"]);
-          const returnPercent = Number.isFinite(savedReturn) ? savedReturn : giftBarConfig.rtp;
-          enqueueBanner({ kind: "lucky", from: sender, to: receiver, gift, qty: amount, x, win, sound: true });
-        } else if (gift.animated && giftBarConfig.luxury.enabled) {
-          enqueueBanner({ kind: "luxury", from: sender, to: receiver, gift, qty: amount, sound: true });
-        }
+        showGiftBannerEvent(payload.new);
       })
-      .subscribe();
-    return () => { void supabase.removeChannel(channel); };
-  }, [live, membershipReady, cloudGifts, cloud?.profile?.id, id, giftBarConfig.enabled, giftBarConfig.rtp, giftBarConfig.lucky.startNumber, giftBarConfig.luxury.enabled, giftBarConfig.luxury.startNumber]);
+      .subscribe(status => {
+        if (status !== "SUBSCRIBED") return;
+        void (async () => {
+          const since = new Date(Date.now() - 90000).toISOString();
+          const { data, error } = await (supabase as any).from("room_gift_events")
+            .select("id,sender_id,receiver_id,catalog_id,quantity,lucky_multiplier,lucky_win,metadata,created_at")
+            .gte("created_at", since).order("created_at", { ascending: true }).limit(100);
+          if (cancelled || error || !Array.isArray(data)) return;
+          for (const event of data) showGiftBannerEvent(event);
+        })();
+      });
+    return () => { cancelled = true; void supabase.removeChannel(channel); };
+  }, [live, cloud?.profile?.id, cloudGifts, id, giftBarConfig.enabled, giftBarConfig.luxury.enabled, giftBarConfig.rtp, giftBarConfig.lucky.startNumber, giftBarConfig.luxury.startNumber, qc]);
 
   // Subscribe as soon as a live room is mounted, not after join_room finishes.
   // This prevents users from missing global wins during room-entry hydration.
@@ -2815,13 +2838,14 @@ function GiftBanner({ b, leaving, onReady }: { b: Banner; leaving?: boolean; onR
   const barAsset = cloudData?.assets?.find((asset: { id: string; url?: string }) => asset.id === barAssetId && asset.url);
   const barMediaReadyDefault = !barAsset?.url;
   useEffect(() => { if (giftMediaReady && (barMediaReady || barMediaReadyDefault)) notifyReady(); }, [giftMediaReady, barMediaReady, barMediaReadyDefault]);
+  useEffect(() => { const fallback = window.setTimeout(() => { if (!readyOnce.current) { readyOnce.current = true; setMediaReady(true); onReady?.(); } }, 1400); return () => window.clearTimeout(fallback); }, [b.k]);
   const barHeight = Math.max(36, Math.min(260, Number(bars[lucky ? "lucky_bar_height" : "luxury_bar_height"] ?? 104)));
   const barWidth = Math.max(120, Math.min(420, Number(bars[lucky ? "lucky_bar_width" : "luxury_bar_width"] ?? 260)));
   const barSpeed = Math.max(0.25, Math.min(4, Number(bars[lucky ? "lucky_bar_speed" : "luxury_bar_speed"] ?? 1)));
   const bannerScale = Math.max(0.5, Math.min(2.5, giftScale));
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[76px] z-30 h-[104px]">
-      {lucky && mediaReady && (b.win ?? 0) > 0 && bars["lucky_coin_rain"] !== false && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden" style={{ height: `${Math.max(0, Math.min(700, Number(bars["lucky_coin_height"] ?? 300)))}px`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000 / barSpeed)}s` }}>{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
+      {lucky && (b.win ?? 0) > 0 && bars["lucky_coin_rain"] !== false && <div className="coin-rain absolute inset-x-0 -top-[84px] h-[60vh] overflow-hidden" style={{ height: `${Math.max(0, Math.min(700, Number(bars["lucky_coin_height"] ?? 300)))}px`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000 / barSpeed)}s` }}>{Array.from({ length: 22 }, (_: undefined, i: number) => <img key={i} src={ui.coin} alt="" style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 7) * 0.16}s` }} />)}</div>}
       <div className={`gift-banner gb gb-${tier} gb-style-${style} relative mx-auto mt-2 h-[46px] w-[260px] transition-transform duration-200 ease-in-out ${leaving ? "-translate-x-[115vw]" : "translate-x-0"}`} style={{ width: barWidth, height: barHeight, transform: `scale(${Math.max(0.5, Math.min(1.8, bannerScale * 0.86))})`, animationDuration: `${Math.max(1, Number(b.durationMs ?? 5000) / 1000 / barSpeed)}s`, animationPlayState: mediaReady ? "running" : "paused", background: barAsset?.url ? "transparent" : undefined, boxShadow: barAsset?.url ? "none" : undefined }}>
         {!barAsset?.url && <><span className="gb-wing gb-wing-r" /><span className="gb-wing gb-wing-l" /></>}
         {barAsset?.url && <Media src={barAsset.url} mime={barAsset.mime} alt="" className="absolute inset-0 z-0 h-full w-full object-fill" onReady={() => setBarMediaReady(true)} />}
