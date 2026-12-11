@@ -610,7 +610,6 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     // Let the native player reach its real end (and complete configured repeats);
     // the configured duration is a minimum hold, not permission to cut the clip.
     const loopVideoGiftForDuration = false;
-    const isStaticImageGift = mediaKind(gift.img, gift.mime) === "image" && !usesNativeEnd;
     const giftAsset = cloud?.assets?.find(asset => asset.url === gift.img);
     const giftPresentation = giftAsset?.id
       ? cloud?.assetPresentation?.find((item: { asset_id: string | null }) => item.asset_id === giftAsset.id)
@@ -635,6 +634,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     let cancelled = false;
     let timer: number | undefined;
     let shrinkTimer: number | undefined;
+    let watchdogTimer: number | undefined;
     let startedAt = 0;
     let actualVideoDurationMs = 0;
     let mediaEnded = !usesNativeEnd;
@@ -644,6 +644,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       finished = true;
       if (timer) window.clearTimeout(timer);
       if (shrinkTimer) window.clearTimeout(shrinkTimer);
+      if (watchdogTimer) window.clearTimeout(watchdogTimer);
       const syncTimer = giftAudioSyncRef.current.get(k);
       if (syncTimer !== undefined) { window.clearInterval(syncTimer); giftAudioSyncRef.current.delete(k); }
       const audio = giftAudioRef.current.get(k);
@@ -731,7 +732,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       timer = window.setTimeout(tryFinish, duration);
       // Recovery if an animated source never emits ended (e.g. decode failure).
       const watchdogMs = Math.max(duration, actualVideoDurationMs, 15000) + 2500;
-      window.setTimeout(() => {
+      watchdogTimer = window.setTimeout(() => {
         if (finished || cancelled) return;
         mediaEnded = true;
         soundEnded = true;
@@ -1805,7 +1806,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "roulette_win_events" }, payload => {
         const event = payload.new as RouletteWinEvent;
         const payout = Math.max(0, Number(event.payout) || 0);
-        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 10000) || 10000);
+        const minimumPayout = Math.max(1, Number(cfg["roulette_win_min_coins"] ?? 1) || 1);
         if (!event.id || !event.user_id || !["melon", "grape", "seven"].includes(event.outcome)) return;
         // Exactly one ticker per winner per round. If several winning bets
         // settle for the same player, combine their payouts instead of
@@ -2860,7 +2861,11 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
     : event.outcome === "grape" ? FARM_WHEEL_FOOD_ART.grapes : FARM_WHEEL_FOOD_ART.melon;
   const readyRef = useRef(false);
   const notifyReady = () => { if (readyRef.current) return; readyRef.current = true; onReady(); };
-  useEffect(() => { if (!barAsset?.url) notifyReady(); }, [barAsset?.url]);
+  useEffect(() => {
+    if (!barAsset?.url) { notifyReady(); return; }
+    const fallback = window.setTimeout(notifyReady, 1200);
+    return () => window.clearTimeout(fallback);
+  }, [barAsset?.url]);
   const amount = Math.max(0, Number(event.payout) || 0);
   return <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86]" style={{ height: (barSize?.height ?? 48) + 10 }}>
     <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
@@ -2887,7 +2892,11 @@ function FarmWheelWinTicker({ event, config, gameImageUrl, startNumber, onReady 
   const avatar = profile?.avatar_url || (profile as any)?.avatar || event.avatar_url || '/avatar.webp';
   const ready = useRef(false);
   const notifyReady = () => { if (ready.current) return; ready.current = true; onReady(); };
-  useEffect(() => { if (!config.url) notifyReady(); }, [config.url]);
+  useEffect(() => {
+    if (!config.url) { notifyReady(); return; }
+    const fallback = window.setTimeout(notifyReady, 1200);
+    return () => window.clearTimeout(fallback);
+  }, [config.url]);
   const amount = Math.max(0, Number(event.payout) || 0);
   const prizeArt = FARM_WHEEL_FOOD_ART[event.outcome as keyof typeof FARM_WHEEL_FOOD_ART] || FARM_WHEEL_ART.coin;
   return <div className='pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[87]' style={{height:config.height+10}}>
