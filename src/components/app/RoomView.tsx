@@ -177,6 +177,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
   const cloudProfiles = useCloudStateSlice('profiles');
   const cloudCatalog = useCloudStateSlice('catalog');
   const cloudItems = useCloudStateSlice('items');
+  const cloudEquippedItems = useCloudStateSlice('equippedItems');
   const roomGiftDisplayRaw = cloudSettings.find(row => row.key === "gift_display")?.value
     ?? cloud?.settings?.find((row: { key?: string }) => row.key === "gift_display")?.value;
   const roomGiftDisplayConfig = roomGiftDisplayRaw && typeof roomGiftDisplayRaw === "object" && !Array.isArray(roomGiftDisplayRaw)
@@ -526,6 +527,31 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     else entryTimer.current = setTimeout(playEntry, Math.max(15000, Math.min(120000, configuredDuration || 60000)));
   };
   const enqueueEntry = (uid: string) => { if (!user(uid).entry) return; entryQ.current.push(uid); if (!entryBusy.current) playEntry(); };
+
+  // If a member equips a different entry effect while already in this room,
+  // every connected room client plays the newly equipped effect immediately.
+  // Seed the first snapshot silently so room hydration never replays old entries.
+  const observedEntryStateRef = useRef<{ roomId: string; entries: Map<string, string> } | null>(null);
+  useEffect(() => {
+    if (!live) return;
+    const nextEntries = new Map<string, string>();
+    for (const person of cloudProfiles) {
+      const uid = String(person.id);
+      nextEntries.set(uid, String(findUser(uid, profile)?.entry ?? ""));
+    }
+    const previous = observedEntryStateRef.current;
+    if (!previous || previous.roomId !== id) {
+      observedEntryStateRef.current = { roomId: id, entries: nextEntries };
+      return;
+    }
+    for (const [uid, entry] of nextEntries) {
+      const oldEntry = previous.entries.get(uid);
+      if (oldEntry !== undefined && oldEntry !== entry && entry && roomMemberIds.includes(uid)) {
+        enqueueEntry(uid);
+      }
+    }
+    observedEntryStateRef.current = { roomId: id, entries: nextEntries };
+  }, [id, live, cloudProfiles, cloudEquippedItems, roomMemberIds.join("|")]);
 
   // Gift sequence: original in the center -> 2-second shrink/copy phase -> slow copies
   // travel to every selected avatar -> each copy covers the avatar for 2 seconds -> disappears.
