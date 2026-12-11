@@ -61,7 +61,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
   const list = data?.catalog.filter(c => c.enabled && stillValid(c.publish_until, now) && (kind ? c.kind === kind : home ? c.home : OWN.includes(c.kind) && c.kind !== 'vip') && (home || !OWN.includes(c.kind) || c.in_store)) ?? [];
   const sel = data?.catalog.find(c => c.id === selected);
   const ownedItem = sel ? ownedOf(sel.id) : undefined;
-  const applyImmediateEquip = (catalogId: string, kind: string, expiresAt: string | null) => {
+  const applyImmediateEquip = (catalogId: string, kind: string, expiresAt: string | null, confirmedBalance?: number) => {
     if (!me) return;
     const optimisticId = `optimistic:${me}:${catalogId}`;
     qc.setQueriesData({ queryKey: ['cloud'] }, (previous: any) => {
@@ -77,7 +77,12 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
         !(item.user_id === me && sameKind.has(item.catalog_id))
       );
       equippedItems.push({ id: optimisticId, user_id: me, catalog_id: catalogId, equipped: true, expires_at: expiresAt });
-      return { ...previous, items, equippedItems };
+      const hasBalance = Number.isFinite(Number(confirmedBalance));
+      const profile = hasBalance ? { ...previous.profile, coins: Number(confirmedBalance) } : previous.profile;
+      const profiles = hasBalance
+        ? (previous.profiles ?? []).map((person: any) => person.id === me ? { ...person, coins: Number(confirmedBalance) } : person)
+        : previous.profiles;
+      return { ...previous, profile, profiles, items, equippedItems };
     });
   };
   if (!list.length) return <>{empty ?? null}</>;
@@ -98,7 +103,7 @@ export function LiveCatalog({ kind, home = false, empty }: { kind?: string; home
       // The server RPC has already equipped the purchased frame. Publish the
       // confirmed item into the local query snapshot immediately so the profile
       // frame changes on this render; reconcile the full cloud snapshot later.
-      applyImmediateEquip(sel.id, sel.kind, result.expires_at ?? null);
+      applyImmediateEquip(sel.id, sel.kind, result.expires_at ?? null, Number(result.balance));
       setSelected(null);
       const discount = Number(result.discount_percent ?? 0);
       toast.success(discount > 0 ? "تم الشراء بخصم VIP " + discount + "%" : "تم الشراء بنجاح");
