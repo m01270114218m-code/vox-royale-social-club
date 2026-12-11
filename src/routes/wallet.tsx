@@ -19,6 +19,7 @@ const ledgerLabel: Record<string, string> = {
   gift: "هدية", lucky_win: "ربح هدية الحظ", daily: "مكافأة الدخول اليومي",
   recharge: "شحن عملات", credit: "شحن من الإدارة", transfer: "تحويل عملات",
   store_purchase: "شراء من المتجر", vip_purchase: "شراء VIP",
+  diamond_exchange: "فك الألماس إلى عملات",
   farm_wheel_bet: "رهان عجلة المزرعة", farm_wheel_win: "مكسب عجلة المزرعة",
 };
 const walletTransactionLabel: Record<string, string> = {
