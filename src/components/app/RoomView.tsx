@@ -533,7 +533,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const duration = Math.max(250, Number(durationMs) || 1400);
     const kind = mediaKind(img, mime);
     const extension = img.split(/[?#]/, 1)[0]?.split(".").pop()?.toLowerCase() ?? "";
-    const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && ["gif", "apng"].includes(extension)));
+    const naturalEnd = !forceTimed && (kind === "video" || kind === "svga" || (kind === "image" && extension === "gif"));
     // Video-gift thumbnails are deliberately short-lived after reaching the
     // recipient avatar; the full video is announced in its own room ticker.
     const holdMs = forceTimed ? Math.max(1000, Number(minimumHoldMs) || 1000) : naturalEnd || disappearOnArrival ? 0 : Math.max(2000, Math.max(0, Number(minimumHoldMs) || 0));
@@ -591,8 +591,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const giftExtension = gift.img.split('?')[0]?.split('.').pop()?.toLowerCase() ?? '';
     const giftMime = String(gift.mime ?? '').toLowerCase();
     const isVideoGift = mediaKind(gift.img, gift.mime) === "video" || giftMime.startsWith("video/") || ['mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension);
-    const usesNativeEnd = isVideoGift || ['gif', 'apng', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
-      giftMime.includes('gif') || giftMime.includes('apng') || giftMime.startsWith('video/') || giftMime.includes('svga');
+    const usesNativeEnd = isVideoGift || ['gif', 'svga', 'mp4', 'webm', 'mov', 'm4v', 'ogv', 'mkv', 'avi', 'flv', 'ts', '3gp', 'mpeg', 'mpg'].includes(giftExtension) ||
+      giftMime.includes('gif') || giftMime.startsWith('video/') || giftMime.includes('svga');
     // Video repeats the configured number of complete plays. Keep its final
     // decoded frame visible until the admin minimum duration and matching audio
     // have both finished; never cut off a source that runs longer than the minimum.
@@ -2490,7 +2490,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
               playbackRate={1}
               repeatCount={bigGift.repeatCount}
               onReplay={bigGift.onVideoReplay}
-              onEnded={mediaKind(bigGift.g.img, bigGift.g.mime) === "video" || ["gif","apng","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("apng") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
+              onEnded={mediaKind(bigGift.g.img, bigGift.g.mime) === "video" || ["gif","svga"].includes(bigGift.g.img.split(/[?#]/,1)[0]?.split(".").pop()?.toLowerCase() ?? "") || bigGift.g.mime?.toLowerCase().includes("gif") || bigGift.g.mime?.toLowerCase().includes("svga") ? bigGift.onVideoEnded : undefined}
               loop={bigGift.phase === "original" && bigGift.loop}
             />
           </div>
