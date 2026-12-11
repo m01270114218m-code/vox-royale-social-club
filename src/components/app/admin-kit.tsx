@@ -272,6 +272,9 @@ export function AssetPicker({ assets, section, value, onChange, userId, onUpload
         </div>
         <p className="text-center text-xs font-bold text-navy">{previewAsset.name}</p>
         <p className="text-center text-[10px] text-muted-foreground">{sectionName(previewAsset.section)} · {assetType(previewAsset.mime || previewAsset.mime_type || '').toUpperCase()}</p>
+        {previewAsset.id === value && <Button type="button" variant="outline" className="w-full border-destructive/40 text-destructive" disabled={busy} onClick={() => { onChange(null); setPreviewAsset(null); }}>
+          إلغاء تعيين الأصل من هذا القسم
+        </Button>}
       </div>}
     </Sheet>
     {error && <p className="text-[11px] font-bold text-destructive">{error}</p>}
