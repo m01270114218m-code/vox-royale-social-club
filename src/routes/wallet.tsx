@@ -90,8 +90,19 @@ function WalletPage() {
     const txKindToLedger: Record<string, string> = {
       farm_wheel_bet: "farm_wheel_bet",
       farm_wheel_win: "farm_wheel_win",
-      gift_send: "gift",
     };
+    const giftWalletTransactions = (data?.walletTransactions ?? []).filter(tx =>
+      tx.reference_type === "room_gift" && ["gift_send", "gift_receive"].includes(tx.transaction_type)
+    );
+    const hasGiftWalletEntry = (row: typeof ledger[number]) => giftWalletTransactions.some(tx => {
+      const metadata = tx.metadata && typeof tx.metadata === "object" ? tx.metadata as Record<string, unknown> : {};
+      if (Math.abs(Number(tx.amount)) !== Math.abs(Number(row.amount))) return false;
+      if (Math.abs(Date.parse(row.created_at) - Date.parse(tx.created_at)) > 30000) return false;
+      if (tx.transaction_type === "gift_send") {
+        return row.sender_id === me && String(metadata["receiver_id"] ?? "") === row.recipient_id;
+      }
+      return row.recipient_id === me && String(metadata["sender_id"] ?? "") === row.sender_id;
+    });
     const extraTransactions = (data?.walletTransactions ?? []).filter(tx => {
       const kind = txKindToLedger[tx.transaction_type];
       if (!kind) return true;
@@ -110,18 +121,19 @@ function WalletPage() {
       amount: Number(tx.amount) || 0,
       currency: String(tx.currency ?? "coins"),
     }));
-    const ledgerTransactions = ledger.map(tx => {
+    const ledgerTransactions = ledger.filter(tx => !(tx.kind === "gift" && hasGiftWalletEntry(tx))).map(tx => {
       const kind = String(tx.kind ?? "");
       const amount = Math.abs(Number(tx.amount) || 0);
       const outgoing = ["farm_wheel_bet", "store_purchase", "vip_purchase"].includes(kind)
         || (kind === "gift" && tx.sender_id === me)
         || (tx.sender_id === me && tx.recipient_id !== me);
+      const incomingGift = kind === "gift" && tx.recipient_id === me && tx.sender_id !== me;
       return {
         id: `ledger:${tx.id}`,
         created_at: tx.created_at,
         label: ledgerLabel[kind] ?? "معاملة عملات",
         amount: outgoing ? -amount : amount,
-        currency: "coins",
+        currency: incomingGift ? "diamonds" : "coins",
       };
     });
     return [...ledgerTransactions, ...extraTransactions]
