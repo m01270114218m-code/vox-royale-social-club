@@ -212,6 +212,8 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
     const value = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     const assetId = typeof value["roulette_win_bar_asset_id"] === "string" ? value["roulette_win_bar_asset_id"] : "";
     const asset = assetId ? cloud?.assets?.find(item => item.id === assetId && item.url) : undefined;
+    const presentation = asset?.id ? cloud?.assetPresentation?.find((item: { asset_id: string | null }) => item.asset_id === asset.id) : undefined;
+    const officeDuration = Number((presentation as any)?.duration_ms ?? 0);
     return {
       url: asset?.url || "",
       mime: asset?.mime || "",
@@ -219,26 +221,28 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
       speed: Math.max(0.25, Math.min(4, Number(value["roulette_win_bar_speed"] ?? 1))),
       width: Math.max(180, Math.min(520, Number(value["roulette_win_bar_width"] ?? 360))),
       height: Math.max(36, Math.min(120, Number(value["roulette_win_bar_height"] ?? 48))),
-      durationMs: Math.max(1000, Math.min(60000, Number(value["roulette_win_bar_duration_seconds"] ?? 5) * 1000)),
+      durationMs: officeDuration > 0 ? Math.max(250, Math.min(120000, officeDuration)) : Math.max(1000, Math.min(60000, Number(value["roulette_win_bar_duration_seconds"] ?? 5) * 1000)),
       startNumber: Math.max(1, Math.min(999999999, Math.floor(Number(value["roulette_win_bar_start_number"] ?? 1) || 1))),
     };
-  }, [cloud?.settings, cloud?.assets]);
+  }, [cloud?.settings, cloud?.assets, cloud?.assetPresentation]);
   const farmWheelWinBarConfig = useMemo<FarmWheelWinBarConfig>(() => {
     const row = cloud?.settings?.find((item: { key?: string }) => item.key === "room_gift_bars");
     const value = row?.value && typeof row.value === "object" && !Array.isArray(row.value) ? row.value as Record<string, unknown> : {};
     const assetId = typeof value["farm_wheel_win_bar_asset_id"] === "string" ? value["farm_wheel_win_bar_asset_id"] : "";
     const asset = assetId ? cloud?.assets?.find(item => item.id === assetId && item.url) : undefined;
+    const presentation = asset?.id ? cloud?.assetPresentation?.find((item: { asset_id: string | null }) => item.asset_id === asset.id) : undefined;
+    const officeDuration = Number((presentation as any)?.duration_ms ?? 0);
     return {
       url: asset?.url || "", mime: asset?.mime || "",
       enabled: value["farm_wheel_win_bar_enabled"] !== false,
       speed: Math.max(0.25, Math.min(4, Number(value["farm_wheel_win_bar_speed"] ?? 1))),
       width: Math.max(180, Math.min(520, Number(value["farm_wheel_win_bar_width"] ?? 360))),
       height: Math.max(36, Math.min(160, Number(value["farm_wheel_win_bar_height"] ?? 56))),
-      durationMs: Math.max(1000, Math.min(60000, Number(value["farm_wheel_win_bar_duration_seconds"] ?? 5) * 1000)),
+      durationMs: officeDuration > 0 ? Math.max(250, Math.min(120000, officeDuration)) : Math.max(1000, Math.min(60000, Number(value["farm_wheel_win_bar_duration_seconds"] ?? 5) * 1000)),
       startNumber: Math.max(1, Math.min(999999999, Math.floor(Number(value["farm_wheel_win_bar_start_number"] ?? 1) || 1))),
       minCoins: Math.max(1, Math.floor(Number(value["farm_wheel_win_min_coins"] ?? 1) || 1)),
     };
-  }, [cloud?.settings, cloud?.assets]);
+  }, [cloud?.settings, cloud?.assets, cloud?.assetPresentation]);
   const rouletteCardEnabled = roomGamesConfig["enabled"] !== false;
   const farmWheelRaw = cloudSettings.find(row => row.key === "farm_wheel_game")?.value;
   const farmWheelConfig = farmWheelRaw && typeof farmWheelRaw === "object" && !Array.isArray(farmWheelRaw)
