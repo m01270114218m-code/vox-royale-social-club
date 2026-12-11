@@ -1834,25 +1834,15 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
             if (bannerQ.current.length) playBanner();
             return;
           }
-          const { data: cycle, error } = await (supabase as any).rpc("roulette_get_cycle_state");
           if (cancelled) {
             rouletteWinQueueRef.current.unshift(next);
             rouletteWinPumpActiveRef.current = false;
-            return;
-          }
-          if (error || !cycle || String(cycle.phase) === "spin") {
-            rouletteWinQueueRef.current.unshift(next);
-            rouletteWinTimerRef.current = setTimeout(() => {
-              rouletteWinTimerRef.current = undefined;
-              void showNextWinner();
-            }, 400);
             return;
           }
           let accurateNext = next;
           if (next.round_id) {
             if (!rouletteRoundResultSeenRef.current.has(next.round_id)) {
               rouletteRoundResultSeenRef.current.add(next.round_id);
-              await new Promise(resolve => setTimeout(resolve, 500));
               const { data: roundRows, error: roundRowsError } = await (supabase as any).from("roulette_win_events")
                 .select("user_id,user_name,avatar_url,payout").eq("round_id", next.round_id).eq("outcome", next.outcome).order("payout", { ascending: false });
               if (!cancelled && !roundRowsError && Array.isArray(roundRows)) {
@@ -1889,7 +1879,7 @@ export function RoomView({ id, minimized }: { id: string; minimized: boolean }) 
         showNextRouletteWinnerRef.current = () => { void showNextWinner(); };
         if (!rouletteWinPumpActiveRef.current) {
           rouletteWinPumpActiveRef.current = true;
-          rouletteWinTimerRef.current = setTimeout(() => { rouletteWinTimerRef.current = undefined; void showNextWinner(); }, 650);
+          rouletteWinTimerRef.current = setTimeout(() => { rouletteWinTimerRef.current = undefined; void showNextWinner(); }, 0);
         }
       })
       .subscribe((status, channelError) => {
@@ -2829,7 +2819,7 @@ function RouletteWinBanner({ event, gameName, gameImageUrl, sevenWinImageUrl, ba
   const amount = Math.max(0, Number(event.payout) || 0);
   return <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[86]" style={{ height: (barSize?.height ?? 48) + 10 }}>
     <style>{`@keyframes rouletteTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
-    <div className="relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl" style={{ width: `min(94vw,${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${450 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, borderColor: barAsset?.url ? "transparent" : undefined }}>
+    <div className="relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl" style={{ width: `min(94vw,${barSize?.width ?? 360}px)`, height: barSize?.height ?? 48, minHeight: barSize?.height ?? 48, maxHeight: barSize?.height ?? 48, animation: `rouletteTickerIn ${180 / Math.max(0.25, Math.min(4, Number(barAsset?.speed ?? 1)))}ms ease-out both`, background: barAsset?.url ? "transparent" : undefined, borderColor: barAsset?.url ? "transparent" : undefined }}>
       {barAsset?.url && <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]" aria-hidden="true"><Media src={barAsset.url} mime={barAsset.mime} alt="" className="!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill" onReady={notifyReady} /></div>}
       <div className="relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <div className="min-w-0 flex-1 text-center leading-tight">
@@ -2856,7 +2846,7 @@ function FarmWheelWinTicker({ event, config, startNumber, onReady }: { event: Fa
   const prizeArt = FARM_WHEEL_FOOD_ART[event.outcome as keyof typeof FARM_WHEEL_FOOD_ART] || FARM_WHEEL_ART.coin;
   return <div className='pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+76px)] z-[87]' style={{height:config.height+10}}>
     <style>{`@keyframes farmWheelTickerIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }`}</style>
-    <div className='relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl' style={{width:`min(94vw,${config.width}px)`,height:config.height,minHeight:config.height,maxHeight:config.height,animation:`farmWheelTickerIn ${450/Math.max(.25,Math.min(4,config.speed))}ms ease-out both`,background:config.url?'transparent':undefined,borderColor:config.url?'transparent':undefined}}>
+    <div className='relative isolate mx-auto mt-1 flex items-center gap-2 overflow-hidden rounded-[18px] border border-amber-300/70 bg-slate-950/95 px-2 text-white shadow-xl' style={{width:`min(94vw,${config.width}px)`,height:config.height,minHeight:config.height,maxHeight:config.height,animation:`farmWheelTickerIn ${180/Math.max(.25,Math.min(4,config.speed))}ms ease-out both`,background:config.url?'transparent':undefined,borderColor:config.url?'transparent':undefined}}>
       {config.url && <div className='pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[18px]' aria-hidden='true'><Media src={config.url} mime={config.mime} alt='' className='!absolute !inset-0 !h-full !w-full !max-h-full !max-w-full !object-fill' onReady={notifyReady}/></div>}
       <div className='relative z-10 flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden'>
         <Avatar img={avatar} size={36} className='shrink-0' ring='border-2 border-amber-200 shadow-sm'/>
